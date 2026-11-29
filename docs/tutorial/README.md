@@ -88,8 +88,6 @@ opinions.
 > holds the indexes — would mean two things that have to agree on the file.
 > The decisions behind it are ADR-0033 and ADR-0035 — the records of the work.
 
-The warm-up of 0.3.0 was `AddLuiWarmup()`; read `hit.GetPayload<T>()` as `hit.Payload`.
-
 ## Where to go next
 
 - **[The README](../../README.md)** — what LUI is, in a page.
