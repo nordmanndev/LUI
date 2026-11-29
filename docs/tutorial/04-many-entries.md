@@ -95,6 +95,36 @@ in the source, and were not written.
 > above: the interface is the contract, `Progress<T>` is only the usual
 > implementation of it.
 
+The source can be asynchronous — a service, a file, a stream. `Sync` takes an
+`IAsyncEnumerable<LuiEntry<long>>` as well, and the call **blocks** until the sync
+is done: the API of LUI is synchronous, so run it on a thread that may block (there
+is no `SyncAsync`).
+
+```csharp
+using Nordmann.LUI;
+
+using var catalog = LuiCatalog.OpenOrCreate("app.db");
+var recipes = catalog.Create(new LuiIndexDefinition<long>("recipes", index => index.MultiWord()));
+
+// an asynchronous source: the entries arrive one after the other
+async IAsyncEnumerable<LuiEntry<long>> Entries()
+{
+    for (var i = 1; i <= 10_000; i++)
+    {
+        await Task.Yield();
+        yield return new LuiEntry<long>(100 + i, $"Rezept Nummer {i}") { Weight = i };
+    }
+}
+
+var report = recipes.Sync(Entries());
+
+Console.WriteLine($"{report.Read} read, {report.Unchanged} unchanged");
+```
+
+```text
+10000 read, 10000 unchanged
+```
+
 A sync that is cancelled or fails keeps the batches it committed. Run it
 again: it skips what is already there and finishes the rest. The removal at
 the end happens only when the whole source was read — so a cancelled sync
