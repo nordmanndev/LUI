@@ -486,7 +486,8 @@ public sealed partial class TagJson : JsonSerializerContext;
 
 The file stores the payload as bytes, with the **name** of the payload type (`[LuiPayloadName]`: put it on every payload type, so that the class can be renamed or moved) and the
 format of its serializer; the handle of the definition reads the bytes in its type, and a payload that cannot be read fails the query with a
-`LuiPayloadException`. Changing a payload type is a changed definition — drop the index, create it again, fill it again, or fill a new index next to it: see
+`LuiPayloadException`. A payload type whose shape changes — a field removed or renamed — leaves the stored payloads unreadable, and the search of that index fails until the entries
+are written again; another name or another format of the serializer is a changed definition (drop the index, create it again, fill it again, or fill a new index next to it): see
 [Changing a payload type](./docs/api.md#changing-a-payload-type) and the [tutorial](./docs/tutorial/03-the-payload.md).
 
 ## In an ASP.NET Core application
