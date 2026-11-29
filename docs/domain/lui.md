@@ -118,7 +118,7 @@ Each finding of a check names its repair.
 
 | Extension | What the application provides | What LUI does with it |
 |---|---|---|
-| Payload (Embedded) | a `JsonTypeInfo<T>` or an `IPayloadSerializer<T>` | serialises it, stores it, returns it for the hits |
+| Payload (Embedded) | a `JsonSerializerContext` for `LuiPayloadRegistry.Use(context)`, or an `ILuiPayloadSerializer<T>` for `Use<T>(serializer)` | writes it with the entry, stores it with the name of its type and the format of its serializer, reads it with the query and returns it as `hit.Payload` |
 | Payload (Linked) | a mapping from the table's columns | reads the columns for the hits |
 | Similarity | `ILuiSimilarity` | measures the candidates |
 | Content source (Sync) | a sequence of entries | reconciles the content table |
