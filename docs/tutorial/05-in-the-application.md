@@ -7,8 +7,8 @@ holds the catalog and **nothing else**.
 ## The package
 
 `AddLui` comes from `Nordmann.LUI.Hosting` — a second package that brings the
-dependency injection and nothing else. No background service, no timer, no
-opinion about your application.
+dependency injection and one optional loop: `AddLuiOutbox`, below. No service that
+starts your search, no timer you did not ask for, no opinion about your application.
 
 ```text
 dotnet add package Nordmann.LUI.Hosting
@@ -32,14 +32,20 @@ builder.Services.AddLui(_ => LuiCatalog.OpenOrCreate("app.db"));
 
 var app = builder.Build();
 
+// The catalog is injected — the index is asked for, by its definition.
 app.MapGet("/suggest", (LuiCatalog catalog, string q) =>
-    Results.Ok(catalog.Index(new LuiIndexDefinition<long>("tags", index => index.SingleWord())).Search(q).Hits.Select(hit => hit.Text)));
+    Results.Ok(catalog.Index(SearchIndexes.Tags).Search(q).Hits.Select(hit => hit.Text)));
 
-// The catalog is injected — the index is asked for.
 var catalog = app.Services.GetRequiredService<LuiCatalog>();
-Console.WriteLine(catalog.Index(new LuiIndexDefinition<long>("tags", index => index.SingleWord())).Search("veg").Hits[0].Text);
+Console.WriteLine(catalog.Index(SearchIndexes.Tags).Search("veg").Hits[0].Text);
 
 app.Run();
+
+// The indexes of the application, declared once (step 3).
+public static class SearchIndexes
+{
+    public static readonly LuiIndexDefinition<long> Tags = new("tags", index => index.SingleWord());
+}
 ```
 
 The endpoint asks the catalog for the index it needs. An index is **not**
@@ -93,7 +99,7 @@ host.Start();
 
 // The catalog is injected — the index is asked for.
 var catalog = host.Services.GetRequiredService<LuiCatalog>();
-var tags = catalog.Index(new LuiIndexDefinition<long>("tags", index => index.SingleWord()));
+var tags = catalog.Index(SearchIndexes.Tags);
 
 Console.WriteLine(tags.Search("veg").Hits[0].Text);
 ```
@@ -111,7 +117,7 @@ using Nordmann.LUI;
 // The migration of the application creates the index.
 using var catalog = LuiCatalog.OpenOrCreate("app.db");
 
-var tags = catalog.Create(new LuiIndexDefinition<long>("tags", index => index.SingleWord()));
+var tags = catalog.Create(SearchIndexes.Tags);
 tags.Upsert(1, "vegan", weight: 120);
 tags.Upsert(2, "vegetarisch", weight: 80);
 ```
@@ -128,7 +134,7 @@ using Nordmann.LUI;
 // The file decides what may happen — not the index.
 using var catalog = LuiCatalog.OpenReadOnly("app.db");
 
-var tags = catalog.Index(new LuiIndexDefinition<long>("tags", index => index.SingleWord()));
+var tags = catalog.Index(SearchIndexes.Tags);
 
 Console.WriteLine(tags.Search("veg").Hits[0].Text);
 
@@ -179,7 +185,7 @@ app.Run();
 `AddLuiOutbox` applies the outbox of your linked indexes every `Interval` and stops with the host; a round that fails is logged as a warning and retried with
 backoff up to `MaxBackoff`, and on a read-only catalog the host does not start. It does nothing at the start — that is `Initialize()`. **Repeat `Initialize()` until the report says `Ready`**: it is idempotent, and a call ends "not ready" when another replica runs the first sync of a linked index (`InitialSyncRunningElsewhere`) or the lease of a killed one has not run out yet (a minute); the next call does the rest. The loop is inside the service and covers a failure too (a busy file while another replica syncs): catch and log the `LuiInitializeException` there, wait, call again — an exception that escapes the initializer stops the host. A reader on a read-only catalog calls it once and starts after the writer is ready. The sections of the
 [README](../../README.md#starting-up-initialize-and-the-host-pattern) and of the [API page](../api.md#initializing--the-start-of-a-process) have the whole pattern;
-the warm-up service of `0.3.0` (`AddLuiWarmup`) is gone.
+LUI has no hosted service that calls `Initialize()`: the service is the application's.
 
 ## The background work is yours
 
