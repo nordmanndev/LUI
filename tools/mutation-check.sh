@@ -1381,6 +1381,12 @@ expect_caught "the-initializer-of-the-sample-gives-up-after-one-failure" "${INTE
   "FullyQualifiedName~HostPatternTests.The_initializer_the_tests_run_is_the_one_of_the_README_and_of_the_api_page" \
   "sed -i 's|                catch (Exception exception) when (!stoppingToken.IsCancellationRequested)|                catch (InvalidOperationException exception) when (exception is null)|' samples/Lui.Sample/SearchInitializer.cs"
 
+# 35zzzm. A removed member is named in a page of the documentation (issue #263, criterion 2): the README teaches the warm-up service of 0.3.0, which 0.4.0 removed. Only the CHANGELOG
+#         and the before half of a before / after example may name it.
+expect_caught "a-removed-member-in-a-page-of-the-documentation" "${ARCHITECTURE_PROJECT}" \
+  "FullyQualifiedName~RemovedMembersTests.No_removed_member_is_named_in_the_documentation_outside_the_changelog_and_the_before_halves" \
+  "sed -i '0,/^## Licence\$/s//Add the warm-up with AddLuiWarmup().\n\n## Licence/' README.md"
+
 # 36. The clean trees stay green.
 expect_pass "clean-tree-architecture" "${ARCHITECTURE_PROJECT}" "FullyQualifiedName~RepositoryLayoutTests"
 expect_pass "clean-tree-unit" "${UNIT_PROJECT}" "FullyQualifiedName~NormalizerTests"
