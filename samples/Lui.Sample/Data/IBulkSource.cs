@@ -7,14 +7,8 @@ namespace Nordmann.LUI.Sample.Data;
 /// </summary>
 internal interface IBulkSource
 {
-    /// <summary>The name of the index the source fills.</summary>
-    string Name { get; }
-
-    /// <summary>The kind of the index it fills.</summary>
-    LuiIndexKind Kind { get; }
-
-    /// <summary>Whether the index corrects a typo — it costs a dictionary of its own (ADR-0021).</summary>
-    bool TypoTolerance { get; }
+    /// <summary>The definition of the index the source fills — one of the <c>SearchIndexes</c> of the application: its name, its kind and its typo tolerance (a dictionary of its own, ADR-0021).</summary>
+    LuiIndexDefinition<long> Definition { get; }
 
     /// <summary>What the index is for, in the words of the index panel.</summary>
     string Description { get; }
