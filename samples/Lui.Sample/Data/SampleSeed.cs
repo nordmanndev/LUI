@@ -18,33 +18,20 @@ internal static class SampleSeed
     internal static IReadOnlyList<LuiEntry<long>> Names() =>
         [.. NameData.All.Select((name, i) => new LuiEntry<long>(i + 1, name.Text) { Weight = name.Weight })];
 
-    /// <summary>Fills what is empty, once, and lets the application create the triggers of its linked index — on purpose (ADR-0015).</summary>
+    /// <summary>
+    /// Fills what is empty, once: the embedded indexes of the application with the seed. This is the application's own data and is not
+    /// the start of LUI: the triggers and the first sync of the linked index and the typo dictionaries are <c>catalog.Initialize()</c>,
+    /// which the background service of the host calls after this (ADR-0076).
+    /// </summary>
     internal static void Apply(SampleIndexes indexes)
     {
-        foreach (var index in indexes.All)
+        // A bulk index is no IEmbeddedSampleIndex: it is filled by the button of the index panel, not by the seed (ADR-0029) —
+        // its source is what the user asks for, and nothing is asked for until then.
+        foreach (var index in indexes.All.OfType<IEmbeddedSampleIndex>())
         {
-            // A bulk index is filled by the button of the index panel, not by the seed (ADR-0029): its source is what the user
-            // asks for, and nothing is asked for until then.
-            if (index is IBulkSampleIndex)
-            {
-                continue;
-            }
-
             if (index.Describe().Count == 0)
             {
                 index.Sync(CancellationToken.None);
-            }
-
-            // The typo tolerance needs its dictionary, and a query never builds it (ADR-0042): the application asks
-            // for the build, here — after the entries are there.
-            if (!string.Equals(index.Describe().TypoDistance, nameof(LuiTypoDistance.None), StringComparison.Ordinal))
-            {
-                index.WarmUpTypoDictionary(CancellationToken.None);
-            }
-
-            if (index is ILinkedSampleIndex linked)
-            {
-                linked.SetTriggers(create: true);
             }
         }
     }

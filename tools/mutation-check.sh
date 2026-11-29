@@ -1376,6 +1376,11 @@ expect_caught "the-initializer-of-the-docs-catches-only-its-own-exception" "${IN
   "FullyQualifiedName~HostPatternTests.The_initializer_the_tests_run_is_the_one_of_the_README_and_of_the_api_page" \
   "sed -i 's|                catch (Exception exception) when (!stoppingToken.IsCancellationRequested)|                catch (LuiInitializeException exception) when (!stoppingToken.IsCancellationRequested)|' docs/api.md"
 
+# 35zzzl. The initializer of the sample (issue #263) is not the class of the docs: the application shows a start that no page teaches and no test has run.
+expect_caught "the-initializer-of-the-sample-gives-up-after-one-failure" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~HostPatternTests.The_initializer_the_tests_run_is_the_one_of_the_README_and_of_the_api_page" \
+  "sed -i 's|                catch (Exception exception) when (!stoppingToken.IsCancellationRequested)|                catch (InvalidOperationException exception) when (exception is null)|' samples/Lui.Sample/SearchInitializer.cs"
+
 # 36. The clean trees stay green.
 expect_pass "clean-tree-architecture" "${ARCHITECTURE_PROJECT}" "FullyQualifiedName~RepositoryLayoutTests"
 expect_pass "clean-tree-unit" "${UNIT_PROJECT}" "FullyQualifiedName~NormalizerTests"

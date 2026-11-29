@@ -288,7 +288,8 @@ public sealed class HostPatternTests
     public void The_initializer_the_tests_run_is_the_one_of_the_README_and_of_the_api_page()
     {
         // the docs show the initializer, and the package smoke test compiles the README's: this test says that the one the tests run — the one that
-        // is repeated after a failure and after a sync elsewhere — is that very code, so that a page cannot teach what no test has run
+        // is repeated after a failure and after a sync elsewhere — is that very code, so that a page cannot teach what no test has run. The sample
+        // application runs the same class (issue #263): what it shows is what the pages teach
         static string Normalized(string text) => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         static string ClassOf(string text, string start)
         {
@@ -301,6 +302,7 @@ public sealed class HostPatternTests
         var tests = ClassOf(Repository.NormalizedText(Path.Combine(Repository.RootPath, "tests", "Nordmann.LUI.Integration.Tests", "Hosting", "HostPatternTests.cs")).Replace("private sealed class", "sealed class", StringComparison.Ordinal).Replace("\n    ", "\n", StringComparison.Ordinal), "sealed class SearchInitializer");
         ClassOf(Repository.NormalizedText(Path.Combine(Repository.RootPath, "README.md")), "sealed class SearchInitializer").ShouldBe(tests);
         ClassOf(Repository.NormalizedText(Path.Combine(Repository.RootPath, "docs", "api.md")), "sealed class SearchInitializer").ShouldBe(tests);
+        ClassOf(Repository.NormalizedText(Path.Combine(Repository.SampleDirectory, "SearchInitializer.cs")), "sealed class SearchInitializer").ShouldBe(tests);
     }
 
     /// <summary>The readiness check of the docs: not ready while any index has <c>NeedsInitialization != None</c>.</summary>

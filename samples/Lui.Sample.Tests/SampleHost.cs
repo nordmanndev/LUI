@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Nordmann.LUI.Sample;
 using Nordmann.LUI.Testing;
 
@@ -25,6 +26,9 @@ public sealed class SampleHost : IAsyncLifetime
     /// <summary>The services of the running sample — the test looks at what is registered (ADR-0029).</summary>
     public IServiceProvider Services => _app!.Services;
 
+    /// <summary>The application's own background start — <c>catalog.Initialize()</c> repeated until the report says <c>Ready</c>.</summary>
+    internal SearchInitializer Initializer => _app!.Services.GetServices<IHostedService>().OfType<SearchInitializer>().Single();
+
     public async ValueTask InitializeAsync()
     {
         _app = SampleApp.Build(
@@ -37,6 +41,10 @@ public sealed class SampleHost : IAsyncLifetime
             "--Logging:LogLevel:Default=Warning",
         ]);
         await _app.StartAsync().ConfigureAwait(false);
+
+        // The host is up at once; the search is complete when the application's own initializer is through (ADR-0076). The tests
+        // that look at the indexes wait for it — the readiness the load balancer of an application would wait for.
+        await Initializer.ExecuteTask!.WaitAsync(TimeSpan.FromMinutes(2)).ConfigureAwait(false);
 
         var address = _app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
         Client = new HttpClient { BaseAddress = new Uri(address), Timeout = TimeSpan.FromSeconds(30) };

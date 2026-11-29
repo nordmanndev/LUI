@@ -1,4 +1,5 @@
 using Bogus;
+using Nordmann.LUI.Sample.Indexes;
 
 namespace Nordmann.LUI.Sample.Data;
 
@@ -12,11 +13,7 @@ internal sealed class PeopleSource : IBulkSource
     /// <summary>The seed of the randomizer: the names of the sample are the names of every run.</summary>
     internal const int Seed = 20261105;
 
-    public string Name => "people";
-
-    public LuiIndexKind Kind => LuiIndexKind.MultiWord;
-
-    public bool TypoTolerance => true;
+    public LuiIndexDefinition<long> Definition => SearchIndexes.People;
 
     public string Description =>
         "The full names of Bogus's German locale — the stock of names, with the typo tolerance of the index. " +
