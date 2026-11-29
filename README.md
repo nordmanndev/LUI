@@ -589,7 +589,7 @@ the start — that is `Initialize()`. **A failing round never stops the host**: 
 backoff up to `MaxBackoff` (5 minutes by default), and the first round that works goes back to the interval. Every process with the registration runs its own loop; that is safe, because the
 outbox is applied by one writer at a time. On a catalog opened with `OpenReadOnly` the host does not start: a read-only catalog cannot apply the outbox.
 
-`Initialize()` with `AddLuiOutbox` is the whole start; what to write instead of the warm-up service of 0.3.0 is in the [CHANGELOG](./CHANGELOG.md). The library starts no thread of its own: the host runs the services, stops them and disposes them. The rebuild of a dictionary stays with your application, because only you know when a
+`Initialize()` with `AddLuiOutbox` is the whole start; the migration note of the host of 0.3.0 is in the [CHANGELOG](./CHANGELOG.md). The library starts no thread of its own: the host runs the services, stops them and disposes them. The rebuild of a dictionary stays with your application, because only you know when a
 phase is quiet.
 
 ## Only read
