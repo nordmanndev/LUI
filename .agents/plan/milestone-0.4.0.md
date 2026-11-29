@@ -27,7 +27,7 @@ file into `0.4.0`.
 | 11 | #273 Maintenance by name (ADR-0076) | needs `LuiKeyType` and the fingerprint; #266 adds to `LuiIndexInfo` | #271 | merged | #292 — maintenance by name; DropIndex of a damaged row drops by its readable source and refuses an unknown one; four rounds |
 | 12 | #266 `catalog.Initialize()`, `AddLuiOutbox`, host pattern (ADR-0076) | puts every step before it together | #273 | merged | #294 — Initialize(), AddLuiOutbox, the host pattern (the documented initializer repeats until ready); four rounds |
 | 13 | #268 Remove every replaced member, move every caller (ADR-0073) | only when every replacement exists | #266 | merged | #295 — every replaced member removed, every caller moved; five rounds; the allocation bounds of a write raised on the owner's decision |
-| 14 | #263 Sample and documentation | describes the finished API | #268 | open | — |
+| 14 | #263 Sample and documentation | describes the finished API | #268 | in review | #296 |
 | 15 | #221 Align with the Nordmann standards | changes wiring, labels and the rule book — after the code | #263 | open | — |
 | 16 | #275 Performance analysis: the budget against the baseline | the budget is read at the end of the release | #221 | open | — |
 | 17 | #276 Release 0.4.0 into the branch; open `0.4.0 → dev` | the last step; the release itself is the owner's | #275 | open | — |
