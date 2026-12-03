@@ -92,9 +92,12 @@ internal static class ReportWriter
             block[^1].index);
     }
 
-    /// <summary>Whether a line of a table separates it from the rows: only pipes, dashes and colons.</summary>
+    /// <summary>
+    /// Whether a line of a table separates it from the rows: only pipes, dashes and colons, and at least one dash — the empty
+    /// row between the groups of a benchmark with a baseline is only pipes and spaces, and it is no separator.
+    /// </summary>
     private static bool IsSeparator(string line) =>
-        line.All(character => character is '|' or '-' or ':' or ' ');
+        line.Contains('-', StringComparison.Ordinal) && line.All(character => character is '|' or '-' or ':' or ' ');
 
     /// <summary>The cells of a line of a table: without the bold a group marks its first row with.</summary>
     private static string[] Cells(string line) =>
