@@ -79,7 +79,10 @@ internal static class ReportWriter
             }
         }
 
-        var rows = second >= 0 ? block[(second + 1)..] : block[2..];
+        // a benchmark with a baseline has an empty row between its groups: it is no case
+        var rows = (second >= 0 ? block[(second + 1)..] : block[2..])
+            .Where(item => Cells(item.line).Any(cell => cell.Length > 0))
+            .ToArray();
 
         return new Table(
             Cells(block[0].line),
