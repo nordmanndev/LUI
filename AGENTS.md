@@ -111,7 +111,7 @@ request with its own review.
 - **one pull request per issue**, in the order of the run plan, and the next one
   starts when the one before it is merged;
 - **nothing else comes into 0.4.0** — only the issues of the milestone v0.4.0
-  (the sub-issues of #258, and #221). A finding on the way gets an issue of its
+  (the sub-issues of #258; #221 and #263 moved to v0.5.0 on 2026-12-04). A finding on the way gets an issue of its
   own and waits for the next round;
 - **the implementation starts when the owner merges the pull request that
   brings the run plan into `0.4.0`** — not before. The run plan is the state of
