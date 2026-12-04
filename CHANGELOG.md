@@ -17,7 +17,7 @@ definitions in the catalog (ADR-0075), the host pattern and maintenance by name 
 member. **Format 1 files are not read — read the migration note first.** The performance budget against 0.3.0 was read once at the end (#275,
 [`docs/benchmarks.md`](docs/benchmarks.md), "The budget of 0.4.0"): two of four budgets were missed and the values ship as measured; the optimization is
 [#298](https://github.com/nordmanndev/LUI/issues/298). The sample application is adapted only as far as the new API needs; its showcase, the tutorial of the payload
-and the complete `docs/api.md` follow in 0.5.0 (#263).
+and the rest of the documentation follow the new API in 0.5.0 (#263).
 
 ### Added
 

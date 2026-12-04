@@ -654,7 +654,7 @@ takes `Microsoft.Data.Sqlite` and `symspell` and nothing else; the target framew
 Until `1.0.0` every break of the public API has a reason, a new minor version, a migration note in the
 [CHANGELOG](./CHANGELOG.md) and its own ADR, and no member is marked `[Obsolete]` before `1.0.0`; from `1.0.0` the API grows
 only additively again. The sample application was moved only as far as the new API needs (it compiles and its tests pass); its showcase of the
-typed API, the tutorial of the payload and the full `docs/api.md` follow in `0.5.0` (issue #263).
+typed API, the tutorial of the payload and the rest of the documentation follow in `0.5.0` (issue #263).
 
 ## Working on LUI
 

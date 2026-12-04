@@ -7,7 +7,7 @@
 > **One namespace, one prefix, one way in.** Everything lives in `Nordmann.LUI`; every type begins with `Lui`. The
 > catalog is the entry point, the index is what it hands out, and the rest stays on the index.
 >
-> **This page describes the API up to version 0.3.0; version 0.4.0 changed it** (definitions, typed handles, payload registry — the old members are gone, see the migration notes of the [changelog](../CHANGELOG.md)). The freeze of 0.1.0 was lifted for 0.3.0 ([ADR-0069](../.agents/adr/0069-the-freeze-of-0-1-0-is-lifted-for-0-3-0.md)) and moves to 1.0.0 ([ADR-0071](../.agents/adr/0071-the-freeze-comes-with-1-0-0.md)). The full rewrite of this page follows in 0.5.0 (#263).
+> **This page describes version 0.4.0.** The freeze of 0.1.0 was lifted for 0.3.0 ([ADR-0069](../.agents/adr/0069-the-freeze-of-0-1-0-is-lifted-for-0-3-0.md)) and moves to 1.0.0 ([ADR-0071](../.agents/adr/0071-the-freeze-comes-with-1-0-0.md)): until then a minor version may break the API, with a migration note in the [changelog](../CHANGELOG.md). The tutorials and the rest of the documentation follow the new API in 0.5.0 (#263).
 
 > **0.4.0 declares an index once.** An index is declared **once**, as a definition object, and the catalog hands out typed handles for it —
 > see [the definition](#defining-an-index--the-definition) and [the typed handles](#the-typed-handles--what-a-definition-opens). The calls of
