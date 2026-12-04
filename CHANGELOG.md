@@ -7,8 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-04
+
 The public API may change until 1.0.0 ([ADR-0071](.agents/adr/0071-the-freeze-comes-with-1-0-0.md)): every break has a reason that makes the API clearer, a
 minor version, a migration note and its own record, and no member is marked `[Obsolete]` before 1.0.0.
+
+The round of **0.4.0**: the index definition and the typed handles (ADR-0073), the payload registry (ADR-0072), the hit that carries its payload (ADR-0074),
+definitions in the catalog (ADR-0075), the host pattern and maintenance by name (ADR-0076), the linked sync in batches (ADR-0077), and the removal of every replaced
+member. **Format 1 files are not read — read the migration note first.** The performance budget against 0.3.0 was read once at the end (#275,
+[`docs/benchmarks.md`](docs/benchmarks.md), "The budget of 0.4.0"): two of four budgets were missed and the values ship as measured; the optimization is
+[#298](https://github.com/nordmanndev/LUI/issues/298). The sample application is adapted only as far as the new API needs; its showcase, the tutorial of the payload
+and the complete `docs/api.md` follow in 0.5.0 (#263).
 
 ### Added
 
@@ -159,6 +168,11 @@ minor version, a migration note and its own record, and no member is marked `[Ob
   "not ready" until it is done, and a long first sync does not fail a liveness probe. The short form for a small application is `catalog.Initialize();` before `app.Run()`.
 
 ### Changed
+
+- **The freeze comes with 1.0.0** (ADR-0071, #259): until 1.0.0 a `0.x` minor may break the public API where it makes it clearer — with a migration note and its own record, and no `[Obsolete]` before 1.0.0.
+
+- **The baseline and the budget of 0.4.0 are measured** (#274, #275; `docs/benchmarks.md`): the noise of `QueryBenchmarks` on `v0.3.0` against itself, and the budget of #258 read at the end of the round against that baseline.
+  Two of four budgets were missed and 0.4.0 ships with the values as measured; no limit of `budgets.json` was lowered. The optimization is #298 (0.5.0).
 
 - **The comment of `LuiTypoDictionaryState.NotBuilt` is true again** (#266): it said that the first correction builds the dictionary, which stopped being true with ADR-0042 — a query never builds it; `Initialize()` or `WarmUpTypoDictionary()` does.
 
@@ -1315,7 +1329,8 @@ The sections below are the changes made on the way to it.
   - The package no longer depends on `Microsoft.Extensions.DependencyInjection.Abstractions`,
     `Microsoft.Extensions.Hosting.Abstractions` and `Microsoft.Extensions.Logging.Abstractions`: no code used them.
 
-[Unreleased]: https://github.com/nordmanndev/LUI/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/nordmanndev/LUI/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/nordmanndev/LUI/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/nordmanndev/LUI/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/nordmanndev/LUI/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/nordmanndev/LUI/compare/v0.1.0...v0.1.1
