@@ -34,9 +34,11 @@ public sealed class ReadmeBenchmarksTests
     private static readonly (string Class, string Heading, string Measures)[] Sections =
     [
         ("QueryBenchmarks", "A query", "one query through the whole pipeline: the prefix path for one and two characters, FTS5 from three"),
+        ("PayloadQueryBenchmarks", "A query with a payload", "one query of twenty hits on two indexes of the same entries, one without a payload type and one whose payload is a record of five fields, about 200 bytes of JSON (ADR-0074); the baseline is the query without payload, so the ratio of the report is the cost of the payload"),
         ("SettingsBenchmarks", "The settings of a query", "the budget of the candidates, the order of the ranking, the measure of the similarity and the correction on and off — each of them is measured, not described"),
         ("CorrectionBenchmarks", "A query with a typo correction", "a single-word index with typo tolerance, the dictionary built; the input has one typo"),
         ("WriteBenchmarks", "A single write", "one write in a transaction of its own"),
+        ("OpenBenchmarks", "Opening an index", "what a request pays before its query (ADR-0075): `catalog.Index(definition)` after the first call, a query through a handle taken per request and the same query through a handle that is held"),
         ("TextBenchmarks", "The search form and the similarity", "per text, no database: the normalisation of ADR-0005 and two similarity measures against `apfelku`; BenchmarkDotNet shortens a long text — `Gedec(...)useln [35]` is „Gedeckter Apfelkuchen mit Streuseln\", `Größe(...)nahme [23]` „Größenänderungsmaßnahme\""),
     ];
 
@@ -128,6 +130,76 @@ public sealed class ReadmeBenchmarksTests
             .Count()
             .ShouldBe(1, "the document compares the benchmarks with each other; they have to be measured on one machine, with one runtime: "
                 + string.Join("; ", machines.Select(item => $"{item.Class}: {item.Environment.Split('\n')[0]}")));
+    }
+
+    [Fact]
+    public void Every_case_of_a_benchmark_class_is_a_row_of_its_report()
+    {
+        // review of pull request 299 (#275): ReportWriter took the empty row between the two groups of a benchmark with a
+        // baseline for a separator and dropped the first group — two of the eight rows of PayloadQueryBenchmarks — and every
+        // other guard stayed green, because the README is rendered from the same truncated report. The rows of a report
+        // are the [Benchmark] methods times the product of the values of the [Params].
+        foreach (var (name, _, _) in Sections)
+        {
+            var source = StripComments(File.ReadAllText(Path.Combine(BenchmarksDirectory, $"{name}.cs")));
+            var methods = BenchmarkAttribute.Count(source);
+            var cases = ParamsAttributes(source).Aggregate(methods, (product, values) => product * values);
+
+            methods.ShouldBeGreaterThan(0, $"{name} has [Benchmark] methods");
+            Report.Read(ReportPath(name)).Rows.Count.ShouldBe(
+                cases,
+                $"the report of {name} has a row for every case: {methods} benchmark method(s) times the product of its [Params] — a missing row is a case that was measured and thrown away");
+        }
+    }
+
+    [Theory]
+    [InlineData("[Params(1)] public int A;", "1")]
+    [InlineData("[Params(\"a, b\", \"c\")] public string A;", "2")]
+    [InlineData("[Params(Settings.One, Settings.Two)][Params(false, true)] public int A;", "2,2")]
+    [InlineData("[Params(nameof(Mode.A), nameof(Mode.B), nameof(Mode.C))] public string A;", "3")]
+    [InlineData("[Params(500, 2000), Other] public int A;", "2")]
+    [InlineData("public int Params;", "")]
+    public void The_values_of_a_params_attribute_are_counted_at_the_top_level_only(string source, string expected)
+    {
+        string.Join(',', ParamsAttributes(source)).ShouldBe(expected, source);
+    }
+
+    /// <summary>The number of values of every <c>[Params(...)]</c> of a source: the commas at the top level of its arguments, not those of a string or of a call.</summary>
+    private static List<int> ParamsAttributes(string source)
+    {
+        const string Start = "[Params(";
+        var counts = new List<int>();
+        var at = source.IndexOf(Start, StringComparison.Ordinal);
+        while (at >= 0)
+        {
+            var depth = 1;
+            var values = 1;
+            var inString = false;
+            var i = at + Start.Length;
+            for (; i < source.Length && depth > 0; i++)
+            {
+                var character = source[i];
+                if (inString)
+                {
+                    inString = character != '"';
+                    continue;
+                }
+
+                switch (character)
+                {
+                    case '"': inString = true; break;
+                    case '(': depth++; break;
+                    case ')': depth--; break;
+                    case ',' when depth == 1: values++; break;
+                    default: break;
+                }
+            }
+
+            counts.Add(values);
+            at = source.IndexOf(Start, i, StringComparison.Ordinal);
+        }
+
+        return counts;
     }
 
     [Fact]

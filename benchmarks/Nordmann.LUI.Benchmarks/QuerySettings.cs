@@ -99,6 +99,19 @@ internal sealed record QuerySettings
         .TypoTolerance(Correction)
         .Execute();
 
+    /// <summary>The same query on an index with a payload type: the hits carry their payload.</summary>
+    /// <typeparam name="TPayload">The payload type of the index.</typeparam>
+    /// <param name="index">The index the query runs on.</param>
+    /// <returns>The result of the query.</returns>
+    internal LuiResult<long, TPayload> Run<TPayload>(LuiIndex<long, TPayload> index)
+        where TPayload : notnull => index
+        .Query(Input)
+        .Candidates(Candidates)
+        .Rank(Rank())
+        .Similarity(Measure())
+        .TypoTolerance(Correction)
+        .Execute();
+
     /// <summary>
     /// The query of these settings, and a check of it: a case with the correction on that ranks no candidate measures the
     /// path without the correction (issue #179) — that is an error of the run, not a line of the report.

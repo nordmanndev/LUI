@@ -146,9 +146,11 @@ the database in the page cache.
 The numbers this repository publishes come from the machine the CI ran on —
 which is a smaller one. The difference is stated, not hidden.
 
-The five reports of `benchmarks/results/` were measured again on **2026-11-19** in one run on one machine (a test requires
-it): the container of the round of 0.3.0 — an Intel Xeon 2.3 GHz, 4 cores, Ubuntu 24.04, .NET 10.0.14 — **not** the machine
-of the earlier reports. They differ from those in three things at once: the machine, the code of the round (#173, #174, #170),
+The seven reports of `benchmarks/results/` are from the run of **2026-12-03** (issue #275, see the end of "The budget of 0.4.0"):
+one run on one machine, an Intel Xeon 2.1 GHz, 4 cores, Ubuntu 24.04, .NET 10.0.14 (SDK 10.0.403). Before them, the five reports of the
+round of 0.3.0 were measured on **2026-11-19** in one run on one machine (a test requires it): the container of that round
+(0.3.0) — an Intel Xeon 2.3 GHz, 4 cores, Ubuntu 24.04, .NET 10.0.14 — **not** the machine
+of the earlier reports. Those five differed from the older ones in three things at once: the machine, the code of the round (#173, #174, #170),
 and the fixture, which has the typo tolerance since #179 (the lines of the correction found nothing before: `Hits = 0`, the
 uncorrected path). A line of the new reports is not a comparison with a line of the old ones. The corrected query of the
 older runs below (97 / 257 / 481 / 117 µs) is from the days of 2026-11-04, when the correction was measured on another
@@ -773,7 +775,8 @@ have to reproduce — and the reason the decision could be made with numbers and
 
 > **Since 0.4.0 the sync of a linked index works in batches** ([ADR-0077](../.agents/adr/0077-the-state-of-a-linked-index.md), issue #271):
 > a transaction at a time, not one for the whole sync. This section is the measurement of **0.3.0** — the "before"; the numbers of the batched sync
-> (the total, `LongestLock`, the step of the merge) are measured once, in the session of #275, against `v0.3.0`.
+> (the total, `LongestLock`, the step of the merge) were measured once, in the session of #275, against `v0.3.0`: see
+> [The budget of 0.4.0](#the-budget-of-040-issue-275), section 4.
 
 The sync of a linked index is **one transaction** (0.3.0): it holds the write lock of the file for as long as it runs, and every
 other writer of the file waits for it ([ADR-0016](../.agents/adr/0016-sync-check-rebuild.md)). The question of ADR-0016 is
@@ -903,7 +906,7 @@ Medians in µs per query:
    alternating** — baseline, head, baseline, head, at least 2 runs each — with `TMPDIR` on a local disk and nothing else running.
 3. It compares the medians per case of that session and reads a change, in either direction, as real only above the tolerance of the case in the table
    above, max(+3 %, 2 × spread).
-4. The reports of these runs are not committed to `benchmarks/results/` (`ReadmeBenchmarksTests` wants the five reports of one run);
+4. The reports of these runs are not committed to `benchmarks/results/` (`ReadmeBenchmarksTests` wants the reports of one run);
    the PR quotes the numbers.
 
 ### What the numbers are for
@@ -913,6 +916,256 @@ The spread of three cases is above 15 % — `titles/b/Linked` 17.7 %, `titles/ap
 the numbers as they are: a cloud session gives no guarantee about the machine, and the question of the release is only whether
 0.4.0 got markedly worse or better than 0.3.0 — answered once, at the end, by the performance analysis (#275). A wide case needs
 a large change to count.
+
+## The budget of 0.4.0 (issue #275)
+
+The performance budget of #258, read once at the end of the release, on the code of `0.4.0` at commit `635211a` (the merge of #295, before #263 and #221; with the two new benchmark classes of this issue on top) against `v0.3.0` (commit `56a347c`). A cloud session is a new machine every time,
+so every number below comes from **one session** and is compared only with a number of that session (the rule of
+[the baseline](#the-ab-rule-for-the-rest-of-the-release)).
+
+**Two of the four budgets are met, two are missed. A missed budget is not lowered here** (AGENTS.md, ADR-0020, ADR-0040): the numbers
+stand.
+
+| What | v0.3.0 | 0.4.0 | Allowed | Result |
+|---|---|---|---|---|
+| 1. Reference queries without payload (`QueryBenchmarks`, 16 cases): median per case | medians of 124.1–912.0 µs per case (the table of section 1) | 15 of 16 cases within the tolerance; `titles` / `apfelkuc` / `Linked` +22.6 % | at most max(+3 %, 2 × spread of #274) per case | **missed** (one case of 16) |
+| 2. A query with payload (`PayloadQueryBenchmarks`): median over the same query without payload; allocation | no payload query measured on v0.3.0: the budget is a ratio on the same code | +0.5 % to +11.9 % per case; allocation p50 30.3 / 32.6 KB, p95 58.1 / 70.6 KB (words / titles) | at most +15 %; p50 ≤ 60 KB, p95 ≤ 100 KB | met |
+| 3. `catalog.Index(definition)` after the first call (`OpenBenchmarks`) | `catalog.Index(name)`: 13.86 µs, 19.87 KB per call | 8.5 ns, 0 B | 0 bytes after the first call | met |
+| 4. The linked sync of 1,000,000 rows: total | 26.75 s into an empty index, 26.75 s over rows the index holds, 22.70 s after 10 % of the rows were deleted | 29.05 s (+8.6 %), 45.35 s (+69.5 %), 42.75 s (+88.3 %); `LongestLock` 0.49–0.54 s, 0.79–0.89 s, 1.17–1.24 s | at most +15 % | **missed** (two of the three syncs) |
+
+**Decision (the owner, 2026-12-04):** `0.4.0` ships with the values as measured. No limit is lowered (`budgets.json` is unchanged). The optimization of the two missed budgets and the finding about the merge step is the follow-up issue [#298](https://github.com/nordmanndev/LUI/issues/298), in the milestone 0.5.0. The numbers here are of the code at `635211a`; a later change under `src/` needs a new A/B.
+
+### The session
+
+- **Date and time:** 2026-12-03, 17:06–21:03 UTC (the A/B runs) and 22:23–22:58 UTC (three more runs of the payload class); the whole of it in one container,
+  nothing else running — nothing was built or tested while a measurement ran. The order of the runs is in the list below.
+- **Machine:** Intel Xeon Processor 2.10 GHz, 1 CPU, 4 physical / 4 logical cores, 15 GB RAM, Ubuntu 24.04.5 LTS (kernel 6.18.44),
+  .NET SDK 10.0.403 / runtime 10.0.14, BenchmarkDotNet 0.15.8, Microsoft.Data.Sqlite 10.0.14 on both sides (the same package as in the baseline of #274),
+  journal `wal`, disk `ext4, local — /tmp` (the report of BenchmarkDotNet names it; `TMPDIR=/tmp`).
+- **The two trees:** the head is the clone of the repository on the branch of this issue; `v0.3.0` is `git worktree add ../lui-v0.3.0 v0.3.0` beside it, built in Release.
+  Both were built in Release before the first run. The head's projects were built again from the same sources between the second and the third pair (the start of `tools/benchmarks.sh` that was stopped for the two extra pairs) and by the two runs of the reports at the end; the v0.3.0 ones never. Nothing under `src/` of the head differs from the commit `635211a` of #295, the head of `0.4.0` — this issue changes the benchmark project, the guard of the README and the documents. The worktree carries two additions that are measurements only and not in the repository:
+  an `OpenBenchmarks` in the benchmark project (the open call of 0.3.0 is `catalog.Index(name)`; the fixture hands out its catalog, as on the head), and a test
+  `LinkedBudgetProbe` in the performance project (below). The head carries the same probe, uncommitted, and removed after the session.
+- **The runs, in the order they ran (UTC):** `QueryBenchmarks` v0.3.0 run 1 (17:07), head run 1 (17:28), v0.3.0 run 2 (18:05), head run 2 (18:25) — the two pairs of the rule —
+  then the head-only classes and the linked sync (19:00–19:32), then two more alternating pairs, v0.3.0 run 3 (19:33), head run 3 (19:56), v0.3.0 run 4 (20:18), head run 4 (20:40,
+  ending 21:03), because the noise of several cases in this session was above their tolerance (see below). Every comparison uses the medians of **all four** runs of each side.
+  `PayloadQueryBenchmarks` ran six times in all (section 2), `OpenBenchmarks` once on each side at 19:11–19:14.
+- **The medians:** BenchmarkDotNet's median of each run (µs per query); the median of the four run medians per side; the change is the head over v0.3.0 of those two numbers.
+- **Not committed:** the reports of these runs. The reports of `benchmarks/results/` are the separate run of "The reports of the run" at the end of this section; its numbers are not mixed with these.
+
+### 1. The reference queries without payload
+
+The tolerance of a case is the one of the table of [the baseline](#the-baseline-of-040-issue-274): max(+3 %, 2 × its spread of #274); the spread is of the baseline's five runs, on another machine.
+
+| Corpus | Input | Source | v0.3.0 median | 0.4.0 median | Change | A/B tolerance | Result |
+|---|---|---|---:|---:|---:|---:|---|
+| titles | `apfelkuc` | Embedded | 125.3 | 126.5 | +1.0 % | +32.2 % | met |
+| titles | `apfelkuc` | Linked | 124.1 | 152.1 | +22.6 % | +14.5 % | **missed** |
+| titles | `b` | Embedded | 215.9 | 223.1 | +3.4 % | +10.1 % | met |
+| titles | `b` | Linked | 536.1 | 562.9 | +5.0 % | +35.3 % | met |
+| titles | `haus` | Embedded | 759.7 | 795.8 | +4.7 % | +9.0 % | met |
+| titles | `haus` | Linked | 912.0 | 912.9 | +0.1 % | +5.5 % | met |
+| titles | `ka` | Embedded | 224.2 | 219.9 | -1.9 % | +14.7 % | met |
+| titles | `ka` | Linked | 570.9 | 571.9 | +0.2 % | +21.9 % | met |
+| words | `apfelkuc` | Embedded | 185.0 | 180.6 | -2.3 % | +15.8 % | met |
+| words | `apfelkuc` | Linked | 179.4 | 188.3 | +4.9 % | +22.8 % | met |
+| words | `b` | Embedded | 225.7 | 210.7 | -6.6 % | +10.8 % | met |
+| words | `b` | Linked | 494.6 | 488.8 | -1.2 % | +19.0 % | met |
+| words | `haus` | Embedded | 902.5 | 892.3 | -1.1 % | +17.0 % | met |
+| words | `haus` | Linked | 806.6 | 841.6 | +4.3 % | +58.0 % | met |
+| words | `ka` | Embedded | 208.9 | 216.0 | +3.4 % | +26.2 % | met |
+| words | `ka` | Linked | 484.1 | 506.5 | +4.6 % | +29.3 % | met |
+
+**One case is missed: `titles` / `apfelkuc` / `Linked`, +22.6 % against +14.5 %.** Its four runs of v0.3.0 are 124.4, 123.7, 118.1 and 125.5 µs, those of 0.4.0 are 159.2, 155.5, 148.7 and 145.5 µs:
+every run of 0.4.0 is slower than every run of v0.3.0, and the spread of each side (6.0 % and 9.0 %) is below the tolerance. The query finds no candidate (the `Hits` column of its report is 0), so the
+whole difference is the fixed cost of a query, not the ranking. The same input on `Embedded` (+1.0 %) and on `words` (`Linked`, 1 hit: +4.9 %) is within the tolerance; why this one case is slower is **not known** —
+nothing was profiled (out of scope for this issue).
+
+**The other 15 cases are within the tolerance**, in both directions: from −6.6 % (`words` / `b` / `Embedded`) to +5.0 % (`titles` / `b` / `Linked`). The `Linked` cases are the queries on a linked index right after its sync
+(item 5 of #271's list: the sync of 0.4.0 ends where FTS5 has nothing left to merge, not at one segment): seven of the eight are within the tolerance, medians only — no p95 was measured here.
+
+**The noise of this session was larger than the baseline's for some cases.** The spread of the four runs (max − min, in % of the median) is above the tolerance of the case for
+`titles` / `b` / `Embedded` (v0.3.0 18.0 %, 0.4.0 16.2 % against 10.1 %), `titles` / `haus` / `Linked` (10.5 % and 10.5 % against 5.5 %), `titles` / `ka` / `Linked` (v0.3.0 24.0 % against 21.9 %),
+`words` / `apfelkuc` / `Embedded` (v0.3.0 19.8 % against 15.8 %), `words` / `b` / `Linked` (v0.3.0 33.0 % against 19.0 %), `words` / `haus` / `Embedded` (v0.3.0 18.4 % against 17.0 %) and
+`titles` / `haus` / `Embedded` (0.4.0 9.7 % against 9.0 %). The verdict "met" of those cases rests on medians of four runs of a session that was noisier there than the baseline; none of them is within a hair of its tolerance
+(the nearest is `titles` / `haus` / `Embedded` at +4.7 % against +9.0 %). This is why the session has four pairs and not two.
+
+**Allocation per query** (BenchmarkDotNet's `Allocated`, the same in every run to the byte; the typed hits are in it):
+
+| Corpus | Input | Source | v0.3.0 | 0.4.0 | Difference |
+|---|---|---|---:|---:|---:|
+| titles | `apfelkuc` | Embedded | 3,936 B | 4,688 B | +752 B (+19.1 %) |
+| titles | `apfelkuc` | Linked | 3,984 B | 4,808 B | +824 B (+20.7 %) |
+| titles | `b` | Embedded | 13,856 B | 15,720 B | +1,864 B (+13.5 %) |
+| titles | `b` | Linked | 42,872 B | 44,816 B | +1,944 B (+4.5 %) |
+| titles | `haus` | Embedded | 50,872 B | 52,736 B | +1,864 B (+3.7 %) |
+| titles | `haus` | Linked | 115,104 B | 117,048 B | +1,944 B (+1.7 %) |
+| titles | `ka` | Embedded | 13,696 B | 15,560 B | +1,864 B (+13.6 %) |
+| titles | `ka` | Linked | 42,280 B | 44,224 B | +1,944 B (+4.6 %) |
+| words | `apfelkuc` | Embedded | 5,304 B | 6,104 B | +800 B (+15.1 %) |
+| words | `apfelkuc` | Linked | 5,344 B | 6,224 B | +880 B (+16.5 %) |
+| words | `b` | Embedded | 13,600 B | 15,464 B | +1,864 B (+13.7 %) |
+| words | `b` | Linked | 39,184 B | 41,128 B | +1,944 B (+5.0 %) |
+| words | `haus` | Embedded | 41,104 B | 42,969 B | +1,865 B (+4.5 %) |
+| words | `haus` | Linked | 41,201 B | 43,145 B | +1,944 B (+4.7 %) |
+| words | `ka` | Embedded | 13,536 B | 15,400 B | +1,864 B (+13.8 %) |
+| words | `ka` | Linked | 39,248 B | 41,192 B | +1,944 B (+5.0 %) |
+
+A query with twenty hits allocates 1,864 B (`Embedded`) or 1,944 B (`Linked`) more on 0.4.0; a query with no hit or one hit (`apfelkuc`) 752–880 B more — of the size of the ~750 B that #280 estimated for the schema check of every
+operation. In relative terms that is +13.5 % to +13.8 % for the short queries on `Embedded` and +15.1 % to +20.7 % for `apfelkuc`, and a few percent for the large ones. The allocation is not part of budget 1; it is here because it is the
+cost the observations of #280 name.
+
+### 2. A query with payload
+
+`PayloadQueryBenchmarks`: one query of 20 hits (`MaxResults` 20, 500 candidates, `Start/Sim`, Jaro-Winkler, no correction) on two indexes of the same file, built from the same 200,000 entries of the corpus with the same definition apart from the payload type:
+`bench_plain` and `bench_payload`, whose payload is a record of five fields (`SuggestionPayload`: a title that is the text of the entry, a description of about 90 characters, minutes, a rating, a category), about 200 bytes of JSON (the setup refuses a case
+whose mean over the first 10,000 entries is outside 170–230 bytes, or whose query does not find twenty hits from both indexes). The inputs are `ka` and `haus`: the first draft of #262 used `apfelkuc`, which finds no hit on the titles and one on the words (the
+`Hits` column of the reports of `QueryBenchmarks`), so it is not the case of the budget. Six runs in the same container, nothing else running: runs 1 and 2 inside the head runs 1 and 2 of budget 1 (their filter `*QueryBenchmarks*` matched this class too), run 3 of its own at 19:00, and runs 4 to 6 of their own at 22:23–22:58, after the
+run of the reports below — the head does not change between them, and there is no baseline of another tree to alternate with: the baseline is the query without payload inside each run.
+
+Medians in µs per query, per run (runs 1 to 6), and the ratio of the medians over the six runs (the "+15 %" of the budget; the ratio column of BenchmarkDotNet's report is a ratio of means and is in the committed report):
+
+| Corpus | Input | Without payload, runs 1–6 | With payload, runs 1–6 | Median without / with | With over without | Allocated without / with |
+|---|---|---|---|---|---:|---|
+| titles | `haus` | 762.5 / 807.1 / 744.9 / 845.5 / 803.6 / 761.5 | 910.9 / 833.8 / 791.9 / 840.7 / 825.3 / 754.6 | 783.1 / 829.6 | +5.9 % | 51.52 / 66.52 KB |
+| titles | `ka` | 242.5 / 217.2 / 207.3 / 221.5 / 207.8 / 211.7 | 243.2 / 245.5 / 236.8 / 230.2 / 245.1 / 227.5 | 214.5 / 240.0 | +11.9 % | 15.20 / 30.32 KB |
+| words | `haus` | 924.2 / 916.9 / 846.8 / 891.9 / 963.4 / 890.0 | 923.9 / 937.7 / 894.4 / 975.0 / 857.5 / 882.8 | 904.4 / 909.2 | +0.5 % | 41.99 / 56.76 KB |
+| words | `ka` | 221.2 / 215.2 / 207.6 / 210.0 / 207.2 / 232.1 | 258.1 / 231.5 / 221.7 / 231.2 / 240.8 / 237.4 | 212.6 / 234.5 | +10.3 % | 15.05 / 30.05 KB |
+
+**The median is within +15 % in all four cases** (+0.5 % to +11.9 %). The margin is not wide for the short query: `titles` / `ka` is +11.9 % and the medians of its six runs without payload spread by 16.4 %; the run of the reports (below), outside this
+count, gives +13.5 % for the same case. The payload costs about 15 KB (0.75 KB per hit, 20 hits) in every case.
+
+**Allocation.** BenchmarkDotNet gives the mean allocation per query of a case: 30.05–66.52 KB with payload. The budget of ADR-0032 is a distribution — p50 and p95 over the inputs — and four inputs are no distribution; the single case `titles` / `haus`
+(66.52 KB; 51.52 KB without payload) is one of the most expensive queries there is, not the p50. The distribution was measured with a throwaway probe test (not in the repository), by the method of `BudgetPerformance.MeasureQueries`:
+`GC.GetAllocatedBytesForCurrentThread()` around each of 2,000 queries of `Corpus.Inputs` (1–8 characters) on the same two indexes of 200,000 entries, after 300 warm-up queries, `MaxResults` 20; the 2,000 queries found 15.4 (words) and 16.1 (titles) hits on average:
+
+| Corpus | Without payload p50 / p95 / max | With payload p50 / p95 / max | Allowed |
+|---|---|---|---|
+| words | 15.4 / 43.3 / 45.9 KB | 30.3 / 58.1 / 60.9 KB | p50 ≤ 60 KB, p95 ≤ 100 KB |
+| titles | 17.3 / 55.6 / 75.5 KB | 32.6 / 70.6 / 90.9 KB | p50 ≤ 60 KB, p95 ≤ 100 KB |
+
+**The budget is met**: the ratio by the four cases and the allocation by the distribution. The budget is a function of the payload (the observation of #262 in #280): the 0.75 KB per hit are for a payload of about 200 bytes, not for one of several kilobytes.
+
+### 3. `catalog.Index(definition)`
+
+`OpenBenchmarks` (restored from `33a3129`, adapted): the open call after the first call, a query through a handle that is taken per request, the same query through a handle that is held; a single-word index of 20,000 entries, input `ka`.
+BenchmarkDotNet's default job, one run per side (an allocation is exact; the time is not what this budget is about).
+
+| Case | v0.3.0 (`catalog.Index(name)`) | 0.4.0 (`catalog.Index(definition)`) |
+|---|---|---|
+| The open call alone | 13.86 µs, 19.87 KB | 8.548 ns, **0 B** (`-` in the report) |
+| A query with a handle taken per request | 151.61 µs, 34.1 KB | 126.06 µs, 15,088 B |
+| The same query with a held handle | 131.55 µs, 12.88 KB | 128.42 µs, 15,088 B |
+
+**The budget is met: the open call allocates nothing.** The two queries of 0.4.0 allocate the same 15,088 B: the handle per request costs nothing but the lookup. (A query on this small index allocates 15,088 B on 0.4.0 against 12.88 KB through a held handle of 0.3.0: about
+1.9 KB more, the growth of section 1.)
+
+### 4. The linked sync of 1,000,000 rows
+
+The table is the 1,000,000 distinct words of `words.txt` (`LinkedPerformance`), the index is linked to it (`tag`, `id`, `name`, `usage_count`). Three syncs, in this order, on the same index: the first into an **empty** index, the second over a table
+the index **already holds** (0.3.0 clears and refills in one transaction; the head deletes the search entry of every row and writes it again), and the third after 100,000 rows (10 %) were deleted from the table (the removal). The
+same probe test runs on both sides (`LinkedBudgetProbe`: build the table, `Sync`, `Sync`, `DELETE FROM tag WHERE id % 10 = 0`, `Sync`; the total is the stopwatch around `Sync`; no writer beside it), v0.3.0 and head alternating, two runs each.
+On the head the probe also records the seconds of every transaction of the sync by phase (the seam `AfterSyncTransaction` of the performance test) and `LuiLinkedSyncReport.LongestLock`; on v0.3.0 the lock is the whole sync, because the sync is one transaction.
+
+| Sync | v0.3.0 run 1 / run 2 | 0.4.0 run 1 / run 2 | v0.3.0 median | 0.4.0 median | Change | Allowed | Result |
+|---|---|---|---:|---:|---:|---|---|
+| first, into an empty index | 26.5 / 27.0 s | 29.4 / 28.7 s | 26.75 s | 29.05 s | +8.6 % | +15 % | met |
+| second, every entry replaced | 26.4 / 27.1 s | 44.7 / 46.0 s | 26.75 s | 45.35 s | +69.5 % | +15 % | **missed** |
+| third, 100,000 rows removed | 22.8 / 22.6 s | 42.6 / 42.9 s | 22.70 s | 42.75 s | +88.3 % | +15 % | **missed** |
+
+**The budget is missed** on the second and the third sync; the first is within it. (The head's own test, `A_linked_sync_of_a_million_rows_beside_a_writer_with_a_generous_timeout_never_busies_it_stays_cancellable_and_keeps_the_wal_small`, run twice in the same session,
+gives 29.2 and 30.8 s for the first sync (it follows a cancelled first sync that kept 50,000 rows), 45.7 and 46.9 s for the second without a writer, and 43.3 and 45.4 s for the third with two writers beside it — the same picture.)
+
+**`LongestLock` and the transactions by phase** (head; count / longest / median seconds; probe run 1, then run 2). On v0.3.0 the longest lock is the whole sync: 26.5–27.0 s, 26.4–27.1 s and 22.6–22.8 s.
+
+| Sync | `LongestLock` | lease | batch | removal | merge |
+|---|---|---|---|---|---|
+| first | 0.54 s, 0.49 s | 1 / 0.02 / 0.02; same | 100 / 0.54 / 0.26; 100 / 0.49 / 0.27 | 1 / 0.01 / 0.01; same | 6 / 0.36 / 0.29; 6 / 0.31 / 0.27 |
+| second | 0.79 s, 0.89 s | 1 / 0.00 / 0.00; same | 100 / 0.79 / 0.42; 100 / 0.89 / 0.43 | 1 / 0.02 / 0.02; same | 10 / 0.40 / 0.29; 10 / 0.41 / 0.37 |
+| third | 1.24 s, 1.17 s | 1 / 0.05 / 0.05; same | 90 / 0.66 / 0.41; 90 / 0.70 / 0.41 | 11 / 0.37 / 0.32; 11 / 0.36 / 0.31 | 6 / 1.24 / 0.30; 6 / 1.17 / 0.29 |
+
+- **The merge step.** `LinkedSync.DefaultMergePages` is 4,096 pages. In the first and the second sync a merge step (0.31–0.50 s over the probe and the head's test) is shorter than the longest batch. In the third sync, after the removal, the longest merge step is
+  1.24 and 1.17 s in the probe and 1.31 and 1.34 s in the head's test — **longer than the longest batch** (0.66, 0.70, 0.66 and 0.73 s) in all four runs, and it is, to the rounding, the `LongestLock` of that sync. The rule of #271 (move `N` if a step is longer than a batch) says
+  lower it; **it was not changed here** (no optimization in this issue) — the finding is part of [#298](https://github.com/nordmanndev/LUI/issues/298).
+- **The first removal step.** The longest of the eleven removal steps took 0.36–0.38 s against a median of 0.31–0.35 s in the four runs, so the first one cannot have held the lock for the 3.14 s of #271's first run: that agrees with the fix of #271, which turns FTS5's own merge off during the removal.
+- **The batch size.** One run each of the probe on the head, same session, not alternated: `BatchSize` 50,000 gives 20.1 / 31.6 / 30.5 s for the three syncs (`LongestLock` 1.10 / 1.96 / 1.58 s), 100,000 gives 19.1 / 29.5 / 29.5 s (`LongestLock` 1.97 / 2.99 / 3.00 s), against
+  the default 10,000's 29.05 / 45.35 / 42.75 s (`LongestLock` 0.49–0.54 / 0.79–0.89 / 1.17–1.24 s). Against the medians of v0.3.0 that is −24.9 % / +18.1 % / +34.4 % at 50,000 and −28.6 % / +10.3 % / +30.0 % at 100,000. A bigger batch is faster and
+  holds the lock longer; the third sync is above +15 % at both sizes. The default was not changed.
+- **The starvation of a second writer** (`LinkedPerformance`, the head's test, run 1 / run 2): a writer with a busy timeout of 30 s was never refused (37 and 32 writes, the longest wait 4.85 and 5.87 s, 0 failed); a writer with a busy timeout of 2 s (twice the longest
+  batch of the second sync, rounded up) had 36 and 41 writes succeed, waited up to 1.81 and 2.12 s, and 7 and 8 writes failed with `SQLITE_BUSY` — the numbers #271 documented (4 failed of 38 in its one run); no pause was added (the owner's option C).
+- **The old test, `The_write_lock_of_a_linked_sync`, on both sides, `prefixLength` 1,000,000 in the scenario file of each tree for the run** (a writer beside the sync, the first sync with a 60 s busy timeout, the second with the 5 s of the catalog):
+  on v0.3.0 the sync took 26.7 s, the writer got 3 writes in, the longest wait 26.5 s; the second sync with the catalog's timeout: 3 writes, 5 failed with `SQLITE_BUSY`.
+  On the head the first sync took 29.4 s (+10.1 % over the 26.7 s, one run each), the writer made 11 writes, the longest wait 10.4 s, 0 failed; the second sync: 38 writes, 0 failed.
+
+### What to look at (the observations of #280; nothing here was changed or profiled)
+
+**Budget 1, `titles` / `apfelkuc` / `Linked` (+22.6 %).** The query finds no candidate, so the cost is the fixed cost of an operation. #280 names, for this: the `PRAGMA schema_version` of every operation (`Database.ReadSchemaCounter`, `IndexGuard.Check`:
+a command, a data reader and a boxed `long`, about 750 B and one more statement per operation — the +752 B / +824 B measured above are of that size); its suggested ways out are to put the pragma into the first statement of the query (a command text of two statements)
+or to read it through the raw SQLitePCL handle without a command. The other cost of #280 for a query, that `LuiIndex<TKey>.Search` converts the result twice, has nothing to convert for a query without a hit. Why this one case is slower and the same input on `Embedded` is not
+is not explained by any observation; it needs a profile of its own, which is an issue of its own, [#298](https://github.com/nordmanndev/LUI/issues/298), and not part of this one.
+
+**Budget 4, the second and the third sync.** #280 (from #271): a sync into an index that holds the rows is dearer than into an empty one — the head deletes the search entry of every replaced row and writes it again (a contentless FTS5 table with `contentless_delete`
+marks a delete in the segments, and its cost grows with the number of segments, which `automerge` off lets grow during the sync), where 0.3.0 cleared the table in one statement; the removal is dear per entry; `gen` and its index cost every write of an entry (a column and a B-tree entry
+more per row); every batch reads its range three times; the lease costs two one-row `UPDATE`s per transaction (below anything measured here). None of them was measured separately. The batch size (above) is the one lever whose numbers exist: it moves the second sync from +69.5 % to +10.3 % at 100,000.
+
+**Not missed, but where the cost sits.** The allocation of a query grew by 1,864 B (`Embedded`) and 1,944 B (`Linked`) for twenty hits. #280 names two candidates: the schema check of every operation (~750 B) and the double conversion of the result; how the growth divides between them was not measured. For the payload (budget 2, observations of #262 in #280): `SerializedPayload.Read` copies the blob of every hit into a `byte[]` that is read once, and the typed handle builds the result a second time with a payload on it.
+
+### The commands of the session
+
+```text
+git worktree add ../lui-v0.3.0 v0.3.0
+export PATH=$PATH:/usr/lib/dotnet DOTNET_ROOT=/usr/lib/dotnet TMPDIR=/tmp
+# QueryBenchmarks, in the tree of the side (the head: the repository; v0.3.0: ../lui-v0.3.0), after dotnet build -c Release in each:
+dotnet run -c Release --no-build --project benchmarks/Nordmann.LUI.Benchmarks -- --filter '*QueryBenchmarks*' --exporters github json --artifacts /tmp/ab/<run>   # runs 1 and 2 of both sides
+dotnet run -c Release --no-build --project benchmarks/Nordmann.LUI.Benchmarks -- --filter 'Nordmann.LUI.Benchmarks.QueryBenchmarks.*' --exporters github json --artifacts /tmp/ab/<run>   # runs 3 and 4
+dotnet run -c Release --no-build --project benchmarks/Nordmann.LUI.Benchmarks -- --filter '*PayloadQueryBenchmarks*' --exporters github json --artifacts /tmp/ab/payload-head-<n>   # head only: run 3 at 19:00, runs 4 to 6 at 22:23–22:58 (runs 1 and 2 are inside the head runs 1 and 2 of QueryBenchmarks)
+dotnet run -c Release --no-build --project benchmarks/Nordmann.LUI.Benchmarks -- --filter '*OpenBenchmarks*' --exporters github json --artifacts /tmp/ab/<open-run>   # both sides, one run each
+# the linked sync: prefixLength 1000000 in tests/Nordmann.LUI.Performance.Tests/performance.scenario.json of each tree for the run, then
+dotnet test tests/Nordmann.LUI.Performance.Tests -c Release --no-build --filter 'FullyQualifiedName~LinkedBudgetProbe' --logger "console;verbosity=detailed"   # v0.3.0, head, v0.3.0, head (LUI_PROBE_BATCH=50000 / 100000 for the batch sizes)
+dotnet test tests/Nordmann.LUI.Performance.Tests -c Release --no-build --filter 'FullyQualifiedName~The_write_lock_of_a_linked_sync' --logger "console;verbosity=detailed"   # v0.3.0, then head
+dotnet test tests/Nordmann.LUI.Performance.Tests -c Release --no-build --filter 'FullyQualifiedName~A_linked_sync_of_a_million_rows' --logger "console;verbosity=detailed"   # head, twice
+```
+
+### The raw medians of every A/B run
+
+`QueryBenchmarks`, the median of each run in µs per query (the order of the runs is the order they ran in: v0.3.0 and head alternating):
+
+| Corpus | Input | Source | v0.3.0 run 1 | run 2 | run 3 | run 4 | 0.4.0 run 1 | run 2 | run 3 | run 4 |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| titles | `apfelkuc` | Embedded | 138.2 | 117.7 | 123.3 | 127.3 | 128.6 | 125.6 | 127.4 | 123.2 |
+| titles | `apfelkuc` | Linked | 124.4 | 123.7 | 118.1 | 125.5 | 159.2 | 155.5 | 148.7 | 145.5 |
+| titles | `b` | Embedded | 220.6 | 211.0 | 211.2 | 249.8 | 219.4 | 242.6 | 206.4 | 226.9 |
+| titles | `b` | Linked | 530.5 | 521.5 | 541.6 | 551.4 | 554.0 | 654.4 | 571.7 | 553.5 |
+| titles | `haus` | Embedded | 747.7 | 778.5 | 753.7 | 765.7 | 845.3 | 768.1 | 811.6 | 779.9 |
+| titles | `haus` | Linked | 945.7 | 919.5 | 904.6 | 849.5 | 899.6 | 923.7 | 995.6 | 902.0 |
+| titles | `ka` | Embedded | 229.7 | 231.5 | 217.5 | 218.8 | 213.8 | 221.6 | 230.3 | 218.3 |
+| titles | `ka` | Linked | 574.5 | 561.8 | 567.3 | 698.6 | 587.5 | 556.3 | 592.8 | 546.8 |
+| words | `apfelkuc` | Embedded | 183.1 | 170.2 | 186.8 | 206.9 | 180.4 | 180.9 | 188.8 | 179.5 |
+| words | `apfelkuc` | Linked | 179.1 | 176.0 | 179.7 | 186.1 | 188.2 | 192.4 | 188.3 | 186.2 |
+| words | `b` | Embedded | 220.1 | 231.3 | 214.6 | 234.7 | 220.8 | 207.4 | 214.1 | 200.2 |
+| words | `b` | Linked | 489.2 | 433.9 | 597.0 | 500.0 | 467.1 | 494.0 | 534.0 | 483.6 |
+| words | `haus` | Embedded | 908.0 | 827.3 | 993.6 | 897.0 | 891.0 | 898.7 | 893.5 | 850.8 |
+| words | `haus` | Linked | 737.7 | 816.2 | 805.7 | 807.5 | 829.2 | 854.1 | 884.6 | 822.8 |
+| words | `ka` | Embedded | 206.7 | 218.4 | 211.1 | 200.3 | 226.2 | 213.7 | 216.9 | 215.0 |
+| words | `ka` | Linked | 490.9 | 467.9 | 485.1 | 483.0 | 505.0 | 508.1 | 509.3 | 498.7 |
+
+The runs of the linked sync are in the tables of section 4 (the three totals of each probe run, the phases of the head). The runs of `PayloadQueryBenchmarks` are in section 2, those of `OpenBenchmarks` in section 3.
+
+### The reports of the run (`benchmarks/results/`)
+
+`tools/benchmarks.sh`, all seven benchmark classes in one run (BenchmarkDotNet's default job, 59 cases, 58 min 3 s), from 2026-12-03 23:03 to 2026-12-04 00:02 UTC, in the same container as the session above: `benchmarks/results/` now holds
+`QueryBenchmarks`, `SettingsBenchmarks`, `CorrectionBenchmarks`, `WriteBenchmarks`, `TextBenchmarks` and the two new ones, `PayloadQueryBenchmarks` and `OpenBenchmarks`, and the tables of the README are rendered from them by `ReadmeBenchmarksTests`
+(which `tools/benchmarks.sh` runs at its end: 16 tests, all green). Their numbers are **not** mixed with the A/B session: they are one run each, on a container that had run the session for hours, and the comparison with v0.3.0 is the one above.
+A first attempt of this run (21:03–22:22 UTC, 1 h 18 min) was thrown away: its report of `PayloadQueryBenchmarks` had lost two of its eight rows to a bug of `ReportWriter` (an empty row between two groups was taken for the second separator of the table),
+which the fix of the same issue removes; nothing of it is committed.
+
+Two things of this run that the A/B did not give:
+
+- **The ratio column of `PayloadQueryBenchmarks`** (BenchmarkDotNet's ratio of means; the ratios of the medians in brackets): `titles` / `haus` 1.16 (+9.6 %), `titles` / `ka` 1.14 (+13.5 %), `words` / `haus` 0.98 (−3.9 %), `words` / `ka` 1.10 (+12.2 %) —
+  within +15 % as in the six runs of section 2, the short query on the titles again the nearest. The allocation of the report is that of the session, to the byte.
+- **The single writes of `WriteBenchmarks`** are slower than in the reports of 2026-11-19 (`UpdateWeight` 459.9 µs against 334.6 µs, `UpsertTheSame` 194.6 µs against 131.0 µs, `UpsertAnotherText` 494.9 µs against 306.9 µs, means) and allocate more (3.25 / 4.51 / 4.51 KB against
+  2.73 / 3.96 / 3.96 KB). That is **no comparison**: the machine is another (2.1 against 2.3 GHz, another container) — rule 1 of the A/B rule — and a comparison of the writes of v0.3.0 and 0.4.0 in one session was not part of this issue and was not run. #280 names a candidate:
+  the single own write runs `BEGIN IMMEDIATE`…`COMMIT` with the schema-counter check inside, one transaction where 0.3.0 had one autocommit statement. The write budget of ADR-0020 (p95 ≤ 1 ms, `BudgetPerformance`) was not measured here either.
 
 ## The tables of the run
 

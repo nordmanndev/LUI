@@ -148,9 +148,11 @@ A measured value does **not** live in the file: it belongs to a run and to its m
 be a second truth beside the promise.
 
 **A write waits for the disk**, so every report names the disk its databases lived on, and a test fails on a report that was
-measured on a network drive: on the local disk (ext4) of the run of 2026-11-19 a single write — `Upsert`, `UpdateWeight`,
-one transaction each — takes **0.13–0.33 ms** on average (the container of the round, not the machine of the budgets;
-issue #178).
+measured on a network drive: on the local disk (ext4) of the run of 2026-12-03 a single write — `Upsert`, `UpdateWeight`,
+one transaction each — takes **0.19–0.49 ms** on average (the container of the round of 0.4.0, not the machine of the budgets;
+issue #178). The run of 2026-11-19, on another container and with the code of the round of 0.3.0, gave 0.13–0.33 ms; the two are
+no comparison (the machine differs), and a comparison of the write of 0.4.0 with that of 0.3.0 was not part of the performance
+analysis ([`docs/benchmarks.md`](./docs/benchmarks.md), "The budget of 0.4.0").
 
 **The tables** below are the output of [BenchmarkDotNet](https://benchmarkdotnet.org/) — the code on the corpus of the
 measurement, not the scenario of the budgets. They are rendered from the reports of the run in
@@ -164,14 +166,14 @@ healthy (the input `ka` found nothing in the report of the day), and a line that
 
 ```text
 BenchmarkDotNet v0.15.8, Linux Ubuntu 24.04.5 LTS (Noble Numbat)
-Intel Xeon Processor 2.30GHz, 1 CPU, 4 logical and 4 physical cores
-.NET SDK 10.0.114
+Intel Xeon Processor 2.10GHz, 1 CPU, 4 logical and 4 physical cores
+.NET SDK 10.0.403
   [Host]     : .NET 10.0.14 (10.0.14, 10.0.1426.52326), X64 RyuJIT x86-64-v4
   DefaultJob : .NET 10.0.14 (10.0.14, 10.0.1426.52326), X64 RyuJIT x86-64-v4
-  [Run]      : 2026-11-19, the measurements per case: 13–80
-  [Machine]  : Intel Xeon Processor 2.30GHz, 1 CPU, 4 logical and 4 physical cores
+  [Run]      : 2026-12-03, the measurements per case: 12–79
+  [Machine]  : Intel Xeon Processor 2.10GHz, 1 CPU, 4 logical and 4 physical cores
   [Journal]  : wal
-  [Disk]     : ext4, local — /tmp/lui-bench.leE5Mc/tmp
+  [Disk]     : ext4, local — /tmp/lui-bench.dCNJ0e/tmp
 ```
 
 #### A query
@@ -180,22 +182,37 @@ One query through the whole pipeline: the prefix path for one and two characters
 
 | Method | Corpus | Input | Source | Mean | CI 99.9 % | Allocated | Hits |
 |---|---|---|---|---:|---:|---:|---:|
-| Search | titles | apfelkuc | Embedded | 80.49 μs | 1.589 μs | 5.2 KB | 0 |
-| Search | titles | apfelkuc | Linked | 81.04 μs | 1.598 μs | 5.24 KB | 0 |
-| Search | titles | b | Embedded | 138.73 μs | 2.344 μs | 14.88 KB | 500 |
-| Search | titles | b | Linked | 346.38 μs | 6.175 μs | 43.22 KB | 500 |
-| Search | titles | haus | Embedded | 489.59 μs | 8.890 μs | 51.03 KB | 500 |
-| Search | titles | haus | Linked | 564.32 μs | 8.047 μs | 113.76 KB | 500 |
-| Search | titles | ka | Embedded | 139.17 μs | 0.329 μs | 14.73 KB | 500 |
-| Search | titles | ka | Linked | 366.86 μs | 7.253 μs | 42.64 KB | 500 |
-| Search | words | apfelkuc | Embedded | 116.70 μs | 2.260 μs | 6.53 KB | 1 |
-| Search | words | apfelkuc | Linked | 116.57 μs | 2.299 μs | 6.57 KB | 1 |
-| Search | words | b | Embedded | 143.17 μs | 2.768 μs | 14.63 KB | 500 |
-| Search | words | b | Linked | 312.43 μs | 5.459 μs | 39.62 KB | 500 |
-| Search | words | haus | Embedded | 597.45 μs | 11.865 μs | 41.49 KB | 500 |
-| Search | words | haus | Linked | 537.39 μs | 2.658 μs | 41.59 KB | 500 |
-| Search | words | ka | Embedded | 138.76 μs | 1.600 μs | 14.57 KB | 500 |
-| Search | words | ka | Linked | 345.86 μs | 6.887 μs | 39.68 KB | 500 |
+| Search | titles | apfelkuc | Embedded | 117.4 μs | 2.34 μs | 4.58 KB | 0 |
+| Search | titles | apfelkuc | Linked | 139.6 μs | 2.71 μs | 4.7 KB | 0 |
+| Search | titles | b | Embedded | 203.1 μs | 2.58 μs | 15.35 KB | 500 |
+| Search | titles | b | Linked | 503.4 μs | 9.83 μs | 43.77 KB | 500 |
+| Search | titles | haus | Embedded | 711.3 μs | 14.20 μs | 51.5 KB | 500 |
+| Search | titles | haus | Linked | 866.7 μs | 17.08 μs | 114.3 KB | 500 |
+| Search | titles | ka | Embedded | 202.1 μs | 3.45 μs | 15.2 KB | 500 |
+| Search | titles | ka | Linked | 534.5 μs | 10.61 μs | 43.19 KB | 500 |
+| Search | words | apfelkuc | Embedded | 166.4 μs | 3.08 μs | 5.96 KB | 1 |
+| Search | words | apfelkuc | Linked | 177.1 μs | 3.51 μs | 6.08 KB | 1 |
+| Search | words | b | Embedded | 200.4 μs | 3.98 μs | 15.1 KB | 500 |
+| Search | words | b | Linked | 454.4 μs | 8.81 μs | 40.16 KB | 500 |
+| Search | words | haus | Embedded | 807.3 μs | 15.94 μs | 41.96 KB | 500 |
+| Search | words | haus | Linked | 774.8 μs | 14.91 μs | 42.13 KB | 500 |
+| Search | words | ka | Embedded | 197.7 μs | 2.88 μs | 15.04 KB | 500 |
+| Search | words | ka | Linked | 474.1 μs | 9.38 μs | 40.23 KB | 500 |
+
+#### A query with a payload
+
+One query of twenty hits on two indexes of the same entries, one without a payload type and one whose payload is a record of five fields, about 200 bytes of JSON (ADR-0074); the baseline is the query without payload, so the ratio of the report is the cost of the payload — Entries = 200000, Candidates = 500, Order = Start/Sim, Similarity = JaroWinkler, Correction = False, Source = Embedded. `PayloadQueryBenchmarks`.
+
+| Method | Corpus | Input | Mean | CI 99.9 % | Allocated | Hits |
+|---|---|---|---:|---:|---:|---:|
+| Search_without_payload | titles | haus | 727.5 μs | 15.60 μs | 51.52 KB | 500 |
+| Search_with_payload | titles | haus | 840.3 μs | 41.77 μs | 66.52 KB | 500 |
+| Search_without_payload | titles | ka | 199.7 μs | 1.77 μs | 15.2 KB | 500 |
+| Search_with_payload | titles | ka | 227.5 μs | 3.81 μs | 30.32 KB | 500 |
+| Search_without_payload | words | haus | 968.9 μs | 44.63 μs | 41.98 KB | 500 |
+| Search_with_payload | words | haus | 936.7 μs | 32.86 μs | 56.76 KB | 500 |
+| Search_without_payload | words | ka | 207.8 μs | 4.13 μs | 15.05 KB | 500 |
+| Search_with_payload | words | ka | 227.5 μs | 3.24 μs | 30.05 KB | 500 |
 
 #### The settings of a query
 
@@ -203,22 +220,22 @@ The budget of the candidates, the order of the ranking, the measure of the simil
 
 | Method | Candidates | Order | Similarity | Correction | Mean | CI 99.9 % | Allocated | Hits |
 |---|---|---|---|---|---:|---:|---:|---:|
-| Search | 500 | Start/Sim | JaroWinkler | False | 587.7 μs | 11.69 μs | 41.49 KB | 500 |
-| Search | 500 | Start/Sim | JaroWinkler | True | 585.8 μs | 11.57 μs | 41.49 KB | 500 |
-| Search | 500 | Start/Sim | Levenshtein | False | 624.6 μs | 12.39 μs | 41.49 KB | 500 |
-| Search | 500 | Start/Sim | Levenshtein | True | 621.1 μs | 12.39 μs | 41.49 KB | 500 |
-| Search | 500 | WeightOnly | JaroWinkler | False | 489.1 μs | 9.74 μs | 40.75 KB | 500 |
-| Search | 500 | WeightOnly | JaroWinkler | True | 518.2 μs | 9.33 μs | 40.75 KB | 500 |
-| Search | 500 | WeightOnly | Levenshtein | False | 488.0 μs | 9.72 μs | 40.75 KB | 500 |
-| Search | 500 | WeightOnly | Levenshtein | True | 541.4 μs | 12.10 μs | 40.75 KB | 500 |
-| Search | 2000 | Start/Sim | JaroWinkler | False | 1,497.6 μs | 33.96 μs | 184.68 KB | 1090 |
-| Search | 2000 | Start/Sim | JaroWinkler | True | 1,573.6 μs | 47.77 μs | 184.68 KB | 1090 |
-| Search | 2000 | Start/Sim | Levenshtein | False | 1,621.1 μs | 17.95 μs | 184.68 KB | 1090 |
-| Search | 2000 | Start/Sim | Levenshtein | True | 1,630.3 μs | 44.72 μs | 184.68 KB | 1090 |
-| Search | 2000 | WeightOnly | JaroWinkler | False | 1,212.6 μs | 31.49 μs | 183.82 KB | 1090 |
-| Search | 2000 | WeightOnly | JaroWinkler | True | 1,401.5 μs | 42.56 μs | 183.82 KB | 1090 |
-| Search | 2000 | WeightOnly | Levenshtein | False | 1,236.7 μs | 31.28 μs | 183.82 KB | 1090 |
-| Search | 2000 | WeightOnly | Levenshtein | True | 1,435.7 μs | 41.06 μs | 183.82 KB | 1090 |
+| Search | 500 | Start/Sim | JaroWinkler | False | 850.6 μs | 19.98 μs | 41.96 KB | 500 |
+| Search | 500 | Start/Sim | JaroWinkler | True | 808.1 μs | 13.11 μs | 41.96 KB | 500 |
+| Search | 500 | Start/Sim | Levenshtein | False | 864.7 μs | 17.19 μs | 41.96 KB | 500 |
+| Search | 500 | Start/Sim | Levenshtein | True | 885.6 μs | 16.80 μs | 41.96 KB | 500 |
+| Search | 500 | WeightOnly | JaroWinkler | False | 651.8 μs | 6.54 μs | 41.22 KB | 500 |
+| Search | 500 | WeightOnly | JaroWinkler | True | 787.9 μs | 15.53 μs | 41.22 KB | 500 |
+| Search | 500 | WeightOnly | Levenshtein | False | 644.3 μs | 2.94 μs | 41.22 KB | 500 |
+| Search | 500 | WeightOnly | Levenshtein | True | 778.0 μs | 14.99 μs | 41.22 KB | 500 |
+| Search | 2000 | Start/Sim | JaroWinkler | False | 1,846.0 μs | 34.19 μs | 185.15 KB | 1090 |
+| Search | 2000 | Start/Sim | JaroWinkler | True | 1,924.4 μs | 36.55 μs | 185.15 KB | 1090 |
+| Search | 2000 | Start/Sim | Levenshtein | False | 1,874.6 μs | 29.67 μs | 185.15 KB | 1090 |
+| Search | 2000 | Start/Sim | Levenshtein | True | 2,019.7 μs | 38.94 μs | 185.15 KB | 1090 |
+| Search | 2000 | WeightOnly | JaroWinkler | False | 1,503.2 μs | 29.77 μs | 184.29 KB | 1090 |
+| Search | 2000 | WeightOnly | JaroWinkler | True | 1,832.7 μs | 35.99 μs | 184.29 KB | 1090 |
+| Search | 2000 | WeightOnly | Levenshtein | False | 1,508.3 μs | 30.00 μs | 184.29 KB | 1090 |
+| Search | 2000 | WeightOnly | Levenshtein | True | 1,750.3 μs | 13.89 μs | 184.29 KB | 1090 |
 
 #### A query with a typo correction
 
@@ -226,10 +243,10 @@ A single-word index with typo tolerance, the dictionary built; the input has one
 
 | Method | Input | Mean | CI 99.9 % | Allocated | Hits |
 |---|---|---:|---:|---:|---:|
-| Search | bahmhof | 276.8 μs | 5.51 μs | 25.53 KB | 99 |
-| Search | fusbal | 561.9 μs | 9.36 μs | 27.98 KB | 118 |
-| Search | kartofel | 591.6 μs | 11.83 μs | 23.71 KB | 72 |
-| Search | strasee | 1,320.7 μs | 26.40 μs | 42.86 KB | 402 |
+| Search | bahmhof | 421.0 μs | 11.35 μs | 26 KB | 99 |
+| Search | fusbal | 889.8 μs | 27.38 μs | 28.45 KB | 118 |
+| Search | kartofel | 848.2 μs | 18.79 μs | 24.18 KB | 72 |
+| Search | strasee | 1,859.3 μs | 37.07 μs | 43.37 KB | 402 |
 
 #### A single write
 
@@ -237,9 +254,19 @@ One write in a transaction of its own — Entries = 200000. `WriteBenchmarks`.
 
 | Method | Mean | CI 99.9 % | Allocated | Hits |
 |---|---:|---:|---:|---:|
-| UpdateWeight | 334.6 μs | 12.54 μs | 2.73 KB | — |
-| UpsertTheSame | 131.0 μs | 2.60 μs | 3.96 KB | — |
-| UpsertAnotherText | 306.9 μs | 23.53 μs | 3.96 KB | — |
+| UpdateWeight | 459.9 μs | 15.63 μs | 3.25 KB | — |
+| UpsertTheSame | 194.6 μs | 3.88 μs | 4.51 KB | — |
+| UpsertAnotherText | 494.9 μs | 11.82 μs | 4.51 KB | — |
+
+#### Opening an index
+
+What a request pays before its query (ADR-0075): `catalog.Index(definition)` after the first call, a query through a handle taken per request and the same query through a handle that is held — Entries = 20000, Input = ka. `OpenBenchmarks`.
+
+| Method | Mean | CI 99.9 % | Allocated | Hits |
+|---|---:|---:|---:|---:|
+| Index_of_a_definition | 11.09 ns | 0.291 ns | - | — |
+| Query_with_a_handle_per_request | 126,733.19 ns | 2,513.107 ns | 15088 B | — |
+| Query_with_a_held_handle | 132,294.32 ns | 2,629.299 ns | 15088 B | — |
 
 #### The search form and the similarity
 
@@ -247,15 +274,15 @@ Per text, no database: the normalisation of ADR-0005 and two similarity measures
 
 | Method | Text | Mean | CI 99.9 % | Allocated | Hits |
 |---|---|---:|---:|---:|---:|
-| SearchForm | Apfelkuchen | 46.64 ns | 0.980 ns | 144 B | — |
-| JaroWinkler | Apfelkuchen | 46.61 ns | 0.959 ns | - | — |
-| NgramDice | Apfelkuchen | 97.39 ns | 1.580 ns | - | — |
-| SearchForm | Gedec(...)useln [35] | 110.36 ns | 2.260 ns | 240 B | — |
-| JaroWinkler | Gedec(...)useln [35] | 69.94 ns | 1.397 ns | - | — |
-| NgramDice | Gedec(...)useln [35] | 240.97 ns | 4.597 ns | - | — |
-| SearchForm | Größe(...)nahme [23] | 109.29 ns | 2.154 ns | 320 B | — |
-| JaroWinkler | Größe(...)nahme [23] | 71.28 ns | 1.460 ns | - | — |
-| NgramDice | Größe(...)nahme [23] | 163.47 ns | 3.304 ns | - | — |
+| SearchForm | Apfelkuchen | 60.16 ns | 1.279 ns | 144 B | — |
+| JaroWinkler | Apfelkuchen | 58.32 ns | 1.151 ns | - | — |
+| NgramDice | Apfelkuchen | 131.69 ns | 2.363 ns | - | — |
+| SearchForm | Gedec(...)useln [35] | 149.05 ns | 2.535 ns | 240 B | — |
+| JaroWinkler | Gedec(...)useln [35] | 106.05 ns | 2.126 ns | - | — |
+| NgramDice | Gedec(...)useln [35] | 340.37 ns | 6.345 ns | - | — |
+| SearchForm | Größe(...)nahme [23] | 132.21 ns | 1.388 ns | 320 B | — |
+| JaroWinkler | Größe(...)nahme [23] | 95.70 ns | 1.959 ns | - | — |
+| NgramDice | Größe(...)nahme [23] | 230.90 ns | 4.614 ns | - | — |
 
 <!-- benchmarks:end -->
 
