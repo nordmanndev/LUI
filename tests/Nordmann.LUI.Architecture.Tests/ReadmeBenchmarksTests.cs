@@ -34,9 +34,11 @@ public sealed class ReadmeBenchmarksTests
     private static readonly (string Class, string Heading, string Measures)[] Sections =
     [
         ("QueryBenchmarks", "A query", "one query through the whole pipeline: the prefix path for one and two characters, FTS5 from three"),
+        ("PayloadQueryBenchmarks", "A query with a payload", "one query of twenty hits on two indexes of the same entries, one without a payload type and one whose payload is a record of five fields, about 200 bytes of JSON (ADR-0074); the baseline is the query without payload, so the ratio of the report is the cost of the payload"),
         ("SettingsBenchmarks", "The settings of a query", "the budget of the candidates, the order of the ranking, the measure of the similarity and the correction on and off — each of them is measured, not described"),
         ("CorrectionBenchmarks", "A query with a typo correction", "a single-word index with typo tolerance, the dictionary built; the input has one typo"),
         ("WriteBenchmarks", "A single write", "one write in a transaction of its own"),
+        ("OpenBenchmarks", "Opening an index", "what a request pays before its query (ADR-0075): `catalog.Index(definition)` after the first call, a query through a handle taken per request and the same query through a handle that is held"),
         ("TextBenchmarks", "The search form and the similarity", "per text, no database: the normalisation of ADR-0005 and two similarity measures against `apfelku`; BenchmarkDotNet shortens a long text — `Gedec(...)useln [35]` is „Gedeckter Apfelkuchen mit Streuseln\", `Größe(...)nahme [23]` „Größenänderungsmaßnahme\""),
     ];
 
