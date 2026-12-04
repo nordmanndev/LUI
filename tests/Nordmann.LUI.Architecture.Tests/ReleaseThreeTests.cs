@@ -55,12 +55,13 @@ public sealed class ReleaseThreeTests
     }
 
     [Fact]
-    public void The_package_is_a_version_of_the_round_of_0_3()
+    public void The_package_is_a_version_of_the_round_of_0_4()
     {
         var version = Library.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
 
-        // the version of the round is 0.3, not 0.2: the change is not only additive (ADR-0069); a patch release keeps the guard green
-        version.ShouldStartWith("0.3.", Case.Sensitive);
+        // the version of the round is 0.4, not 0.3: the change is not only additive, and the freeze comes with 1.0.0 — a 0.x minor may break (ADR-0071);
+        // a patch release keeps the guard green. The other guards of this file still hold for 0.3.0 (its table and its CHANGELOG section) and are kept.
+        version.ShouldStartWith("0.4.", Case.Sensitive);
     }
 
     [Fact]
