@@ -919,13 +919,12 @@ a large change to count.
 
 ## The budget of 0.4.0 (issue #275)
 
-The performance budget of #258, read once at the end of the release, on the final code of `0.4.0` (commit `635211a`, the merge of #295,
-with the two new benchmark classes of this issue on top) against `v0.3.0` (commit `56a347c`). A cloud session is a new machine every time,
+The performance budget of #258, read once at the end of the release, on the code of `0.4.0` at commit `635211a` (the merge of #295, before #263 and #221; with the two new benchmark classes of this issue on top) against `v0.3.0` (commit `56a347c`). A cloud session is a new machine every time,
 so every number below comes from **one session** and is compared only with a number of that session (the rule of
 [the baseline](#the-ab-rule-for-the-rest-of-the-release)).
 
 **Two of the four budgets are met, two are missed. A missed budget is not lowered here** (AGENTS.md, ADR-0020, ADR-0040): the numbers
-stand, the owner decides.
+stand.
 
 | What | v0.3.0 | 0.4.0 | Allowed | Result |
 |---|---|---|---|---|
@@ -933,6 +932,8 @@ stand, the owner decides.
 | 2. A query with payload (`PayloadQueryBenchmarks`): median over the same query without payload; allocation | no payload query measured on v0.3.0: the budget is a ratio on the same code | +0.5 % to +11.9 % per case; allocation p50 30.3 / 32.6 KB, p95 58.1 / 70.6 KB (words / titles) | at most +15 %; p50 ≤ 60 KB, p95 ≤ 100 KB | met |
 | 3. `catalog.Index(definition)` after the first call (`OpenBenchmarks`) | `catalog.Index(name)`: 13.86 µs, 19.87 KB per call | 8.5 ns, 0 B | 0 bytes after the first call | met |
 | 4. The linked sync of 1,000,000 rows: total | 26.75 s into an empty index, 26.75 s over rows the index holds, 22.70 s after 10 % of the rows were deleted | 29.05 s (+8.6 %), 45.35 s (+69.5 %), 42.75 s (+88.3 %); `LongestLock` 0.49–0.54 s, 0.79–0.89 s, 1.17–1.24 s | at most +15 % | **missed** (two of the three syncs) |
+
+**Decision (the owner, 2026-12-04):** `0.4.0` ships with the values as measured. No limit is lowered (`budgets.json` is unchanged). The optimization of the two missed budgets and the finding about the merge step is the follow-up issue [#298](https://github.com/nordmanndev/LUI/issues/298), in the milestone 0.5.0. The numbers here are of the code at `635211a`; a later change under `src/` needs a new A/B.
 
 ### The session
 
@@ -958,7 +959,7 @@ The tolerance of a case is the one of the table of [the baseline](#the-baseline-
 
 | Corpus | Input | Source | v0.3.0 median | 0.4.0 median | Change | A/B tolerance | Result |
 |---|---|---|---:|---:|---:|---:|---|
-| titles | `apfelkuc` | Embedded | 125.3 | 126.5 | +0.9 % | +32.2 % | met |
+| titles | `apfelkuc` | Embedded | 125.3 | 126.5 | +1.0 % | +32.2 % | met |
 | titles | `apfelkuc` | Linked | 124.1 | 152.1 | +22.6 % | +14.5 % | **missed** |
 | titles | `b` | Embedded | 215.9 | 223.1 | +3.4 % | +10.1 % | met |
 | titles | `b` | Linked | 536.1 | 562.9 | +5.0 % | +35.3 % | met |
@@ -1085,7 +1086,7 @@ gives 29.2 and 30.8 s for the first sync (it follows a cancelled first sync that
 
 - **The merge step.** `LinkedSync.DefaultMergePages` is 4,096 pages. In the first and the second sync a merge step (0.31–0.50 s over the probe and the head's test) is shorter than the longest batch. In the third sync, after the removal, the longest merge step is
   1.24 and 1.17 s in the probe and 1.31 and 1.34 s in the head's test — **longer than the longest batch** (0.66, 0.70, 0.66 and 0.73 s) in all four runs, and it is, to the rounding, the `LongestLock` of that sync. The rule of #271 (move `N` if a step is longer than a batch) says
-  lower it; **it was not changed here** (no optimization in this issue) — a finding for the owner.
+  lower it; **it was not changed here** (no optimization in this issue) — the finding is part of [#298](https://github.com/nordmanndev/LUI/issues/298).
 - **The first removal step.** The longest of the eleven removal steps took 0.36–0.38 s against a median of 0.31–0.35 s in the four runs, so the first one cannot have held the lock for the 3.14 s of #271's first run: that agrees with the fix of #271, which turns FTS5's own merge off during the removal.
 - **The batch size.** One run each of the probe on the head, same session, not alternated: `BatchSize` 50,000 gives 20.1 / 31.6 / 30.5 s for the three syncs (`LongestLock` 1.10 / 1.96 / 1.58 s), 100,000 gives 19.1 / 29.5 / 29.5 s (`LongestLock` 1.97 / 2.99 / 3.00 s), against
   the default 10,000's 29.05 / 45.35 / 42.75 s (`LongestLock` 0.49–0.54 / 0.79–0.89 / 1.17–1.24 s). Against the medians of v0.3.0 that is −24.9 % / +18.1 % / +34.4 % at 50,000 and −28.6 % / +10.3 % / +30.0 % at 100,000. A bigger batch is faster and
@@ -1101,7 +1102,7 @@ gives 29.2 and 30.8 s for the first sync (it follows a cancelled first sync that
 **Budget 1, `titles` / `apfelkuc` / `Linked` (+22.6 %).** The query finds no candidate, so the cost is the fixed cost of an operation. #280 names, for this: the `PRAGMA schema_version` of every operation (`Database.ReadSchemaCounter`, `IndexGuard.Check`:
 a command, a data reader and a boxed `long`, about 750 B and one more statement per operation — the +752 B / +824 B measured above are of that size); its suggested ways out are to put the pragma into the first statement of the query (a command text of two statements)
 or to read it through the raw SQLitePCL handle without a command. The other cost of #280 for a query, that `LuiIndex<TKey>.Search` converts the result twice, has nothing to convert for a query without a hit. Why this one case is slower and the same input on `Embedded` is not
-is not explained by any observation; it needs a profile of its own, which is an issue and not part of this one.
+is not explained by any observation; it needs a profile of its own, which is an issue of its own, [#298](https://github.com/nordmanndev/LUI/issues/298), and not part of this one.
 
 **Budget 4, the second and the third sync.** #280 (from #271): a sync into an index that holds the rows is dearer than into an empty one — the head deletes the search entry of every replaced row and writes it again (a contentless FTS5 table with `contentless_delete`
 marks a delete in the segments, and its cost grows with the number of segments, which `automerge` off lets grow during the sync), where 0.3.0 cleared the table in one statement; the removal is dear per entry; `gen` and its index cost every write of an entry (a column and a B-tree entry

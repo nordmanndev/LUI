@@ -79,8 +79,8 @@ public class PayloadQueryBenchmarks
             throw new InvalidOperationException($"The payload of the benchmark is {bytes:F0} bytes of JSON on average; the case is about 200.");
         }
 
-        // twenty hits from both, the same ones: a query that finds fewer is not the case of the budget, and a case that
-        // compares two different result sets compares nothing
+        // twenty hits from both, and as many candidates ranked: a query that finds fewer is not the case of the budget, and a case
+        // that ranks a different number of candidates compares two different amounts of work (the keys are not compared)
         var settings = Settings;
         var without = settings.Run(_plain);
         var with = settings.Run(_withPayload);
