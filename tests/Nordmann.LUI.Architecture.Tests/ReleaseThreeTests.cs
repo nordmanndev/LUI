@@ -5,7 +5,7 @@ using Shouldly;
 namespace Nordmann.LUI.Architecture.Tests;
 
 /// <summary>
-/// The freeze of 0.1.0 is lifted for 0.3.0 — in named places, and only there — and holds again from it (ADR-0069). The guard
+/// The freeze of 0.1.0 is lifted for 0.3.0 — in named places, and only there — and held from it until 0.4.0, where the freeze moved to 1.0.0 (ADR-0071; the version guard now expects 0.4.). The guard
 /// holds the public API of 0.3.0 against the table of the record: what moved, what is gone, what is new — and that the
 /// migration note names every one of them, the two breaks that the compiler does not see first.
 /// </summary>
