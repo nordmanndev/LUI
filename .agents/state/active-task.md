@@ -5,20 +5,24 @@ What the next session is doing. One task, in the words of the issue that
 describes it. Link the issue; do not repeat the whole plan here.
 -->
 
-**Issue:** the round of **0.3.0** — the epic [#166](https://github.com/nordmanndev/LUI/issues/166) and its issues
-#169–#183: the catalogue owns the connection (a path and typed options, ADR-0066), the read path read-only (ADR-0067),
-three ways to open a catalogue (ADR-0068), the freeze of 0.1.0 lifted for 0.3.0 (ADR-0069), and the findings of the audit
-of 2026-11-13/14. **Nothing else comes into 0.3.0** (the owner, 2026-11-15).
-**Branch:** `0.3.0` — branched from `main` at `f4ef3c4` (the release of 0.2.0), with the three state pull requests of
-`dev` merged into it. **Every pull request of the round branches from `0.3.0` and targets `0.3.0`**, one per issue, in the
-order of the plan.
-**Decision:** the plan ([the round of 0.3.0](./../plan/2026-11-15-the-round-of-0-3-0.md)) and the epic #166 — every
-decision of the round was taken by the owner on 2026-11-14 and 2026-11-15.
-**Status:** **the round is open.** The owner merged the plan into `0.3.0` on 2026-11-15 (PR #201, the merge commit
-`64e0efb`) — that was the go. **The next step is #169** (ADR-0066): a branch from `0.3.0`, a pull request against `0.3.0`.
-Before it, read the index of the records: the numbers 0066–0069 have to be free.
+**Issue:** the round of **0.4.0** — the epic [#258](https://github.com/nordmanndev/LUI/issues/258) (closed) and its issues: typed indexes with a
+serializer per payload type (ADR-0071–ADR-0077), LUI file format 2, the removal of every replaced member.
+**Branch:** `0.4.0` (branched from `dev` at `22edaff`); every pull request of the round targeted `0.4.0`.
+**Decision:** the run plan ([the round of 0.4.0](./../plan/milestone-0.4.0.md)) — the decisions of the round are in it.
+**Status:** **the round is complete (2026-12-04).** All issues of the milestone v0.4.0 are merged and closed; the release into the branch is PR #300.
+**The next step is the owner's:** merge the pull request `0.4.0` → `dev` ([#301](https://github.com/nordmanndev/LUI/pull/301)) — **do not click
+"Delete branch"** — then the release pull request `dev` → `main` ([the release](./../release.md)) and the tag `v0.4.0`.
+**Moved to v0.5.0 by the owner (2026-12-04):** #221 (align with the Nordmann standards — first, `prio:high`; re-run the sync against the extended standards,
+branch `chore/221-align-with-the-nordmann-standards`) and #263 (sample and documentation for the new API; finished work on the branch
+`docs/263-sample-and-documentation`, PR #296 closed unmerged). Follow-ups: #298 (two missed performance budgets), #287 (review suggestions), #280
+(performance observations), #285 (flaky tests).
 
 ## What is done
+
+- **The round of 0.4.0 is complete** (2026-12-04): 15 pull requests into `0.4.0` (#279, #281–#284, #286, #288–#292, #294, #295, #299, #300), the
+  freeze moved to 1.0.0 (ADR-0071), format 2 files only, every replaced member removed, the linked sync in batches. The performance analysis
+  (#275) met two of four budgets; the other two ship as measured by the owner's decision (`docs/benchmarks.md`, "The budget of 0.4.0"; #298).
+  The release pull request `0.4.0` → `dev` is #301.
 
 - **LUI 0.1.0 is released** (2026-11-13): the tag `v0.1.0` on `main`, the packages `Nordmann.LUI` and
   `Nordmann.LUI.Hosting` at the version `0.1.0`, and the freeze of
@@ -103,6 +107,11 @@ dependency on `symspell`), **#185** (the wait of the warm-up), **#31** (the writ
 first load of 3 M entries).
 
 ## The next step
+
+**The release of 0.4.0** — see the status above: the owner merges #301 (`0.4.0` → `dev`), then `dev` → `main` and the tag. The next round is
+milestone v0.5.0, starting with #221.
+
+## The earlier next steps (history)
 
 **The round of the measured work** — `0.2.0`, on the plan
 ([the round of the measured work](./../plan/2026-11-13-the-round-of-the-measured-work.md)). Six pull requests, in the order

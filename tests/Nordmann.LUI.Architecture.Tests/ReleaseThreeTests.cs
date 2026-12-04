@@ -5,7 +5,7 @@ using Shouldly;
 namespace Nordmann.LUI.Architecture.Tests;
 
 /// <summary>
-/// The freeze of 0.1.0 is lifted for 0.3.0 — in named places, and only there — and holds again from it (ADR-0069). The guard
+/// The freeze of 0.1.0 is lifted for 0.3.0 — in named places, and only there — and held from it until 0.4.0, where the freeze moved to 1.0.0 (ADR-0071; the version guard now expects 0.4.). The guard
 /// holds the public API of 0.3.0 against the table of the record: what moved, what is gone, what is new — and that the
 /// migration note names every one of them, the two breaks that the compiler does not see first.
 /// </summary>
@@ -37,7 +37,7 @@ public sealed class ReleaseThreeTests
     {
         var names = typeof(LuiCatalogOptions).GetProperties(Declared).Select(p => p.Name).Order(StringComparer.Ordinal).ToArray();
 
-        names.ShouldBe(["PayloadSerializer", "Pragmas", "TimeProvider"]);  // WriteAheadLog, MemoryMapMegabytes, BusyTimeout and CacheSizeMegabytes are gone
+        names.ShouldBe(["Payloads", "Pragmas", "TimeProvider"]);  // WriteAheadLog, MemoryMapMegabytes, BusyTimeout and CacheSizeMegabytes are gone
 
         typeof(LuiPragmas).GetProperties(Declared).Select(p => p.Name).Order(StringComparer.Ordinal)
             .ShouldBe(["BusyTimeout", "CacheSizeMegabytes", "Synchronous"]);  // the three settings that make sense, and no more
@@ -55,12 +55,13 @@ public sealed class ReleaseThreeTests
     }
 
     [Fact]
-    public void The_package_is_a_version_of_the_round_of_0_3()
+    public void The_package_is_a_version_of_the_round_of_0_4()
     {
         var version = Library.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
 
-        // the version of the round is 0.3, not 0.2: the change is not only additive (ADR-0069); a patch release keeps the guard green
-        version.ShouldStartWith("0.3.", Case.Sensitive);
+        // the version of the round is 0.4, not 0.3: the change is not only additive, and the freeze comes with 1.0.0 — a 0.x minor may break (ADR-0071);
+        // a patch release keeps the guard green. The other guards of this file still hold for 0.3.0 (its table and its CHANGELOG section) and are kept.
+        version.ShouldStartWith("0.4.", Case.Sensitive);
     }
 
     [Fact]

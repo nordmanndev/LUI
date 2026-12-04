@@ -52,10 +52,13 @@
   contract.
 - ❌ Never let the README show an API the code does not have. Every C# block
   in the README is compiled and executed by the package smoke test.
-- ❌ Never break the public API from the tag `v0.1.0` on (lifted once, in named places, for 0.3.0 — ADR-0069; it holds again from `v0.3.0`) without a new minor version, a migration note in `CHANGELOG.md`
-  and an ADR (ADR-0026). That includes a new optional parameter on an existing method (it is a new overload), a new
-  abstract member of an interface (it is a default member, or a break), a renamed enum value, a renumbered enum value and a
-  new positional parameter of a record. Before the tag, a change of a name still needs its ADR.
+- ❌ Never break the public API without a new minor version, a migration note in `CHANGELOG.md` and an ADR of its own.
+  Breaks are allowed until 1.0.0 (ADR-0071: `0.x` promises no stable API; the freeze begins with 1.0.0, and the freeze clause of ADR-0069 is
+  superseded), but each one needs a reason that makes the API clearer. Old members are removed directly — **no `[Obsolete]`
+  bridges before 1.0.0**; the migration note is the bridge. From 1.0.0 on the API grows and never shrinks, and a break needs a major version (ADR-0026, ADR-0071).
+  A break is a removed or renamed member, a new optional parameter on an existing method (it is a new overload), a new abstract member of an
+  interface (it is a default member, or a break), a renamed enum value, a renumbered enum value and a new positional
+  parameter of a record.
 - ❌ Never add a NuGet dependency to `Nordmann.LUI` or `Nordmann.LUI.Hosting`
   without an ADR — even a transitive one. The core takes no `Microsoft.Extensions.*`
   package: that is the hosting package's (ADR-0018).
@@ -77,7 +80,7 @@
   page that carries the same rule, and a reference to a deleted document fails
   the build (`SpecificationIsGoneTests`).
 - ❌ Never commit anonymously: every commit carries the identity of its author —
-  `Mavis <noreply@minimax.io>` for the work of the agent, the owner's own
+  `Claude <noreply@anthropic.com>` for the work of the agent, the owner's own
   identity for the owner's commits.
 - ❓ Ask before: changing the schema of a `Linked` index's host table, raising
   the candidate budget above 500, changing the normalisation rule, or
@@ -99,22 +102,27 @@ Every pull request has:
 The branches of the series target `dev`; `dev` → `main` is a release pull
 request with its own review.
 
-**The round of 0.3.0 is the exception, and it has its own branch** (the owner,
-2026-11-15 — [the plan](./.agents/plan/2026-11-15-the-round-of-0-3-0.md)):
+**The round of 0.4.0 is the exception, and it has its own branch** (the owner,
+2026-11-20 — [the run plan](./.agents/plan/milestone-0.4.0.md), the epic
+[#258](https://github.com/nordmanndev/LUI/issues/258)):
 
-- every pull request of the round branches from **`0.3.0`** and targets
-  **`0.3.0`** — not `dev`, not `main`;
-- **one pull request per issue**, in the order of the plan, and the next one
+- every pull request of the round branches from **`0.4.0`** and targets
+  **`0.4.0`** — not `dev`, not `main`;
+- **one pull request per issue**, in the order of the run plan, and the next one
   starts when the one before it is merged;
-- **nothing else comes into 0.3.0** — only the issues of the epic
-  [#166](https://github.com/nordmanndev/LUI/issues/166). A finding on the way
-  gets an issue of its own and waits for the next round;
+- **nothing else comes into 0.4.0** — only the issues of the milestone v0.4.0
+  (the sub-issues of #258; #221 and #263 moved to v0.5.0 on 2026-12-04). A finding on the way gets an issue of its
+  own and waits for the next round;
 - **the implementation starts when the owner merges the pull request that
-  brings the plan into `0.3.0`** — not before;
-- at the end: `0.3.0` → `dev`, then the release pull request `dev` → `main`
+  brings the run plan into `0.4.0`** — not before. The run plan is the state of
+  the round: `.agents/state/active-task.md` is not;
+- at the end: the pull request `0.4.0` → `dev` is opened and left to the owner,
+  then the release pull request `dev` → `main`
   ([the release](./.agents/release.md)).
 
-Until 0.3.0 is released, this rule wins over the line above it.
+Until 0.4.0 is released, this rule wins over the line above it. (The round of
+0.3.0 had the same rule on its own branch, [its plan](./.agents/plan/2026-11-15-the-round-of-0-3-0.md);
+it is released.)
 
 ## The one rule that is specific to this repository
 

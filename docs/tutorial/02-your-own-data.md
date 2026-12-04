@@ -71,9 +71,8 @@ using var catalog = LuiCatalog.OpenOrCreate("app.db");
 
 // A linked index: the text is the column "title", the key is the column "id",
 // the popularity is the column "views".
-var articles = catalog.CreateLinked(
-    "articles",
-    index => index.MultiWord().LinkTo(table: "article", key: "id", text: "title", weight: "views"));
+var articles = catalog.Create(new LuiLinkedIndexDefinition<long>("articles",
+    index => index.MultiWord().LinkTo(table: "article", key: "id", text: "title", weight: "views")));
 
 // The index starts empty — the sync fills it.
 var report = articles.Sync();
@@ -93,7 +92,10 @@ foreach (var hit in articles.Search("apfelkuchen").Hits)
 
 The index starts empty — that holds after a `DropIndex` too. `Sync()` walks
 the table and fills the index; a row without a text is left out and counted,
-never refused.
+never refused. The sync works in batches, each in a transaction of its own; for a very large table run the first one before your application accepts
+writes, and give the writes of your application a generous busy timeout while a large sync runs — [the README says why](../../README.md#linked-indexes-and-the-sync).
+At the start of an application you do not call the first sync yourself: `catalog.Initialize()` creates the triggers first, then runs the first sync of every
+linked index that still needs one — and `NeedsInitialSync` and the lease of a sync that another process runs are what it reads ([the README](../../README.md#starting-up-initialize-and-the-host-pattern)).
 
 > **Why so?**
 > A linked index keeps no copy of the row: the search index holds the
@@ -114,9 +116,8 @@ using Microsoft.Data.Sqlite;
 using Nordmann.LUI;
 
 using var catalog = LuiCatalog.OpenOrCreate("app.db");
-var articles = catalog.CreateLinked(
-    "articles",
-    index => index.MultiWord().LinkTo(table: "article", key: "id", text: "title", weight: "views"));
+var articles = catalog.Create(new LuiLinkedIndexDefinition<long>("articles",
+    index => index.MultiWord().LinkTo(table: "article", key: "id", text: "title", weight: "views")));
 
 using (var connection = new SqliteConnection("Data Source=app.db"))
 {
@@ -153,14 +154,13 @@ using Microsoft.Data.Sqlite;
 using Nordmann.LUI;
 
 using var catalog = LuiCatalog.OpenOrCreate("app.db");
-var articles = catalog.CreateLinked(
-    "articles",
-    index => index.MultiWord().LinkTo(table: "article", key: "id", text: "title", weight: "views"));
+var articles = catalog.Create(new LuiLinkedIndexDefinition<long>("articles",
+    index => index.MultiWord().LinkTo(table: "article", key: "id", text: "title", weight: "views")));
 
 // The script for the application's own migration.
 Console.WriteLine(articles.TriggerScript());
 
-// Or: create the triggers right away.
+// Or: create the triggers right away — before the first Sync(), so that no row written in between is lost.
 articles.CreateTriggers();
 Console.WriteLine(articles.Triggers());
 

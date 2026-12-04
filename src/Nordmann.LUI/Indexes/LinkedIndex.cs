@@ -15,12 +15,9 @@ namespace Nordmann.LUI.Indexes;
 /// </para>
 /// </summary>
 #pragma warning disable CA1001 // see TypoDictionary: the lock of the dictionary needs no disposal, and an index lives as long as its catalog
-internal sealed class LinkedIndex : ILuiLinkedIndex
+internal sealed class LinkedIndex : IMaintainedIndex
 #pragma warning restore CA1001
 {
-    /// <summary>The rows a sync indexes per statement: the cancellation is checked between chunks.</summary>
-    internal const int SyncChunk = 10_000;
-
     /// <summary>The keys of the outbox that <c>ApplyPending</c> brings in step per transaction.</summary>
     internal const int PendingBatch = 1_000;
 
@@ -35,28 +32,32 @@ internal sealed class LinkedIndex : ILuiLinkedIndex
     private readonly QueryRunner _runner;
     private readonly IReadOnlyList<string> _payloadColumns;
 
+    // asks, on the connection of every operation, whether the definition of the index is still the one in the file
+    // (ADR-0075); null for an index that is built without a definition (the maintenance by name)
+    private readonly IndexGuard? _guard;
+
     internal LinkedIndex(
         Database database,
         TypoDictionaries typoDictionaries,
         LinkedSource source,
         PayloadReader payload,
         ILuiSimilarity similarity,
-        LuiTypoDistance typoDistance)
+        LuiTypoDistance typoDistance,
+        IndexGuard? guard = null)
     {
         _database = database;
+        _guard = guard;
         _source = source;
         Name = source.IndexName;
         Kind = source.Rules.Kind;
-        _typos = typoDictionaries.For(Name, source.Normalization, () => TypoSource.Read(database, source.TextsSql), typoDistance);
-        _runner = new QueryRunner(database, source, payload, similarity, _typos, typoDistance);
+        _typos = typoDictionaries.For(Name, source.Normalization, () => TypoSource.Read(database, source.TextsSql), typoDistance, source.Definition.ToJson());
+        _runner = new QueryRunner(database, source, payload, similarity, _typos, typoDistance, guard);
         _payloadColumns = payload.Columns;
     }
 
     public string Name { get; }
 
     public LuiIndexKind Kind { get; }
-
-    public LuiKeyKind KeyKind => LuiKeyKind.Number;
 
     public LuiTypoDistance TypoDistance => _runner.TypoDistance;
 
@@ -66,14 +67,67 @@ internal sealed class LinkedIndex : ILuiLinkedIndex
     {
         using var scope = _database.Begin();
         using var connection = _database.OpenReadConnection();
-        return Scalar(connection, null, _source.CountSql);
+
+        // the check and the count in one snapshot (ADR-0075)
+        using var snapshot = _guard is null ? null : connection.BeginTransaction(deferred: true);
+        _guard?.Check(connection, snapshot);
+        return Scalar(connection, snapshot, _source.CountSql);
+    }
+
+    /// <summary>
+    /// Whether the first complete <see cref="Sync(LuiSyncOptions?, CancellationToken)"/> is still to be done (ADR-0077). It is read from the file on every call — in the
+    /// snapshot that the guard checked — because another process can complete the sync without a change of the SQLite schema.
+    /// </summary>
+    /// <returns><see langword="true"/> from the creation of the index until its first complete sync.</returns>
+    public bool NeedsInitialSync()
+    {
+        using var scope = _database.Begin();
+        using var connection = _database.OpenReadConnection();
+
+        // the check and the read in one snapshot (ADR-0075): the answer is the one of the index the guard judged
+        using var snapshot = connection.BeginTransaction(deferred: true);
+        _guard?.Check(connection, snapshot);
+        return IndexStore.ReadNeedsInitialSync(connection, snapshot, Name) ?? throw new LuiIndexNotFoundException(Name);
     }
 
     public LuiTriggerState Triggers()
     {
         using var scope = _database.Begin();
         using var connection = _database.OpenReadConnection();
-        return TriggerState(connection, null);
+        using var snapshot = _guard is null ? null : connection.BeginTransaction(deferred: true);
+        _guard?.Check(connection, snapshot);
+        return TriggerState(connection, snapshot);
+    }
+
+    /// <summary>
+    /// The state of the triggers, the flag of the first sync and the lease, in one snapshot that the guard checked (ADR-0075, ADR-0076): the answer is the one of the index
+    /// the guard judged. It is what <c>Initialize()</c> decides on, and what <c>Indexes()</c> turns into <see cref="LuiInitializationNeeds"/>.
+    /// </summary>
+    /// <returns>The state.</returns>
+    internal LinkedInitialization ReadInitializationState()
+    {
+        using var scope = _database.Begin();
+        using var connection = _database.OpenReadConnection();
+        using var snapshot = connection.BeginTransaction(deferred: true);
+        _guard?.Check(connection, snapshot);
+
+        var triggers = TriggerState(connection, snapshot);
+        var due = IndexStore.ReadNeedsInitialSync(connection, snapshot, Name) ?? throw new LuiIndexNotFoundException(Name);
+
+        // a lease says something only about a sync that is due: the owner and its expiry, as the sync of #271 writes them
+        var running = false;
+        if (due)
+        {
+            using var read = Command(connection, snapshot, SyncLease.ReadSql);
+            read.Parameters.AddWithValue("$name", Name);
+            using var lease = read.ExecuteReader();
+            running = lease.Read()
+                && !lease.IsDBNull(0)
+                && !lease.IsDBNull(1)
+                && lease.GetInt64(1) > _database.TimeProvider.GetUtcNow().ToUnixTimeMilliseconds();
+        }
+
+        return new LinkedInitialization(triggers, due, running);
     }
 
     private LuiTriggerState TriggerState(SqliteConnection connection, SqliteTransaction? transaction)
@@ -103,24 +157,51 @@ internal sealed class LinkedIndex : ILuiLinkedIndex
             : LuiTriggerState.Stale;
     }
 
-    public LuiQuery Query(string text) => new(this, text);
-
-    public LuiResult Search(
+    public RawResult Search(
         string text,
         LuiQueryOptions? options = null,
-        CancellationToken cancellationToken = default) =>
-        Guarded(() => _runner.Execute(text, options ?? DefaultOptions, cancellationToken));
+        CancellationToken cancellationToken = default)
+    {
+        RawResult result = null!;
+        Guarded(() => result = _runner.Execute(text, options ?? DefaultOptions, cancellationToken));
+        return result;
+    }
 
     public void WarmUpTypoDictionary(CancellationToken cancellationToken = default)
     {
         using var scope = _database.Begin();
-        _typos.EnsureBuilt(cancellationToken);
+        _guard?.Check();
+        try
+        {
+            _typos.EnsureBuilt(cancellationToken);
+
+            // the index may have been created again while the texts were read: the dictionary is of another definition then
+            CheckAfterTheWork();
+        }
+        catch (SqliteException exception) when (_guard is not null)
+        {
+            // the texts are read on a connection of their own: a table that is missing under the check is the check's answer
+            _guard.Explain(exception);
+            throw;
+        }
     }
 
     public void RebuildTypoDictionary(CancellationToken cancellationToken = default)
     {
         using var scope = _database.Begin();
-        _typos.Rebuild(cancellationToken);
+        _guard?.Check();
+        try
+        {
+            _typos.Rebuild(cancellationToken);
+
+            // the index may have been created again while the texts were read: the dictionary is of another definition then
+            CheckAfterTheWork();
+        }
+        catch (SqliteException exception) when (_guard is not null)
+        {
+            _guard.Explain(exception);
+            throw;
+        }
     }
 
     public bool Refresh(long key, SqliteTransaction? transaction = null) =>
@@ -153,10 +234,10 @@ internal sealed class LinkedIndex : ILuiLinkedIndex
         foreach (var key in keys)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (key is < 0 or > RowId.MaxDocId)
+            if (key < 0 || key > _source.MaxKey)
             {
                 throw new ArgumentOutOfRangeException(
-                    nameof(keys), key, $"The key of a linked index is its document id: 0 … {RowId.MaxDocId:N0}.");
+                    nameof(keys), key, $"The key of the linked index '{Name}' is its document id: 0 … {_source.MaxKey:N0}.");
             }
 
             refresher.Refresh(key, learned);
@@ -189,7 +270,11 @@ internal sealed class LinkedIndex : ILuiLinkedIndex
     {
         using var scope = _database.Begin();
         using var connection = _database.OpenReadConnection();
-        return Guarded(() => Scalar(connection, null, _source.PendingCountSql));
+        using var snapshot = _guard is null ? null : connection.BeginTransaction(deferred: true);
+        _guard?.Check(connection, snapshot);
+        long pending = 0;
+        Guarded(() => pending = Scalar(connection, snapshot, _source.PendingCountSql));
+        return pending;
     }
 
     /// <summary>Brings up to <see cref="PendingBatch"/> keys of the outbox in step, the smallest first, and takes them out.</summary>
@@ -215,8 +300,8 @@ internal sealed class LinkedIndex : ILuiLinkedIndex
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            // a key that cannot be a document id is not indexed — it only leaves the outbox (M2)
-            if (key is < 0 or > RowId.MaxDocId)
+            // a key that cannot be a document id of this index (above the int range, for an int index) is not indexed — it only leaves the outbox (M2)
+            if (key < 0 || key > _source.MaxKey)
             {
                 refresher.Forget(key);
             }
@@ -229,64 +314,57 @@ internal sealed class LinkedIndex : ILuiLinkedIndex
         return keys.Count;
     }
 
-    public LuiLinkedSyncReport Sync(CancellationToken cancellationToken = default)
+    public LuiLinkedSyncReport Sync(CancellationToken cancellationToken = default) => Sync(null, cancellationToken);
+
+    /// <summary>
+    /// Takes the whole table into the index, in batches (ADR-0077): see <see cref="LinkedSync"/>. A built typo dictionary is rebuilt once, at
+    /// the end, from the table as it is then.
+    /// </summary>
+    /// <param name="options">The options of the sync; <see langword="null"/> for the defaults.</param>
+    /// <param name="cancellationToken">Checked between the batches and the steps.</param>
+    /// <returns>What was indexed, what was left out, and how the sync worked.</returns>
+    public LuiLinkedSyncReport Sync(LuiSyncOptions? options, CancellationToken cancellationToken = default) =>
+        SyncCore(options, onlyWhenNeeded: false, cancellationToken)!; // never null without onlyWhenNeeded
+
+    /// <summary>
+    /// The first sync of <c>Initialize()</c> (ADR-0076): the sync of <see cref="Sync(LuiSyncOptions?, CancellationToken)"/>, but only while the first complete sync is still
+    /// due — checked in the transaction that takes the lease, so of two callers exactly one syncs.
+    /// </summary>
+    /// <param name="options">The options of the sync; <see langword="null"/> for the defaults.</param>
+    /// <param name="cancellationToken">Checked between the batches and the steps.</param>
+    /// <returns>The report; <see langword="null"/> when nothing was due.</returns>
+    /// <exception cref="LuiSyncInProgressException">Another sync holds the lease.</exception>
+    internal LuiLinkedSyncReport? SyncWhenNeeded(LuiSyncOptions? options, CancellationToken cancellationToken) =>
+        SyncCore(options, onlyWhenNeeded: true, cancellationToken);
+
+    private LuiLinkedSyncReport? SyncCore(LuiSyncOptions? options, bool onlyWhenNeeded, CancellationToken cancellationToken)
     {
         using var scope = _database.Begin();
         LuiLinkedSyncReport? result = null;
-        Guarded(() => Write(null, (connection, transaction) => result = SyncAll(connection, transaction, cancellationToken)));
+        Guarded(() => result = new LinkedSync(_database, _source, _guard).Run(options ?? new LuiSyncOptions(), onlyWhenNeeded, cancellationToken));
+        if (result is null)
+        {
+            return null;
+        }
 
         // the words of the table as they are now: a built dictionary is built anew
         if (_typos.IsBuilt)
         {
-            _typos.Rebuild(cancellationToken);
-        }
-
-        return result!;
-    }
-
-    /// <summary>Clears the index and fills it again from the table, a chunk of rows at a time, then merges it.</summary>
-    private LuiLinkedSyncReport SyncAll(SqliteConnection connection, SqliteTransaction transaction, CancellationToken cancellationToken)
-    {
-        Execute(connection, transaction, _source.ClearSql);
-
-        using var end = Command(connection, transaction, _source.ChunkEndSql);
-        using var chunk = Command(connection, transaction, _source.SyncChunkSql);
-        end.Parameters.AddWithValue("$size", SyncChunk);
-        var endFrom = end.Parameters.Add("$from", SqliteType.Integer);
-        var from = chunk.Parameters.Add("$from", SqliteType.Integer);
-        var to = chunk.Parameters.Add("$to", SqliteType.Integer);
-
-        // from the smallest key on; a key out of range is left out by the statement and counted below
-        var last = long.MinValue;
-        while (true)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            endFrom.Value = last;
-            var upper = end.ExecuteScalar() is long next ? next : long.MaxValue;
-
-            from.Value = last;
-            to.Value = upper;
-            chunk.ExecuteNonQuery();
-
-            if (upper == long.MaxValue)
+            _guard?.Check();
+            try
             {
-                break;
+                _typos.Rebuild(cancellationToken);
+                CheckAfterTheWork();
             }
-
-            last = upper;
+            catch (SqliteException exception) when (_guard is not null)
+            {
+                // the texts are read on a connection of their own: a table that is missing under the check is the check's answer
+                _guard.Explain(exception);
+                throw;
+            }
         }
 
-        Execute(connection, transaction, _source.OptimizeSql);
-
-        using var skipped = Command(connection, transaction, _source.SkippedSql);
-        using var reader = skipped.ExecuteReader();
-        reader.Read();
-        return new LuiLinkedSyncReport
-        {
-            Indexed = Scalar(connection, transaction, _source.CountSql),
-            WithoutText = reader.GetInt64(0),
-            KeyOutOfRange = reader.GetInt64(1),
-        };
+        return result;
     }
 
     public void Optimize()
@@ -307,6 +385,7 @@ internal sealed class LinkedIndex : ILuiLinkedIndex
                 // the integrity check of FTS5 is an insert: it runs on a connection that may write, and the transaction is rolled back
                 using var writer = _database.OpenConnection();
                 using var transaction = writer.BeginTransaction(deferred: false);
+                _guard?.Check(writer, transaction);
                 fits = IndexCheck.Definition(writer, transaction, _source, problems) && TableFits(writer, transaction, problems);
                 if (fits)
                 {
@@ -336,6 +415,7 @@ internal sealed class LinkedIndex : ILuiLinkedIndex
         // the comparison with the table only reads: a snapshot of its own, beside the writers (review of pull request 18, S3)
         using var connection = _database.OpenReadConnection();
         using var snapshot = connection.BeginTransaction(deferred: true);
+        _guard?.Check(connection, snapshot);
         return CompareWithTable(connection, snapshot, problems);
     }
 
@@ -405,10 +485,22 @@ internal sealed class LinkedIndex : ILuiLinkedIndex
     public void CreateTriggers()
     {
         using var scope = _database.Begin();
+
+        // the state is read and acted on in the one write transaction that the guard checked (ADR-0075, ADR-0077): another process
+        // cannot create, drop or change the triggers between the reading and the work
         Write(null, (connection, transaction) =>
         {
-            // a second call replaces them: the definition of the index may have changed the expressions
-            Execute(connection, transaction, LinkedSource.DropTriggersSql(Name));
+            var state = TriggerState(connection, transaction);
+            if (state == LuiTriggerState.Current)
+            {
+                return;
+            }
+
+            if (state == LuiTriggerState.Stale)
+            {
+                Execute(connection, transaction, LinkedSource.DropTriggersSql(Name));
+            }
+
             Execute(connection, transaction, _source.TriggerScript());
         });
     }
@@ -434,7 +526,9 @@ internal sealed class LinkedIndex : ILuiLinkedIndex
             {
                 var connection = transaction.Connection
                     ?? throw new ArgumentException("The transaction is complete.", nameof(transaction));
+                _guard?.ThrowIfFailed();
                 EnsureSameDatabase(connection, transaction);
+                _guard?.Check(connection, transaction, application: true);
                 write(connection, transaction);
                 return;
             }
@@ -443,6 +537,7 @@ internal sealed class LinkedIndex : ILuiLinkedIndex
             {
                 using var connection = _database.OpenConnection();
                 using var own = connection.BeginTransaction(deferred: false);
+                _guard?.Check(connection, own);
                 write(connection, own);
                 own.Commit();
             }
@@ -469,15 +564,29 @@ internal sealed class LinkedIndex : ILuiLinkedIndex
         }
     }
 
+    /// <summary>The check after the texts were read on a connection of their own: a dictionary of an index that was created again under it is let go.</summary>
+    private void CheckAfterTheWork()
+    {
+        try
+        {
+            _guard?.Check();
+        }
+        catch (Exception exception) when (exception is LuiIndexNotFoundException or LuiDefinitionMismatchException)
+        {
+            _typos.Discard();
+            throw;
+        }
+    }
+
     /// <summary>
     /// A table that changed under the index — a column renamed, the table dropped — answers with a statement that names
     /// what is missing, not with a bare SQLite error (review of pull request 16, S4).
     /// </summary>
-    private T Guarded<T>(Func<T> run)
+    private void Guarded(Action run)
     {
         try
         {
-            return run();
+            run();
         }
         catch (SqliteException exception) when (exception.SqliteErrorCode == SqliteError
             && (exception.Message.Contains("no such column", StringComparison.Ordinal)
@@ -489,12 +598,6 @@ internal sealed class LinkedIndex : ILuiLinkedIndex
                 exception);
         }
     }
-
-    private void Guarded(Action run) => Guarded(() =>
-    {
-        run();
-        return true;
-    });
 
     private static SqliteCommand Command(SqliteConnection connection, SqliteTransaction transaction, string sql)
     {

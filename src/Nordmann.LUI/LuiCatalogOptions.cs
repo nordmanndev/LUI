@@ -24,15 +24,20 @@ public sealed record LuiCatalogOptions
     public LuiPragmas Pragmas { get; init; } = new();
 
     /// <summary>
-    /// The serialiser of the payloads of every embedded index of the catalog (ADR-0035): it writes a payload with the
-    /// type it has and reads it with the type the caller asks for (<see cref="LuiHit.GetPayload{T}"/>). Default:
-    /// <see langword="null"/> — the indexes store no payloads, and an entry that has one is refused.
-    /// <see cref="LuiPayloadSerializer.Json"/> with the JSON context of the application is the usual one. A
-    /// <c>Linked</c> index does not use it: it builds its payload from the columns of its table.
+    /// The serializers of the payloads of the embedded indexes of the catalog, by payload type (ADR-0072):
+    /// <c>new LuiPayloadRegistry().Use(AppJsonContext.Default)</c>. An index with a payload —
+    /// <c>LuiIndexDefinition&lt;TKey, TPayload&gt;</c> — needs its type registered, and a type that is not is refused with a
+    /// <see cref="LuiConfigurationException"/> when the index is created or opened. The registry is frozen when the catalog is
+    /// opened: a call on it afterwards changes nothing for that catalog. Default: <see langword="null"/> — the catalog has
+    /// no payload type registered, and an index with a payload cannot be created. A <c>Linked</c> index does not use it: it
+    /// builds its payload from the columns of its table.
     /// </summary>
-    public ILuiPayloadSerializer? PayloadSerializer { get; init; }
+    public LuiPayloadRegistry? Payloads { get; init; }
 
-    /// <summary>The clock of the catalog (<c>created_at</c> in <c>lui_meta</c>). Default: <see cref="TimeProvider.System"/>.</summary>
+    /// <summary>
+    /// The clock of the catalog: <c>created_at</c> in <c>lui_meta</c>, and the lease of a linked sync (ADR-0077) — its expiry is a point in
+    /// time in UTC, read from this clock. Default: <see cref="TimeProvider.System"/>.
+    /// </summary>
     public TimeProvider TimeProvider
     {
         get;
