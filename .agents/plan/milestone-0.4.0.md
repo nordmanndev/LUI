@@ -30,7 +30,7 @@ file into `0.4.0`.
 | 14 | #263 Sample and documentation | describes the finished API | #268 | moved to v0.5.0 (owner, 2026-12-04) | — |
 | 15 | #221 Align with the Nordmann standards | changes wiring, labels and the rule book — after the code | #263 | moved to v0.5.0 (owner, 2026-12-04) | — |
 | 16 | #275 Performance analysis: the budget against the baseline | the budget is read at the end of the release; it ran before #263 and #221, which the owner deferred (sample, documentation and wiring: the code under `src/` is unaffected, `git diff 635211a -- src` is empty) | #221 | merged | #299 — two of four budgets missed; the owner shipped the values as measured, optimization is #298 (0.5.0) |
-| 17 | #276 Release 0.4.0 into the branch; open `0.4.0 → dev` | the last step; the release itself is the owner's | #275 | in review | #300 — release into the branch `0.4.0`; the date of the CHANGELOG is the owner's to confirm |
+| 17 | #276 Release 0.4.0 into the branch; open `0.4.0 → dev` | the last step; the release itself is the owner's | #275 | merged | #300 — release into the branch `0.4.0`; four review rounds (the last two allowed by the owner); the date 2026-12-04 was confirmed by the owner |
 
 **Decision (owner, 2026-11-21, #274):** the spread of three of 16 cases is above 15 % (`titles/b/Linked` 17.7 %,
 `titles/apfelkuc/Embedded` 16.1 %, `words/haus/Linked` 29.0 %); the numbers are taken as they are. The baseline is not a
@@ -56,6 +56,10 @@ and `DefaultMergePages` are measured again in #275.
 **Done (2026-11-24, #268 / PR #295):** merged after five review rounds (the owner asked to finish the issue). Round 5 was LGTM.
 The allocation bounds of `WriteAllocationTests` were raised on the owner's decision. The pause the owner asked for after this
 issue starts with the merge: next are #263, #221, #275, #276.
+
+**Done (2026-12-04, #276 / PR #300; epic #258 closed):** the round is complete. #263 and #221 moved to milestone v0.5.0 by the owner (#263 detached from
+the epic, #221 first in v0.5.0 with `prio:high`). #275 shipped with two of four budgets missed — the optimization is #298. The release pull
+request `0.4.0 → dev` is #301 and the owner's to merge; the tag `v0.4.0` and the release are the owner's. Follow-ups: #298, #287, #280, #285.
 
 Risks of the whole run:
 
