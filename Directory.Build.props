@@ -37,8 +37,8 @@
     <RepositoryType>git</RepositoryType>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/nordmanndev/LUI</PackageProjectUrl>
-    <VersionPrefix>0.3.0</VersionPrefix>
-    <!-- no VersionSuffix: 0.3.0 is the release of the round that lifts the freeze of ADR-0026 once, in named places (ADR-0069) — the tag v0.3.0 follows v0.2.0 (ADR-0053); the freeze holds again from it -->
+    <VersionPrefix>0.4.0</VersionPrefix>
+    <!-- no VersionSuffix: 0.4.0 is the release of the round that breaks the API where it makes it clearer — until 1.0.0 a 0.x minor may break, the freeze comes with 1.0.0 (ADR-0071, which supersedes the clause of ADR-0069 that restores the freeze); the tag v0.4.0 follows v0.3.0 (ADR-0053) -->
   </PropertyGroup>
 
 </Project>

@@ -18,14 +18,14 @@ namespace Nordmann.LUI.Indexes;
 /// </para>
 /// </summary>
 #pragma warning disable CA1001 // see TypoDictionary: the lock of the dictionary needs no disposal, and an index lives as long as its catalog
-internal sealed class EmbeddedIndex : ILuiEmbeddedIndex
+internal sealed class EmbeddedIndex : IMaintainedIndex
 #pragma warning restore CA1001
 {
     private static readonly LuiQueryOptions DefaultOptions = new();
     private static readonly LuiSyncOptions DefaultSyncOptions = new();
 
     private readonly Database _database;
-    private readonly ILuiPayloadSerializer? _payload;
+    private readonly PayloadSerialization _payload;
     private readonly QueryRunner _runner;
     /// <summary><c>SQLITE_CONSTRAINT_CHECK</c>.</summary>
     private const int SqliteCheckConstraintFailed = 275;
@@ -35,6 +35,10 @@ internal sealed class EmbeddedIndex : ILuiEmbeddedIndex
     private readonly EmbeddedSync _sync;
     private readonly EmbeddedCheck _check;
 
+    // asks, on the connection of every operation, whether the definition of the index is still the one in the file
+    // (ADR-0075); null for an index that is built without a definition (the maintenance by name)
+    private readonly IndexGuard? _guard;
+
     // The statements of the application's own connections, one set per connection.
     private readonly ConditionalWeakTable<SqliteConnection, WriteStatements> _applicationStatements = [];
 
@@ -42,38 +46,38 @@ internal sealed class EmbeddedIndex : ILuiEmbeddedIndex
         Database database,
         TypoDictionaries typoDictionaries,
         EmbeddedSource source,
-        ILuiPayloadSerializer? payload,
+        PayloadSerialization payload,
         ILuiSimilarity similarity,
-        LuiTypoDistance typoDistance)
+        LuiTypoDistance typoDistance,
+        IndexGuard? guard = null,
+        PayloadReader? hitPayload = null)
     {
         _database = database;
+        _guard = guard;
         _payload = payload;
         _source = source;
         Name = source.IndexName;
         Kind = source.Rules.Kind;
-        KeyKind = KeyCodec.KindOf(source.Definition.KeyType);
-        _typos = typoDictionaries.For(Name, source.Normalization, () => TypoSource.Read(database, source.TextsSql), typoDistance);
+        _typos = typoDictionaries.For(Name, source.Normalization, () => TypoSource.Read(database, source.TextsSql), typoDistance, source.Definition.ToJson());
         _runner = new QueryRunner(
-            database, source, new SerializedPayload(Name, payload), similarity, _typos, typoDistance);
-        _sync = new EmbeddedSync(database, source, KeyText, PayloadBytes, _typos);
-        _check = new EmbeddedCheck(database, source, KeyText, PayloadBytes);
+            database, source, hitPayload ?? new SerializedPayload(Name, payload), similarity, _typos, typoDistance, guard);
+        _sync = new EmbeddedSync(database, source, PayloadBytes, _typos, guard);
+        _check = new EmbeddedCheck(database, source, PayloadBytes, guard);
     }
 
     public string Name { get; }
 
     public LuiIndexKind Kind { get; }
 
-    public LuiKeyKind KeyKind { get; }
-
     public LuiTypoDistance TypoDistance => _runner.TypoDistance;
 
     public LuiTypoDictionaryState TypoDictionaryState => _typos.State;
 
-    public void Upsert(LuiEntry entry, SqliteTransaction? transaction = null)
+    public void Upsert(RawEntry entry, SqliteTransaction? transaction = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
         _database.RefuseTheTransactionOfTheApplication("writing an entry", Name, transaction);
-        var keyText = KeyText(entry.Key);
+        var keyText = entry.Key;
         var bytes = PayloadBytes(entry.Payload);
 
         using var scope = _database.Begin();
@@ -81,12 +85,15 @@ internal sealed class EmbeddedIndex : ILuiEmbeddedIndex
         {
             if (transaction is null)
             {
-                using var connection = _database.OpenConnection();
-                OwnStatements(connection).Upsert(keyText, entry.Text, entry.Weight, (int)entry.Priority, bytes, null);
+                using var own = BeginOwnWrite();
+                OwnStatements(own.Connection).Upsert(keyText, entry.Text, entry.Weight, (int)entry.Priority, bytes, own.Transaction);
+                own.Commit();
             }
             else
             {
-                StatementsFor(transaction).Upsert(keyText, entry.Text, entry.Weight, (int)entry.Priority, bytes, transaction);
+                var statements = StatementsFor(transaction);
+                CheckIn(transaction);
+                statements.Upsert(keyText, entry.Text, entry.Weight, (int)entry.Priority, bytes, transaction);
             }
         }
         catch (SqliteException exception) when (IsDocIdExhausted(exception))
@@ -102,16 +109,8 @@ internal sealed class EmbeddedIndex : ILuiEmbeddedIndex
         _typos.Add(entry.Text, entry.Weight);
     }
 
-    public void Upsert(
-        LuiKey key,
-        string text,
-        int weight = 0,
-        LuiPriority priority = LuiPriority.Normal,
-        SqliteTransaction? transaction = null) =>
-        Upsert(new LuiEntry(key, text) { Weight = weight, Priority = priority }, transaction);
-
     public int UpsertMany(
-        IEnumerable<LuiEntry> entries,
+        IEnumerable<RawEntry> entries,
         SqliteTransaction? transaction = null,
         CancellationToken cancellationToken = default)
     {
@@ -128,7 +127,9 @@ internal sealed class EmbeddedIndex : ILuiEmbeddedIndex
             }
             else
             {
-                WriteBatch(StatementsFor(transaction), entries, transaction, written, cancellationToken);
+                var statements = StatementsFor(transaction);
+                CheckIn(transaction);
+                WriteBatch(statements, entries, transaction, written, cancellationToken);
             }
         }
         catch (SqliteException exception) when (IsDocIdExhausted(exception))
@@ -151,7 +152,7 @@ internal sealed class EmbeddedIndex : ILuiEmbeddedIndex
     /// anyway, ADR-0015, ADR-0046).
     /// </summary>
     private void WriteOwnBatch(
-        IEnumerable<LuiEntry> entries,
+        IEnumerable<RawEntry> entries,
         List<(string Text, int Weight)> written,
         CancellationToken cancellationToken)
     {
@@ -159,6 +160,7 @@ internal sealed class EmbeddedIndex : ILuiEmbeddedIndex
         {
             using var connection = _database.OpenConnection();
             using var transaction = connection.BeginTransaction(deferred: false);
+            _guard?.Check(connection, transaction);
             WriteBatch(OwnStatements(connection), entries, transaction, written, cancellationToken);
             transaction.Commit();
         }
@@ -166,7 +168,7 @@ internal sealed class EmbeddedIndex : ILuiEmbeddedIndex
 
     private void WriteBatch(
         WriteStatements statements,
-        IEnumerable<LuiEntry> entries,
+        IEnumerable<RawEntry> entries,
         SqliteTransaction transaction,
         List<(string Text, int Weight)> written,
         CancellationToken cancellationToken)
@@ -176,14 +178,11 @@ internal sealed class EmbeddedIndex : ILuiEmbeddedIndex
             cancellationToken.ThrowIfCancellationRequested();
             ArgumentNullException.ThrowIfNull(entry, nameof(entries));
 
-            var keyText = KeyText(entry.Key);
+            var keyText = entry.Key;
             statements.Upsert(keyText, entry.Text, entry.Weight, (int)entry.Priority, PayloadBytes(entry.Payload), transaction);
             written.Add((entry.Text, entry.Weight));
         }
     }
-
-    /// <summary>The stored text of a key; a key of the other kind is refused (ADR-0035).</summary>
-    private string KeyText(LuiKey key) => KeyCodec.ToText(key, KeyKind, Name);
 
     /// <summary>
     /// The stored form of a payload (ADR-0035): <see langword="null"/> is "no payload" and is stored as NULL; any other
@@ -196,11 +195,9 @@ internal sealed class EmbeddedIndex : ILuiEmbeddedIndex
             return null;
         }
 
-        // the payload is written with the type it has (ADR-0035)
-        return _payload?.Serialize(payload)
-            ?? throw new InvalidOperationException(
-                $"The entry of the index '{Name}' has a payload, and the catalog has no serialiser: set "
-                + "LuiCatalogOptions.PayloadSerializer (LuiPayloadSerializer.Json(context)).");
+        // the payload is written by the serialisation of the index: the serializer of its declared payload type —
+        // the one of the catalog, with the type the payload has (ADR-0035, ADR-0072)
+        return _payload.Serialize(payload, Name);
     }
 
     private InvalidOperationException DocIdsExhausted(SqliteException exception) =>
@@ -215,7 +212,7 @@ internal sealed class EmbeddedIndex : ILuiEmbeddedIndex
         && exception.Message.Contains("doc_id", StringComparison.Ordinal);
 
     public LuiSyncReport Sync(
-        IEnumerable<LuiEntry> entries,
+        IEnumerable<RawEntry> entries,
         LuiSyncOptions? options = null,
         CancellationToken cancellationToken = default)
     {
@@ -234,18 +231,7 @@ internal sealed class EmbeddedIndex : ILuiEmbeddedIndex
         }
     }
 
-    public LuiSyncReport Sync(
-        IAsyncEnumerable<LuiEntry> entries,
-        LuiSyncOptions? options = null,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(entries);
-
-        // the source may be asynchronous, the writes to SQLite are not (ADR-0016): the entries are awaited one by one
-        return Sync(entries.ToBlockingEnumerable(cancellationToken), options, cancellationToken);
-    }
-
-    public LuiIntegrityReport Check(IEnumerable<LuiEntry> entries, CancellationToken cancellationToken = default)
+    public LuiIntegrityReport Check(IEnumerable<RawEntry> entries, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -268,6 +254,15 @@ internal sealed class EmbeddedIndex : ILuiEmbeddedIndex
             throw _database.ReadOnlyRefusal("checking an index", Name, exception);
         }
     }
+
+    /// <summary>What reads the stored payloads of this index: the serializer of its payload type (ADR-0074).</summary>
+    internal PayloadSource Payloads => PayloadSource.Serialized(Name, _payload);
+
+    /// <summary>Hands every stored key and payload to <paramref name="visit"/> — the handle reads them in its types (ADR-0074).</summary>
+    /// <param name="visit">What the handle does with a key and a stored payload.</param>
+    /// <param name="cancellationToken">Checked between the entries.</param>
+    internal void ReadPayloads(Action<string, byte[]?> visit, CancellationToken cancellationToken) =>
+        _check.ReadPayloads(visit, cancellationToken);
 
     public void Rebuild()
     {
@@ -293,10 +288,10 @@ internal sealed class EmbeddedIndex : ILuiEmbeddedIndex
         }
     }
 
-    public bool UpdateWeight(LuiKey key, int weight, SqliteTransaction? transaction = null)
+    public bool UpdateWeight(string key, int weight, SqliteTransaction? transaction = null)
     {
         _database.RefuseTheTransactionOfTheApplication("changing the weight of an entry", Name, transaction);
-        var keyText = KeyText(key);
+        var keyText = key;
         RowId.ValidateWeight(weight);
 
         using var scope = _database.Begin();
@@ -304,11 +299,15 @@ internal sealed class EmbeddedIndex : ILuiEmbeddedIndex
         {
             if (transaction is not null)
             {
-                return StatementsFor(transaction).UpdateWeight(keyText, weight, transaction);
+                var statements = StatementsFor(transaction);
+                CheckIn(transaction);
+                return statements.UpdateWeight(keyText, weight, transaction);
             }
 
-            using var connection = _database.OpenConnection();
-            return OwnStatements(connection).UpdateWeight(keyText, weight, null);
+            using var own = BeginOwnWrite();
+            var updated = OwnStatements(own.Connection).UpdateWeight(keyText, weight, own.Transaction);
+            own.Commit();
+            return updated;
         }
         catch (SqliteException exception) when (Database.IsReadOnlyRefusal(exception))
         {
@@ -316,10 +315,10 @@ internal sealed class EmbeddedIndex : ILuiEmbeddedIndex
         }
     }
 
-    public bool UpdatePriority(LuiKey key, LuiPriority priority, SqliteTransaction? transaction = null)
+    public bool UpdatePriority(string key, LuiPriority priority, SqliteTransaction? transaction = null)
     {
         _database.RefuseTheTransactionOfTheApplication("changing the priority of an entry", Name, transaction);
-        var keyText = KeyText(key);
+        var keyText = key;
         RowId.ValidatePriority(priority);
 
         using var scope = _database.Begin();
@@ -327,11 +326,15 @@ internal sealed class EmbeddedIndex : ILuiEmbeddedIndex
         {
             if (transaction is not null)
             {
-                return StatementsFor(transaction).UpdatePriority(keyText, (int)priority, transaction);
+                var statements = StatementsFor(transaction);
+                CheckIn(transaction);
+                return statements.UpdatePriority(keyText, (int)priority, transaction);
             }
 
-            using var connection = _database.OpenConnection();
-            return OwnStatements(connection).UpdatePriority(keyText, (int)priority, null);
+            using var own = BeginOwnWrite();
+            var updated = OwnStatements(own.Connection).UpdatePriority(keyText, (int)priority, own.Transaction);
+            own.Commit();
+            return updated;
         }
         catch (SqliteException exception) when (Database.IsReadOnlyRefusal(exception))
         {
@@ -339,21 +342,25 @@ internal sealed class EmbeddedIndex : ILuiEmbeddedIndex
         }
     }
 
-    public bool Remove(LuiKey key, SqliteTransaction? transaction = null)
+    public bool Remove(string key, SqliteTransaction? transaction = null)
     {
         _database.RefuseTheTransactionOfTheApplication("removing an entry", Name, transaction);
-        var keyText = KeyText(key);
+        var keyText = key;
 
         using var scope = _database.Begin();
         try
         {
             if (transaction is not null)
             {
-                return StatementsFor(transaction).Remove(keyText, transaction);
+                var statements = StatementsFor(transaction);
+                CheckIn(transaction);
+                return statements.Remove(keyText, transaction);
             }
 
-            using var connection = _database.OpenConnection();
-            return OwnStatements(connection).Remove(keyText, null);
+            using var own = BeginOwnWrite();
+            var removed = OwnStatements(own.Connection).Remove(keyText, own.Transaction);
+            own.Commit();
+            return removed;
         }
         catch (SqliteException exception) when (Database.IsReadOnlyRefusal(exception))
         {
@@ -364,31 +371,141 @@ internal sealed class EmbeddedIndex : ILuiEmbeddedIndex
     public void RebuildTypoDictionary(CancellationToken cancellationToken = default)
     {
         using var scope = _database.Begin();
-        _typos.Rebuild(cancellationToken);
+        Cold(() => _typos.Rebuild(cancellationToken));
     }
 
     public void WarmUpTypoDictionary(CancellationToken cancellationToken = default)
     {
         using var scope = _database.Begin();
-        _typos.EnsureBuilt(cancellationToken);
+        Cold(() => _typos.EnsureBuilt(cancellationToken));
     }
 
     public long Count()
     {
         using var scope = _database.Begin();
         using var connection = _database.OpenReadConnection();
+
+        // the check and the count in one snapshot: the index that was created again in between is not the one that is counted
+        using var snapshot = _guard is null ? null : connection.BeginTransaction(deferred: true);
+        _guard?.Check(connection, snapshot);
         using var command = connection.CreateCommand();
+        command.Transaction = snapshot;
         command.CommandText = _source.CountSql;
         return (long)command.ExecuteScalar()!;
     }
 
-    public LuiQuery Query(string text) => new(this, text);
-
-    public LuiResult Search(
+    public RawResult Search(
         string text,
         LuiQueryOptions? options = null,
         CancellationToken cancellationToken = default) =>
         _runner.Execute(text, options ?? DefaultOptions, cancellationToken);
+
+    /// <summary>
+    /// The schema counter on the connection of the application's transaction, before the first statement of the write
+    /// (ADR-0075): a write on a dropped index says so, instead of the missing table.
+    /// </summary>
+    private void CheckIn(SqliteTransaction transaction)
+    {
+        if (_guard is not null && transaction.Connection is { } connection)
+        {
+            _guard.Check(connection, transaction, application: true);
+        }
+    }
+
+    /// <summary>
+    /// A write of LUI's own, in one transaction that holds the write lock from the check to the commit (ADR-0075): nobody can drop the
+    /// index, or create it again, between the schema counter and the statement. An index that is built without a definition (the maintenance by name) has no guard to ask.
+    /// </summary>
+    private OwnWrite BeginOwnWrite()
+    {
+        if (_guard is null)
+        {
+            return new OwnWrite(_database.OpenConnection(), null, null);
+        }
+
+        // a handle that failed says so without taking the write lock
+        _guard.ThrowIfFailed();
+
+        // the lock of the writes first, as a batch has it: two writers of one process do not wait for each other in SQLite
+        var gate = _database.WriterGate;
+        gate.Enter();
+        SqliteConnection? connection = null;
+        try
+        {
+            connection = _database.OpenConnection();
+            var transaction = connection.BeginTransaction(deferred: false);
+            try
+            {
+                _guard.Check(connection, transaction);
+            }
+            catch
+            {
+                transaction.Dispose();
+                throw;
+            }
+
+            return new OwnWrite(connection, transaction, gate);
+        }
+        catch
+        {
+            connection?.Dispose();
+            gate.Exit();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Work that cannot share a transaction with its check — the typo dictionary reads the texts on a connection of its own: the
+    /// check comes first, and a table that is missing under it is the answer of the check, not a bare SQLite error.
+    /// </summary>
+    private void Cold(Action work)
+    {
+        _guard?.Check();
+        try
+        {
+            work();
+            CheckAfterTheWork();
+        }
+        catch (SqliteException exception) when (_guard is not null)
+        {
+            _guard.Explain(exception);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// The check after work that read on a connection of its own: the index may have been created again while it read, and the
+    /// dictionary is then built from the texts of another definition — it is let go, and the handle says so.
+    /// </summary>
+    private void CheckAfterTheWork()
+    {
+        try
+        {
+            _guard?.Check();
+        }
+        catch (Exception exception) when (exception is LuiIndexNotFoundException or LuiDefinitionMismatchException)
+        {
+            _typos.Discard();
+            throw;
+        }
+    }
+
+    /// <summary>A connection and, with a guard, the transaction of a write that was checked.</summary>
+    private readonly struct OwnWrite(SqliteConnection connection, SqliteTransaction? transaction, Lock? gate) : IDisposable
+    {
+        internal SqliteConnection Connection => connection;
+
+        internal SqliteTransaction? Transaction => transaction;
+
+        internal void Commit() => transaction?.Commit();
+
+        public void Dispose()
+        {
+            transaction?.Dispose();
+            connection.Dispose();
+            gate?.Exit();
+        }
+    }
 
     /// <summary>
     /// The statements for a write in the transaction of the application: one set per connection of the application,
@@ -396,6 +513,9 @@ internal sealed class EmbeddedIndex : ILuiEmbeddedIndex
     /// </summary>
     private WriteStatements StatementsFor(SqliteTransaction transaction)
     {
+        // a handle that failed says so before anything else is asked of a connection of the application
+        _guard?.ThrowIfFailed();
+
         var connection = transaction.Connection
             ?? throw new ArgumentException("The transaction is complete.", nameof(transaction));
 

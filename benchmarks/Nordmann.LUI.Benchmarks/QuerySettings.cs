@@ -91,7 +91,20 @@ internal sealed record QuerySettings
     /// </summary>
     /// <param name="index">The index the query runs on.</param>
     /// <returns>The result of the query.</returns>
-    internal LuiResult Run(ILuiIndex index) => index
+    internal LuiResult<long> Run(LuiIndex<long> index) => index
+        .Query(Input)
+        .Candidates(Candidates)
+        .Rank(Rank())
+        .Similarity(Measure())
+        .TypoTolerance(Correction)
+        .Execute();
+
+    /// <summary>The same query on an index with a payload type: the hits carry their payload.</summary>
+    /// <typeparam name="TPayload">The payload type of the index.</typeparam>
+    /// <param name="index">The index the query runs on.</param>
+    /// <returns>The result of the query.</returns>
+    internal LuiResult<long, TPayload> Run<TPayload>(LuiIndex<long, TPayload> index)
+        where TPayload : notnull => index
         .Query(Input)
         .Candidates(Candidates)
         .Rank(Rank())
@@ -105,7 +118,7 @@ internal sealed record QuerySettings
     /// </summary>
     /// <param name="index">The index the query runs on.</param>
     /// <returns>The result of the query.</returns>
-    internal LuiResult RunChecked(ILuiIndex index)
+    internal LuiResult<long> RunChecked(LuiIndex<long> index)
     {
         var result = Run(index);
         if (Correction && result.CandidatesConsidered == 0)

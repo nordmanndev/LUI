@@ -34,7 +34,7 @@ which describe *application shape* — and therefore do not".
 
 | The shape of an application | Why it does not apply to a library | Where it would have hurt |
 |---|---|---|
-| Domain aggregates, a command bus | LUI has no domain, no commands, no handlers. Its API is `LuiCatalog → ILuiIndex → Query`. | a source generator in every consumer's build, for no behaviour |
+| Domain aggregates, a command bus | LUI has no domain, no commands, no handlers. Its API is `LuiCatalog → LuiIndex<TKey> → Query`. | a source generator in every consumer's build, for no behaviour |
 | A persistence layer above the database | LUI *is* the persistence layer, over raw `Microsoft.Data.Sqlite`. ADR-0008 is explicit SQL. | a second ORM hiding the SQL the design depends on |
 | Events and a `BackgroundService` | LUI has no events and no process. | a queue for a library that has one long operation with a `CancellationToken` |
 | Its own identifier type | `TKey` is the *application's* key (`long` or `string`, ADR-0035). | imposing an ID type on consumers |
@@ -52,4 +52,4 @@ which describe *application shape* — and therefore do not".
 | The performance budgets are tests, not prose | the numbers of `docs/benchmarks.md` are measurements on a machine that is not the consumer's machine |
 | The dependency set is asserted | a library's dependency list is a public contract (ADR-0004) |
 | The SQL ↔ C# normalisation parity is a test over the whole word list | the rule exists twice (ADR-0005); a drift between the two sides is a silent search miss |
-| The public API grows only additively from `v0.1.0` on | a library's signatures are its contract with every application built against it; a break costs a minor version, a migration note and an ADR (ADR-0026; lifted once, in named places, for 0.3.0 by ADR-0069 — it holds again from `v0.3.0`) |
+| The public API is frozen from `1.0.0` on; until then every break has a reason, a minor version, a migration note and an ADR | a library's signatures are its contract with every application built against it; a break costs a minor version, a migration note and an ADR (ADR-0026; lifted once, in named places, for 0.3.0 by ADR-0069; moved to `1.0.0` by ADR-0071, so 0.4.0 breaks it with migration notes) |

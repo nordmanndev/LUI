@@ -5,6 +5,17 @@ What the last sessions finished, and what the next one should know. Compress
 the scratchpad here at the end of a session.
 -->
 
+## 2026-12-04 — The round of 0.4.0 is complete (PR #300; the release pull request #301)
+
+- **What the round brought:** typed indexes with a serializer per payload type — definitions and typed handles, key types `long`/`int`/`string`/`Guid`,
+  LUI format 2, the payload registry and fingerprint, the hit that carries its payload, definitions and runtimes in the catalog, the linked sync
+  in batches, maintenance by name, `Initialize()` and the host pattern, and the removal of every replaced member (ADR-0071–ADR-0077). The public API
+  may change until 1.0.0.
+- **Performance (#275):** two of four budgets met (query with payload, `catalog.Index(definition)` 0 B), two missed (the query case
+  `titles/apfelkuc/Linked`, the linked sync of 1,000,000 rows over held rows); shipped as measured on the owner's decision, optimization is #298.
+- **Moved to v0.5.0 by the owner:** #221 (first, `prio:high`) and #263.
+- **The owner's steps:** merge #301, the release pull request `dev` → `main`, the tag `v0.4.0` — and no "Delete branch" on the head `0.4.0`/`dev`.
+
 ## 2026-11-15 — LUI 0.2.0 is released (PR #196, the release pull request #197, the tag `v0.2.0`)
 
 - **The round of the measured work is out**: the tag `v0.2.0` is cut on the commit of `main` (`f4ef3c4`), and the packages

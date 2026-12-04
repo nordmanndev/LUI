@@ -9,6 +9,7 @@ namespace Nordmann.LUI.Integration.Tests.Typos;
 /// belongs to the <b>index</b>: it is part of the stored definition, an index that is opened again knows how its
 /// dictionary was built, and a distance of <c>None</c> builds no dictionary at all.
 /// </summary>
+[Collection("Heap measurement")]
 public sealed class TypoDistanceTests
 {
     /// <summary>
@@ -22,7 +23,7 @@ public sealed class TypoDistanceTests
     {
         using var database = new TestDatabase();
         using var catalog = database.Open();
-        catalog.Create("words", index => index.SingleWord().TypoTolerance(LuiTypoDistance.TwoErrors));
+        catalog.Create(new LuiIndexDefinition<long>("words", index => index.SingleWord().TypoTolerance(LuiTypoDistance.TwoErrors)));
 
         var definition = database.Scalar<string>("SELECT definition FROM lui_meta WHERE index_name = 'words';");
 
@@ -35,20 +36,44 @@ public sealed class TypoDistanceTests
         using var database = new TestDatabase();
         using (var catalog = database.Open())
         {
-            var words = catalog.Create("words", index => index.SingleWord().TypoTolerance(LuiTypoDistance.TwoErrors));
+            var words = catalog.Create(new LuiIndexDefinition<long>("words", index => index.SingleWord().TypoTolerance(LuiTypoDistance.TwoErrors)));
             words.Upsert(1, "Kartoffel", 10);
         }
 
-        // a new process, the same file: the distance is in the definition, so the index knows it
+        // a new process, the same file, no definition: the distance can only come from the file
         using var reopened = database.Open();
-        var index = reopened.Index("words");
+        var info = reopened.Indexes().ShouldHaveSingleItem();
+        info.TypoDistance.ShouldBe(LuiTypoDistance.TwoErrors);
+        info.TypoDictionaryState.ShouldBe(LuiTypoDictionaryState.NotBuilt);
 
-        index.TypoDistance.ShouldBe(LuiTypoDistance.TwoErrors);
-
-        // the application asks for the build (ADR-0042): a query never does
-        index.WarmUpTypoDictionary();
+        // the application asks for the build, by name (ADR-0042): the dictionary is built with the distance of the file
+        reopened.WarmUpTypoDictionaries();
+        reopened.Indexes().ShouldHaveSingleItem().TypoDictionaryState.ShouldBe(LuiTypoDictionaryState.Current);
 
         // the query does not ask for a correction either: the index forgives two errors, so it corrects them
+        var index = reopened.Index(new LuiIndexDefinition<long>("words", index => index.SingleWord().TypoTolerance(LuiTypoDistance.TwoErrors)));
+        var result = index.Search("krttoffel");
+
+        result.CorrectedQuery.ShouldBe("kartoffel");
+        result.Hits.ShouldHaveSingleItem().Key.ShouldBe(1);
+    }
+
+    [Fact]
+    public void An_index_opened_through_its_definition_keeps_its_distance_and_corrects_without_the_query_asking_for_it()
+    {
+        var definition = new LuiIndexDefinition<long>("words", index => index.SingleWord().TypoTolerance(LuiTypoDistance.TwoErrors));
+        using var database = new TestDatabase();
+        using (var catalog = database.Open())
+        {
+            catalog.Create(definition).Upsert(1, "Kartoffel", 10);
+        }
+
+        // a new process, the same file: the typed way in takes the distance of the stored definition, too
+        using var reopened = database.Open();
+        var index = reopened.Index(new LuiIndexDefinition<long>("words", index => index.SingleWord().TypoTolerance(LuiTypoDistance.TwoErrors)));
+
+        index.TypoDistance.ShouldBe(LuiTypoDistance.TwoErrors);
+        index.WarmUpTypoDictionary();
         var result = index.Search("krttoffel");
 
         result.CorrectedQuery.ShouldBe("kartoffel");
@@ -60,7 +85,7 @@ public sealed class TypoDistanceTests
     {
         using var database = new TestDatabase();
         using var catalog = database.Open();
-        var words = catalog.Create("words", index => index.SingleWord().TypoTolerance(LuiTypoDistance.None));
+        var words = catalog.Create(new LuiIndexDefinition<long>("words", index => index.SingleWord().TypoTolerance(LuiTypoDistance.None)));
         words.Upsert(1, "Kartoffel", 10);
 
         // the application asks for the build — and an index that forgives nothing has none to build
@@ -76,7 +101,7 @@ public sealed class TypoDistanceTests
     {
         using var database = new TestDatabase();
         using var catalog = database.Open();
-        var words = catalog.Create("words", index => index.SingleWord().TypoTolerance(LuiTypoDistance.None));
+        var words = catalog.Create(new LuiIndexDefinition<long>("words", index => index.SingleWord().TypoTolerance(LuiTypoDistance.None)));
         words.Upsert(1, "Kartoffel", 10);
 
         GC.Collect();
@@ -101,7 +126,7 @@ public sealed class TypoDistanceTests
         Run(database, Table);
         Insert(database, (1, "Kartoffel", 10));
         using var catalog = database.Open();
-        var tags = catalog.CreateLinked("tags", index => index.SingleWord().LinkTo("tag", "id", "name", weight: "usage_count").TypoTolerance(LuiTypoDistance.None));
+        var tags = catalog.Create(new LuiLinkedIndexDefinition<long>("tags", index => index.SingleWord().LinkTo("tag", "id", "name", weight: "usage_count").TypoTolerance(LuiTypoDistance.None)));
 
         // the rebuild is asked for explicitly — and an index that forgives nothing has no dictionary to build
         tags.RebuildTypoDictionary();
@@ -121,8 +146,8 @@ public sealed class TypoDistanceTests
         using var database = new TestDatabase();
         using var catalog = database.Open();
 
-        var none = catalog.Create("none", index => index.SingleWord().TypoTolerance(LuiTypoDistance.None));
-        var one = catalog.Create("one", index => index.SingleWord().TypoTolerance(LuiTypoDistance.OneError));
+        var none = catalog.Create(new LuiIndexDefinition<long>("none", index => index.SingleWord().TypoTolerance(LuiTypoDistance.None)));
+        var one = catalog.Create(new LuiIndexDefinition<long>("one", index => index.SingleWord().TypoTolerance(LuiTypoDistance.OneError)));
         none.Upsert(1, "Kartoffel", 10);
         one.Upsert(1, "Kartoffel", 10);
 
@@ -154,8 +179,8 @@ public sealed class TypoDistanceTests
         using var database = new TestDatabase();
         using var catalog = database.Open();
 
-        var two = catalog.Create("two", index => index.SingleWord().TypoTolerance(LuiTypoDistance.TwoErrors));
-        var one = catalog.Create("one", index => index.SingleWord().TypoTolerance(LuiTypoDistance.OneError));
+        var two = catalog.Create(new LuiIndexDefinition<long>("two", index => index.SingleWord().TypoTolerance(LuiTypoDistance.TwoErrors)));
+        var one = catalog.Create(new LuiIndexDefinition<long>("one", index => index.SingleWord().TypoTolerance(LuiTypoDistance.OneError)));
         two.Upsert(1, "Kartoffel", 10);
         one.Upsert(1, "Kartoffel", 10);
 
@@ -178,12 +203,12 @@ public sealed class TypoDistanceTests
     {
         using var database = new TestDatabase();
         using var catalog = database.Open();
-        catalog.Create("words", index => index.SingleWord().TypoTolerance(LuiTypoDistance.OneError));
+        catalog.Create(new LuiIndexDefinition<long>("words", index => index.SingleWord().TypoTolerance(LuiTypoDistance.OneError)));
 
         // the distance is part of the definition: an index that is created again with another one is another index
         Should.Throw<LuiDefinitionMismatchException>(
-            () => catalog.Create("words", index => index.SingleWord().TypoTolerance(LuiTypoDistance.TwoErrors)));
+            () => catalog.Create(new LuiIndexDefinition<long>("words", index => index.SingleWord().TypoTolerance(LuiTypoDistance.TwoErrors))));
 
-        Should.NotThrow(() => catalog.Create("words", index => index.SingleWord().TypoTolerance(LuiTypoDistance.OneError)));
+        Should.NotThrow(() => catalog.Create(new LuiIndexDefinition<long>("words", index => index.SingleWord().TypoTolerance(LuiTypoDistance.OneError))));
     }
 }

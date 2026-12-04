@@ -7,8 +7,9 @@ namespace Nordmann.LUI;
 
 /// <summary>
 /// Describes an index over a table of the application (<c>Linked</c>, ADR-0014, ADR-0015, ADR-0015, ADR-0015). It is
-/// loosely coupled: <see cref="Create"/> creates LUI's own tables and only reads the application's table — no column,
-/// no index, no trigger is added to it. Every method is optional and returns a builder.
+/// loosely coupled: the catalog creates LUI's own tables and only reads the application's table — no column, no index,
+/// no trigger is added to it. Every method is optional and returns a builder, and the builder only <b>describes</b>
+/// (ADR-0073): it holds no catalog and no name.
 /// <para>
 /// What the index keeps (ADR-0035): <b>no copy of the row</b>. The search index holds the normalised text of the
 /// table's text column; LUI's own table holds the weight and the priority, packed into the order of the candidates, and
@@ -18,30 +19,18 @@ namespace Nordmann.LUI;
 /// <c>Sync</c> or the triggers.
 /// </para>
 /// <para>
-/// The builder is reached through <c>LuiCatalog.CreateLinked(name, index =&gt; index.LinkTo(…))</c>: it is the description
-/// of an index, not the way into it (ADR-0033).
+/// The builder is the parameter of <see cref="LuiLinkedIndexDefinition{TKey}"/>: it is the description of an index, not the way into it.
 /// </para>
 /// </summary>
 public sealed class LuiLinkedIndexBuilder
 {
-    private readonly LuiCatalog _catalog;
-    private readonly string _name;
     private readonly LuiIndexKind _kind;
     private readonly LinkDefinition _link;
-    private IReadOnlyList<string> _payloadColumns = [];
-    private Func<LuiPayloadRow, object?>? _payload;
     private IndexOptions _options;
 
-    internal LuiLinkedIndexBuilder(
-        LuiCatalog catalog,
-        string name,
-        LuiIndexKind kind,
-        LinkDefinition link,
-        IndexOptions options)
+    internal LuiLinkedIndexBuilder(LuiIndexKind kind, LinkDefinition link, IndexOptions options)
     {
         _options = options;
-        _catalog = catalog;
-        _name = name;
         _kind = kind;
         _link = link;
     }
@@ -51,13 +40,19 @@ public sealed class LuiLinkedIndexBuilder
 
     /// <summary>
     /// Reads a payload from columns of the application's table, for the hits only: the columns are selected with them,
-    /// and <paramref name="map"/> builds the payload from the row.
+    /// and <paramref name="map"/> builds the payload from the row. The map is code of the application — never stored, never
+    /// compared — and stays typed end to end (ADR-0073): the result is a <see cref="LuiLinkedIndexBuilder{TPayload}"/>, and
+    /// only a <see cref="LuiLinkedIndexDefinition{TKey, TPayload}"/> with the same <typeparamref name="TPayload"/> accepts it.
+    /// A <see cref="LuiLinkedIndexDefinition{TKey}"/> (no payload) does not compile with it. The options before this call
+    /// are kept; the typed builder has the same option methods, so the order of the calls is free.
     /// </summary>
-    /// <typeparam name="TPayload">What the map builds; the type is the application's to know when it reads the hit.</typeparam>
+    /// <typeparam name="TPayload">What the map builds.</typeparam>
     /// <param name="columns">The columns the payload is built from.</param>
     /// <param name="map">Builds the payload from the row; it sees only <paramref name="columns"/>.</param>
-    /// <returns>The builder.</returns>
-    public LuiLinkedIndexBuilder WithPayload<TPayload>(IReadOnlyList<string> columns, Func<LuiPayloadRow, TPayload> map)
+    /// <returns>The builder with the payload; it does not derive from this one.</returns>
+    /// <exception cref="ArgumentException">A column is named twice, or is not a valid name.</exception>
+    public LuiLinkedIndexBuilder<TPayload> WithPayload<TPayload>(IReadOnlyList<string> columns, Func<LuiPayloadRow, TPayload> map)
+        where TPayload : notnull
     {
         ArgumentNullException.ThrowIfNull(columns);
         ArgumentNullException.ThrowIfNull(map);
@@ -68,9 +63,8 @@ public sealed class LuiLinkedIndexBuilder
             throw new ArgumentException("A payload column is named twice.", nameof(columns));
         }
 
-        _payloadColumns = [.. columns.Select(column => Identifier.ValidateApplicationName(column, nameof(columns)))];
-        _payload = row => map(row);
-        return this;
+        var validated = columns.Select(column => Identifier.ValidateApplicationName(column, nameof(columns))).ToArray();
+        return new LuiLinkedIndexBuilder<TPayload>(_kind, _link, _options, validated, map);
     }
 
     /// <summary>
@@ -108,50 +102,12 @@ public sealed class LuiLinkedIndexBuilder
         return this;
     }
 
-    /// <summary>
-    /// Creates LUI's tables of the index, or opens them if the index exists with the same definition — and checks the
-    /// application's table, every time. The index starts empty: fill it with <c>Sync()</c>. That holds after a
-    /// <c>DropIndex</c> too: a new linked index is empty and has no triggers until <c>Sync()</c> and, if wanted,
-    /// <c>CreateTriggers()</c>.
-    /// <para>
-    /// The definition holds the columns of the payload (ADR-0033), not its type (ADR-0035): a linked index with a payload
-    /// is opened with a map again, one without payload columns without one.
-    /// </para>
-    /// </summary>
-    /// <returns>The index.</returns>
-    /// <exception cref="LuiLinkedTableException">The table or a column is missing, or the key is not the table's INTEGER PRIMARY KEY.</exception>
-    /// <exception cref="LuiDefinitionMismatchException">The index exists with another definition.</exception>
-    /// <exception cref="LuiReadOnlyException">The file may not be written.</exception>
-    public ILuiLinkedIndex Create()
-    {
-        // the columns of the payload are part of the definition (ADR-0033): a linked index with a payload can
-        // only be opened when they are stored with it
-        var definition = new IndexDefinition(
+    /// <summary>What the chain described so far — what the catalog creates from.</summary>
+    /// <returns>The description.</returns>
+    internal IndexDescription Describe() =>
+        new(
+            LuiIndexSource.Linked,
             _kind,
-            LinkedSource.SourceName,
-            KeyCodec.KeyType(LuiKeyKind.Number),
-            _options.GermanTransliteration,
-            TokenizerFold.Version,
-            Link: _link with { PayloadColumns = _payloadColumns.Count == 0 ? null : _payloadColumns },
-            TypoDistance: _options.TypoDistance);
-
-        var source = new LinkedSource(_name, definition);
-        IndexStore.Create(
-            _catalog.Database,
-            source,
-            _catalog.TimeProvider.GetUtcNow(),
-            (connection, transaction) => LinkedTable.Verify(connection, transaction, _link, _payloadColumns));
-
-        PayloadReader payload = _payload is null
-            ? new NoPayload(_name)
-            : new ColumnPayload(_name, _payloadColumns, _payload);
-
-        return new LinkedIndex(
-            _catalog.Database,
-            _catalog.TypoDictionaries,
-            source,
-            payload,
-            _options.Similarity ?? source.Rules.DefaultSimilarity,
-            _options.TypoDistance);
-    }
+            _options,
+            _link);
 }

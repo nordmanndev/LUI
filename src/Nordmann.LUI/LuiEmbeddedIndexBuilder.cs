@@ -7,48 +7,29 @@ namespace Nordmann.LUI;
 /// <summary>
 /// Describes an index whose content lives in a table of the library, <c>lui_&lt;name&gt;</c> — <c>Embedded</c>, the
 /// default (ADR-0014, ADR-0015, docs/api.md): the application writes through the index. Every method is optional and
-/// returns a builder; <see cref="Create"/> finishes it. An index over a table of the application starts here too,
-/// with <see cref="LinkTo"/>.
+/// returns a builder, and the builder only <b>describes</b> (ADR-0073): the catalog creates from the description. An index
+/// over a table of the application starts here too, with <see cref="LinkTo"/>.
 /// <para>
-/// The builder knows no type (ADR-0035): an entry may carry a payload of any type the serialiser of the catalog can
-/// write, and the key is a number unless <see cref="WithKey"/> says texts.
+/// The key type of an index comes from its definition, <c>LuiIndexDefinition&lt;long&gt;</c> (ADR-0073).
 /// </para>
 /// <para>
-/// The builder is reached through <see cref="LuiCatalog.Create(string, Func{LuiIndexKindBuilder, LuiEmbeddedIndexBuilder})"/>:
-/// it is the description of an index, not the way into it (ADR-0033).
+/// The builder is the parameter of <see cref="LuiIndexDefinition{TKey}"/>: it is the description of an
+/// index, not the way into it. It holds no catalog and no name.
 /// </para>
 /// </summary>
 public sealed class LuiEmbeddedIndexBuilder
 {
-    private readonly LuiCatalog _catalog;
-    private readonly string _name;
     private readonly LuiIndexKind _kind;
-    private LuiKeyKind _keyKind;
     private IndexOptions _options;
 
-    internal LuiEmbeddedIndexBuilder(LuiCatalog catalog, string name, LuiIndexKind kind)
+    internal LuiEmbeddedIndexBuilder(LuiIndexKind kind)
     {
-        _catalog = catalog;
-        _name = name;
         _kind = kind;
         _options = IndexOptions.Default;
     }
 
     /// <summary>The options made so far — what <c>LinkTo</c> passes on.</summary>
     internal IndexOptions Options => _options;
-
-    /// <summary>
-    /// What the keys are: numbers (<see cref="LuiKeyKind.Number"/>, the default) or texts (<see cref="LuiKeyKind.Text"/>)
-    /// for anything else that names an entry — a slug, a ULID, a <see cref="Guid"/> as text. Part of the definition.
-    /// </summary>
-    /// <param name="kind">The kind of the keys.</param>
-    /// <returns>The builder.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is not a kind.</exception>
-    public LuiEmbeddedIndexBuilder WithKey(LuiKeyKind kind)
-    {
-        _keyKind = Setting.Defined(kind, nameof(kind));
-        return this;
-    }
 
     /// <summary>
     /// Links the index to a table of the application instead (<c>Linked</c>, ADR-0015): it searches the table's
@@ -77,12 +58,6 @@ public sealed class LuiEmbeddedIndexBuilder
         string? weight = null,
         string? priority = null)
     {
-        if (_keyKind != LuiKeyKind.Number)
-        {
-            throw new InvalidOperationException(
-                "A linked index has the keys of its table — its INTEGER PRIMARY KEY: leave WithKey(LuiKeyKind.Text) out.");
-        }
-
         var link = new LinkDefinition(
             Identifier.ValidateApplicationName(table, nameof(table)),
             Identifier.ValidateApplicationName(key, nameof(key)),
@@ -90,7 +65,7 @@ public sealed class LuiEmbeddedIndexBuilder
             weight is null ? null : Identifier.ValidateApplicationName(weight, nameof(weight)),
             priority is null ? null : Identifier.ValidateApplicationName(priority, nameof(priority)));
 
-        return new LuiLinkedIndexBuilder(_catalog, _name, _kind, link, _options);
+        return new LuiLinkedIndexBuilder(_kind, link, _options);
     }
 
     /// <summary>
@@ -144,36 +119,8 @@ public sealed class LuiEmbeddedIndexBuilder
         return this;
     }
 
-    /// <summary>
-    /// Creates the index, or opens it if it exists with the same definition. It is the write path: the tables of the
-    /// index are created if they are missing, and the definition is written into <c>lui_meta</c>.
-    /// <para>
-    /// The definition holds the kind of the key and nothing of the payload (ADR-0035): the payload is the bytes the
-    /// serialiser of the catalog writes, and its type is the application's to keep.
-    /// </para>
-    /// </summary>
-    /// <returns>The index.</returns>
-    /// <exception cref="LuiDefinitionMismatchException">The index exists with another definition.</exception>
-    /// <exception cref="LuiReadOnlyException">The file may not be written.</exception>
-    public ILuiEmbeddedIndex Create()
-    {
-        var definition = new IndexDefinition(
-            _kind,
-            EmbeddedSource.SourceName,
-            KeyCodec.KeyType(_keyKind),
-            _options.GermanTransliteration,
-            TokenizerFold.Version,
-            TypoDistance: _options.TypoDistance);
-
-        var source = new EmbeddedSource(_name, definition);
-        IndexStore.Create(_catalog.Database, source, _catalog.TimeProvider.GetUtcNow());
-
-        return new EmbeddedIndex(
-            _catalog.Database,
-            _catalog.TypoDictionaries,
-            source,
-            _catalog.PayloadSerializer,
-            _options.Similarity ?? source.Rules.DefaultSimilarity,
-            _options.TypoDistance);
-    }
+    /// <summary>What the chain described so far — what the catalog creates from.</summary>
+    /// <returns>The description.</returns>
+    internal IndexDescription Describe() =>
+        new(LuiIndexSource.Embedded, _kind, _options, Link: null);
 }
