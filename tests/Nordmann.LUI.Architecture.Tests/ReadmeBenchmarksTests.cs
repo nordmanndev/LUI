@@ -133,6 +133,76 @@ public sealed class ReadmeBenchmarksTests
     }
 
     [Fact]
+    public void Every_case_of_a_benchmark_class_is_a_row_of_its_report()
+    {
+        // review of pull request 299 (#275): ReportWriter took the empty row between the two groups of a benchmark with a
+        // baseline for a separator and dropped the first group — two of the eight rows of PayloadQueryBenchmarks — and every
+        // other guard stayed green, because the README is rendered from the same truncated report. The rows of a report
+        // are the [Benchmark] methods times the product of the values of the [Params].
+        foreach (var (name, _, _) in Sections)
+        {
+            var source = StripComments(File.ReadAllText(Path.Combine(BenchmarksDirectory, $"{name}.cs")));
+            var methods = BenchmarkAttribute.Count(source);
+            var cases = ParamsAttributes(source).Aggregate(methods, (product, values) => product * values);
+
+            methods.ShouldBeGreaterThan(0, $"{name} has [Benchmark] methods");
+            Report.Read(ReportPath(name)).Rows.Count.ShouldBe(
+                cases,
+                $"the report of {name} has a row for every case: {methods} benchmark method(s) times the product of its [Params] — a missing row is a case that was measured and thrown away");
+        }
+    }
+
+    [Theory]
+    [InlineData("[Params(1)] public int A;", "1")]
+    [InlineData("[Params(\"a, b\", \"c\")] public string A;", "2")]
+    [InlineData("[Params(Settings.One, Settings.Two)][Params(false, true)] public int A;", "2,2")]
+    [InlineData("[Params(nameof(Mode.A), nameof(Mode.B), nameof(Mode.C))] public string A;", "3")]
+    [InlineData("[Params(500, 2000), Other] public int A;", "2")]
+    [InlineData("public int Params;", "")]
+    public void The_values_of_a_params_attribute_are_counted_at_the_top_level_only(string source, string expected)
+    {
+        string.Join(',', ParamsAttributes(source)).ShouldBe(expected, source);
+    }
+
+    /// <summary>The number of values of every <c>[Params(...)]</c> of a source: the commas at the top level of its arguments, not those of a string or of a call.</summary>
+    private static List<int> ParamsAttributes(string source)
+    {
+        const string Start = "[Params(";
+        var counts = new List<int>();
+        var at = source.IndexOf(Start, StringComparison.Ordinal);
+        while (at >= 0)
+        {
+            var depth = 1;
+            var values = 1;
+            var inString = false;
+            var i = at + Start.Length;
+            for (; i < source.Length && depth > 0; i++)
+            {
+                var character = source[i];
+                if (inString)
+                {
+                    inString = character != '"';
+                    continue;
+                }
+
+                switch (character)
+                {
+                    case '"': inString = true; break;
+                    case '(': depth++; break;
+                    case ')': depth--; break;
+                    case ',' when depth == 1: values++; break;
+                    default: break;
+                }
+            }
+
+            counts.Add(values);
+            at = source.IndexOf(Start, i, StringComparison.Ordinal);
+        }
+
+        return counts;
+    }
+
+    [Fact]
     public void A_line_with_zero_hits_is_shown_as_zero_and_not_as_an_empty_cell()
     {
         // issue #124: a line without the number of hits can measure nothing and look healthy — the input "ka" found

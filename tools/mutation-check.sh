@@ -396,6 +396,15 @@ expect_caught "a-benchmark-report-edited-by-hand" "${ARCHITECTURE_PROJECT}" \
   "FullyQualifiedName~ReadmeBenchmarksTests" \
   "sed -i '0,/ μs |/s// ms |/' benchmarks/results/Nordmann.LUI.Benchmarks.QueryBenchmarks-report-github.md"
 
+# 18b. A report loses the cases of a group (review of pull request 299, #275): the writer of
+#      the reports took the empty row between two groups of a benchmark with a baseline for a
+#      separator and dropped the first group — two of the eight rows of PayloadQueryBenchmarks.
+#      The mutation cuts the same two rows out of the committed report; the README of that
+#      report is not rendered anew, but the filter asks only for the guard of the cases.
+expect_caught "a-report-without-the-first-group-of-its-cases" "${ARCHITECTURE_PROJECT}" \
+  "FullyQualifiedName~Every_case_of_a_benchmark_class_is_a_row_of_its_report" \
+  "sed -i '/| titles | 200000 | haus |/d' benchmarks/results/Nordmann.LUI.Benchmarks.PayloadQueryBenchmarks-report-github.md"
+
 # 19. The retired word returns to the public surface (ADR-0023, issue #41): a
 #     public member is named "Owned…" again — renamed everywhere, so the tree
 #     still builds and only the guard of the vocabulary can react.
