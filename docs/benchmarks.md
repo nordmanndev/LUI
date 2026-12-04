@@ -978,7 +978,7 @@ The tolerance of a case is the one of the table of [the baseline](#the-baseline-
 
 **One case is missed: `titles` / `apfelkuc` / `Linked`, +22.6 % against +14.5 %.** Its four runs of v0.3.0 are 124.4, 123.7, 118.1 and 125.5 µs, those of 0.4.0 are 159.2, 155.5, 148.7 and 145.5 µs:
 every run of 0.4.0 is slower than every run of v0.3.0, and the spread of each side (6.0 % and 9.0 %) is below the tolerance. The query finds no candidate (the `Hits` column of its report is 0), so the
-whole difference is the fixed cost of a query, not the ranking. The same input on `Embedded` (+0.9 %) and on `words` (`Linked`, 1 hit: +4.9 %) is within the tolerance; why this one case is slower is **not known** —
+whole difference is the fixed cost of a query, not the ranking. The same input on `Embedded` (+1.0 %) and on `words` (`Linked`, 1 hit: +4.9 %) is within the tolerance; why this one case is slower is **not known** —
 nothing was profiled (out of scope for this issue).
 
 **The other 15 cases are within the tolerance**, in both directions: from −6.6 % (`words` / `b` / `Embedded`) to +5.0 % (`titles` / `b` / `Linked`). The `Linked` cases are the queries on a linked index right after its sync
