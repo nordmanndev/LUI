@@ -71,7 +71,8 @@ blocks the writes of the application). LUI never switches the mode of a file aga
 
 The path is a **file path** (ADR-0066): LUI builds every connection itself — pooling on, a private cache, the mode of the
 method that opened it. The application never sees a connection string. An empty path, `:memory:`, a URI (`file:…`) and a
-connection string (`Data Source=app.db` — the argument of the catalogue until 0.2.0) are refused with an `ArgumentException`.
+connection string (`Data Source=app.db` — the argument of the catalogue until 0.2.0, ADR-0078) are refused with an `ArgumentException`;
+the message of that refusal never repeats the string.
 
 `Create(definition)` is **idempotent**: they create the index if it is missing, and compare the stored
 definition with the one that was described if it is there. A difference is a `LuiDefinitionMismatchException` — never a

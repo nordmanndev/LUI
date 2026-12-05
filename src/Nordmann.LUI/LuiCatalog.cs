@@ -318,14 +318,18 @@ public sealed class LuiCatalog : IDisposable
         }
     }
 
+    /// <summary>The names the provider knows for the file of a connection string (ADR-0078).</summary>
+    private static readonly string[] FileKeywords = ["Data Source", "DataSource", "Filename"];
+
     /// <summary>
-    /// Whether the text is a connection string of the provider and not a path (issue #233): one of its parts, split at
-    /// the semicolon, names the file with a keyword of the provider — <c>Data Source</c>, <c>DataSource</c> or
-    /// <c>Filename</c>. Until 0.2.0 the catalogue took such a string; taken as a path it would create a file that is
-    /// literally called <c>Data Source=app.db</c>. An equals sign alone is no connection string: a file may have one in
-    /// its name.
+    /// The keyword that makes the text a connection string of the provider and not a path (issue #233, ADR-0078), or
+    /// <see langword="null"/>: one of its parts, split at the semicolon, names the file with a keyword of the provider —
+    /// <c>Data Source</c>, <c>DataSource</c> or <c>Filename</c>, the three names the provider knows for the file. Until
+    /// 0.2.0 the catalogue took such a string; taken as a path it would create a file that is literally called
+    /// <c>Data Source=app.db</c>. An equals sign alone is no connection string: a file may have one in its name. The
+    /// keyword is returned in the provider's spelling, never in the caller's: nothing of the input goes into a message.
     /// </summary>
-    private static bool IsAConnectionString(string path)
+    private static string? ConnectionStringKeyword(string path)
     {
         foreach (var part in path.Split(';'))
         {
@@ -336,15 +340,16 @@ public sealed class LuiCatalog : IDisposable
             }
 
             var keyword = part.AsSpan(0, sign).Trim();
-            if (keyword.Equals("Data Source", StringComparison.OrdinalIgnoreCase)
-                || keyword.Equals("DataSource", StringComparison.OrdinalIgnoreCase)
-                || keyword.Equals("Filename", StringComparison.OrdinalIgnoreCase))
+            foreach (var known in FileKeywords)
             {
-                return true;
+                if (keyword.Equals(known, StringComparison.OrdinalIgnoreCase))
+                {
+                    return known;
+                }
             }
         }
 
-        return false;
+        return null;
     }
 
     /// <summary>
@@ -373,10 +378,11 @@ public sealed class LuiCatalog : IDisposable
                 nameof(path));
         }
 
-        if (IsAConnectionString(path))
+        if (ConnectionStringKeyword(path) is { } keyword)
         {
+            // the text is not repeated: a connection string can carry a password, and this message lands in a log (ADR-0078)
             throw new ArgumentException(
-                $"The path of the catalog is a file path: '{path}' is a connection string. Pass the file itself, for example 'app.db' instead of 'Data Source=app.db'.",
+                $"The path of the catalog is a file path, and this is a connection string: it names the file with '{keyword}='. Pass the file itself — the value of '{keyword}'.",
                 nameof(path));
         }
 
