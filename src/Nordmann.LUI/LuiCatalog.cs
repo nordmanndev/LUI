@@ -121,14 +121,14 @@ public sealed class LuiCatalog : IDisposable
     /// </para>
     /// <para>
     /// The path is a <b>file path</b> (ADR-0066): LUI builds every connection itself — pooling on, a private cache — and
-    /// the application never sees a connection string. An empty path, <c>:memory:</c>, a URI (<c>file:…</c>) and a
-    /// directory are refused.
+    /// the application never sees a connection string. An empty path, <c>:memory:</c>, a URI (<c>file:…</c>), a
+    /// connection string (<c>Data Source=…</c>) and a directory are refused.
     /// </para>
     /// </summary>
     /// <param name="path">The file of the catalog: the one of the application, or a file of LUI's own (ADR-0014).</param>
     /// <param name="options">The settings; <see langword="null"/> takes the defaults.</param>
     /// <returns>The catalog; dispose it when the application ends.</returns>
-    /// <exception cref="ArgumentException">The path is empty, <c>:memory:</c>, a URI or a directory.</exception>
+    /// <exception cref="ArgumentException">The path is empty, <c>:memory:</c>, a URI, a connection string or a directory.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A value of <see cref="LuiCatalogOptions.Pragmas"/> is out of its bounds.</exception>
     /// <exception cref="LuiCatalogNotFoundException">There is no file at the path, or the file is no catalog.</exception>
     /// <exception cref="LuiReadOnlyException">A catalog in write-ahead logging in a directory that may not be written.</exception>
@@ -150,14 +150,14 @@ public sealed class LuiCatalog : IDisposable
     /// </para>
     /// <para>
     /// The path is a <b>file path</b> (ADR-0066): LUI builds every connection itself — pooling on, a private cache — and
-    /// the application never sees a connection string. An empty path, <c>:memory:</c>, a URI (<c>file:…</c>) and a
-    /// directory are refused.
+    /// the application never sees a connection string. An empty path, <c>:memory:</c>, a URI (<c>file:…</c>), a
+    /// connection string (<c>Data Source=…</c>) and a directory are refused.
     /// </para>
     /// </summary>
     /// <param name="path">The file of the catalog: the one of the application, or a file of LUI's own (ADR-0014).</param>
     /// <param name="options">The settings; <see langword="null"/> takes the defaults.</param>
     /// <returns>The catalog; dispose it when the application ends.</returns>
-    /// <exception cref="ArgumentException">The path is empty, <c>:memory:</c>, a URI or a directory.</exception>
+    /// <exception cref="ArgumentException">The path is empty, <c>:memory:</c>, a URI, a connection string or a directory.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A value of <see cref="LuiCatalogOptions.Pragmas"/> is out of its bounds.</exception>
     /// <exception cref="DirectoryNotFoundException">The directory of the file is missing: LUI creates the file, not its directory.</exception>
     /// <exception cref="LuiCatalogNotFoundException">The file is there and is no SQLite database.</exception>
@@ -178,7 +178,7 @@ public sealed class LuiCatalog : IDisposable
     /// <param name="path">The file of the catalog.</param>
     /// <param name="options">The settings; <see langword="null"/> takes the defaults.</param>
     /// <returns>The catalog; dispose it when the application ends.</returns>
-    /// <exception cref="ArgumentException">The path is empty, <c>:memory:</c>, a URI or a directory.</exception>
+    /// <exception cref="ArgumentException">The path is empty, <c>:memory:</c>, a URI, a connection string or a directory.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A value of <see cref="LuiCatalogOptions.Pragmas"/> is out of its bounds.</exception>
     /// <exception cref="LuiCatalogNotFoundException">There is no file at the path, or the file is no catalog.</exception>
     /// <exception cref="LuiReadOnlyException">A catalog in write-ahead logging in a directory that may not be written: SQLite cannot create its <c>-wal</c> and <c>-shm</c> files.</exception>
@@ -318,14 +318,48 @@ public sealed class LuiCatalog : IDisposable
         }
     }
 
+    /// <summary>The names the provider knows for the file of a connection string (ADR-0078).</summary>
+    private static readonly string[] FileKeywords = ["Data Source", "DataSource", "Filename"];
+
+    /// <summary>
+    /// The keyword that makes the text a connection string of the provider and not a path (issue #233, ADR-0078), or
+    /// <see langword="null"/>: one of its parts, split at the semicolon, names the file with a keyword of the provider —
+    /// <c>Data Source</c>, <c>DataSource</c> or <c>Filename</c>, the three names the provider knows for the file. Until
+    /// 0.2.0 the catalogue took such a string; taken as a path it would create a file that is literally called
+    /// <c>Data Source=app.db</c>. An equals sign alone is no connection string: a file may have one in its name. The
+    /// keyword is returned in the provider's spelling, never in the caller's: nothing of the input goes into a message.
+    /// </summary>
+    private static string? ConnectionStringKeyword(string path)
+    {
+        foreach (var part in path.Split(';'))
+        {
+            var sign = part.IndexOf('=', StringComparison.Ordinal);
+            if (sign <= 0)
+            {
+                continue;
+            }
+
+            var keyword = part.AsSpan(0, sign).Trim();
+            foreach (var known in FileKeywords)
+            {
+                if (keyword.Equals(known, StringComparison.OrdinalIgnoreCase))
+                {
+                    return known;
+                }
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>
     /// The path of the file of the catalog (ADR-0066): a file path, resolved with <see cref="Path.GetFullPath(string)"/>.
-    /// An empty path, <c>:memory:</c>, a URI (<c>file:…</c>) and a directory are refused — deliberately: an encrypted
+    /// An empty path, <c>:memory:</c>, a URI (<c>file:…</c>), a connection string and a directory are refused — deliberately: an encrypted
     /// database, a VFS of its own and a URI file name are not supported.
     /// </summary>
     /// <param name="path">The path the application gave.</param>
     /// <returns>The full path of the file.</returns>
-    /// <exception cref="ArgumentException">The path is empty, <c>:memory:</c>, a URI, a directory or no path at all.</exception>
+    /// <exception cref="ArgumentException">The path is empty, <c>:memory:</c>, a URI, a connection string, a directory or no path at all.</exception>
     private static string ValidatePath(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -341,6 +375,14 @@ public sealed class LuiCatalog : IDisposable
         {
             throw new ArgumentException(
                 "The path of the catalog is a file path: a URI ('file:…') is not one.",
+                nameof(path));
+        }
+
+        if (ConnectionStringKeyword(path) is { } keyword)
+        {
+            // the text is not repeated: a connection string can carry a password, and this message lands in a log (ADR-0078)
+            throw new ArgumentException(
+                $"The path of the catalog is a file path, and this is a connection string: it names the file with '{keyword}='. Pass the file itself — the value of '{keyword}'.",
                 nameof(path));
         }
 

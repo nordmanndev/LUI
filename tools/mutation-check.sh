@@ -1348,6 +1348,18 @@ expect_caught "the-initializer-of-the-docs-catches-only-its-own-exception" "${IN
 expect_pass "clean-tree-architecture" "${ARCHITECTURE_PROJECT}" "FullyQualifiedName~RepositoryLayoutTests"
 expect_pass "clean-tree-unit" "${UNIT_PROJECT}" "FullyQualifiedName~NormalizerTests"
 
+# A connection string is taken as a path again (issue #233): the catalogue would create a file that is literally called
+# "Data Source=app.db". The test opens six forms of a connection string in the three ways and wants the refusal.
+expect_caught "a-connection-string-is-taken-as-a-path" "${INTEGRATION_PROJECT}" \
+  "A_connection_string_is_no_file_path" \
+  "sed -i 's|if (ConnectionStringKeyword(path) is { } keyword)|if (ConnectionStringKeyword(path) is { } keyword \&\& path.Length == 0)|' src/Nordmann.LUI/LuiCatalog.cs"
+
+# The refusal repeats the text it refuses (issue #233, ADR-0078): a password of the connection string would land in the
+# log of the host.
+expect_caught "the-refusal-repeats-the-connection-string" "${INTEGRATION_PROJECT}" \
+  "The_refusal_of_a_connection_string_does_not_repeat_it" \
+  "sed -i \"s|and this is a connection string: it names|and '{path}' is a connection string: it names|\" src/Nordmann.LUI/LuiCatalog.cs"
+
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then
     echo "FAIL  no mutation is called ${only}"

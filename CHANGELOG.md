@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **A connection string is refused as a path** (#233): `LuiCatalog.Open`, `OpenOrCreate` and `OpenReadOnly` throw an `ArgumentException` when the
+  path is a connection string of the provider — a part of it names the file with `Data Source`, `DataSource` or `Filename`
+  (`"Data Source=app.db"`, `"Mode=ReadWrite;Data Source=app.db"`). Until now the string was taken as a file name: `OpenOrCreate` created a file
+  that was literally called `Data Source=app.db`, without an error. The message does not repeat the string (it can carry a password). An equals
+  sign alone makes no connection string; a path of which a part is exactly one of the three keywords before its equals sign is refused — pass
+  it with a prefix (`./Filename=x/app.db`)
+  ([ADR-0078](.agents/adr/0078-a-connection-string-is-refused-as-a-path.md)).
+
+### Migration
+
+- **Pass the file, not the connection string** (#233): `LuiCatalog.OpenOrCreate("Data Source=app.db")` → `LuiCatalog.OpenOrCreate("app.db")`. A call
+  that still passes a connection string fails at start with an `ArgumentException` that says so. If an earlier version created a file named
+  `Data Source=app.db` next to the application, it is an empty catalog of its own — delete it (with its `-wal` and `-shm`).
+
 ## [0.4.0] — 2026-12-04
 
 The public API may change until 1.0.0 ([ADR-0071](.agents/adr/0071-the-freeze-comes-with-1-0-0.md)): every break has a reason that makes the API clearer, a

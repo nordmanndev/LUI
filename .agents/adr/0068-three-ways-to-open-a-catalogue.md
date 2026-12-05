@@ -1,6 +1,7 @@
 # 0068 — Three ways to open a catalogue: Open, OpenOrCreate, OpenReadOnly
 
 - **Status:** Accepted (owner, 2026-11-18)
+- **Amended by:** [0078](./0078-a-connection-string-is-refused-as-a-path.md) — §1: a connection string is refused as a path too
 - **Date:** 2026-11-14, revised 2026-11-15 (the owner's decision: a path instead of a connection string, three methods
   instead of options) and 2026-11-18 (the owner's decision: the journal mode is set only in a file LUI creates)
 - **Builds on:** [0033](./0033-the-read-path-opens-an-index-without-writing.md) (the read path opens an index without
@@ -55,7 +56,8 @@ public static LuiCatalog OpenReadOnly(string path, LuiCatalogOptions? options = 
 | `OpenReadOnly` | `LuiCatalogNotFoundException` | `LuiCatalogNotFoundException` | opened, **read only** — every write is a `LuiReadOnlyException` |
 
 1. **The path is a file path**, resolved with `Path.GetFullPath` and kept as `LuiCatalog.Path`. An empty path,
-   `:memory:`, a URI and a directory are an `ArgumentException`. LUI builds every connection itself
+   `:memory:`, a URI and a directory are an `ArgumentException` — and, since
+   [0078](./0078-a-connection-string-is-refused-as-a-path.md), a connection string. LUI builds every connection itself
    ([0066](./0066-the-catalogue-owns-the-connection.md)).
 2. **`Open` checks and writes nothing.** Its connections carry `Mode=ReadWrite`, so the provider never creates a file: a
    missing file is SQLite's refusal (`SQLITE_CANTOPEN`), translated into `LuiCatalogNotFoundException` — after the file

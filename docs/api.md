@@ -70,8 +70,9 @@ blocks the writes of the application). LUI never switches the mode of a file aga
 | `void Dispose()` | closes the catalog: it waits for the operations that are running and clears the pools of the provider (the read connections first). The catalog holds no connection (ADR-0070); the indexes hold no resource of their own. |
 
 The path is a **file path** (ADR-0066): LUI builds every connection itself — pooling on, a private cache, the mode of the
-method that opened it. The application never sees a connection string. An empty path, `:memory:` and a URI (`file:…`) are
-refused with an `ArgumentException`.
+method that opened it. The application never sees a connection string. An empty path, `:memory:`, a URI (`file:…`) and a
+connection string (`Data Source=app.db` — the argument of the catalogue until 0.2.0, ADR-0078) are refused with an `ArgumentException`;
+the message of that refusal never repeats the string.
 
 `Create(definition)` is **idempotent**: they create the index if it is missing, and compare the stored
 definition with the one that was described if it is there. A difference is a `LuiDefinitionMismatchException` — never a
