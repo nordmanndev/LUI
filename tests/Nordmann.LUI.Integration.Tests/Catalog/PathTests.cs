@@ -50,12 +50,12 @@ public sealed class PathTests
     /// error. Every way to open refuses it, and nothing is created.
     /// </summary>
     [Theory]
-    [InlineData("Data Source=app.db")]
-    [InlineData("data source = app.db")]
-    [InlineData("DataSource=app.db")]
-    [InlineData("Filename=app.db")]
-    [InlineData("Mode=ReadWrite;Data Source=app.db")]
-    [InlineData("Data Source=app.db;Cache=Shared")]
+    [InlineData("Data Source=lui-test-233-a.db")]
+    [InlineData("data source = lui-test-233-b.db")]
+    [InlineData("DataSource=lui-test-233-c.db")]
+    [InlineData("Filename=lui-test-233-d.db")]
+    [InlineData("Mode=ReadWrite;Data Source=lui-test-233-e.db")]
+    [InlineData("Data Source=lui-test-233-f.db;Cache=Shared")]
     public void A_connection_string_is_no_file_path(string connectionString)
     {
         var asAFile = Path.GetFullPath(connectionString);
@@ -84,6 +84,23 @@ public sealed class PathTests
                 File.Delete(file);
             }
         }
+    }
+
+    /// <summary>
+    /// The message of the refusal never repeats the text it refuses (issue #233, ADR-0078): a connection string can
+    /// carry a password, and the exception of a failed start lands in the log of the host. The message names the keyword
+    /// that was found, and nothing of the values.
+    /// </summary>
+    [Fact]
+    public void The_refusal_of_a_connection_string_does_not_repeat_it()
+    {
+        const string ConnectionString = "Data Source=lui-test-secret.db; Password=hunter2";
+
+        var exception = Should.Throw<ArgumentException>(() => LuiCatalog.Open(ConnectionString).Dispose());
+
+        exception.Message.ShouldNotContain("hunter2", Case.Insensitive, "a password in the string is not repeated");
+        exception.Message.ShouldNotContain("lui-test-secret", Case.Insensitive, "no value of the string is repeated");
+        exception.Message.ShouldContain("Data Source", Case.Insensitive, "the message names the keyword that was found");
     }
 
     /// <summary>
