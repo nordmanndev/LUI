@@ -1348,6 +1348,12 @@ expect_caught "the-initializer-of-the-docs-catches-only-its-own-exception" "${IN
 expect_pass "clean-tree-architecture" "${ARCHITECTURE_PROJECT}" "FullyQualifiedName~RepositoryLayoutTests"
 expect_pass "clean-tree-unit" "${UNIT_PROJECT}" "FullyQualifiedName~NormalizerTests"
 
+# A connection string is taken as a path again (issue #233): the catalogue would create a file that is literally called
+# "Data Source=app.db". The test opens six forms of a connection string in the three ways and wants the refusal.
+expect_caught "a-connection-string-is-taken-as-a-path" "${INTEGRATION_PROJECT}" \
+  "A_connection_string_is_no_file_path" \
+  "sed -i 's|if (IsAConnectionString(path))|if (IsAConnectionString(path) \&\& path.Length == 0)|' src/Nordmann.LUI/LuiCatalog.cs"
+
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then
     echo "FAIL  no mutation is called ${only}"
