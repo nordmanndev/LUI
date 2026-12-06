@@ -1433,6 +1433,12 @@ expect_caught "a-trigger-compares-the-key-with-the-collation-of-its-column" "${I
   "FullyQualifiedName~LinkedTextKeyTests.The_triggers_note_a_key_that_the_collation_of_its_column_takes_for_empty" \
   "sed -i \"s/AND {id} COLLATE BINARY <> '';/AND {id} <> '';/\" src/Nordmann.LUI/Schema/LinkedTextSource.cs"
 
+# 37i. The batch that leaves the outbox is the whole outbox (review of pull request 309, round 3): the notes behind the first thousand are gone and their rows
+#      are never brought in.
+expect_caught "a-batch-of-text-keys-empties-the-whole-outbox" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedTextKeyTests.An_outbox_of_more_keys_than_a_batch_is_applied_whole" \
+  "sed -i 's/WHERE key IN (SELECT key FROM {PendingTable} ORDER BY key LIMIT \$n);/WHERE key IN (SELECT key FROM {PendingTable} WHERE \$n > 0);/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then
     echo "FAIL  no mutation is called ${only}"

@@ -64,7 +64,7 @@ internal static class LinkedTable
             || !HasTextAffinity(key.Type))
         {
             throw new LuiLinkedTableException(
-                $"The key '{link.Key}' of the table '{link.Table}' must be its primary key, one column of a text type (TEXT, VARCHAR, CHAR) "
+                $"The key '{link.Key}' of the table '{link.Table}' must be its primary key, one column of a text type (TEXT, VARCHAR, CHAR, CLOB) "
                 + "— the index is declared with string keys. A table with an INTEGER PRIMARY KEY is linked with a "
                 + "LuiLinkedIndexDefinition<long>; a table with a key of several columns can be indexed as an embedded index.");
         }

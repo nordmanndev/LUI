@@ -273,7 +273,8 @@ else, so the overloads of `Create` and `Index` are unambiguous. A variable typed
   whose primary key is one text column — a ULID, a UUID written as text —, with or without a rowid. The column must be the whole
   primary key, have a text type (`TEXT`, `VARCHAR(…)`, `CHAR(…)`, `CLOB`) and a primary key of the collation `BINARY`; anything else is a
   `LuiLinkedTableException`. A key is a text that is not empty, valid Unicode, and is passed in the form the table holds: a row whose key is `NULL`,
-  the empty text or a blob is left out by `Sync`, `Refresh`, `ApplyPending` and the triggers and counted in `KeyOutOfRange`. The index
+  the empty text or a blob is left out by `Sync`, `ApplyPending` and the triggers and counted in `KeyOutOfRange`; `Refresh` with an empty
+  key is an `ArgumentOutOfRangeException`, with `null` an `ArgumentNullException`. The index
   gives every key a number of its own and keeps it as long as the row stays indexed; an index has 4,294,967,295 of them over its
   life (updates use none; only `DropIndex` and `Create` start again). The cost against a whole-number key is measured in #267.
 - There is **no `CheckKeys()`**: a stored key always converts. A key that does not — a damaged file — fails the read with a

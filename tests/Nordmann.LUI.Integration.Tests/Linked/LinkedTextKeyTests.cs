@@ -459,6 +459,39 @@ public sealed class LinkedTextKeyTests
         articles.Pending().ShouldBe(0);
     }
 
+    [Fact]
+    public void An_outbox_of_more_keys_than_a_batch_is_applied_whole()
+    {
+        // round 3: the batch that leaves the outbox is the batch that was read — not one note more
+        const int Rows = 1_500;
+        using var database = new TestDatabase();
+        Run(database, Articles(withoutRowId: true));
+        using var catalog = database.Open();
+        var articles = catalog.Create(Definition);
+        articles.CreateTriggers();
+        Insert(database, [.. Enumerable.Range(0, Rows).Select(i => ($"k{i:D4}", (string?)$"wort{i:D4}", i))]);
+        articles.Pending().ShouldBe(Rows);
+
+        articles.ApplyPending().ShouldBe(Rows);
+
+        articles.Pending().ShouldBe(0);
+        articles.Count().ShouldBe(Rows);
+        articles.Search("wort1499").Hits.ShouldHaveSingleItem().Key.ShouldBe("k1499");
+        articles.Check().Problems.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void A_null_key_is_refused_as_null()
+    {
+        using var database = new TestDatabase();
+        Run(database, Articles(withoutRowId: true));
+        using var catalog = database.Open();
+        var articles = catalog.Create(Definition);
+
+        Should.Throw<ArgumentNullException>(() => articles.Refresh(null!));
+        Should.Throw<ArgumentNullException>(() => articles.RefreshMany(["a", null!]));
+    }
+
     // ---- what the table must be ----------------------------------------------------------------------------------------------------
 
     [Theory]

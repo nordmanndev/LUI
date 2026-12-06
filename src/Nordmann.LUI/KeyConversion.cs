@@ -87,8 +87,12 @@ internal static class KeyConversion
     /// <param name="key">The key.</param>
     /// <returns>The key.</returns>
     internal static Schema.LinkedKey ToLinkedKey<TKey>(TKey key)
-        where TKey : notnull =>
-        typeof(TKey) == typeof(string) ? Schema.LinkedKey.Of((string)(object)key) : Schema.LinkedKey.Of(ToInt64(key));
+        where TKey : notnull
+    {
+        // a null string is no key — and must not become the number 0 on its way
+        ArgumentNullException.ThrowIfNull(key);
+        return typeof(TKey) == typeof(string) ? Schema.LinkedKey.Of((string)(object)key) : Schema.LinkedKey.Of(ToInt64(key));
+    }
 
     /// <summary>The key of a stored text; a text that is not a key of the type is a <see cref="LuiKeyException"/>.</summary>
     /// <typeparam name="TKey">The key type.</typeparam>

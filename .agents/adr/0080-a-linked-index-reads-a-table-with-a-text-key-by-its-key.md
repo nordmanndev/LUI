@@ -9,7 +9,8 @@
 - **Affects:**
   - `src/Nordmann.LUI/Schema/LinkedTextSource.cs` (new), `LinkedSource.cs` (the statements a key kind can replace, `LinkedSource.For`),
     `LinkedKey.cs`, `KeyTypes.cs`
-  - `src/Nordmann.LUI/Indexes/LinkedTable.cs` (`VerifyTextKey`), `LinkedSync.cs` (the upper end of the keys, the rows without a key)
+  - `src/Nordmann.LUI/Indexes/LinkedTable.cs` (`VerifyTextKey`), `LinkedSync.cs` (the upper end of the keys, the rows without a key),
+    `LinkedIndex.cs` (the batch that leaves the outbox), `IndexRuntimes.cs` and `src/Nordmann.LUI/LuiCatalog.cs` (`LinkedSource.For`)
   - `src/Nordmann.LUI/KeyConversion.cs`, the handles and the definitions of a linked index (documentation)
   - `tests/Nordmann.LUI.Integration.Tests/Linked/LinkedTextKeyTests.cs`,
     `tests/Nordmann.LUI.Integration.Tests/Catalog/KeyTypeTests.cs`, `tests/Nordmann.LUI.Integration.Tests/Linked/LinkedIndexTests.cs`
