@@ -379,8 +379,9 @@ What it says (the medians at a million rows, unless a line says otherwise):
 - **The sync costs the same for every key** (43–49 s the first, 88–95 s the second, one run each): with the rows in random order
   of the weights, the writes into the indexes of the rank and into FTS5 are scattered for every variant, and the upsert of the
   keys into LUI's table does not show beside them. The second sync updates every entry in place and uses up no document id.
-- **The index is larger by the keys it maps**: +25 % with a ULID, +35 % with a UUID — the same at both row counts.
-- **A refresh costs 14 % to 34 % more** (0.73 ms against 0.83–0.98 ms) — the seek by key in each of the two tables.
+- **The index is larger by the keys it maps**: +25 % with a ULID, +35 % with a UUID (+26 % and +35 % at 200,000 rows).
+- **A refresh costs 14 % to 34 % more at a million rows** (0.73 ms against 0.83–0.98 ms) — the seek by key in each of the two
+  tables. At 200,000 rows no difference shows (0.44–0.52 ms against 0.52 ms); one run each.
 - **Counting the rows without a key costs nothing that shows** (0.3–1.8 ms, one run each): in a table with a rowid it is a seek in
   the index of the key; in a table without one SQLite skips the `NULL` part, because such a key cannot be `NULL`.
 

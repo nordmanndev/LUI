@@ -86,7 +86,7 @@ compatibility with 0.4.0 is welcome but not required; the lookup of the mapping 
   times as much on the prefix path and 1.7–2.2 times on the FTS path; a UUID at most 7 % more than a ULID, because the
   candidates come in the order of the rank and not of the keys; a table without a rowid 19–25 % less than one with a rowid. The
   sync costs the same as with a number (one run each); the index is 25 % (ULID) to 35 % (UUID) larger; a refresh costs 14–34 %
-  more. The text path has no budget of its own yet; the budgets of the integer path are untouched because its statements are.
+  more at a million rows and no more at 200,000. The text path has no budget of its own yet; the budgets of the integer path are untouched because its statements are.
 - **0.4.0 does not understand a linked index with text keys.** Its definition refuses the key type `string` on a linked source, and what it does with a stored
   one is not tested. No stored integer index changes: there is no migration and no new format version. The owner decided that
   compatibility in this direction is not required.

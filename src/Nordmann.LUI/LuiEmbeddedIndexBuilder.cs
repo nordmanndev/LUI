@@ -50,7 +50,6 @@ public sealed class LuiEmbeddedIndexBuilder
     /// </param>
     /// <returns>The builder of the linked index, with the settings made so far.</returns>
     /// <exception cref="ArgumentException">A name is not a name of the pattern <c>^[A-Za-z_][A-Za-z0-9_]{0,63}$</c>.</exception>
-    /// <exception cref="InvalidOperationException">The keys were made texts: a linked index has the numbers of its table.</exception>
     public LuiLinkedIndexBuilder LinkTo(
         string table,
         string key,

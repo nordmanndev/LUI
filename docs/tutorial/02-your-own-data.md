@@ -259,8 +259,8 @@ triggers and `ApplyPending()`. Three things are worth knowing:
   `KeyOutOfRange` when it has a text.
 - **It costs more than a number.** The index keeps a table of its own that
   maps each key to a number; a query reads that table on the way to your row,
-  and then your row by its text key. A query takes about two to three times
-  as long, the index is a quarter to a third larger, and a table without a
+  and then your row by its text key. At a million rows a query takes about
+  1.7 to 3 times as long and the index is 25–35 % larger; a table without a
   rowid is the cheaper text table —
   [the measurement](../benchmarks.md#text-keys-of-a-linked-index) has the
   numbers.
