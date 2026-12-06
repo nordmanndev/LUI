@@ -105,7 +105,6 @@ internal sealed class LinkedSync
                 }
 
                 WriteBatches(writer, options, cancellationToken);
-                CountRowsWithoutAKey(writer);
                 RemoveWhatIsOld(writer, options, cancellationToken);
                 Merge(writer, options, cancellationToken);
             }
@@ -349,6 +348,8 @@ internal sealed class LinkedSync
 
             if (batch.Upper is not { } upper)
             {
+                // the last batch is written: the rows the batches never read, because they have no key
+                CountRowsWithoutAKey(writer);
                 return;
             }
 
