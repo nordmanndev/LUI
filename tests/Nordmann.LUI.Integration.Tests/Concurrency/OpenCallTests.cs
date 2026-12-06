@@ -19,6 +19,8 @@ public sealed class OpenCallTests
 
     private static readonly LuiIndexDefinition<long> Tags = new("tags", index => index.SingleWord());
 
+    private static readonly LuiIndexDefinition<long> Unknown = new("unknown", index => index.SingleWord());
+
     private static readonly LuiIndexDefinition<long> TagsOfWords = new("tags", index => index.MultiWord());
 
     // ---- a stale snapshot, a reload that another thread made first -----------------------------------------------------
@@ -209,6 +211,97 @@ public sealed class OpenCallTests
     }
 
     [Fact]
+    public void A_handle_that_was_judged_before_a_drop_whose_tables_were_gone_is_not_returned_on_the_old_snapshot()
+    {
+        using var database = new TestDatabase();
+        using var catalog = database.Open();
+        catalog.Create(Tags).Upsert(1, "vegan");
+        var fresh = new LuiIndexDefinition<long>("tags", index => index.SingleWord());
+
+        // a migration of the application removed the tables of the index, and the catalog has read the definitions since: the row of
+        // the index is all that is left, and the drop below has no table to drop (#287)
+        DropTheTablesOfTheIndex(database, "tags");
+        Should.Throw<LuiIndexNotFoundException>(() => catalog.Index(Unknown));
+        var before = database.Scalar<long>("PRAGMA schema_version;");
+        var after = -1L;
+
+        catalog.BeforeHandleLock = () =>
+        {
+            catalog.BeforeHandleLock = null;
+            catalog.DropIndex("tags");
+            after = database.Scalar<long>("PRAGMA schema_version;");
+        };
+
+        LuiEmbeddedIndex<long>? handle = null;
+        var failure = Record.Exception(() => handle = catalog.Index(fresh));
+        after.ShouldNotBe(-1, "the drop ran inside the call");
+        catalog.Create(Tags).Upsert(2, "veggie");
+
+        // either the call saw the drop and said so, or the handle it returned is stale — never a handle that works on the index
+        // that was created again after the drop
+        if (handle is null)
+        {
+            failure.ShouldBeOfType<LuiIndexNotFoundException>();
+        }
+        else
+        {
+            Should.Throw<LuiIndexNotFoundException>(() => handle.Count(), "a handle that DropIndex did not mark escaped it");
+        }
+
+        after.ShouldBeGreaterThan(before, "the drop moved the schema counter, though it had no table to drop");
+    }
+
+    [Fact]
+    public void A_reload_that_read_the_file_before_a_drop_whose_tables_were_gone_does_not_bring_the_index_back()
+    {
+        using var database = new TestDatabase();
+        using var catalog = database.Open();
+        catalog.Create(Tags).Upsert(1, "vegan");
+        DropTheTablesOfTheIndex(database, "tags");
+
+        // a reload of another call has read the row of "tags"; the drop runs, completely, before that reload swaps its snapshot in
+        catalog.StoredIndexes.BeforeSwap = () =>
+        {
+            catalog.StoredIndexes.BeforeSwap = null;
+            catalog.DropIndex("tags").ShouldBeTrue();
+        };
+        Should.Throw<LuiIndexNotFoundException>(() => catalog.Index(Unknown));
+
+        Should.Throw<LuiIndexNotFoundException>(() => catalog.Index(new LuiIndexDefinition<long>("tags", index => index.SingleWord())),
+            "the snapshot read before the drop is older than the drop's, and does not replace it");
+        catalog.Create(Tags).Upsert(2, "veggie");
+        catalog.Index(Tags).Count().ShouldBe(1, "the index that was created again, and nothing of the old one");
+    }
+
+    [Fact]
+    public void Another_catalog_sees_a_drop_whose_tables_were_gone_and_its_handle_fails_for_good()
+    {
+        using var database = new TestDatabase();
+        using var first = database.Open();
+        using var second = database.Open();
+        first.Create(Tags).Upsert(1, "vegan");
+        var handle = second.Index(Tags);
+        handle.Count().ShouldBe(1);
+
+        // the other catalog reads the definitions after the migration, and its handle meets the missing tables: both are at the counter
+        // of the migration now, and the drop below has no table to drop
+        DropTheTablesOfTheIndex(database, "tags");
+        Should.Throw<LuiIndexNotFoundException>(() => second.Index(Unknown));
+        _ = Record.Exception(() => handle.Count());
+        first.DropIndex("tags").ShouldBeTrue();
+
+        // an open call of a known name is a lookup (ADR-0075): the handle it returns sees the drop at its first operation, by the counter
+        var opened = second.Index(new LuiIndexDefinition<long>("tags", index => index.SingleWord()));
+        Should.Throw<LuiIndexNotFoundException>(() => opened.Count(), "the other catalog sees the drop at its counter");
+        Should.Throw<LuiIndexNotFoundException>(() => handle.Count(), "the handle met the drop");
+
+        first.Create(Tags).Upsert(2, "veggie");
+        Should.Throw<LuiIndexNotFoundException>(() => handle.Count(), "a handle that met the drop does not answer on the index created again");
+        Should.Throw<LuiIndexNotFoundException>(() => opened.Count(), "neither does the one opened after the drop");
+        second.Index(new LuiIndexDefinition<long>("tags", index => index.SingleWord())).Count().ShouldBe(1);
+    }
+
+    [Fact]
     public void No_handle_that_was_returned_before_DropIndex_returned_answers_after_the_index_was_created_again()
     {
         for (var round = 0; round < 25; round++)
@@ -306,6 +399,31 @@ public sealed class OpenCallTests
         else
         {
             Should.Throw<LuiIndexNotFoundException>(() => handle.Count(), "the handle was built between the marking and the new definitions: it escaped DropIndex");
+        }
+    }
+
+    /// <summary>Drops the tables of an index behind the back of LUI, as a migration of the application could: its row in <c>lui_meta</c> stays.</summary>
+    private static void DropTheTablesOfTheIndex(TestDatabase database, string name)
+    {
+        using var connection = database.Connect();
+        var tables = new List<string>();
+        using (var read = connection.CreateCommand())
+        {
+            read.CommandText = "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE $prefix ESCAPE '\\' AND name <> 'lui_meta' AND sql IS NOT NULL;";
+            read.Parameters.AddWithValue("$prefix", "lui\\_" + name + "%");
+            using var reader = read.ExecuteReader();
+            while (reader.Read())
+            {
+                tables.Add(reader.GetString(0));
+            }
+        }
+
+        tables.ShouldNotBeEmpty("the index has tables");
+        foreach (var table in tables)
+        {
+            using var drop = connection.CreateCommand();
+            drop.CommandText = $"DROP TABLE IF EXISTS \"{table}\";";
+            drop.ExecuteNonQuery();
         }
     }
 

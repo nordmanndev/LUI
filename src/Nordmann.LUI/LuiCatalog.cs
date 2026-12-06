@@ -1163,9 +1163,9 @@ public sealed class LuiCatalog : IDisposable
     /// The first call of a definition, and the call after its handle failed: the stored definition is found in memory, compared
     /// with the declared one, and the runtime is built. The handles are made and replaced under one lock, and a handle that failed
     /// is removed only there, and only when it is still the one in the table: a definition object has <b>one</b> handle, and no
-    /// handle that was handed out escapes <c>DropIndex</c>. <c>DropIndex</c> marks the handles and reads the definitions again under
-    /// the same lock, so a call that judged a snapshot from before it — the snapshot is not the current one any more when the call
-    /// has the lock — judges again instead of building on it.
+    /// handle that was handed out escapes <c>DropIndex</c>. <c>DropIndex</c> moves the schema counter of the file (#287), marks the
+    /// handles and reads the definitions again under the same lock, so a call that judged a snapshot from before it — its counter
+    /// is not the one of the current snapshot when the call has the lock — judges again instead of building on it.
     /// </summary>
     private THandle OpenFirst<THandle>(LuiIndexDefinitionBase definition, Func<IndexRuntime, LuiCatalog, THandle> make)
         where THandle : class
@@ -1227,8 +1227,8 @@ public sealed class LuiCatalog : IDisposable
     /// The stored index of a name, from the definitions in memory, after the comparison with the declared one. The definitions in
     /// memory may be old — another process may have created, dropped or created the index again — so an answer that is "not
     /// found" or a mismatch is thrown only when the file has been looked at for the snapshot it was judged on: while
-    /// <see cref="StoredIndexes.Refresh"/> says that the snapshot was replaced or the file moved, the decision is made again from the
-    /// current snapshot, and the call throws only from one that nobody has replaced since the counter of the file was compared.
+    /// <see cref="StoredIndexes.Refresh"/> says that the snapshot of the catalog is of another counter now or the file moved, the
+    /// decision is made again from the current snapshot, and the call throws only from one whose counter is still the file's.
     /// </summary>
     /// <param name="name">The validated name of the index.</param>
     /// <param name="declared">The definition the application declared.</param>
@@ -1340,7 +1340,7 @@ public sealed class LuiCatalog : IDisposable
         var existed = IndexStore.Drop(Database, name, dropTriggers);
 
         // under the lock of the handles: a call that makes a handle takes it, too, and finds either its handle marked or the snapshot
-        // of the definitions replaced
+        // of the definitions at the counter the drop moved
         lock (_handleGate)
         {
             // the words of the dropped index are not the words of the next one

@@ -699,10 +699,16 @@ expect_caught "a-linked-setting-dropped" "${INTEGRATION_PROJECT}" \
   "sed -i 's|        _options = _options with { GermanTransliteration = enabled };||' src/Nordmann.LUI/LuiLinkedIndexBuilder.cs"
 
 # 26r. The rebuild of a linked index only ensures a dictionary (issue #105): the frequencies would stay those of the
-#      first build, whatever the weights of the table say now.
+#      first build, whatever the weights of the table say now. Only RebuildTypoDictionary — the line of the sync is 26r' (#287).
 expect_caught "a-linked-rebuild-that-builds-nothing" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~A_linked_index_rebuilds_its_typo_dictionary_from_the_table_as_it_is_now" \
-  "sed -i 's|        _typos.Rebuild(cancellationToken);|        _typos.EnsureBuilt(cancellationToken);|' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
+  "sed -i 's|^            _typos.Rebuild(cancellationToken);|            _typos.EnsureBuilt(cancellationToken);|' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
+
+# 26r'. The sync of a linked index only ensures its dictionary after the batches (issue #105, #287): a built dictionary would not
+#       learn the words of the table as the sync left it.
+expect_caught "a-linked-sync-that-rebuilds-no-dictionary" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~The_typo_dictionary_is_rebuilt_once_after_the_batches_and_not_while_they_run" \
+  "sed -i 's|^                _typos.Rebuild(cancellationToken);|                _typos.EnsureBuilt(cancellationToken);|' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
 # 26s. The stop of the outbox loop leaves the rounds running (issue #106, issue #148, ADR-0076): the rounds would go on against a
 #      host that is shutting down. The wait of the loop ends with the stop — and a loop that swallows that end goes on into a
@@ -946,6 +952,13 @@ expect_caught "the-typed-path-forgets-the-distance-of-the-index" "${INTEGRATION_
 expect_caught "a-handle-built-on-a-snapshot-that-a-drop-replaced" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~OpenCallTests.A_handle_that_was_judged_before_a_drop_and_made_after_it_is_not_returned_on_the_old_snapshot" \
   "sed -i 's|                if (StoredIndexes.Current.Counter != snapshot.Counter)|                if (snapshot is null)|' src/Nordmann.LUI/LuiCatalog.cs"
+
+# 35l'. A drop that moves no schema counter when the tables of the index were gone already (issue #287, ADR-0075): an open call of
+#        the same catalog builds a handle on the old snapshot, a reload that read the file before the drop brings the index back, and
+#        another catalog never sees the drop — each handle answers on the index that is created again.
+expect_caught "a-drop-that-moves-no-counter-when-the-tables-are-gone" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~OpenCallTests&FullyQualifiedName~a_drop_whose_tables_were_gone" \
+  "sed -i 's|^        if (existed)\$|        if (existed \\&\\& name is null)|' src/Nordmann.LUI/Indexes/IndexStore.cs"
 
 # 35m. A DropIndex that does not hold the lock of the handles (issue #265, ADR-0075, review of pull request 286): a call that has
 #       judged the stored definition comes to the lock while the handles are marked, and builds an unmarked handle that works on
