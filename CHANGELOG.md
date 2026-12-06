@@ -49,6 +49,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   by the single window — accepted by the owner
   ([ADR-0079](.agents/adr/0079-a-dirty-window-is-measured-again-when-it-is-a-one-off.md)).
 
+### Fixed
+
+- **No handle escapes a `DropIndex` that moves no schema counter** (#287): when a migration of the application had removed the tables of
+  an index already, `DropIndex` removed only its row in `lui_meta` — a `DELETE`, which SQLite's schema counter does not see. An open call
+  of the same catalog that had judged the definitions just before could then return a handle that the drop had not marked, and after a new
+  `Create` of the name that handle answered on the new index. The catalog now counts its own drops, and such a call judges again
+  ([ADR-0075](.agents/adr/0075-the-catalog-holds-the-definitions-and-the-runtime-of-an-index.md)).
+
 ### Migration
 
 - **Pass the file, not the connection string** (#233): `LuiCatalog.OpenOrCreate("Data Source=app.db")` → `LuiCatalog.OpenOrCreate("app.db")`. A call

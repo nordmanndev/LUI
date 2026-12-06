@@ -98,7 +98,7 @@ internal sealed class StoredIndexes(Database database)
             if (looked || snapshot.Missing.ContainsKey(name))
             {
                 // remembered as missing, or a snapshot that was just read again: it says "missing" only when the counter of the file is
-                // still its counter and nobody has replaced it — otherwise the decision is made again on the current one
+                // still its counter and the snapshot of the catalog is of that counter — otherwise the decision is made again on the current one
                 if (!Refresh(snapshot))
                 {
                     _ = snapshot.Missing.TryAdd(name, 0);

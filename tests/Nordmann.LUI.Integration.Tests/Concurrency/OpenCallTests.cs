@@ -209,6 +209,43 @@ public sealed class OpenCallTests
     }
 
     [Fact]
+    public void A_handle_that_was_judged_before_a_drop_that_moves_no_schema_counter_is_not_returned_on_the_old_snapshot()
+    {
+        using var database = new TestDatabase();
+        using var catalog = database.Open();
+        catalog.Create(Tags).Upsert(1, "vegan");
+        var fresh = new LuiIndexDefinition<long>("tags", index => index.SingleWord());
+
+        // a migration of the application removed the tables of the index, and the catalog has read the definitions since: the row of
+        // the index is all that is left, and the drop below removes only it — a DELETE, which moves no schema counter (#287)
+        DropTheTablesOfTheIndex(database, "tags");
+        Should.Throw<LuiIndexNotFoundException>(() => catalog.Index(new LuiIndexDefinition<long>("unknown", index => index.SingleWord())));
+        var counter = database.Scalar<long>("PRAGMA schema_version;");
+
+        catalog.BeforeHandleLock = () =>
+        {
+            catalog.BeforeHandleLock = null;
+            catalog.DropIndex("tags");
+            database.Scalar<long>("PRAGMA schema_version;").ShouldBe(counter, "the drop removed only the row: the counter did not move");
+        };
+
+        LuiEmbeddedIndex<long>? handle = null;
+        var failure = Record.Exception(() => handle = catalog.Index(fresh));
+        catalog.Create(Tags).Upsert(2, "veggie");
+
+        // either the call saw the drop and said so, or the handle it returned is stale — never a handle that works on the index
+        // that was created again after the drop
+        if (handle is null)
+        {
+            failure.ShouldBeOfType<LuiIndexNotFoundException>();
+        }
+        else
+        {
+            Should.Throw<LuiIndexNotFoundException>(() => handle.Count(), "a handle that DropIndex did not mark escaped it");
+        }
+    }
+
+    [Fact]
     public void No_handle_that_was_returned_before_DropIndex_returned_answers_after_the_index_was_created_again()
     {
         for (var round = 0; round < 25; round++)
@@ -306,6 +343,31 @@ public sealed class OpenCallTests
         else
         {
             Should.Throw<LuiIndexNotFoundException>(() => handle.Count(), "the handle was built between the marking and the new definitions: it escaped DropIndex");
+        }
+    }
+
+    /// <summary>Drops the tables of an index behind the back of LUI, as a migration of the application could: its row in <c>lui_meta</c> stays.</summary>
+    private static void DropTheTablesOfTheIndex(TestDatabase database, string name)
+    {
+        using var connection = database.Connect();
+        var tables = new List<string>();
+        using (var read = connection.CreateCommand())
+        {
+            read.CommandText = "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE $prefix ESCAPE '\\' AND name <> 'lui_meta' AND sql IS NOT NULL;";
+            read.Parameters.AddWithValue("$prefix", "lui\\_" + name + "%");
+            using var reader = read.ExecuteReader();
+            while (reader.Read())
+            {
+                tables.Add(reader.GetString(0));
+            }
+        }
+
+        tables.ShouldNotBeEmpty("the index has tables");
+        foreach (var table in tables)
+        {
+            using var drop = connection.CreateCommand();
+            drop.CommandText = $"DROP TABLE IF EXISTS \"{table}\";";
+            drop.ExecuteNonQuery();
         }
     }
 
