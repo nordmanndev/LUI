@@ -58,7 +58,7 @@ evidence, not a re-run.
   report of the probe shows it, and the rule is decided again here — not widened in the test.
 - The decision (`CleanWindow.Decide`) is apart from the measurement: `CleanWindowTests` hold the rules on windows that
   are written down, so a one-off of the runtime cannot turn them red, and one test measures a call that allocates
-  every time — a one-off can only add to it. Three mutations hold the rules (a one-off forgiven at once, one window
+  every time — a one-off can only add to it; its array escapes to a field, so that the JIT cannot remove it. Three mutations hold the rules (a one-off forgiven at once, one window
   after a one-off, a recurring allocation forgiven).
 - The probe of #134 (`DamerauAllocationTests.The_measured_window_is_clean`, armed by `LUI_ALLOCATION_PROBE=1`)
   stays as it is: it watches a hundred windows and wants all of them clean — it is the instrument, not the rule.

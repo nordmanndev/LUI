@@ -9,12 +9,19 @@ namespace Nordmann.LUI.Unit.Tests.Similarity;
 /// iterations of each window —, not on windows that are measured: a one-off of the runtime in a
 /// measured window would change what these tests see, and they exist to absorb it (review of
 /// pull request 306). One test measures for real, and it asserts only what a one-off cannot
-/// change: an allocation of every call fails.
+/// change: an allocation of every call fails — the allocation escapes to a field, so that the
+/// JIT cannot remove it.
 /// </para>
 /// </summary>
 public sealed class CleanWindowTests
 {
     private const long Bytes = 64;
+
+    /// <summary>
+    /// Where the live allocation escapes to: an array that never leaves the call may be removed by
+    /// the optimising JIT, and the window then measures nothing (review of pull request 306).
+    /// </summary>
+    private static byte[]? _sink;
 
     [Fact]
     public void A_clean_first_window_passes()
@@ -83,9 +90,10 @@ public sealed class CleanWindowTests
     [Fact]
     public void A_measure_that_allocates_at_every_call_fails_the_rule_when_it_is_measured()
     {
-        // the measurement itself: a call that allocates every time is seen. A one-off of the
-        // runtime can only add to the allocation, so it cannot turn this test green or red.
-        var result = CleanWindow.Measure(() => GC.AllocateUninitializedArray<byte>(64).Length);
+        // the measurement itself: a call that allocates every time is seen. The array escapes to a
+        // field — one that does not may be removed by the JIT, and the window is then clean. A
+        // one-off of the runtime can only add to the allocation, so it cannot turn this test green.
+        var result = CleanWindow.Measure(() => (_sink = new byte[64]).Length);
 
         result.Clean.ShouldBeFalse(result.Report);
         result.Report.ShouldContain("iteration 0:");
