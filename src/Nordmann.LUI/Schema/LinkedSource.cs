@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using Nordmann.LUI.Normalization;
 
 namespace Nordmann.LUI.Schema;
@@ -76,6 +77,34 @@ internal sealed class LinkedSource : ContentSource
     /// <c>KeyOutOfRange</c>; it never reaches a query.
     /// </summary>
     internal long MaxKey { get; }
+
+#pragma warning disable CA1822 // the kind of key is a property of the source: a source with text keys answers differently (issue #267)
+    // ---- the kind of key (issue #267): what LinkedIndex and LinkedSync ask the source, so that they hold no whole number of their own ----
+
+    /// <summary>The type of the parameter that carries a key of the table into a statement.</summary>
+    internal SqliteType KeyParameterType => SqliteType.Integer;
+
+    /// <summary>Reads the key of the table from a column of a result.</summary>
+    /// <param name="reader">The reader.</param>
+    /// <param name="ordinal">The column.</param>
+    /// <returns>The key.</returns>
+    internal LinkedKey ReadKey(SqliteDataReader reader, int ordinal) => LinkedKey.Of(reader.GetInt64(ordinal));
+
+    /// <summary>Whether a key can be a document id of the index: <c>0 … <see cref="MaxKey"/></c>. A row with another key is not indexed.</summary>
+    /// <param name="key">The key.</param>
+    /// <returns><see langword="true"/> when the key is in range.</returns>
+    internal bool IsInRange(LinkedKey key) => key.Number >= 0 && key.Number <= MaxKey;
+
+    /// <summary>The message of a key that is out of range, for the caller of a refresh.</summary>
+    internal string OutOfRangeMessage(string indexName) =>
+        $"The key of the linked index '{indexName}' is its document id: 0 … {MaxKey:N0}.";
+
+    /// <summary>The lower end of a sync: before every key of the table (<c>$from</c> of the first batch).</summary>
+    internal LinkedKey BeforeTheFirstKey => LinkedKey.Of(long.MinValue);
+
+    /// <summary>The upper end of the last batch of a sync: after every key of the table (<c>$to</c>).</summary>
+    internal LinkedKey AfterTheLastKey => LinkedKey.Of(long.MaxValue);
+#pragma warning restore CA1822
 
     /// <summary>The quoted table of the application.</summary>
     internal override string ContentTable { get; }

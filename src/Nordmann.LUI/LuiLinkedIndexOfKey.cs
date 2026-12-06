@@ -1,4 +1,5 @@
 #pragma warning disable MA0048 // the generic form of a name that has a non-generic file: <Name>OfKey.cs (ADR-0073)
+using Nordmann.LUI.Schema;
 using Microsoft.Data.Sqlite;
 using Nordmann.LUI.Indexes;
 using Nordmann.LUI.Storage;
@@ -66,7 +67,7 @@ public sealed class LuiLinkedIndex<TKey> : LuiIndex<TKey>
         ArgumentNullException.ThrowIfNull(keys);
         try
         {
-            return _index.RefreshMany(keys.Select(key => KeyConversion.ToInt64(key)), transaction, cancellationToken);
+            return _index.RefreshMany(keys.Select(key => LinkedKey.Of(KeyConversion.ToInt64(key))), transaction, cancellationToken);
         }
         catch (Exception exception) when (IsDropped(exception))
         {
