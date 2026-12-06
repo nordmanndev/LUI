@@ -81,7 +81,9 @@ In `Linked` mode the content table is the application's own, and LUI does not
 change it (ADR-0015): no column, no index, no trigger unless the application
 asks for one. LUI keeps a table without text and a contentless search index of
 its own, and reads text and payload from the application's table by its
-primary key.
+primary key. A table whose key is a number gives LUI its document id directly;
+for a table whose key is a text, LUI's table maps every key to a document id of
+its own and keeps it while the row is indexed (ADR-0080).
 
 ## 5. The flows
 
