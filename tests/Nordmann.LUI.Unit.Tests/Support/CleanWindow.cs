@@ -9,14 +9,15 @@ namespace Nordmann.LUI.Unit.Tests.Support;
 /// <para>
 /// A window can be dirtied from outside: the runtime allocated on the test thread inside the
 /// window once, in one iteration, out of many runs (issues #134, #165, #192, #251 — 1832 to
-/// 7312 bytes, always gone on the re-run). Such a window is measured again, at most
-/// <see cref="Windows"/> times in all. What the rule does <b>not</b> forgive:
+/// 7312 bytes, always gone on the re-run). A first window with exactly one allocating iteration
+/// is forgiven when the next two windows — two hundred calls — are both clean. What the rule
+/// does <b>not</b> forgive:
 /// </para>
 /// <list type="bullet">
-///   <item>a window in which more than one iteration allocated — an allocation of the measure
-///   recurs, a one-off of the runtime does not;</item>
-///   <item>no clean window at all — an allocation once in a hundred calls dirties every
-///   window, and the rule fails on it as it failed before.</item>
+///   <item>a first window in which more than one iteration allocated — an allocation of the
+///   measure recurs, a one-off of the runtime does not;</item>
+///   <item>any allocation in the two windows after a one-off — an allocation that comes back
+///   within two hundred calls is the measure's.</item>
 /// </list>
 /// </summary>
 internal static class CleanWindow
@@ -47,20 +48,23 @@ internal static class CleanWindow
             probes[w] = new AllocationProbe(windows: 1, iterations: AllocationProbe.IterationsPerWindow);
         }
 
-        var measured = 0;
-        var clean = false;
-        while (measured < Windows)
-        {
-            var probe = probes[measured++];
-            if (probe.Measure(call) == 0)
-            {
-                clean = true;
-                break;
-            }
+        // the first window: clean passes, more than one allocating iteration fails at once
+        var measured = 1;
+        var first = probes[0];
+        var clean = first.Measure(call) == 0;
 
-            if (probe.AllocatingIterations > 1)
+        // a one-off in the first window: the next two windows have to be clean, both of them —
+        // an allocation that comes back within two hundred calls is not forgiven
+        if (!clean && first.AllocatingIterations == 1)
+        {
+            clean = true;
+            while (measured < Windows)
             {
-                break;
+                if (probes[measured++].Measure(call) != 0)
+                {
+                    clean = false;
+                    break;
+                }
             }
         }
 

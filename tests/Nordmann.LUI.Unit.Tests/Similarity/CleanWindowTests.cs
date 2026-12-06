@@ -30,11 +30,12 @@ public sealed class CleanWindowTests
     public void A_one_off_inside_the_window_is_measured_again()
     {
         // one iteration of the first window allocates once — the shape of the runtime's
-        // one-off (issue #165: 7312 bytes, one iteration, the first window)
+        // one-off (issue #165: 7312 bytes, one iteration, the first window); the two windows
+        // after it are clean
         var result = CleanWindow.Measure(AllocatingAt(Window + 17));
 
         result.Clean.ShouldBeTrue(result.Report);
-        result.Report.ShouldContain("windows measured: 2 of 3");
+        result.Report.ShouldContain("windows measured: 3 of 3");
         result.Report.ShouldContain("iteration 17:");
     }
 
@@ -61,11 +62,23 @@ public sealed class CleanWindowTests
     [Fact]
     public void An_allocation_once_in_every_window_fails_the_rule()
     {
-        // once in a hundred calls: every window has a single allocating iteration, none is
-        // clean — the rule fails on it, as the single window did before
+        // once in a hundred calls: the first window has a single allocating iteration, and the
+        // next window has one too — the rule fails on it, as the single window did before
         var result = CleanWindow.Measure(AllocatingEvery(Window));
 
         result.Clean.ShouldBeFalse("an allocation in every window is the allocation of the measure");
+        result.Report.ShouldContain("windows measured: 2 of 3");
+    }
+
+    [Fact]
+    public void An_allocation_that_comes_back_within_two_hundred_calls_fails_the_rule()
+    {
+        // once in a hundred and fifty calls: the first window has one allocating iteration and
+        // the second is clean — the third has the allocation again (review of pull request 306:
+        // the single window caught this measure every time)
+        var result = CleanWindow.Measure(AllocatingEvery(150));
+
+        result.Clean.ShouldBeFalse("an allocation that comes back is the allocation of the measure");
         result.Report.ShouldContain("windows measured: 3 of 3");
     }
 

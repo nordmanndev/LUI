@@ -1,6 +1,6 @@
 # 0079 — A dirty window is measured again when it is a one-off
 
-- **Status:** Accepted
+- **Status:** Proposed (the owner decides: the rule forgives what the single window caught in part — see "Consequences")
 - **Date:** 2026-12-06
 - **Builds on:** [0030](./0030-the-similarity-measures-are-luis-own.md) (the measures are LUI's own and allocate
   nothing), [0032](./0032-the-allocation-of-a-query.md) (the allocation is measured, never estimated)
@@ -28,29 +28,35 @@ right, and it stays 0.
 
 ## Decision
 
-**The rule measures windows, at most three, until one is clean** (`CleanWindow`). Every window is a hundred calls,
+**The rule measures a first window, and after a one-off two more** (`CleanWindow`). Every window is a hundred calls,
 measured iteration by iteration (`AllocationProbe`), with the probes allocated before the first window and the report
 written after the last one.
 
-1. A clean window — **0 bytes** — passes the rule. No tolerance, no bound above zero.
-2. A window in which **one** iteration allocated is a one-off: the next window is measured.
-3. A window in which **more than one** iteration allocated fails the rule at once — an allocation that recurs is the
-   allocation of the measure, even when the next window would be clean.
-4. Three dirty windows fail the rule. An allocation once in a hundred calls dirties every window with one iteration,
-   and fails as it failed in the single window before.
+1. A clean first window — **0 bytes** — passes the rule. No tolerance, no bound above zero.
+2. A first window in which **more than one** iteration allocated fails the rule at once — an allocation that recurs is
+   the allocation of the measure.
+3. A first window in which **one** iteration allocated is a one-off when the **next two windows** — two hundred calls —
+   are both clean; then the rule passes.
+4. Any allocation in those two windows fails the rule: an allocation that comes back within two hundred calls is the
+   measure's.
 
 The failure names the windows, the iterations and the bytes (the report of the probe), so the next red run is
 evidence, not a re-run.
 
 ## Consequences
 
-- What the single window caught, the rule catches: an allocation of every call (rule 3), of every n-th call with
-  n ≤ 100 (rule 4). An allocation that comes once in 100 to 300 calls could slip through when it lands in the first
-  window only; the single window caught it in the same case and missed it in the others, so the guarantee is the
-  same in kind. An allocation of the first calls belongs to the warm-up, as before.
+- **What the rule gives up, measured.** An allocation of the measure that comes once every *p* calls, at any phase,
+  is caught by the single window with the share 100/*p*. The rule catches it with the same share up to *p* = 200
+  (every phase computed: *p* = 110: 0.91, 133: 0.75, 150: 0.67, 200: 0.50 — the same in both). Above it the rule
+  forgives what the single window caught in part: *p* = 250: 0.20 against 0.40, *p* = 300 and more: 0 against
+  100/*p*. A first design (a clean window among three) gave up more — from *p* = 150 on nothing — and was dropped
+  in the review of pull request 306.
+- **That is a loosening, and the owner decides it.** It trades the chance to see an allocation rarer than once in two
+  hundred calls — which the single window saw at most in one run of two or three — for a test that does not fail on a
+  one-off of the runtime (four times in 0.2.0–0.4.0). The bound stays 0; no test is skipped.
 - A one-off of the runtime that spans two iterations still fails the rule. No run has shown one; if one does, the
   report of the probe shows it, and the rule is decided again here — not widened in the test.
-- `CleanWindowTests` hold the four rules with calls that allocate on purpose, at the calls they are told to; two
-  mutations hold rule 2 (a single window) and rule 3 (a recurring allocation forgiven).
+- `CleanWindowTests` hold the rules with calls that allocate on purpose, at the calls they are told to; three
+  mutations hold them (a one-off forgiven at once, one window after a one-off, a recurring allocation forgiven).
 - The probe of #134 (`DamerauAllocationTests.The_measured_window_is_clean`, armed by `LUI_ALLOCATION_PROBE=1`)
   stays as it is: it watches a hundred windows and wants all of them clean — it is the instrument, not the rule.
