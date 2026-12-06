@@ -16,8 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is `NULL`, the empty text or a blob is left out and counted in `LuiLinkedSyncReport.KeyOutOfRange`. The index gives every key a number
   of its own and keeps it while the row stays indexed (4,294,967,295 numbers over the life of an index; updates use none). Indexes with
   `long` and `int` keys are untouched: the same statements, no migration. 0.4.0 cannot use an index with text keys. A `Guid` key of a
-  linked index stays refused and now names the way — `string` keys in the form the table holds — and #307. The cost of the text path is
-  measured in a later step ([ADR-0080](.agents/adr/0080-a-linked-index-reads-a-table-with-a-text-key-by-its-key.md)).
+  linked index stays refused and now names the way — `string` keys in the form the table holds — and #307. What the text path costs is
+  measured against a whole-number key on the same rows: at a million rows a query twice (ULID) to five times (UUID) as much, the
+  first sync 15 % (ULID) to 2.6 times (UUID) as long, an index 28–52 % larger; a table without a rowid is the cheaper text table
+  ([`docs/benchmarks.md`](docs/benchmarks.md#text-keys-of-a-linked-index), `LinkedTextKeyPerformance`;
+  [ADR-0080](.agents/adr/0080-a-linked-index-reads-a-table-with-a-text-key-by-its-key.md)).
 
 ### Changed
 

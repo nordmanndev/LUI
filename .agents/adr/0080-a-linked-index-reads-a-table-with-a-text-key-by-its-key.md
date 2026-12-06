@@ -14,7 +14,8 @@
   - `src/Nordmann.LUI/KeyConversion.cs`, the handles and the definitions of a linked index (documentation)
   - `tests/Nordmann.LUI.Integration.Tests/Linked/LinkedTextKeyTests.cs`, `tests/Nordmann.LUI.Integration.Tests/Linked/LinkedTextKeyBesideSyncTests.cs`,
     `tests/Nordmann.LUI.Integration.Tests/Catalog/KeyTypeTests.cs`, `tests/Nordmann.LUI.Integration.Tests/Linked/LinkedIndexTests.cs`
-  - `tools/mutation-check.sh`, `docs/api.md`, `docs/testing.md`, `CHANGELOG.md`, `.agents/adr/README.md`
+  - `tests/Nordmann.LUI.Performance.Tests/LinkedTextKeyPerformance.cs` (the measurement of step 4)
+  - `tools/mutation-check.sh`, `docs/api.md`, `docs/testing.md`, `docs/benchmarks.md`, `docs/domain/lui.md`, `docs/tutorial/01-first-index.md`, `docs/tutorial/02-your-own-data.md`, `CHANGELOG.md`, `.agents/adr/README.md`
 - **Issues:** [#267](https://github.com/nordmanndev/LUI/issues/267) (step 2 of 4), [#307](https://github.com/nordmanndev/LUI/issues/307)
 
 ## Context
@@ -55,7 +56,7 @@ compatibility with 0.4.0 is welcome but not required; the lookup of the mapping 
    the text source — the triggers included — compares the key with `COLLATE BINARY` — the index of the primary key is still used (review of pull request 309).
 6. **What a key is: a text that is not empty.** A table with a rowid allows `NULL`, the empty text and a blob in a
    `TEXT PRIMARY KEY`. Such a row is left out — by `Sync`, `Refresh`, `ApplyPending` and the triggers —, never refused, and counted
-   in `KeyOutOfRange` of the sync report (seeks in the index of the primary key; the `NULL` of a table without a rowid costs one pass over the table) when it has a
+   in `KeyOutOfRange` of the sync report (seeks in the index of the primary key — measured below 1 ms at a million rows, with and without a rowid) when it has a
    text; a row without a key and without a text is in no count — it is no row of the index for two reasons. A key passed to
    `Refresh` that is empty is an `ArgumentOutOfRangeException`, as a number outside the range is.
    A key is also **valid Unicode**: the driver replaces what is not — a lone surrogate of a .NET string, bytes of a stored text
@@ -79,8 +80,11 @@ compatibility with 0.4.0 is welcome but not required; the lookup of the mapping 
   comes back only when it was the highest. An index whose table sees a very large number of *new* keys over its life (not
   updates — they use no id) reaches the end, and the next entry fails the `CHECK` of `doc_id`. Only `DropIndex` and `Create` start again — a `Sync` keeps every entry that survives, and its id. At a million new keys a day this is eleven years; it is documented and not guarded.
 - **A candidate costs two seeks instead of one** (the mapping, then the row by a text key), and the mapping stores every key once
-  more. What that is in milliseconds and bytes is measured in step 4 of #267 against the integer path on the same rows; until then
-  the text path has no budget of its own, and the budgets of the integer path are untouched because its statements are.
+  more. Measured in step 4 of #267 against the integer path on the same rows ([benchmarks](../../docs/benchmarks.md#text-keys-of-a-linked-index)),
+  at a million rows: a query costs twice (ULID, keys in their order) to five times (UUID, random order) as much on the prefix path,
+  1.6–2.7 times on the FTS path; the first sync 15 % more with a ULID, 2.2–2.6 times with a UUID; the index is 28 % (ULID) to 52 %
+  (UUID) larger; a refresh costs 20–50 % more. A table without a rowid is the cheaper text table. The text path has no budget of
+  its own yet; the budgets of the integer path are untouched because its statements are.
 - **0.4.0 does not understand a linked index with text keys.** Its definition refuses the key type `string` on a linked source, and what it does with a stored
   one is not tested. No stored integer index changes: there is no migration and no new format version. The owner decided that
   compatibility in this direction is not required.

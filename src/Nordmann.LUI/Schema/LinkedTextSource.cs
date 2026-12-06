@@ -54,7 +54,7 @@ internal sealed class LinkedTextSource : LinkedSource
 
     /// <summary>
     /// The rows with a text and no key: a key that is <c>NULL</c>, the empty text, or a blob. Seeks in the index of the primary key —
-    /// but for the <c>NULL</c> of a table without a rowid, which SQLite answers with one pass over the table (and with 0). The ranges of the batches begin after the empty text and take texts only, so no row is counted twice.
+    /// measured below a millisecond at a million rows, with and without a rowid (#267). The ranges of the batches begin after the empty text and take texts only, so no row is counted twice.
     /// </summary>
     internal override string? RowsWithoutAKeySql =>
         $"SELECT (SELECT count(*) FROM {ContentTable} h WHERE {Key} IS NULL AND {HasText}) "

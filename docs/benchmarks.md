@@ -338,6 +338,57 @@ dotnet test tests/Nordmann.LUI.Performance.Tests -c Release --filter LinkedPerfo
 The spike of the layout (`LinkedLayoutExperiment`) is gone from the tree (issue #76); its numbers are in ADR-0015, its
 code in the history — `git show 0cbc02f:tests/Nordmann.LUI.Integration.Tests/LinkedLayoutExperiment.cs`.
 
+### Text keys of a linked index
+
+A linked index over a table whose key is a text (#267, [ADR-0080](../.agents/adr/0080-a-linked-index-reads-a-table-with-a-text-key-by-its-key.md)):
+the same rows, the same texts and weights (the word list), once with an `INTEGER PRIMARY KEY` and four times with a text key — a
+ULID (26 characters, written in the order of the keys) and a UUID (36 characters, in random order), each in a table with a rowid and
+in one without. Every variant finds the same number of hits for every input (asserted). The container of this round, 4 cores,
+.NET 10.0.14, one run each; 2,000 queries of 1–8 characters (1–2 go through the prefix path, 3–8 through FTS5), 500 refreshes of
+one row after a write of its weight:
+
+| 1,000,000 rows | first sync | second sync | size of the index | prefix p50 / p95 | FTS p50 / p95 | refresh p50 / p95 | rows without a key |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `long` | 20.0 s | 42.4 s | 192.7 MB | 0.54 / 1.00 ms | 1.18 / 2.63 ms | 0.65 / 1.31 ms | — |
+| ULID, rowid | 23.6 s | 45.4 s | 247.0 MB | 1.27 / 2.63 ms | 2.27 / 4.29 ms | 0.87 / 1.95 ms | 0.7 ms |
+| ULID, without rowid | 22.9 s | 45.7 s | 247.0 MB | 1.03 / 2.06 ms | 1.90 / 3.78 ms | 0.79 / 1.60 ms | 0.3 ms |
+| UUID, rowid | 51.0 s | 101.0 s | 293.4 MB | 3.01 / 3.69 ms | 3.14 / 5.07 ms | 0.99 / 2.03 ms | 0.2 ms |
+| UUID, without rowid | 44.2 s | 88.3 s | 293.4 MB | 2.62 / 3.09 ms | 2.64 / 4.27 ms | 0.95 / 1.71 ms | 0.1 ms |
+
+| 200,000 rows | first sync | second sync | size of the index | prefix p50 / p95 | FTS p50 / p95 | refresh p50 / p95 | rows without a key |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `long` | 3.0 s | 4.7 s | 41.4 MB | 0.51 / 0.90 ms | 0.53 / 1.20 ms | 0.43 / 0.92 ms | — |
+| ULID, rowid | 3.1 s | 4.7 s | 50.3 MB | 1.21 / 2.29 ms | 0.77 / 2.59 ms | 0.51 / 0.86 ms | 0.2 ms |
+| ULID, without rowid | 3.1 s | 5.4 s | 50.3 MB | 0.95 / 1.76 ms | 0.67 / 2.08 ms | 0.47 / 0.73 ms | 0.1 ms |
+| UUID, rowid | 5.7 s | 8.2 s | 58.2 MB | 2.37 / 3.07 ms | 1.00 / 3.25 ms | 0.50 / 0.93 ms | 0.1 ms |
+| UUID, without rowid | 4.3 s | 7.7 s | 58.2 MB | 1.92 / 2.38 ms | 0.85 / 2.52 ms | 0.51 / 0.94 ms | 0.0 ms |
+
+What it says:
+
+- **A query costs twice to five times as much with a text key, and the order of the keys decides most of it.** Every candidate of a
+  query is read through LUI's table (by its document id) and then from the table of the application by its text key: two seeks
+  where a whole number needs one. The prefix path reads the most candidates per query and pays the most: at a million rows
+  0.54 ms with a number, 1.0–1.3 ms with a ULID, 2.6–3.0 ms with a UUID (median). Keys in random order (UUID) fall on pages
+  all over the index of the key; keys written in their order (ULID) on a few.
+- **A table without a rowid is the cheaper text table**: its primary key is the table, one seek less per candidate (−15 to −20 %
+  in a query).
+- **The sync of a ULID table costs 15 % more than that of a number; of a UUID table more than twice as much** — the upsert by
+  key in LUI's table, in random order for a UUID. The second sync updates every entry in place (no document id is used up) and
+  costs as much again as with a number.
+- **The index is larger by the keys it maps**: +28 % with a ULID, +52 % with a UUID at a million rows.
+- **A refresh costs 20–50 % more** — one seek by key in each of the two tables.
+- **Counting the rows without a key costs nothing that shows** (0.0–0.7 ms at a million rows): SQLite answers it from the index
+  of the primary key, also in a table without a rowid, whose key cannot be `NULL`.
+
+There is no budget for the text path yet (the owner's decision in #267): these are the numbers it will be set against.
+
+```text
+dotnet test tests/Nordmann.LUI.Performance.Tests -c Release --filter LinkedTextKeyPerformance --logger "console;verbosity=detailed"
+```
+
+The number of rows is the `prefixLength` of `performance.scenario.json` (200,000 as it is checked in; the million was a run with
+1,000,000 in the file, not committed).
+
 ### The batch
 
 `UpsertMany` (ADR-0013) against a loop of single `Upsert`s,
