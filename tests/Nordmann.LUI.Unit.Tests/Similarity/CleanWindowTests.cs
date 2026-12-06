@@ -5,25 +5,24 @@ namespace Nordmann.LUI.Unit.Tests.Similarity;
 /// <summary>
 /// The rule of the clean window (issue #285, ADR-0079): what it forgives and what it does not.
 /// <para>
-/// The calls here allocate on purpose, at the call they are told to: the rule is measured on
-/// what it decides, not on a runner that happens to be quiet. The calls are counted from the
-/// first call of the warm-up; the warm-up is a window long, so the call
-/// <see cref="AllocationProbe.IterationsPerWindow"/> is the first of the first measured window.
+/// The decision is tested on windows that are written down — the bytes and the allocating
+/// iterations of each window —, not on windows that are measured: a one-off of the runtime in a
+/// measured window would change what these tests see, and they exist to absorb it (review of
+/// pull request 306). One test measures for real, and it asserts only what a one-off cannot
+/// change: an allocation of every call fails.
 /// </para>
 /// </summary>
 public sealed class CleanWindowTests
 {
-    private const int Window = AllocationProbe.IterationsPerWindow;
-
-    private static object? _kept;
+    private const long Bytes = 64;
 
     [Fact]
-    public void A_call_that_allocates_nothing_has_a_clean_window()
+    public void A_clean_first_window_passes()
     {
-        var result = CleanWindow.Measure(() => 1d);
+        var (clean, measured) = Decide((0, 0), (Bytes, 1), (Bytes, 1));
 
-        result.Clean.ShouldBeTrue(result.Report);
-        result.Report.ShouldContain("windows measured: 1 of 3");
+        clean.ShouldBeTrue();
+        measured.ShouldBe(1, "a clean first window needs no other");
     }
 
     [Fact]
@@ -32,31 +31,30 @@ public sealed class CleanWindowTests
         // one iteration of the first window allocates once — the shape of the runtime's
         // one-off (issue #165: 7312 bytes, one iteration, the first window); the two windows
         // after it are clean
-        var result = CleanWindow.Measure(AllocatingAt(Window + 17));
+        var (clean, measured) = Decide((7312, 1), (0, 0), (0, 0));
 
-        result.Clean.ShouldBeTrue(result.Report);
-        result.Report.ShouldContain("windows measured: 3 of 3");
-        result.Report.ShouldContain("iteration 17:");
+        clean.ShouldBeTrue("a one-off with two clean windows after it is forgiven");
+        measured.ShouldBe(3);
     }
 
     [Fact]
     public void A_call_that_allocates_every_time_fails_in_the_first_window()
     {
-        var result = CleanWindow.Measure(AllocatingEvery(1));
+        var (clean, measured) = Decide((100 * Bytes, 100), (100 * Bytes, 100), (100 * Bytes, 100));
 
-        result.Clean.ShouldBeFalse("an allocation of every call is the allocation of the measure");
-        result.Report.ShouldContain("windows measured: 1 of 3");
+        clean.ShouldBeFalse("an allocation of every call is the allocation of the measure");
+        measured.ShouldBe(1);
     }
 
     [Fact]
     public void Two_allocating_iterations_in_one_window_are_no_one_off()
     {
         // an allocation that recurs inside a window is not forgiven, even when the next
-        // window would have been clean
-        var result = CleanWindow.Measure(AllocatingAt(Window + 3, Window + 60));
+        // windows would have been clean
+        var (clean, measured) = Decide((2 * Bytes, 2), (0, 0), (0, 0));
 
-        result.Clean.ShouldBeFalse("two iterations that allocate are no one-off of the runtime");
-        result.Report.ShouldContain("windows measured: 1 of 3");
+        clean.ShouldBeFalse("two iterations that allocate are no one-off of the runtime");
+        measured.ShouldBe(1);
     }
 
     [Fact]
@@ -64,10 +62,10 @@ public sealed class CleanWindowTests
     {
         // once in a hundred calls: the first window has a single allocating iteration, and the
         // next window has one too — the rule fails on it, as the single window did before
-        var result = CleanWindow.Measure(AllocatingEvery(Window));
+        var (clean, measured) = Decide((Bytes, 1), (Bytes, 1), (Bytes, 1));
 
-        result.Clean.ShouldBeFalse("an allocation in every window is the allocation of the measure");
-        result.Report.ShouldContain("windows measured: 2 of 3");
+        clean.ShouldBeFalse("an allocation in every window is the allocation of the measure");
+        measured.ShouldBe(2);
     }
 
     [Fact]
@@ -76,39 +74,27 @@ public sealed class CleanWindowTests
         // once in a hundred and fifty calls: the first window has one allocating iteration and
         // the second is clean — the third has the allocation again (review of pull request 306:
         // the single window caught this measure every time)
-        var result = CleanWindow.Measure(AllocatingEvery(150));
+        var (clean, measured) = Decide((Bytes, 1), (0, 0), (Bytes, 1));
 
-        result.Clean.ShouldBeFalse("an allocation that comes back is the allocation of the measure");
-        result.Report.ShouldContain("windows measured: 3 of 3");
+        clean.ShouldBeFalse("an allocation that comes back is the allocation of the measure");
+        measured.ShouldBe(3);
     }
 
-    /// <summary>A call that allocates at the given calls, counted from the first call of the warm-up.</summary>
-    private static Func<double> AllocatingAt(params int[] calls)
+    [Fact]
+    public void A_measure_that_allocates_at_every_call_fails_the_rule_when_it_is_measured()
     {
-        var count = 0;
-        return () =>
-        {
-            if (Array.IndexOf(calls, count++) >= 0)
-            {
-                _kept = new byte[64];
-            }
+        // the measurement itself: a call that allocates every time is seen. A one-off of the
+        // runtime can only add to the allocation, so it cannot turn this test green or red.
+        var result = CleanWindow.Measure(() => GC.AllocateUninitializedArray<byte>(64).Length);
 
-            return 1d;
-        };
+        result.Clean.ShouldBeFalse(result.Report);
+        result.Report.ShouldContain("iteration 0:");
     }
 
-    /// <summary>A call that allocates at every call whose number is a multiple of the period.</summary>
-    private static Func<double> AllocatingEvery(int period)
+    /// <summary>The decision of the rule over windows that are written down.</summary>
+    private static (bool Clean, int Measured) Decide(params (long Bytes, int Iterations)[] windows)
     {
-        var count = 0;
-        return () =>
-        {
-            if (count++ % period == 0)
-            {
-                _kept = new byte[64];
-            }
-
-            return _kept is null ? 0d : 1d;
-        };
+        var clean = CleanWindow.Decide(w => windows[w].Bytes, w => windows[w].Iterations, out var measured);
+        return (clean, measured);
     }
 }

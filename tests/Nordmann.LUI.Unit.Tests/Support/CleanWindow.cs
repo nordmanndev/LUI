@@ -26,8 +26,9 @@ internal static class CleanWindow
     public const int Windows = 3;
 
     /// <summary>
-    /// Warms the call up and measures windows of <see cref="AllocationProbe.IterationsPerWindow"/>
-    /// calls until one is clean, or until the rule fails.
+    /// Warms the call up, measures the windows of <see cref="AllocationProbe.IterationsPerWindow"/>
+    /// calls that <see cref="Decide"/> asks for, and gives its verdict with the report of the
+    /// windows measured.
     /// </summary>
     public static CleanWindowResult Measure(Func<double> call)
     {
@@ -40,27 +41,44 @@ internal static class CleanWindow
             warm += call();
         }
 
-        // the probes are allocated before the first window, and the report is written after
-        // the last one: nothing of the rule's own may land inside a window.
+        // the probes and the two delegates are allocated before the first window, and the report
+        // is written after the last one: nothing of the rule's own may land inside a window.
         var probes = new AllocationProbe[Windows];
         for (var w = 0; w < Windows; w++)
         {
             probes[w] = new AllocationProbe(windows: 1, iterations: AllocationProbe.IterationsPerWindow);
         }
 
+        Func<int, long> measure = w => probes[w].Measure(call);
+        Func<int, int> allocatingIterations = w => probes[w].AllocatingIterations;
+
+        var clean = Decide(measure, allocatingIterations, out var measured);
+        return new CleanWindowResult(clean, warm, measured, Report(probes, measured));
+    }
+
+    /// <summary>
+    /// The decision of the rule, apart from the measurement (review of pull request 306): it asks
+    /// for the windows it needs, one after the other, and is tested on windows that are written
+    /// down — a one-off of the runtime cannot change what the tests of the rule see.
+    /// </summary>
+    /// <param name="measure">Measures the window of the number and gives its bytes.</param>
+    /// <param name="allocatingIterations">The iterations of a measured window that allocated.</param>
+    /// <param name="measured">The windows that were measured.</param>
+    /// <returns>Whether the measure allocates nothing by the rule.</returns>
+    public static bool Decide(Func<int, long> measure, Func<int, int> allocatingIterations, out int measured)
+    {
         // the first window: clean passes, more than one allocating iteration fails at once
-        var measured = 1;
-        var first = probes[0];
-        var clean = first.Measure(call) == 0;
+        measured = 1;
+        var clean = measure(0) == 0;
 
         // a one-off in the first window: the next two windows have to be clean, both of them —
         // an allocation that comes back within two hundred calls is not forgiven
-        if (!clean && first.AllocatingIterations == 1)
+        if (!clean && allocatingIterations(0) == 1)
         {
             clean = true;
             while (measured < Windows)
             {
-                if (probes[measured++].Measure(call) != 0)
+                if (measure(measured++) != 0)
                 {
                     clean = false;
                     break;
@@ -68,7 +86,7 @@ internal static class CleanWindow
             }
         }
 
-        return new CleanWindowResult(clean, warm, Report(probes, measured));
+        return clean;
     }
 
     private static string Report(AllocationProbe[] probes, int measured)

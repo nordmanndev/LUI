@@ -835,7 +835,7 @@ expect_caught "a-probe-that-does-not-name-the-iteration" "${UNIT_PROJECT}" \
 #      calls would pass.
 expect_caught "the-rule-measures-one-window" "${UNIT_PROJECT}" \
   "An_allocation_that_comes_back_within_two_hundred_calls_fails_the_rule" \
-  "sed -i 's|var measured = 1;|var measured = Windows;|' tests/Nordmann.LUI.Unit.Tests/Support/CleanWindow.cs"
+  "sed -i 's|        measured = 1;|        measured = Windows;|' tests/Nordmann.LUI.Unit.Tests/Support/CleanWindow.cs"
 
 # 32b. A rule that measures one window after a one-off (issue #285, ADR-0079): both windows after it have to be clean.
 expect_caught "the-rule-measures-one-window-after-a-one-off" "${UNIT_PROJECT}" \
@@ -846,7 +846,7 @@ expect_caught "the-rule-measures-one-window-after-a-one-off" "${UNIT_PROJECT}" \
 #      iteration is a one-off — two iterations are an allocation of the measure, not a one-off of the runtime.
 expect_caught "the-rule-forgives-an-allocation-that-recurs" "${UNIT_PROJECT}" \
   "Two_allocating_iterations_in_one_window_are_no_one_off" \
-  "sed -i 's|first.AllocatingIterations == 1|first.AllocatingIterations >= 1|' tests/Nordmann.LUI.Unit.Tests/Support/CleanWindow.cs"
+  "sed -i 's|allocatingIterations(0) == 1|allocatingIterations(0) >= 1|' tests/Nordmann.LUI.Unit.Tests/Support/CleanWindow.cs"
 
 # 33. A count threshold that drops the light words (issue #44): the contract with SymSpell says that a word with the
 #      weight zero is a word — SymSpell drops a count of 0, so LUI adds one. A threshold of two would drop the light
