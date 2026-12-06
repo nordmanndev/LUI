@@ -1446,7 +1446,7 @@ expect_caught "a-batch-of-text-keys-keeps-what-a-refresh-wrote-ahead-of-it" "${I
 
 # 37k. A batch of text keys forgets every note of its range (issue #267, step 3): the note of a row the batch did not write — deleted beside the sync — is lost.
 expect_caught "a-batch-of-text-keys-forgets-every-note-of-its-range" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedTextKeyBesideSyncTests.A_row_that_ApplyPending_wrote_in_a_range_still_to_come_and_that_is_gone_before_its_batch_is_gone_after_ApplyPending" \
+  "FullyQualifiedName~LinkedTextKeyBesideSyncTests.A_row_that_ApplyPending_wrote_in_a_range_still_to_come_and_that_is_deleted_before_its_batch_keeps_the_note_of_its_delete" \
   "sed -i 's/AND key IN (SELECT key FROM {EntryTable} WHERE {EntriesOfTheBatch(\"key\")} AND gen = \$gen)/AND 1/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
 
 # 37l. Create reads the table before the stored definition (review of pull request 309): another key type under the same name is a complaint about the table.

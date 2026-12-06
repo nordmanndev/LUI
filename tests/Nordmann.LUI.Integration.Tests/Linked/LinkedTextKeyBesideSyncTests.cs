@@ -70,7 +70,7 @@ public sealed class LinkedTextKeyBesideSyncTests
     }
 
     [Fact]
-    public void A_row_that_ApplyPending_wrote_in_a_range_still_to_come_and_that_is_gone_before_its_batch_is_gone_after_ApplyPending()
+    public void A_row_that_ApplyPending_wrote_in_a_range_still_to_come_and_that_is_deleted_before_its_batch_keeps_the_note_of_its_delete()
     {
         using var database = Filled();
         using var catalog = database.Open();

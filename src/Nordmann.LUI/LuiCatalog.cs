@@ -493,7 +493,7 @@ public sealed class LuiCatalog : IDisposable
     /// <returns>The handle of the index; it reads and syncs.</returns>
     /// <exception cref="LuiConfigurationException">The definition is not valid.</exception>
     /// <exception cref="LuiDefinitionMismatchException">The index exists with another definition.</exception>
-    /// <exception cref="LuiLinkedTableException">The table or a column is missing, or the key is not the table's INTEGER PRIMARY KEY.</exception>
+    /// <exception cref="LuiLinkedTableException">The table or a column is missing, or the key is not what the key type needs (the table's INTEGER PRIMARY KEY; for <c>string</c> one text column with a binary primary key).</exception>
     /// <exception cref="LuiReadOnlyException">The file may not be written.</exception>
     public LuiLinkedIndex<TKey> Create<TKey>(LuiLinkedIndexDefinition<TKey> definition)
         where TKey : notnull
@@ -538,7 +538,7 @@ public sealed class LuiCatalog : IDisposable
     /// <returns>The handle of the index; it reads and syncs.</returns>
     /// <exception cref="LuiConfigurationException">The definition is not valid.</exception>
     /// <exception cref="LuiDefinitionMismatchException">The index exists with another definition.</exception>
-    /// <exception cref="LuiLinkedTableException">The table or a column is missing, or the key is not the table's INTEGER PRIMARY KEY.</exception>
+    /// <exception cref="LuiLinkedTableException">The table or a column is missing, or the key is not what the key type needs (the table's INTEGER PRIMARY KEY; for <c>string</c> one text column with a binary primary key).</exception>
     /// <exception cref="LuiReadOnlyException">The file may not be written.</exception>
     public LuiLinkedIndex<TKey, TPayload> Create<TKey, TPayload>(LuiLinkedIndexDefinition<TKey, TPayload> definition)
         where TKey : notnull
