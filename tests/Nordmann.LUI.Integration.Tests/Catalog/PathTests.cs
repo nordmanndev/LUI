@@ -78,7 +78,7 @@ public sealed class PathTests
         }
         finally
         {
-            SqliteConnection.ClearAllPools();
+            TestDatabase.ClearPoolOf(asAFile);
             foreach (var file in new[] { asAFile, asAFile + "-wal", asAFile + "-shm" })
             {
                 File.Delete(file);
@@ -120,7 +120,7 @@ public sealed class PathTests
         }
         finally
         {
-            SqliteConnection.ClearAllPools();
+            TestDatabase.ClearPoolOf(path);
             foreach (var file in new[] { path, path + "-wal", path + "-shm" })
             {
                 File.Delete(file);

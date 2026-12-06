@@ -111,7 +111,7 @@ public sealed class WordStartDemandTests
         var tags = new LuiLinkedIndexDefinition<long>("tags", builder => builder.MultiWord().LinkTo("tag", "id", "name"));
         var index = catalog.Create(tags);
         index.Sync();
-        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        database.ClearPool();
 
         // the candidates of a linked index are checked against the table: the search form is made for that, and the word start
         // comes with it — with the weight alone and without a typo correction as with every other ranking

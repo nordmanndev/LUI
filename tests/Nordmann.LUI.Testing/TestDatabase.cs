@@ -86,6 +86,45 @@ public sealed class TestDatabase : IDisposable
         return new FileInfo(_path).Length / 1_048_576.0;
     }
 
+    /// <summary>Closes the idle connections of this file: see <see cref="ClearPoolOf"/>.</summary>
+    public void ClearPool() => ClearPoolOf(_path);
+
+    /// <summary>
+    /// Closes the idle connections of one file and of no other (issue #311): the plain ones of the test
+    /// (<c>Data Source=…</c>) and the ones of a catalog on the file, in each of its three modes. A catalog holds no
+    /// connection of its own (ADR-0067), so once its pools are empty the file has no connection left.
+    /// <para>
+    /// Never the pools of the whole process (the provider's <c>ClearAllPools</c>): the test classes run in parallel, and when
+    /// the last connection of a file closes, SQLite checkpoints the write-ahead log into the file and removes it; the next
+    /// connection creates it again, empty. A test that compares the bytes of its file would see a write that nothing of its
+    /// own made.
+    /// </para>
+    /// </summary>
+    /// <param name="path">The path of the file.</param>
+    public static void ClearPoolOf(string path)
+    {
+        // the connection strings of a catalog are the ones of Database.BuildConnectionString: the full path, the mode,
+        // pooling and a private cache; PoolIsolationTests holds the two in step. The read-only pool goes first: a read-only
+        // connection that closes last cannot checkpoint the log and remove it (ADR-0067, ADR-0070).
+        var fullPath = Path.GetFullPath(path);
+        string OfTheCatalog(SqliteOpenMode mode) =>
+            new SqliteConnectionStringBuilder { DataSource = fullPath, Mode = mode, Pooling = true, Cache = SqliteCacheMode.Private }.ToString();
+
+        string[] connectionStrings =
+        [
+            OfTheCatalog(SqliteOpenMode.ReadOnly),
+            $"Data Source={path}",
+            OfTheCatalog(SqliteOpenMode.ReadWrite),
+            OfTheCatalog(SqliteOpenMode.ReadWriteCreate),
+        ];
+
+        foreach (var connectionString in connectionStrings)
+        {
+            using var connection = new SqliteConnection(connectionString);
+            SqliteConnection.ClearPool(connection);
+        }
+    }
+
     public T Scalar<T>(string sql)
     {
         using var connection = Connect();
@@ -101,10 +140,7 @@ public sealed class TestDatabase : IDisposable
             catalog.Dispose();
         }
 
-        using (var connection = new SqliteConnection(ConnectionString))
-        {
-            SqliteConnection.ClearPool(connection);
-        }
+        ClearPool();
 
         if (_keep)
         {

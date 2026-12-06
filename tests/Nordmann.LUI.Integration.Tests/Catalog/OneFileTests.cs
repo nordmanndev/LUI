@@ -30,7 +30,7 @@ public sealed class OneFileTests
             tags.Search("veg").Hits.Count.ShouldBe(2, "the linked index answers from the table of the application");
         }
 
-        SqliteConnection.ClearAllPools();
+        database.ClearPool();
 
         var tables = TablesOf(database);
         tables.Contains("lui_meta", StringComparer.Ordinal).ShouldBeTrue("the meta table of the catalogue");
@@ -54,11 +54,11 @@ public sealed class OneFileTests
             catalog.Create(new LuiIndexDefinition<long>("labels", index => index.SingleWord())).Upsert(1, "vegan");
         }
 
-        SqliteConnection.ClearAllPools();
+        database.ClearPool();
         database.Scalar<string>("PRAGMA journal_mode").ShouldBe("wal", "OpenOrCreate set up a file with an empty schema");
 
         Application(database);
-        SqliteConnection.ClearAllPools();
+        database.ClearPool();
 
         database.Scalar<string>("PRAGMA journal_mode").ShouldBe("wal", "the table of the application does not change the mode");
     }
@@ -75,7 +75,7 @@ public sealed class OneFileTests
             catalog.Create(new LuiIndexDefinition<long>("labels", index => index.SingleWord())).Upsert(1, "vegan");
         }
 
-        SqliteConnection.ClearAllPools();
+        database.ClearPool();
         database.Scalar<string>("PRAGMA journal_mode").ShouldBe("delete", "an empty file that is there has the mode it has — the rollback journal");
     }
 
@@ -84,7 +84,7 @@ public sealed class OneFileTests
     {
         using var database = new TestDatabase();
         Application(database);
-        SqliteConnection.ClearAllPools();
+        database.ClearPool();
         database.Scalar<string>("PRAGMA journal_mode").ShouldBe("delete", "the application's own file, the default mode");
 
         using (var catalog = LuiCatalog.OpenOrCreate(database.FilePath))
@@ -93,7 +93,7 @@ public sealed class OneFileTests
             LinkedTable.Tags(catalog);
         }
 
-        SqliteConnection.ClearAllPools();
+        database.ClearPool();
         database.Scalar<string>("PRAGMA journal_mode").ShouldBe("delete", "a file with tables keeps its mode");
     }
 
@@ -118,9 +118,9 @@ public sealed class OneFileTests
             Application(database);
         }
 
-        SqliteConnection.ClearAllPools();
+        database.ClearPool();
         var mode = database.Scalar<string>("PRAGMA journal_mode");
-        SqliteConnection.ClearAllPools(); // Windows: a pooled connection keeps the file open, and the hash could not read it
+        database.ClearPool(); // Windows: a pooled connection keeps the file open, and the hash could not read it
         var before = Hash(database);
 
         using (var catalog = LuiCatalog.Open(database.FilePath))
@@ -128,10 +128,10 @@ public sealed class OneFileTests
             catalog.Index(new LuiIndexDefinition<long>("labels", index => index.SingleWord())).Search("vegan").Hits.ShouldHaveSingleItem();
         }
 
-        SqliteConnection.ClearAllPools();
+        database.ClearPool();
         Hash(database).ShouldBe(before, "Open writes nothing");
         database.Scalar<string>("PRAGMA journal_mode").ShouldBe(mode, "Open does not switch the mode of the file of the application");
-        SqliteConnection.ClearAllPools();
+        database.ClearPool();
     }
 
     /// <summary>The application sets up its table.</summary>
