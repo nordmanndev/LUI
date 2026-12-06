@@ -94,9 +94,10 @@ public sealed class TestDatabase : IDisposable
     /// (<c>Data Source=…</c>) and the ones of a catalog on the file, in each of its three modes. A catalog holds no
     /// connection of its own (ADR-0067), so once its pools are empty the file has no connection left.
     /// <para>
-    /// Never the pools of the whole process (<c>SqliteConnection.ClearAllPools</c>): the test classes run in parallel, and
-    /// when the last connection of a file closes, SQLite checkpoints the write-ahead log into the file and removes it. A test
-    /// that compares the bytes of its file would see a write that nothing of its own made.
+    /// Never the pools of the whole process (the provider's <c>ClearAllPools</c>): the test classes run in parallel, and when
+    /// the last connection of a file closes, SQLite checkpoints the write-ahead log into the file and removes it; the next
+    /// connection creates it again, empty. A test that compares the bytes of its file would see a write that nothing of its
+    /// own made.
     /// </para>
     /// </summary>
     /// <param name="path">The path of the file.</param>
@@ -106,10 +107,16 @@ public sealed class TestDatabase : IDisposable
         // pooling and a private cache; PoolIsolationTests holds the two in step. The read-only pool goes first: a read-only
         // connection that closes last cannot checkpoint the log and remove it (ADR-0067, ADR-0070).
         var fullPath = Path.GetFullPath(path);
-        var catalog = new[] { SqliteOpenMode.ReadOnly, SqliteOpenMode.ReadWrite, SqliteOpenMode.ReadWriteCreate }
-            .Select(mode => new SqliteConnectionStringBuilder { DataSource = fullPath, Mode = mode, Pooling = true, Cache = SqliteCacheMode.Private }.ToString())
-            .ToArray();
-        var connectionStrings = catalog.Take(1).Append($"Data Source={path}").Concat(catalog.Skip(1));
+        string OfTheCatalog(SqliteOpenMode mode) =>
+            new SqliteConnectionStringBuilder { DataSource = fullPath, Mode = mode, Pooling = true, Cache = SqliteCacheMode.Private }.ToString();
+
+        string[] connectionStrings =
+        [
+            OfTheCatalog(SqliteOpenMode.ReadOnly),
+            $"Data Source={path}",
+            OfTheCatalog(SqliteOpenMode.ReadWrite),
+            OfTheCatalog(SqliteOpenMode.ReadWriteCreate),
+        ];
 
         foreach (var connectionString in connectionStrings)
         {
