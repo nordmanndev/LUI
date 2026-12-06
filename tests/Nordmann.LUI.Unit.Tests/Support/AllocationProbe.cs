@@ -48,6 +48,27 @@ internal sealed class AllocationProbe
     public double Sum { get; private set; }
 
     /// <summary>
+    /// The iterations that allocated (issue #285): one is a one-off — of the runtime, as far
+    /// as the evidence goes —, more than one is an allocation that recurs.
+    /// </summary>
+    public int AllocatingIterations
+    {
+        get
+        {
+            var count = 0;
+            foreach (var delta in _deltas)
+            {
+                if (delta != 0)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+    }
+
+    /// <summary>
     /// Measures the windows. Nothing may allocate inside the window: the buffers are already
     /// there, and the report is written afterwards.
     /// </summary>

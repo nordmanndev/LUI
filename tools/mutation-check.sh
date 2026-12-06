@@ -829,6 +829,25 @@ expect_caught "a-probe-that-does-not-name-the-iteration" "${UNIT_PROJECT}" \
   "The_probe_names_the_iteration_that_allocated" \
   "sed -i 's|  iteration {i}: {delta} bytes|  {i}: {delta}|' tests/Nordmann.LUI.Unit.Tests/Support/AllocationProbe.cs"
 
+# 32a. A rule that forgives a one-off without measuring again (issue #285, ADR-0079): a one-off of the runtime inside
+#      the window — one iteration, 1832 to 7312 bytes, gone on the re-run — failed the rule of the similarity four
+#      times. It is forgiven only when the two windows after it are clean; forgiven at once, an allocation once in 150
+#      calls would pass.
+expect_caught "the-rule-measures-one-window" "${UNIT_PROJECT}" \
+  "An_allocation_that_comes_back_within_two_hundred_calls_fails_the_rule" \
+  "sed -i 's|        measured = 1;|        measured = Windows;|' tests/Nordmann.LUI.Unit.Tests/Support/CleanWindow.cs"
+
+# 32b. A rule that measures one window after a one-off (issue #285, ADR-0079): both windows after it have to be clean.
+expect_caught "the-rule-measures-one-window-after-a-one-off" "${UNIT_PROJECT}" \
+  "An_allocation_that_comes_back_within_two_hundred_calls_fails_the_rule" \
+  "sed -i 's|while (measured < Windows)|while (measured < 2)|' tests/Nordmann.LUI.Unit.Tests/Support/CleanWindow.cs"
+
+# 32c. A rule that forgives an allocation that recurs (issue #285, ADR-0079): only a first window with one allocating
+#      iteration is a one-off — two iterations are an allocation of the measure, not a one-off of the runtime.
+expect_caught "the-rule-forgives-an-allocation-that-recurs" "${UNIT_PROJECT}" \
+  "Two_allocating_iterations_in_one_window_are_no_one_off" \
+  "sed -i 's|allocatingIterations(0) == 1|allocatingIterations(0) >= 1|' tests/Nordmann.LUI.Unit.Tests/Support/CleanWindow.cs"
+
 # 33. A count threshold that drops the light words (issue #44): the contract with SymSpell says that a word with the
 #      weight zero is a word — SymSpell drops a count of 0, so LUI adds one. A threshold of two would drop the light
 #      words, and the correction of them would be gone.
