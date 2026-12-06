@@ -10,9 +10,9 @@
   - `src/Nordmann.LUI/Schema/LinkedTextSource.cs` (new), `LinkedSource.cs` (the statements a key kind can replace, `LinkedSource.For`),
     `LinkedKey.cs`, `KeyTypes.cs`
   - `src/Nordmann.LUI/Indexes/LinkedTable.cs` (`VerifyTextKey`), `LinkedSync.cs` (the upper end of the keys, the rows without a key),
-    `LinkedIndex.cs` (the batch that leaves the outbox), `IndexRuntimes.cs` and `src/Nordmann.LUI/LuiCatalog.cs` (`LinkedSource.For`)
+    `LinkedIndex.cs` (the batch that leaves the outbox), `IndexStore.cs` (the order of `Create`, §10), `IndexRuntimes.cs` and `src/Nordmann.LUI/LuiCatalog.cs` (`LinkedSource.For`)
   - `src/Nordmann.LUI/KeyConversion.cs`, the handles and the definitions of a linked index (documentation)
-  - `tests/Nordmann.LUI.Integration.Tests/Linked/LinkedTextKeyTests.cs`,
+  - `tests/Nordmann.LUI.Integration.Tests/Linked/LinkedTextKeyTests.cs`, `tests/Nordmann.LUI.Integration.Tests/Linked/LinkedTextKeyBesideSyncTests.cs`,
     `tests/Nordmann.LUI.Integration.Tests/Catalog/KeyTypeTests.cs`, `tests/Nordmann.LUI.Integration.Tests/Linked/LinkedIndexTests.cs`
   - `tools/mutation-check.sh`, `docs/api.md`, `docs/testing.md`, `CHANGELOG.md`, `.agents/adr/README.md`
 - **Issues:** [#267](https://github.com/nordmanndev/LUI/issues/267) (step 2 of 4), [#307](https://github.com/nordmanndev/LUI/issues/307)
@@ -68,6 +68,10 @@ compatibility with 0.4.0 is welcome but not required; the lookup of the mapping 
    which the entries were first written (a first sync writes them in key order).
 9. **A `Guid` key of a linked index stays refused**, with a message that names the way: `LuiLinkedIndexDefinition<string>` and
    the key in the form the table holds. LUI cannot know that form (case, hyphens, a blob); #307 is the place for it.
+
+10. **`Create` compares the stored definition first** (note of 2026-12-06, step 3 of #267): an index that exists under the name with
+    another definition is a `LuiDefinitionMismatchException` naming the fields — `keyType` when only the key type changed — before
+    the table is checked. The table of the new definition says nothing about the index that is stored.
 
 ## Consequences
 

@@ -483,7 +483,7 @@ public sealed class LuiCatalog : IDisposable
 
     /// <summary>
     /// Creates the index of a linked definition, or opens it if it exists with the same definition (ADR-0073), and checks
-    /// the table of the application every time. The index starts empty: <b>nothing is synced and no trigger is
+    /// the table of the application every time the stored definition is this one or there is none (another one is a mismatch first). The index starts empty: <b>nothing is synced and no trigger is
     /// installed</b> — <c>CreateTriggers()</c> installs the triggers if the application wants them, and then <c>Sync()</c> fills the index: the triggers come first, so that no row written in between is lost.
     /// The table is the application's own schema and has to exist before this call. A new index reports
     /// <c>NeedsInitialSync == true</c> until its first complete <c>Sync()</c>; LUI does nothing on its own (ADR-0077).
@@ -493,7 +493,7 @@ public sealed class LuiCatalog : IDisposable
     /// <returns>The handle of the index; it reads and syncs.</returns>
     /// <exception cref="LuiConfigurationException">The definition is not valid.</exception>
     /// <exception cref="LuiDefinitionMismatchException">The index exists with another definition.</exception>
-    /// <exception cref="LuiLinkedTableException">The table or a column is missing, or the key is not the table's INTEGER PRIMARY KEY.</exception>
+    /// <exception cref="LuiLinkedTableException">The table or a column is missing, or the key is not what the key type needs (the table's INTEGER PRIMARY KEY; for <c>string</c> one text column with a binary primary key).</exception>
     /// <exception cref="LuiReadOnlyException">The file may not be written.</exception>
     public LuiLinkedIndex<TKey> Create<TKey>(LuiLinkedIndexDefinition<TKey> definition)
         where TKey : notnull
@@ -528,7 +528,7 @@ public sealed class LuiCatalog : IDisposable
 
     /// <summary>
     /// Creates the index of a linked definition with a payload, or opens it if it exists with the same definition
-    /// (ADR-0073), and checks the table of the application every time. The map of the definition builds the payload; the
+    /// (ADR-0073), and checks the table of the application every time the stored definition is this one or there is none. The map of the definition builds the payload; the
     /// index starts empty: <b>nothing is synced and no trigger is installed</b>, and <c>NeedsInitialSync</c> is <see langword="true"/>
     /// until its first complete <c>Sync()</c> (ADR-0077).
     /// </summary>
@@ -538,7 +538,7 @@ public sealed class LuiCatalog : IDisposable
     /// <returns>The handle of the index; it reads and syncs.</returns>
     /// <exception cref="LuiConfigurationException">The definition is not valid.</exception>
     /// <exception cref="LuiDefinitionMismatchException">The index exists with another definition.</exception>
-    /// <exception cref="LuiLinkedTableException">The table or a column is missing, or the key is not the table's INTEGER PRIMARY KEY.</exception>
+    /// <exception cref="LuiLinkedTableException">The table or a column is missing, or the key is not what the key type needs (the table's INTEGER PRIMARY KEY; for <c>string</c> one text column with a binary primary key).</exception>
     /// <exception cref="LuiReadOnlyException">The file may not be written.</exception>
     public LuiLinkedIndex<TKey, TPayload> Create<TKey, TPayload>(LuiLinkedIndexDefinition<TKey, TPayload> definition)
         where TKey : notnull
@@ -559,6 +559,7 @@ public sealed class LuiCatalog : IDisposable
     /// <exception cref="ArgumentException">A name occurs twice, or a definition is missing.</exception>
     /// <exception cref="LuiConfigurationException">A definition is not valid.</exception>
     /// <exception cref="LuiDefinitionMismatchException">An index exists with another definition; nothing was created.</exception>
+    /// <exception cref="LuiLinkedTableException">The table of a linked definition is missing or does not fit it; the message names the index, and nothing was created.</exception>
     /// <exception cref="LuiReadOnlyException">The file may not be written.</exception>
     public void Create(params LuiIndexDefinitionBase[] definitions)
     {

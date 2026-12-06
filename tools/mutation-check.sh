@@ -1439,6 +1439,21 @@ expect_caught "a-batch-of-text-keys-empties-the-whole-outbox" "${INTEGRATION_PRO
   "FullyQualifiedName~LinkedTextKeyTests.An_outbox_of_more_keys_than_a_batch_is_applied_whole" \
   "sed -i 's/WHERE key IN (SELECT key FROM {PendingTable} ORDER BY key LIMIT \$n);/WHERE key IN (SELECT key FROM {PendingTable} WHERE \$n > 0);/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
 
+# 37j. A batch of text keys leaves the entries a refresh wrote ahead of it (issue #267, step 3): a row that is gone before its batch stays in the index.
+expect_caught "a-batch-of-text-keys-keeps-what-a-refresh-wrote-ahead-of-it" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedTextKeyBesideSyncTests.A_row_that_a_refresh_wrote_in_a_range_still_to_come_and_that_is_gone_before_its_batch_is_gone_after_the_sync" \
+  "sed -i 's/WHERE {Key} = {EntryTable}.key AND {Indexable});/WHERE {Key} = {EntryTable}.key AND {Indexable}) AND 0;/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+
+# 37k. A batch of text keys forgets every note of its range (issue #267, step 3): the note of a row the batch did not write — deleted beside the sync — is lost.
+expect_caught "a-batch-of-text-keys-forgets-every-note-of-its-range" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedTextKeyBesideSyncTests.A_row_that_ApplyPending_wrote_in_a_range_still_to_come_and_that_is_deleted_before_its_batch_keeps_the_note_of_its_delete" \
+  "sed -i 's/AND key IN (SELECT key FROM {EntryTable} WHERE {EntriesOfTheBatch(\"key\")} AND gen = \$gen)/AND 1/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+
+# 37l. Create reads the table before the stored definition (review of pull request 309): another key type under the same name is a complaint about the table.
+expect_caught "create-checks-the-table-before-the-stored-definition" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedTextKeyTests.Create_with_another_key_type_under_the_same_name_is_a_mismatch_naming_the_key_type" \
+  "perl -0pi -e 's|(            onIndex\\(name\\);\\n)|\$1            Verify(verify, connection, transaction, name);\\n|' src/Nordmann.LUI/Indexes/IndexStore.cs"
+
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then
     echo "FAIL  no mutation is called ${only}"

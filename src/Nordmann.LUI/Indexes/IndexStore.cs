@@ -159,7 +159,8 @@ internal static class IndexStore
     /// <param name="source">The source of the index: its name, its definition, its statements.</param>
     /// <param name="createdAt">The time stored with a new index.</param>
     /// <param name="verify">A check of the environment of the index in the same transaction — for <c>Linked</c>, the
-    /// application's table — that runs every time, not only when the index is created.</param>
+    /// application's table — that runs every time the stored definition is this one or there is none, not only when the index is
+    /// created; a stored definition that is another one is a mismatch first (ADR-0080, decision 10).</param>
     /// <exception cref="LuiDefinitionMismatchException">The index exists with another definition.</exception>
     /// <exception cref="LuiReadOnlyException">The file may not be written.</exception>
     internal static void Create(
@@ -225,10 +226,17 @@ internal static class IndexStore
         {
             var name = source.IndexName;
             onIndex(name);
-            Verify(verify, connection, transaction, name);
 
+            // the stored definition first: an index that exists with another one — another key type, another table — is a mismatch that
+            // names the fields, not a complaint about a table the stored index never meant (review of pull request 309)
             var definition = source.Definition;
             var stored = ReadDefinition(connection, transaction, name);
+            if (stored is not null && stored != definition)
+            {
+                throw Mismatch(name, stored, definition);
+            }
+
+            Verify(verify, connection, transaction, name);
             if (stored is null)
             {
                 foreach (var statement in source.CreateStatements())
@@ -237,10 +245,6 @@ internal static class IndexStore
                 }
 
                 WriteDefinition(connection, transaction, name, definition, createdAt);
-            }
-            else if (stored != definition)
-            {
-                throw Mismatch(name, stored, definition);
             }
         }
 

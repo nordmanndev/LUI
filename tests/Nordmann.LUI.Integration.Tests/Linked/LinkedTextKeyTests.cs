@@ -536,6 +536,35 @@ public sealed class LinkedTextKeyTests
     }
 
     [Fact]
+    public void Create_with_another_key_type_under_the_same_name_is_a_mismatch_naming_the_key_type()
+    {
+        // review of pull request 309: the stored definition is compared before the table, which the new definition would not fit either
+        using var database = new TestDatabase();
+        Run(database, "CREATE TABLE article (id INTEGER PRIMARY KEY, title TEXT);");
+        using var catalog = database.Open();
+        catalog.Create(new LuiLinkedIndexDefinition<long>("articles", index => index.SingleWord().LinkTo("article", "id", "title")));
+
+        Should.Throw<LuiDefinitionMismatchException>(
+            () => catalog.Create(new LuiLinkedIndexDefinition<string>("articles", index => index.SingleWord().LinkTo("article", "id", "title"))))
+            .Message.ShouldContain("differs in: keyType" + Environment.NewLine, Case.Sensitive);
+        catalog.Indexes().ShouldHaveSingleItem().KeyType.ShouldBe(LuiKeyType.Long);
+    }
+
+    [Fact]
+    public void Create_over_another_table_that_is_not_there_is_a_mismatch_naming_the_table()
+    {
+        // the reordering for every linked index, not only for text keys: the stored index is what is wrong, not the table of the new one
+        using var database = new TestDatabase();
+        Run(database, "CREATE TABLE article (id INTEGER PRIMARY KEY, title TEXT);");
+        using var catalog = database.Open();
+        catalog.Create(new LuiLinkedIndexDefinition<long>("articles", index => index.SingleWord().LinkTo("article", "id", "title")));
+
+        Should.Throw<LuiDefinitionMismatchException>(
+            () => catalog.Create(new LuiLinkedIndexDefinition<long>("articles", index => index.SingleWord().LinkTo("post", "id", "title"))))
+            .Message.ShouldContain("differs in: link.table" + Environment.NewLine, Case.Sensitive);
+    }
+
+    [Fact]
     public void The_typo_dictionary_reads_the_texts_by_the_text_key()
     {
         using var database = new TestDatabase();
