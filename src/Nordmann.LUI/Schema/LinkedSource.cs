@@ -243,6 +243,12 @@ internal class LinkedSource : ContentSource
         + $"AND doc_id NOT IN (SELECT doc_id FROM {ChangedRows}) "
         + $"AND EXISTS (SELECT 1 FROM {ContentTable} h WHERE {_key} = {EntryTable}.doc_id AND {Indexable});";
 
+    /// <summary>
+    /// The last statement of a batch: the temporary table of <see cref="BatchChangedSql"/> is emptied — it lives on with the connection,
+    /// which goes back to the pool.
+    /// </summary>
+    internal string BatchClearChangedSql => $"DELETE FROM {ChangedRows};";
+
     /// <summary>The search index, in the order of the rowid, for the entries of the changed rows.</summary>
     internal virtual string BatchSearchSql =>
         $"INSERT INTO {FtsTable}(rowid, {Rules.IndexedColumn}) "

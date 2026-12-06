@@ -406,7 +406,7 @@ internal sealed class LinkedSync
         // a batch that read no row still runs: the range can hold the entry that a refresh wrote for a row that is gone now
         // FTS5 does not merge while the batch loads — one merge at the end, in steps — and the setting is back before the commit
         Execute(connection, transaction, _source.AutomergeSql(0));
-        foreach (var sql in new[] { _source.BatchDropUnreachedFtsSql, _source.BatchDropUnreachedEntriesSql, _source.BatchChangedSql, _source.BatchDropReplacedSql, _source.BatchEntriesSql, _source.BatchKeepSql, _source.BatchSearchSql, _source.BatchForgetPendingSql })
+        foreach (var sql in new[] { _source.BatchDropUnreachedFtsSql, _source.BatchDropUnreachedEntriesSql, _source.BatchChangedSql, _source.BatchDropReplacedSql, _source.BatchEntriesSql, _source.BatchKeepSql, _source.BatchSearchSql, _source.BatchForgetPendingSql, _source.BatchClearChangedSql })
         {
             cancellationToken.ThrowIfCancellationRequested();
             using var statement = Command(connection, transaction, sql);

@@ -43,7 +43,7 @@ blocks the writes of the application). LUI never switches the mode of a file aga
 
 | Member | What it does |
 |---|---|
-| `static LuiCatalog Open(string path, LuiCatalogOptions? options = null)` | opens the catalog of a file that is there, and **writes nothing**: a file that is missing or is no catalog (no SQLite database, no `lui_meta`) is a `LuiCatalogNotFoundException`. It never creates a file, never creates `lui_meta` and never sets the journal mode. It probes the SQLite it found (version, folding) and refuses a database it cannot search correctly. A file written in **another LUI format** — a file of 0.3.0 is format 1, 0.4.0 reads format 2 — is a `LuiFormatException` when it is opened (so are `OpenReadOnly` and `OpenOrCreate` of such a file): no migration, recreate the indexes. |
+| `static LuiCatalog Open(string path, LuiCatalogOptions? options = null)` | opens the catalog of a file that is there, and **writes nothing**: a file that is missing or is no catalog (no SQLite database, no `lui_meta`) is a `LuiCatalogNotFoundException`. It never creates a file, never creates `lui_meta` and never sets the journal mode. It probes the SQLite it found (version, folding) and refuses a database it cannot search correctly. A file written in **another LUI format** — a file of 0.3.0 is format 1, of 0.4.0 format 2, and this version reads format 3 — is a `LuiFormatException` when it is opened (so are `OpenReadOnly` and `OpenOrCreate` of such a file): no migration, recreate the indexes. |
 | `static LuiCatalog OpenOrCreate(string path, LuiCatalogOptions? options = null)` | opens the catalog and sets the file up: the file is created when it is missing, `lui_meta` is created when the file has none (the database of an application), and a catalog that is there is not written. **LUI sets the write-ahead logging only in a file it creates itself**; a file that is there keeps its journal mode, empty or not (ADR-0066, ADR-0068). |
 | `static LuiCatalog OpenReadOnly(string path, LuiCatalogOptions? options = null)` | opens the catalog of a file that is there, **to read only**: every connection of it is read-only, and SQLite refuses every write, which LUI turns into a `LuiReadOnlyException`. A file that is missing or is no catalog is a `LuiCatalogNotFoundException`. |
 | `LuiEmbeddedIndex<TKey> Create<TKey>(LuiIndexDefinition<TKey> definition)` | creates the index of an **embedded definition**, or opens it if it exists with the same definition — safe on every start — and returns its typed handle. It creates only: it never syncs and never installs triggers. A different stored definition is a `LuiDefinitionMismatchException` that names the fields. The handle is the one `Index(definition)` gives for the same definition object. When two processes create the same index at once, one creates it and the other opens it — see [several processes on one file](#several-processes-on-one-file). |
@@ -865,10 +865,13 @@ The report of a `Sync` of a linked index:
 `Sync` of a linked index (ADR-0077, extending ADR-0016) works in batches, like the sync of an embedded index, and merges at the end:
 
 - **Batches.** The rows of the table are read in the order of their key, `BatchSize` at a time; each batch is indexed — added or replaced by
-  key — and committed in a transaction of its own. Between two batches another writer can take the file. There is **no clear at the start**:
+  key — and committed in a transaction of its own. A batch writes **the changed rows only** (ADR-0081): a row that is new, or whose text,
+  weight or priority changed since its entry was written. LUI's table keeps the fingerprint of the text of every entry (`text_hash`,
+  XxHash3 over the bytes of the text) to tell; the search entry of every other row stays as it is. A sync of a table that did not change
+  writes nothing into the search index. Between two batches another writer can take the file. There is **no clear at the start**:
   a search during the sync sees the old state plus the batches committed so far, never an empty index (except on the very first sync).
   **A linked sync is not atomic**: while it runs, the index is partly old and partly new.
-- **Removal by generation.** Every sync takes the next generation number (`lui_meta.sync_generation`), and every row a batch writes carries
+- **Removal by generation.** Every sync takes the next generation number (`lui_meta.sync_generation`), and every row a batch writes or keeps carries
   it (`gen` of LUI's table of the index). When every batch is written, the entries that still carry an older generation — the rows that are
   in the index and not in the table any more — are removed, in batches of `BatchSize`, each in a transaction of its own. Until then nothing
   of the previous state goes. A row that the application deletes *during* the sync, in a range that is done, is removed by the triggers'
@@ -971,7 +974,7 @@ types. On a generic payload type the attribute keeps the type arguments after it
 ### The fingerprint of a payload
 
 An **embedded** index with a payload stores two fields next to its definition in `lui_meta`, and compares both whenever it is created
-or opened (part of LUI format 2):
+or opened (part of the LUI format since format 2):
 
 | Field | What it is |
 |---|---|
@@ -1095,7 +1098,7 @@ library.
 | `LuiConfigurationException` | the configuration is wrong: an index definition that is not valid (a name that is no name, a key type that is not allowed, a step the definition does not know) — thrown on the **first use** of the definition by a catalog, never in the initializer of its field —, or the payload registry (a payload type that no registration knows or that two contexts know, a type registered twice). The message names the definition. An invalid argument of a call stays an argument error. |
 | `LuiCatalogNotFoundException` | there is no catalog at the path: the file is missing, it is no SQLite database, or it has no lui_meta table. The ways to open a catalog that is there do not create one; the way that creates one refuses a file that is no SQLite database. It carries `Path`. |
 | `LuiLinkedTableException` | the table of the application is missing, or a column of it, or its key is not what the definition needs: the `INTEGER PRIMARY KEY`, or for text keys one text column with the binary collation that is the whole primary key |
-| `LuiFormatException` | the file was written in another LUI format than this version reads — thrown when the catalog is **opened** (Open, OpenReadOnly and OpenOrCreate of a file that has indexes). Format 2 is the format of 0.4.0; a file of 0.3.0 has format 1 and is not read (no migration): "The file 'app.db' was written by LUI 0.3.0 (format 1); this version reads format 2. Recreate the indexes." A newer format is rejected the same way. It carries `Path`, `FoundFormat` and `SupportedFormat`. |
+| `LuiFormatException` | the file was written in another LUI format than this version reads — thrown when the catalog is **opened** (Open, OpenReadOnly and OpenOrCreate of a file that has indexes). Format 3 is the format of 0.5.0 (ADR-0081); a file of 0.3.0 (format 1) or of 0.4.0 (format 2) is not read (no migration): "The file 'app.db' was written by LUI 0.4.0 (format 2); this version reads format 3. Recreate the indexes." A newer format is rejected the same way. It carries `Path`, `FoundFormat` and `SupportedFormat`. |
 | `LuiKeyException` | a stored key does not convert to the key type of its definition — a damaged file, not an expected state (LUI only writes keys that convert, so there is no check to run). The message names the index and the stored key. It carries `IndexName`, `StoredKey` and `KeyType`. |
 | `LuiPayloadException` | a payload cannot be read in the type asked for — and, for a handle with a payload, a query meets a payload that is missing, that the serializer cannot read, or that a map did not build (it threw, or it returned null): the query fails and the message names the index, the key and the type. It carries `IndexName`, `Key` and `RequestedType`; the exception of the serializer or the map is the inner one. |
 | `LuiSyncInProgressException` | another sync of the linked index is running — or this one lost its lease (it did not renew it in time and another sync took it over, or the index was dropped and created again), and stops before it writes another batch. Thrown at once, the sync does not wait. It carries `IndexName`, `Owner` and `ExpiresAt` (UTC) of the lease — the last two are not set (null) when nobody holds it now. |

@@ -83,7 +83,9 @@ asks for one. LUI keeps a table without text and a contentless search index of
 its own, and reads text and payload from the application's table by its
 primary key. A table whose key is a number gives LUI its document id directly;
 for a table whose key is a text, LUI's table maps every key to a document id of
-its own and keeps it while the row is indexed (ADR-0080).
+its own and keeps it while the row is indexed (ADR-0080). LUI's table keeps the
+fingerprint of the text each search entry was written from, so that a sync writes
+the changed rows only (ADR-0081).
 
 ## 5. The flows
 

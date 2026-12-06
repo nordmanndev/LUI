@@ -25,6 +25,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The LUI format is 3: a file of 0.4.0 is refused** (#298): a linked index keeps the fingerprint of its texts in its table (below), and
+  `Open`, `OpenReadOnly` and `OpenOrCreate` of a file whose indexes 0.4.0 wrote throw a `LuiFormatException`: "The file 'app.db' was written
+  by LUI 0.4.0 (format 2); this version reads format 3. Recreate the indexes." There is no migration — a file that 0.4.0 could still write
+  on would carry fingerprints 0.4.0 does not keep. **Migration:** drop the `lui_*` tables and `lui_meta` of the database once — the
+  application's own tables are not touched — and create the indexes again; a linked index needs its first `Sync()`, an embedded one its
+  content ([ADR-0081](.agents/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md)).
+- **`Nordmann.LUI` depends on `System.IO.Hashing`** (#298): Microsoft's package of the line of .NET 10 (10.0.15, MIT, no dependency of its
+  own on `net10.0`), for the fingerprint of the texts of a linked index. It moves with `Microsoft.Data.Sqlite`
+  ([ADR-0081](.agents/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md), [ADR-0004](.agents/adr/0004-dependencies.md)).
 - **`Create` compares the stored definition before it checks the table** (#267): an index that exists under the name with another
   definition — another table, another key type — is a `LuiDefinitionMismatchException` naming the fields, as `Index` says it. Until now the
   table was checked first: `Create` of a linked definition over a table that is not there (yet), under the name of an index over another
@@ -64,6 +73,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   gives a negative page count (`'merge', -N`), which puts the segments into one merge, and the later steps a positive one with
   `usermerge` 2, which goes on with that merge until one segment is left — each step still about `N` pages in a transaction of its
   own, and a refresh between two steps does not start the merge over ([ADR-0077](.agents/adr/0077-the-state-of-a-linked-index.md)).
+- **A linked sync writes the changed rows only** (#298): every batch of a sync deleted the search entries of its rows and wrote them again,
+  whatever changed — at a million rows the second sync took twice as long as on 0.3.0. LUI's table of a linked index now keeps the
+  fingerprint of the text each search entry was written from (`text_hash`, XxHash3 over the bytes of the text), and a batch writes a row
+  only when it is new or its text, weight or priority changed; the entries of the other rows only take the generation of the sync.
+  A_B_CHANGELOG ([ADR-0081](.agents/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md)).
 
 ### Migration
 

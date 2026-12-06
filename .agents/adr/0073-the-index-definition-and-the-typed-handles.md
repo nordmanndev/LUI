@@ -1,5 +1,9 @@
 # 0073 — The index definition is the single declaration of an index, and the catalog hands out typed handles
 
+> **Format note (ADR-0081, 2026-12-06, issue #298):** the LUI format version is **3** since 0.5.0 — the table of a linked index keeps the
+> fingerprint of its texts. A file of format 2 (0.4.0) is rejected as §16 says of format 1, with "was written by LUI 0.4.0 (format 2)",
+> and is not migrated. §16 below is history and stays as it was written.
+
 - **Status:** Accepted (owner, 2026-11-20)
 - **Date:** 2026-11-21
 - **Supersedes:** —
