@@ -37,6 +37,11 @@ updates:
           - 'Meziantou.Analyzer'
           - 'Microsoft.SourceLink.GitHub'
           - 'Microsoft.Extensions.TimeProvider.Testing'
+    # the LTS line (issue #223, the owner's decision of 2026-11-17): the packages of Microsoft move inside their major —
+    # 11.0 would bring another SQLite engine (SQLitePCLRaw 3), a decision of its own and not an update of the week
+    ignore:
+      - dependency-name: 'Microsoft.*'
+        update-types: ['version-update:semver-major']
     commit-message:
       prefix: deps
 
@@ -45,5 +50,9 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    # the SDK stays in the band of 10.0.4xx that global.json names and the CI resolves (issue #223)
+    ignore:
+      - dependency-name: '*'
+        versions: ['>= 10.0.500']
     commit-message:
       prefix: ci
