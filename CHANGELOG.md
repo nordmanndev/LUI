@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sign alone makes no connection string; a path of which a part is exactly one of the three keywords before its equals sign is refused — pass
   it with a prefix (`./Filename=x/app.db`)
   ([ADR-0078](.agents/adr/0078-a-connection-string-is-refused-as-a-path.md)).
+- **A dirty window is measured again when it is a one-off** (#285): the three tests that hold that the similarity of a query allocates
+  nothing (`The_measure_allocates_nothing` of Damerau-Levenshtein, Jaro-Winkler and Levenshtein) failed four times on CI with 1832 to 7312 bytes
+  in one iteration and were green on the re-run (#251, #192, #165). The rule measures up to three windows of a hundred calls until one is clean
+  — 0 bytes, the bound does not move —; a window with one allocating iteration is measured again, two allocating iterations or three dirty
+  windows fail it, and the failure names the windows, the iterations and the bytes
+  ([ADR-0079](.agents/adr/0079-a-dirty-window-is-measured-again-when-it-is-a-one-off.md)).
 
 ### Migration
 

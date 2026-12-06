@@ -829,6 +829,19 @@ expect_caught "a-probe-that-does-not-name-the-iteration" "${UNIT_PROJECT}" \
   "The_probe_names_the_iteration_that_allocated" \
   "sed -i 's|  iteration {i}: {delta} bytes|  {i}: {delta}|' tests/Nordmann.LUI.Unit.Tests/Support/AllocationProbe.cs"
 
+# 32a. A rule that measures one window (issue #285, ADR-0079): a one-off of the runtime inside the window — one
+#      iteration, 1832 to 7312 bytes, gone on the re-run — failed the rule of the similarity four times. The dirty
+#      window is measured again; with a single window the one-off fails the rule again.
+expect_caught "the-rule-measures-one-window" "${UNIT_PROJECT}" \
+  "A_one_off_inside_the_window_is_measured_again" \
+  "sed -i 's|public const int Windows = 3;|public const int Windows = 1;|' tests/Nordmann.LUI.Unit.Tests/Support/CleanWindow.cs"
+
+# 32b. A rule that forgives an allocation that recurs (issue #285, ADR-0079): only a window with one allocating
+#      iteration is measured again — two iterations are an allocation of the measure, not a one-off of the runtime.
+expect_caught "the-rule-forgives-an-allocation-that-recurs" "${UNIT_PROJECT}" \
+  "Two_allocating_iterations_in_one_window_are_no_one_off" \
+  "sed -i 's|if (probe.AllocatingIterations > 1)|if (probe.AllocatingIterations > 100)|' tests/Nordmann.LUI.Unit.Tests/Support/CleanWindow.cs"
+
 # 33. A count threshold that drops the light words (issue #44): the contract with SymSpell says that a word with the
 #      weight zero is a word — SymSpell drops a count of 0, so LUI adds one. A threshold of two would drop the light
 #      words, and the correction of them would be gone.

@@ -1,0 +1,56 @@
+# 0079 — A dirty window is measured again when it is a one-off
+
+- **Status:** Accepted
+- **Date:** 2026-12-06
+- **Builds on:** [0030](./0030-the-similarity-measures-are-luis-own.md) (the measures are LUI's own and allocate
+  nothing), [0032](./0032-the-allocation-of-a-query.md) (the allocation is measured, never estimated)
+- **Affects:**
+  - `tests/Nordmann.LUI.Unit.Tests/Support/CleanWindow.cs`, `CleanWindowResult.cs` (new),
+    `tests/Nordmann.LUI.Unit.Tests/Support/AllocationProbe.cs` (`AllocatingIterations`)
+  - `tests/Nordmann.LUI.Unit.Tests/Similarity/CleanWindowTests.cs` (new)
+  - `The_measure_allocates_nothing` of `DamerauEquivalenceTests`, `JaroWinklerEquivalenceTests` and
+    `LevenshteinEquivalenceTests`
+  - `tools/mutation-check.sh`, `docs/testing.md`, `.agents/adr/README.md`
+- **Issues:** [#285](https://github.com/nordmanndev/LUI/issues/285) (collects #251, #192, #165; the probe of #134)
+
+## Context
+
+The similarity of a query allocates nothing, and three tests hold it: a hundred calls of the measure after a warm-up
+of a hundred, `GC.GetAllocatedBytesForCurrentThread()` before and after, **0 bytes**. Four times the window was dirty
+on CI and clean on the re-run — 1832 bytes (Damerau, #251), 7296 bytes (Levenshtein, Windows, #192), 7312 bytes (#165)
+and once more on the merge commit of #283 (#285). The probe of #134 caught one of them: **one iteration** of the first
+window, never again in that run. The measure is not the source: an allocation of the measure is an allocation of
+every call, or of every n-th call, and it comes back in the next window. A one-off of the runtime on the test thread
+does not.
+
+A red test that is green on the re-run teaches the reader to re-run red tests. The bound is not the problem — it is
+right, and it stays 0.
+
+## Decision
+
+**The rule measures windows, at most three, until one is clean** (`CleanWindow`). Every window is a hundred calls,
+measured iteration by iteration (`AllocationProbe`), with the probes allocated before the first window and the report
+written after the last one.
+
+1. A clean window — **0 bytes** — passes the rule. No tolerance, no bound above zero.
+2. A window in which **one** iteration allocated is a one-off: the next window is measured.
+3. A window in which **more than one** iteration allocated fails the rule at once — an allocation that recurs is the
+   allocation of the measure, even when the next window would be clean.
+4. Three dirty windows fail the rule. An allocation once in a hundred calls dirties every window with one iteration,
+   and fails as it failed in the single window before.
+
+The failure names the windows, the iterations and the bytes (the report of the probe), so the next red run is
+evidence, not a re-run.
+
+## Consequences
+
+- What the single window caught, the rule catches: an allocation of every call (rule 3), of every n-th call with
+  n ≤ 100 (rule 4). An allocation that comes once in 100 to 300 calls could slip through when it lands in the first
+  window only; the single window caught it in the same case and missed it in the others, so the guarantee is the
+  same in kind. An allocation of the first calls belongs to the warm-up, as before.
+- A one-off of the runtime that spans two iterations still fails the rule. No run has shown one; if one does, the
+  report of the probe shows it, and the rule is decided again here — not widened in the test.
+- `CleanWindowTests` hold the four rules with calls that allocate on purpose, at the calls they are told to; two
+  mutations hold rule 2 (a single window) and rule 3 (a recurring allocation forgiven).
+- The probe of #134 (`DamerauAllocationTests.The_measured_window_is_clean`, armed by `LUI_ALLOCATION_PROBE=1`)
+  stays as it is: it watches a hundred windows and wants all of them clean — it is the instrument, not the rule.
