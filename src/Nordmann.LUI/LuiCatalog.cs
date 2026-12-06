@@ -53,10 +53,6 @@ public sealed class LuiCatalog : IDisposable
     private readonly ConditionalWeakTable<LuiIndexDefinitionBase, HandleOfDefinition> _handles = [];
     private readonly Lock _handleGate = new();
 
-    // the drops of this catalog, counted under the lock of the handles (#287): a drop that removes only the row of an index — its
-    // tables were removed already — moves no schema counter, and an open call that judged the definitions before it must see it
-    private long _drops;
-
     // The guards of the handles that are alive — held weakly, so that a handle which outlives its definition object is still found
     // by DropIndex (the table above lets go of a definition that is collected).
     private readonly List<WeakReference<IndexGuard>> _guards = [];
@@ -1167,10 +1163,9 @@ public sealed class LuiCatalog : IDisposable
     /// The first call of a definition, and the call after its handle failed: the stored definition is found in memory, compared
     /// with the declared one, and the runtime is built. The handles are made and replaced under one lock, and a handle that failed
     /// is removed only there, and only when it is still the one in the table: a definition object has <b>one</b> handle, and no
-    /// handle that was handed out escapes <c>DropIndex</c>. <c>DropIndex</c> marks the handles, reads the definitions again and counts
-    /// itself under the same lock, so a call that judged the definitions before it — a drop was counted since, or the counter of the
-    /// file moved — judges again instead of building on them. The count is needed beside the counter: a drop that removes only the
-    /// row of an index, whose tables a migration of the application removed already, moves no counter (#287).
+    /// handle that was handed out escapes <c>DropIndex</c>. <c>DropIndex</c> moves the schema counter of the file (#287), marks the
+    /// handles and reads the definitions again under the same lock, so a call that judged a snapshot from before it — its counter
+    /// is not the one of the current snapshot when the call has the lock — judges again instead of building on it.
     /// </summary>
     private THandle OpenFirst<THandle>(LuiIndexDefinitionBase definition, Func<IndexRuntime, LuiCatalog, THandle> make)
         where THandle : class
@@ -1179,8 +1174,6 @@ public sealed class LuiCatalog : IDisposable
 
         while (true)
         {
-            // read before the definitions are judged: a drop that comes after it is seen under the lock
-            var drops = Volatile.Read(ref _drops);
             ResolvedIndex resolved;
             IndexStoreEntry entry;
             StoredIndexes.Snapshot snapshot;
@@ -1215,9 +1208,8 @@ public sealed class LuiCatalog : IDisposable
                     return (THandle)handed.Handle;
                 }
 
-                // a drop of this catalog since the call judged, or another change of the file, is a reason to judge again; a reload that
-                // read the same counter is not. A drop is counted on its own: one that removes only the row moves no counter (#287)
-                if (_drops != drops || StoredIndexes.Current.Counter != snapshot.Counter)
+                // DropIndex changes the counter, and replaces the snapshot under this lock: a reload that read the same counter is no reason to judge again
+                if (StoredIndexes.Current.Counter != snapshot.Counter)
                 {
                     continue;
                 }
@@ -1348,7 +1340,7 @@ public sealed class LuiCatalog : IDisposable
         var existed = IndexStore.Drop(Database, name, dropTriggers);
 
         // under the lock of the handles: a call that makes a handle takes it, too, and finds either its handle marked or the snapshot
-        // of the definitions replaced
+        // of the definitions at the counter the drop moved
         lock (_handleGate)
         {
             // the words of the dropped index are not the words of the next one
@@ -1358,7 +1350,6 @@ public sealed class LuiCatalog : IDisposable
             StaleHandlesOf(name);
             AfterHandlesMarked?.Invoke();
             _ = StoredIndexes.Reload();
-            Volatile.Write(ref _drops, _drops + 1);
         }
 
         return existed;

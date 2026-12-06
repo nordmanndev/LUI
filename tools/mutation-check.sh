@@ -951,13 +951,14 @@ expect_caught "the-typed-path-forgets-the-distance-of-the-index" "${INTEGRATION_
 #       the handle escapes the drop and works on the index that is created again.
 expect_caught "a-handle-built-on-a-snapshot-that-a-drop-replaced" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~OpenCallTests.A_handle_that_was_judged_before_a_drop_and_made_after_it_is_not_returned_on_the_old_snapshot" \
-  "sed -i 's|                if (_drops != drops \\|\\| StoredIndexes.Current.Counter != snapshot.Counter)|                if (snapshot is null)|' src/Nordmann.LUI/LuiCatalog.cs"
+  "sed -i 's|                if (StoredIndexes.Current.Counter != snapshot.Counter)|                if (snapshot is null)|' src/Nordmann.LUI/LuiCatalog.cs"
 
-# 35l'. A call that does not count the drops of its catalog (issue #287, ADR-0075): a drop that removes only the row of the index
-#        — a migration of the application removed its tables — moves no schema counter, and the handle escapes it.
-expect_caught "a-handle-built-after-a-drop-that-moves-no-counter" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~OpenCallTests.A_handle_that_was_judged_before_a_drop_that_moves_no_schema_counter_is_not_returned_on_the_old_snapshot" \
-  "sed -i 's|                if (_drops != drops \\|\\| StoredIndexes.Current.Counter|                if (StoredIndexes.Current.Counter|' src/Nordmann.LUI/LuiCatalog.cs"
+# 35l'. A drop that moves no schema counter when the tables of the index were gone already (issue #287, ADR-0075): an open call of
+#        the same catalog builds a handle on the old snapshot, a reload that read the file before the drop brings the index back, and
+#        another catalog never sees the drop — each handle answers on the index that is created again.
+expect_caught "a-drop-that-moves-no-counter-when-the-tables-are-gone" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~OpenCallTests&FullyQualifiedName~a_drop_whose_tables_were_gone" \
+  "sed -i 's|^        if (existed)\$|        if (existed \\&\\& name is null)|' src/Nordmann.LUI/Indexes/IndexStore.cs"
 
 # 35m. A DropIndex that does not hold the lock of the handles (issue #265, ADR-0075, review of pull request 286): a call that has
 #       judged the stored definition comes to the lock while the handles are marked, and builds an unmarked handle that works on
@@ -970,7 +971,7 @@ expect_caught "a-drop-without-the-lock-of-the-handles" "${INTEGRATION_PROJECT}" 
 #       a call that waits for the lock sees the old snapshot and builds on it.
 expect_caught "a-drop-that-reads-the-definitions-after-the-lock" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~OpenCallTests.A_call_that_waits_for_the_lock_while_DropIndex_marks_and_reads_the_definitions_does_not_escape_it" \
-  "perl -0pi -e 's|            _ = StoredIndexes.Reload\(\);\n(            Volatile.Write\(ref _drops, _drops \+ 1\);\n        \}\n)\n        return existed;|\$1\n        _ = StoredIndexes.Reload();\n        return existed;|' src/Nordmann.LUI/LuiCatalog.cs"
+  "perl -0pi -e 's|            _ = StoredIndexes.Reload\(\);\n        \}\n\n        return existed;|        }\n\n        _ = StoredIndexes.Reload();\n        return existed;|' src/Nordmann.LUI/LuiCatalog.cs"
 
 # 35o. The distance of the stored definition does not reach the linked index that the typed way opens (the twin of 35k).
 expect_caught "the-typed-path-forgets-the-distance-of-the-linked-index" "${INTEGRATION_PROJECT}" \

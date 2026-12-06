@@ -399,6 +399,9 @@ internal static class IndexStore
         }
     }
 
+    /// <summary>The table a drop creates and drops to move the schema counter (#287): no index name can make it.</summary>
+    internal const string DropMarker = "lui_meta-drop";
+
     internal static bool Drop(Database database, string name, bool dropTriggers)
     {
         try
@@ -457,6 +460,19 @@ internal static class IndexStore
             Execute(connection, transaction, statement);
         }
 
+        ForgetTheRow(connection, transaction, name, existed);
+        transaction.Commit();
+        return existed;
+    }
+
+    /// <summary>
+    /// Removes the row of a dropped index from <c>lui_meta</c>, and moves the schema counter with it. Every change of <c>lui_meta</c>
+    /// comes with DDL (ADR-0075): the counter is how every catalog and every handle sees it. When a migration of the application removed
+    /// the tables of the index already, the drop statements change no schema — so a table that no index can have (an index name has no
+    /// <c>-</c>) is created and dropped in the transaction of the drop, and the counter moves (#287).
+    /// </summary>
+    private static void ForgetTheRow(SqliteConnection connection, SqliteTransaction transaction, string name, bool existed)
+    {
         using (var meta = connection.CreateCommand())
         {
             meta.Transaction = transaction;
@@ -465,8 +481,10 @@ internal static class IndexStore
             meta.ExecuteNonQuery();
         }
 
-        transaction.Commit();
-        return existed;
+        if (existed)
+        {
+            Execute(connection, transaction, $"CREATE TABLE \"{DropMarker}\"(x); DROP TABLE \"{DropMarker}\";");
+        }
     }
 
     /// <summary>

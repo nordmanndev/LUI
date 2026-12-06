@@ -51,10 +51,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **No handle escapes a `DropIndex` that moves no schema counter** (#287): when a migration of the application had removed the tables of
-  an index already, `DropIndex` removed only its row in `lui_meta` — a `DELETE`, which SQLite's schema counter does not see. An open call
-  of the same catalog that had judged the definitions just before could then return a handle that the drop had not marked, and after a new
-  `Create` of the name that handle answered on the new index. The catalog now counts its own drops, and such a call judges again
+- **`DropIndex` moves the schema counter also when the tables of the index are gone** (#287): when a migration of the application had
+  removed them already, `DropIndex` removed only the row in `lui_meta` — a `DELETE`, which SQLite's schema counter does not see. An open
+  call that had judged the definitions just before, a reload that had read the file just before, and every other catalog on the file
+  could then hand out or keep a handle that the drop had not stopped, and after a new `Create` of the name that handle answered on the
+  new index. The drop now creates and drops a table no index can have (`lui_meta-drop`) in its transaction, so the counter moves
   ([ADR-0075](.agents/adr/0075-the-catalog-holds-the-definitions-and-the-runtime-of-an-index.md)).
 
 ### Migration

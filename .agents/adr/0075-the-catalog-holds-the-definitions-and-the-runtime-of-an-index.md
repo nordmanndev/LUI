@@ -101,9 +101,9 @@ handle of an index that was dropped and created again under the same name worked
    counter meanwhile (another thread reloaded after a change), the call decides again from the current one — a false mismatch would
    advise the application to drop an index that is right. A reload never replaces a newer snapshot with an older one. **An entry that cannot be read** (another fold table, another key type) is a mismatch like another definition: it is thrown only from a snapshot that has been compared with the file — the host that opened a file with an index of an older fold, and whose migrator dropped and created it, must see the new index and not throw the old message for ever. A decision is made again only when the **counter** of the file moved from the one of the snapshot (a reload that read the same counter holds the same definitions), so the loops end when the file stops changing. The handles are
    made, and a failed one is replaced, under one lock: a definition object has one handle, whatever the number of threads, and no
-   handle that was handed out escapes `DropIndex`. A call that judged the definitions before a `DropIndex` of its catalog judges
-   again: the drop is counted under that lock, beside the counter of the file, because a drop that removes only the row moves no
-   counter (#287, below).
+   handle that was handed out escapes `DropIndex`. Every `DropIndex` of an index that exists moves the counter, also when it has no
+   table left to drop (#287, below): a call that judged the definitions before it finds another counter under that lock, and judges
+   again.
 7. **`DropIndex` and `Create` write the file and the memory.** `DropIndex` — under the lock of the handles, which a call that makes a handle takes, too, so that no handle escapes it, and through the guards of the handles that are alive, which the catalog holds weakly, so that a handle whose definition object is gone is found too — forgets
    the typo dictionary, marks every handle of the index that was handed out as dropped — the handles that were handed out are stale from now on ("index objects that were created before do not survive
    it", as the page says) — and reads the definitions again. `Create` already took the write lock (`BEGIN IMMEDIATE`) and read
@@ -126,10 +126,12 @@ handle of an index that was dropped and created again under the same name worked
   operation: a command and a boxed number, no table read. Whether it is inside the budget is #275's question; the
   alternative that costs less, if it is not, is the owner's to choose — this record does not tune it away by removing the check.
 - **What the counter does not see:** a row of `lui_meta` that changes without a change of the schema. The invariant is that every
-  change of `lui_meta` comes with DDL: an index is created and dropped with its tables, and the application never touches `lui_*`
-  tables. The one exception is a `DropIndex` whose tables a migration of the application removed already — every drop statement is
-  `IF EXISTS`, and only the `DELETE` of the row runs (#287). The catalog that drops counts its own drops under the lock of the
-  handles, so its open calls judge again; the handles of the index were marked by the drop, and the next `Create` is DDL again. A definition that appears or changes
+  change of `lui_meta` comes with DDL, so one counter holds one set of definitions: an index is created and dropped with its tables,
+  and the application never touches `lui_*` tables. A `DropIndex` whose tables a migration of the application removed already has
+  no table to drop — every drop statement is `IF EXISTS`, and the `DELETE` of the row alone would move no counter. So the drop of an
+  index that exists creates and drops a table that no index can have (`lui_meta-drop`; an index name has no `-`) in its transaction
+  (#287): the open calls of the catalog that drops judge again, a reload that read the file before the drop does not replace the
+  drop's snapshot, and every other catalog and handle sees the drop at its counter. A definition that appears or changes
   under an open catalog is seen at the first operation of the handle, or at the first open call of an unknown name or a mismatch; an
   open call for a known name with the same declaration does not look at the file (it is a lookup), and the handle it returns fails at
   its first operation if the index changed.
@@ -142,7 +144,7 @@ handle of an index that was dropped and created again under the same name worked
   with each handle — the index and its guard — and `IndexRuntimes` only builds it.
 - The seams of the tests are internal: `Database.CommandCounter` (counts the commands the connections of LUI create),
   `Database.AfterSchemaCheck` (runs between the check and the work — the tests swap the index there), `StoredIndexes.Reloads`
-  (counts the reads of `lui_meta`), `LuiCatalog.CachedHandles` (the handles that are alive), `StoredIndexes.BeforeCounterCheck`,
+  (counts the reads of `lui_meta`), `LuiCatalog.CachedHandles` (the handles that are alive), `StoredIndexes.BeforeCounterCheck`, `StoredIndexes.BeforeSwap`,
   `LuiCatalog.AfterSlowPathStarted`, `LuiCatalog.BeforeHandleLock`, `LuiCatalog.AfterHandlesMarked` and `TypoDictionaries.BeforeReplace`
   (each runs at the place where another thread can come in, so that a test makes the interleaving and does not hope for it).
 
