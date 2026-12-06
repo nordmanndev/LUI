@@ -104,17 +104,16 @@ creation, and LUI does nothing on its own. An application — or the host of #26
     step reports that nothing is left, instead of one `optimize`, which over a large index would be one write transaction of the length of the whole merge. A step
     reports through SQLite's **`total_changes()`**, read before and after it on the connection: more than the one change of the `INSERT` itself means that FTS5
     wrote, exactly one means nothing was left. **`changes()` says 1 after every step and is no signal** — the behaviour is pinned in `LinkedMergeStepTests`, because
-    the loop rests on it. The number FTS5 gets is **negative** (`'merge', -N`, issue #298): FTS5 puts every segment on one level and merges them all
-    together, about `N` pages a step, until **one segment** is left, as `optimize` leaves it. With a positive `N` "nothing left" was FTS5's own measure (every
-    level holds fewer segments than `usermerge`, 4): two or three segments were left after a sync, and every one is a look-up for every query — the query
-    without a hit was 23 % slower than on 0.3.0, whose sync ended with `optimize`. A segment that another writer (a refresh, `ApplyPending`) commits between two
-    steps starts the negative merge over and adds about two segments, so a writer more frequent than the steps the merge needs would keep the sync from ending
-    (first review of #315): the negative steps have a **limit of twice the steps the pages of the index need** (`count(*)` of FTS5's `_data` table, divided by
-    `N`, plus one, read in the first step). Ending the sync at the limit left a dozen to hundreds of segments behind a busy writer (second review of #315), so past
-    the limit the steps **go on with a positive `N`**: FTS5's own measure goes on with a merge in progress instead of starting it over, and ends with a few
-    segments whatever the other writers do — the merge of 0.4.0. Without another writer the limit is not reached. A first pass with a positive `N` before the negative one was tried
-    and dropped: its last step finishes a large merge at once and held the lock for 1.7–2.2 s in the second and third sync. In the A/B run of #298 the query
-    without a hit was within the tolerance of 0.3.0 again, the sync was not slower, and the longest merge step fell to about 0.5 s. The step that finds
+    the loop rests on it. The merge goes down to **one segment**, as `optimize` leaves it (issue #298): with a positive `N` alone "nothing left" was FTS5's
+    own measure (every level holds fewer segments than `usermerge`, 4), two or three segments were left after a sync, and every one is a look-up for every
+    query — the query without a hit was 23 % slower than on 0.3.0, whose sync ended with `optimize`. So the **first step gives FTS5 a negative number**
+    (`'merge', -N`), which puts every segment on one level and into one merge, and **every later step a positive one** (`'merge', N`), which goes on with that
+    merge, about `N` pages a step, until it is done. A negative number on every step would start the merge over whenever another writer (a refresh,
+    `ApplyPending`) commits a segment between two steps, and a writer more frequent than the steps the merge needs would keep the sync from ending (reviews of
+    #315; a limit of steps for the negative ones was tried and dropped: the steps up to it were work thrown away whenever another writer committed). A positive
+    step goes on with the merge in progress: beside a busy writer the sync ends with the merged index and a few small segments of the writer. A first pass
+    with a positive `N` alone, before a negative one, was tried and dropped too: its last step finishes a large merge at once and held the lock for 1.7–2.2 s
+    in the second and third sync. The step that finds
     nothing left is the **last step of the sync**: in its transaction `needs_initial_sync` is cleared, the entries are counted for the report and the
     lease is released — the content, the flag and the lease commit together or not at all (decision 4). `N` is **4,096 pages** (`LinkedSync.DefaultMergePages`):
     a probe on a trigram index of 400,000 rows took 130–190 ms for a step of that size against about 700 ms for a batch of 10,000 rows, so a step stays below a batch

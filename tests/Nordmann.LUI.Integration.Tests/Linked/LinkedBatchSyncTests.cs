@@ -844,9 +844,10 @@ public sealed class LinkedBatchSyncTests
         Run(database, Table);
         Fill(database, 2_000);
         using var catalog = database.Open();
+        catalog.Database.MergePages = 4;
         var tags = catalog.Create(LinkedTags);
 
-        // twenty batches: FTS5's own measure of "nothing left" (fewer than four on a level) leaves two segments here,
+        // a few pages a step, so that the positive steps after the first go on with its merge over many steps; twenty batches: FTS5's own measure of "nothing left" (fewer than four on a level) leaves two segments here,
         // and every segment is one more look-up for every query of the index (issue #298)
         tags.Sync(new LuiSyncOptions { BatchSize = 100 });
         Entries(database, "SELECT count(DISTINCT segid) FROM lui_tags_fts_idx").ShouldBe(1, "the first sync merged down to one segment");
@@ -873,10 +874,10 @@ public sealed class LinkedBatchSyncTests
                 return;
             }
 
-            // a segment that another writer commits starts the merge down to one segment over (issue #298, review of #315): an
-            // application that writes more often than the merge needs steps would keep the sync from ever ending
+            // a segment that another writer commits would start a negative merge over (issue #298, reviews of #315): an application
+            // that writes more often than the merge needs steps would keep the sync from ever ending
             steps++;
-            steps.ShouldBeLessThan(5_000, "the merge has a limit of steps");
+            steps.ShouldBeLessThan(5_000, "the steps after the first go on with the merge instead of starting it over");
             if (steps % 5 == 0)
             {
                 Run(database, $"UPDATE tag SET name = 'torte{steps}' WHERE id = {steps};");
@@ -888,7 +889,7 @@ public sealed class LinkedBatchSyncTests
 
         tags.NeedsInitialSync.ShouldBeFalse("the sync ended, with its last step");
         Entries(database, "SELECT count(DISTINCT segid) FROM lui_tags_fts_idx")
-            .ShouldBeLessThanOrEqualTo(4, "past the limit the merge goes on with FTS5's own measure: a few segments, not the dozen the restarts leave");
+            .ShouldBeLessThanOrEqualTo(4, "the merged index and a few small segments of the refreshes, not the dozen that restarts leave");
         tags.Search("torte5").Hits.Select(hit => hit.Key).ShouldContain(5L, "a refresh beside the merge is in the index");
     }
 

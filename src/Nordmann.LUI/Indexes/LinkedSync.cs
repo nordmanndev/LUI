@@ -483,41 +483,30 @@ internal sealed class LinkedSync
 
     /// <summary>
     /// Merges the search index in steps, each in a transaction of its own, instead of one <c>optimize</c>, which over a large index is one
-    /// long write transaction — down to one segment (<c>'merge', -N</c>, issue #298), as <c>optimize</c> leaves it: every segment that is
-    /// left is one more look-up for every query. A segment that another writer (a refresh, <c>ApplyPending</c>) commits between two steps
-    /// starts that merge over and adds to the segments, so the steps down to one segment have a limit (reviews of #315): twice the steps
-    /// the pages of the index need. Past it the steps go on with a positive number — FTS5's own measure, which goes on with a merge instead
-    /// of starting it over and ends with a few segments whatever the other writers do. The step that finds nothing left is the last one of
-    /// the sync: in its transaction the sync is complete — <c>NeedsInitialSync</c> is cleared, the lease is released — or none of it is.
+    /// long write transaction — down to one segment, as <c>optimize</c> leaves it: every segment that is left is one more look-up for every
+    /// query (issue #298). The <b>first</b> step gives FTS5 a negative number (<c>'merge', -N</c>): it puts every segment into one merge.
+    /// Every later step gives a positive one (<c>'merge', N</c>), which goes on with that merge until it is done. A negative number on every
+    /// step would start the merge over whenever another writer (a refresh, <c>ApplyPending</c>) commits a segment between two steps
+    /// (reviews of #315); a positive one goes on with it and leaves at most a few small segments beside it. The step that finds nothing
+    /// left is the last one of the sync: in its transaction the sync is complete — <c>NeedsInitialSync</c> is cleared, the lease is
+    /// released — or none of it is.
     /// </summary>
     private void Merge(SqliteConnection writer, LuiSyncOptions options, CancellationToken cancellationToken)
     {
         var pages = _database.MergePages ?? DefaultMergePages;
-        long steps = 0, limit = 0;
-        var oneSegment = true;
+        var first = true;
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var done = false;
             InTransaction(writer, "merge", ownsTheLease: true, (connection, transaction) =>
             {
-                if (steps == 0)
-                {
-                    // a merge writes every page of the index about once: this many steps, twice over
-                    limit = 2 * ((Scalar(connection, transaction, _source.PagesSql) / pages) + 1);
-                }
-
-                steps++;
-                var sql = oneSegment ? LinkedSource.MergeSql(_source.FtsTable) : LinkedSource.LevelMergeSql(_source.FtsTable);
+                var sql = first ? LinkedSource.MergeSql(_source.FtsTable) : LinkedSource.LevelMergeSql(_source.FtsTable);
+                first = false;
                 if (MergeStep(connection, transaction, sql, pages))
                 {
                     Complete(connection, transaction);
                     done = true;
-                }
-                else if (oneSegment && steps >= limit)
-                {
-                    // other writers kept starting the merge over: FTS5's own measure from here on
-                    oneSegment = false;
                 }
             });
 
