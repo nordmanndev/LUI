@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`Create` compares the stored definition before it checks the table** (#267): an index that exists under the name with another
+  definition — another key type, another table — is a `LuiDefinitionMismatchException` naming the fields, as `Index` says it. Until now the
+  table was checked first, and `Create` of a `LuiLinkedIndexDefinition<string>` under the name of a `long` index complained about the table
+  of the new definition instead.
 - **The runtime family moves to the patch 10.0.15** (#223): `Microsoft.Data.Sqlite` and the `Microsoft.Extensions` packages, together. The SQLite
   engine stays the same — SQLitePCLRaw 2.1.13, checked on the resolved packages — and the public API does not move. The repository stays on the
   LTS line of .NET 10: Dependabot proposes no new major of `Microsoft.Data.Sqlite*`, `Microsoft.Extensions.*` and `Microsoft.SourceLink.*` and no SDK
