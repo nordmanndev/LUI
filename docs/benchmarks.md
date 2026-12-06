@@ -1143,9 +1143,9 @@ gives 29.2 and 30.8 s for the first sync (it follows a cancelled first sync that
 - **The merge step.** `LinkedSync.DefaultMergePages` is 4,096 pages. In the first and the second sync a merge step (0.31–0.50 s over the probe and the head's test) is shorter than the longest batch. In the third sync, after the removal, the longest merge step is
   1.24 and 1.17 s in the probe and 1.31 and 1.34 s in the head's test — **longer than the longest batch** (0.66, 0.70, 0.66 and 0.73 s) in all four runs, and it is, to the rounding, the `LongestLock` of that sync. The rule of #271 (move `N` if a step is longer than a batch) says
   lower it; **it was not changed here** (no optimization in this issue) — the finding is part of [#298](https://github.com/nordmanndev/LUI/issues/298).
-  #298 changed the merge to go down to one segment (a first step with `'merge', -N`, the later ones with `'merge', N`; for the query of budget 1, below). In its A/B run (one session) the longest merge step of the
-  third sync was 1.35 and 2.21 s before the change and 0.49 / 0.50 s and 0.65 / 0.54 s in two pairs of runs after it, against the longest batch of the same runs (0.49 / 0.60 s and
-  0.56 / 0.53 s): about one batch, where it was up to four — `N` stays.
+  #298 changed the merge to go down to one segment (a first step with `'merge', -N`, the later ones with `'merge', N`; for the query of budget 1, below). In its A/B run (one session)
+  the longest merge step of the third sync was 1.35 and 2.21 s before the change and 0.54 and 0.52 s after it, against the longest batch of the same runs (0.52 and 0.57 s): about one
+  batch, where it was up to four — `N` stays.
 - **The first removal step.** The longest of the eleven removal steps took 0.36–0.38 s against a median of 0.31–0.35 s in the four runs, so the first one cannot have held the lock for the 3.14 s of #271's first run: that agrees with the fix of #271, which turns FTS5's own merge off during the removal.
 - **The batch size.** One run each of the probe on the head, same session, not alternated: `BatchSize` 50,000 gives 20.1 / 31.6 / 30.5 s for the three syncs (`LongestLock` 1.10 / 1.96 / 1.58 s), 100,000 gives 19.1 / 29.5 / 29.5 s (`LongestLock` 1.97 / 2.99 / 3.00 s), against
   the default 10,000's 29.05 / 45.35 / 42.75 s (`LongestLock` 0.49–0.54 / 0.79–0.89 / 1.17–1.24 s). Against the medians of v0.3.0 that is −24.9 % / +18.1 % / +34.4 % at 50,000 and −28.6 % / +10.3 % / +30.0 % at 100,000. A bigger batch is faster and
