@@ -126,12 +126,15 @@ handle of an index that was dropped and created again under the same name worked
   operation: a command and a boxed number, no table read. Whether it is inside the budget is #275's question; the
   alternative that costs less, if it is not, is the owner's to choose — this record does not tune it away by removing the check.
 - **What the counter does not see:** a row of `lui_meta` that changes without a change of the schema. The invariant is that every
-  change of `lui_meta` comes with DDL, so one counter holds one set of definitions: an index is created and dropped with its tables,
-  and the application never touches `lui_*` tables. A `DropIndex` whose tables a migration of the application removed already has
+  change of the **definitions** in `lui_meta` — a row added or removed, its kind, source, definition or LUI format changed — comes
+  with DDL, so one counter holds one set of definitions: an index is created and dropped with its tables, and the application never
+  touches `lui_*` tables. The state and lease columns of a linked index (ADR-0077) change without DDL; they are not part of the
+  snapshot, and an operation reads them in its own transaction. A `DropIndex` whose tables a migration of the application removed already has
   no table to drop — every drop statement is `IF EXISTS`, and the `DELETE` of the row alone would move no counter. So the drop of an
   index that exists creates and drops a table that no index can have (`lui_meta-drop`; an index name has no `-`) in its transaction
   (#287): the open calls of the catalog that drops judge again, a reload that read the file before the drop does not replace the
-  drop's snapshot, and every other catalog and handle sees the drop at its counter. A definition that appears or changes
+  drop's snapshot, and a handle of another catalog that is used between the drop and the next `Create` fails for good, as after any
+  drop. The guarantee holds when every process that writes the file is of this version: an older one still drops only the row. A definition that appears or changes
   under an open catalog is seen at the first operation of the handle, or at the first open call of an unknown name or a mismatch; an
   open call for a known name with the same declaration does not look at the file (it is a lookup), and the handle it returns fails at
   its first operation if the index changed.

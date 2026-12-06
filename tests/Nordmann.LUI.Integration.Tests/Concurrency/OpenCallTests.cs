@@ -223,7 +223,7 @@ public sealed class OpenCallTests
         DropTheTablesOfTheIndex(database, "tags");
         Should.Throw<LuiIndexNotFoundException>(() => catalog.Index(Unknown));
         var before = database.Scalar<long>("PRAGMA schema_version;");
-        var after = before;
+        var after = -1L;
 
         catalog.BeforeHandleLock = () =>
         {
@@ -234,7 +234,7 @@ public sealed class OpenCallTests
 
         LuiEmbeddedIndex<long>? handle = null;
         var failure = Record.Exception(() => handle = catalog.Index(fresh));
-        after.ShouldBeGreaterThan(before, "the drop moved the schema counter, though it had no table to drop");
+        after.ShouldNotBe(-1, "the drop ran inside the call");
         catalog.Create(Tags).Upsert(2, "veggie");
 
         // either the call saw the drop and said so, or the handle it returned is stale — never a handle that works on the index
@@ -247,6 +247,8 @@ public sealed class OpenCallTests
         {
             Should.Throw<LuiIndexNotFoundException>(() => handle.Count(), "a handle that DropIndex did not mark escaped it");
         }
+
+        after.ShouldBeGreaterThan(before, "the drop moved the schema counter, though it had no table to drop");
     }
 
     [Fact]

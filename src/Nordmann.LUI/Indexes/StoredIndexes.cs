@@ -29,7 +29,10 @@ internal sealed class StoredIndexes(Database database)
     /// <summary>A seam of the tests (ADR-0075): runs before the counter of the file is compared — where another thread may overtake.</summary>
     internal Action? BeforeCounterCheck { get; set; }
 
-    /// <summary>A seam of the tests (#287): runs in a reload after the file was read and before the snapshot is swapped in.</summary>
+    /// <summary>
+    /// A seam of the tests (#287): runs in a reload after the file was read and before the snapshot is swapped in — inside the read
+    /// transaction of the reload, so a write in it needs the write-ahead log (a file in rollback mode would wait for the busy timeout).
+    /// </summary>
     internal Action? BeforeSwap { get; set; }
 
     /// <summary>What the catalog knows now.</summary>
@@ -138,9 +141,9 @@ internal sealed class StoredIndexes(Database database)
         BeforeSwap?.Invoke();
 
         // a snapshot that is older than the one that is there does not replace it, and the caller gets the newest — a decision is
-        // never made from an older snapshot than the file the caller has seen. Older is a lower counter: every change of lui_meta comes
-        // with DDL — a drop moves the counter even when the tables of the index were gone already (#287) —, so one counter holds one
-        // set of definitions
+        // never made from an older snapshot than the file the caller has seen. Older is a lower counter: every change of the definitions
+        // in lui_meta comes with DDL — a drop moves the counter even when the tables of the index were gone already (#287) —, so one
+        // counter holds one set of definitions (the state and lease columns are not in a snapshot)
         lock (_swap)
         {
             if (read.Counter >= _current.Counter)
