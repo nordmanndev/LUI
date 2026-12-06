@@ -65,7 +65,7 @@ public sealed class ReadPathTests
         catalog.Create(Tags);
         Run(database, "UPDATE lui_meta SET schema_version = 99 WHERE index_name = 'tags';");
 
-        // LUI format 2 (ADR-0073): a file of another format is refused when the catalog is opened, before any index is
+        // the LUI format (ADR-0073): a file of another format is refused when the catalog is opened, before any index is
         var exception = Should.Throw<LuiFormatException>(() => database.Open());
 
         exception.Message.ShouldContain("99");

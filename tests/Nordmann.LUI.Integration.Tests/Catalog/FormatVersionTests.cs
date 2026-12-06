@@ -3,15 +3,15 @@ using Shouldly;
 namespace Nordmann.LUI.Integration.Tests.Catalog;
 
 /// <summary>
-/// The LUI format version (ADR-0073, issue #270): format 2 is the format of 0.4.0, and a file of another format is rejected
+/// The LUI format version (ADR-0073, issue #270): format 3 is the format of 0.5.0 (ADR-0081), and a file of another format is rejected
 /// when the catalog is <b>opened</b> — not with a misleading "another definition" when the first index is used. The format
-/// is <c>lui_meta.schema_version</c>, not SQLite's own schema counter. 0.4.0 does not read the files of 0.3.0 (format 1) and
-/// migrates nothing (#258).
+/// is <c>lui_meta.schema_version</c>, not SQLite's own schema counter. 0.5.0 does not read the files of 0.3.0 (format 1) and of 0.4.0
+/// (format 2), and migrates nothing (#258, ADR-0081).
 /// </summary>
 public sealed class FormatVersionTests
 {
     [Fact]
-    public void A_new_index_is_written_in_format_2()
+    public void A_new_index_is_written_in_format_3()
     {
         using var database = new TestDatabase();
         using (var catalog = database.Open())
@@ -19,7 +19,7 @@ public sealed class FormatVersionTests
             catalog.Create(new LuiIndexDefinition<long>("tags", index => index.SingleWord()));
         }
 
-        database.Scalar<long>("SELECT schema_version FROM lui_meta WHERE index_name = 'tags';").ShouldBe(2);
+        database.Scalar<long>("SELECT schema_version FROM lui_meta WHERE index_name = 'tags';").ShouldBe(3);
     }
 
     [Theory]
@@ -33,17 +33,48 @@ public sealed class FormatVersionTests
         var exception = Should.Throw<LuiFormatException>(() => OpenWay(way, database.FilePath));
 
         exception.Message.ShouldBe(
-            $"The file '{Path.GetFileName(database.FilePath)}' was written by LUI 0.3.0 (format 1); this version reads format 2. Recreate the indexes.");
+            $"The file '{Path.GetFileName(database.FilePath)}' was written by LUI 0.3.0 (format 1); this version reads format 3. Recreate the indexes.");
         exception.FoundFormat.ShouldBe(1);
-        exception.SupportedFormat.ShouldBe(2);
+        exception.SupportedFormat.ShouldBe(3);
         exception.Path.ShouldBe(Path.GetFullPath(database.FilePath));
         exception.ShouldBeAssignableTo<LuiException>();
         exception.ShouldNotBeAssignableTo<LuiDefinitionMismatchException>();
     }
 
     [Theory]
-    [InlineData("Open", 3)]
-    [InlineData("OpenReadOnly", 3)]
+    [InlineData("Open")]
+    [InlineData("OpenReadOnly")]
+    [InlineData("OpenOrCreate")]
+    public void A_file_of_0_4_0_is_rejected_on_open_with_the_message(string way)
+    {
+        // ADR-0081: format 3 adds the fingerprint of the texts to the table of a linked index — and LUI migrates no file. A file that 0.4.0
+        // wrote on after 0.5.0 would carry a fingerprint 0.4.0 did not keep, and a sync would take a changed text for an unchanged one
+        using var database = AFileOfFormat(2);
+
+        var exception = Should.Throw<LuiFormatException>(() => OpenWay(way, database.FilePath));
+
+        exception.Message.ShouldBe(
+            $"The file '{Path.GetFileName(database.FilePath)}' was written by LUI 0.4.0 (format 2); this version reads format 3. Recreate the indexes.");
+        exception.FoundFormat.ShouldBe(2);
+        exception.SupportedFormat.ShouldBe(3);
+    }
+
+    [Fact]
+    public void A_file_of_an_early_build_of_0_4_0_is_rejected_as_a_file_of_0_4_0()
+    {
+        // the early builds of 0.4.0 wrote format 2 without the columns of the state and of the sync (ADR-0077): the format says enough
+        using var database = AFileOfFormat(2);
+        Run(database, "ALTER TABLE lui_meta DROP COLUMN needs_initial_sync;");
+
+        var exception = Should.Throw<LuiFormatException>(() => LuiCatalog.Open(database.FilePath));
+
+        exception.Message.ShouldContain("was written by LUI 0.4.0 (format 2)");
+        exception.FoundFormat.ShouldBe(2);
+    }
+
+    [Theory]
+    [InlineData("Open", 4)]
+    [InlineData("OpenReadOnly", 4)]
     [InlineData("OpenOrCreate", 99)]
     public void A_file_of_a_newer_format_is_rejected_on_open(string way, int format)
     {
@@ -52,21 +83,20 @@ public sealed class FormatVersionTests
         var exception = Should.Throw<LuiFormatException>(() => OpenWay(way, database.FilePath));
 
         exception.Message.ShouldBe(
-            $"The file '{Path.GetFileName(database.FilePath)}' was written by a newer version of LUI (format {format}); this version reads format 2. "
+            $"The file '{Path.GetFileName(database.FilePath)}' was written by a newer version of LUI (format {format}); this version reads format 3. "
             + "Open it with the version that wrote it, or recreate the indexes.");
         exception.FoundFormat.ShouldBe(format);
-        exception.SupportedFormat.ShouldBe(2);
+        exception.SupportedFormat.ShouldBe(3);
     }
 
     [Theory]
     [InlineData("Open")]
     [InlineData("OpenReadOnly")]
     [InlineData("OpenOrCreate")]
-    public void A_format_2_file_of_an_early_build_without_the_state_column_is_rejected_on_open(string way)
+    public void A_file_of_the_format_without_the_state_column_is_rejected_on_open(string way)
     {
-        // #272, ADR-0077: lui_meta gained the column needs_initial_sync inside format 2, which no release had. A file that an early
-        // build wrote without it is refused when the catalog opens, with a clear exception — not with a SQLite error at the first
-        // read or write of the state
+        // #272, ADR-0077: a file of the format whose lui_meta lacks the column needs_initial_sync was written by no release. It is refused
+        // when the catalog opens, with a clear exception — not with a SQLite error at the first read or write of the state
         using var database = new TestDatabase();
         using (var catalog = database.Open())
         {
@@ -77,11 +107,11 @@ public sealed class FormatVersionTests
 
         var exception = Should.Throw<LuiFormatException>(() => OpenWay(way, database.FilePath));
 
-        exception.Message.ShouldContain("needs_initial_sync");
-        exception.Message.ShouldContain(Path.GetFileName(database.FilePath));
-        exception.Message.ShouldContain("Recreate the indexes");
-        exception.FoundFormat.ShouldBe(2);
-        exception.SupportedFormat.ShouldBe(2);
+        exception.Message.ShouldBe(
+            $"The file '{Path.GetFileName(database.FilePath)}' was not written by a release of LUI: its table 'lui_meta' has no column "
+            + "'needs_initial_sync' of format 3. Recreate the indexes.");
+        exception.FoundFormat.ShouldBe(3);
+        exception.SupportedFormat.ShouldBe(3);
     }
 
     [Theory]
@@ -121,10 +151,10 @@ public sealed class FormatVersionTests
     [InlineData("Open", "sync_generation")]
     [InlineData("OpenReadOnly", "sync_lease_owner")]
     [InlineData("OpenOrCreate", "sync_lease_expires")]
-    public void A_format_2_file_of_an_early_build_without_a_column_of_the_sync_is_rejected_on_open(string way, string column)
+    public void A_file_of_the_format_without_a_column_of_the_sync_is_rejected_on_open(string way, string column)
     {
-        // #271, ADR-0077: lui_meta gained the generation of the sync and its lease inside format 2 as well. A file that the build of #272
-        // wrote — it has needs_initial_sync and none of these — is refused when the catalog opens, naming the column that is missing
+        // #271, ADR-0077: the same for the generation of the sync and its lease — the file is refused when the catalog opens, naming the
+        // column that is missing
         using var database = new TestDatabase();
         using (var catalog = database.Open())
         {
@@ -138,12 +168,12 @@ public sealed class FormatVersionTests
         exception.Message.ShouldContain(column);
         exception.Message.ShouldContain(Path.GetFileName(database.FilePath));
         exception.Message.ShouldContain("Recreate the indexes");
-        exception.FoundFormat.ShouldBe(2);
-        exception.SupportedFormat.ShouldBe(2);
+        exception.FoundFormat.ShouldBe(3);
+        exception.SupportedFormat.ShouldBe(3);
     }
 
     [Fact]
-    public void The_file_of_the_build_of_272_with_every_column_of_the_sync_missing_names_the_first_one()
+    public void A_file_with_every_column_of_the_sync_missing_names_the_first_one()
     {
         using var database = new TestDatabase();
         using (var catalog = database.Open())
@@ -246,7 +276,7 @@ public sealed class FormatVersionTests
 
         exception.IndexName.ShouldBe("tags");
         exception.Message.ShouldContain("format 1");
-        exception.Message.ShouldContain("format 2");
+        exception.Message.ShouldContain("format 3");
         exception.Message.ShouldNotContain("schema version", Case.Insensitive);
     }
 

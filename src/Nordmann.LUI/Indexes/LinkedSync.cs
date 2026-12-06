@@ -96,6 +96,9 @@ internal sealed class LinkedSync
         {
             // one connection for the whole run, as the sync of an embedded index has it (ADR-0070): the pool is not asked again for every batch
             using var writer = _database.OpenConnection();
+
+            // the batches compare the fingerprints of the texts in SQL (ADR-0081): the function is the sync's, on its own connection
+            TextHash.Register(writer);
             try
             {
                 Take(writer, onlyWhenNeeded);
@@ -403,7 +406,7 @@ internal sealed class LinkedSync
         // a batch that read no row still runs: the range can hold the entry that a refresh wrote for a row that is gone now
         // FTS5 does not merge while the batch loads — one merge at the end, in steps — and the setting is back before the commit
         Execute(connection, transaction, _source.AutomergeSql(0));
-        foreach (var sql in new[] { _source.BatchDropUnreachedFtsSql, _source.BatchDropUnreachedEntriesSql, _source.BatchDropReplacedSql, _source.BatchEntriesSql, _source.BatchSearchSql, _source.BatchForgetPendingSql })
+        foreach (var sql in new[] { _source.BatchDropUnreachedFtsSql, _source.BatchDropUnreachedEntriesSql, _source.BatchChangedSql, _source.BatchDropReplacedSql, _source.BatchEntriesSql, _source.BatchKeepSql, _source.BatchSearchSql, _source.BatchForgetPendingSql })
         {
             cancellationToken.ThrowIfCancellationRequested();
             using var statement = Command(connection, transaction, sql);

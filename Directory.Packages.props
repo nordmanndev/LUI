@@ -11,12 +11,13 @@
   </PropertyGroup>
 
   <!--
-    The runtime of the two packages (ADR-0018): Microsoft.Data.Sqlite and symspell are the core's (Nordmann.LUI); the
-    three Microsoft.Extensions abstractions are the hosting package's (Nordmann.LUI.Hosting) only.
+    The runtime of the two packages (ADR-0018): Microsoft.Data.Sqlite, symspell and System.IO.Hashing are the core's
+    (Nordmann.LUI, ADR-0081); the three Microsoft.Extensions abstractions are the hosting package's (Nordmann.LUI.Hosting) only.
   -->
   <ItemGroup Label="Runtime — shipped inside Nordmann.LUI and Nordmann.LUI.Hosting">
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.15" />
     <PackageVersion Include="symspell" Version="6.7.3" />
+    <PackageVersion Include="System.IO.Hashing" Version="10.0.15" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
     <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.15" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
