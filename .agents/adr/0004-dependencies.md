@@ -1,5 +1,9 @@
 # 0004 — The dependency set of the library, and the deviation from the closed list
 
+> **Version note (ADR-0047, 2026-12-06, issue #223):** the pin of `Microsoft.Data.Sqlite` and of the
+> `Microsoft.Extensions.*` packages moved from 10.0.14 to **10.0.15** — a patch of the LTS line; the SQLite engine is the
+> same (`SQLitePCLRaw` 2.1.13 under both). The version below is history and stays as it was written.
+
 > **Contract note (ADR-0056, 2026-11-12):** this record was written against a contract outside the repository — a
 > private one, that no reader of LUI can know and does not have to. The repository states its own rules since: the
 > rules that contract carried for LUI stand in [`AGENTS.md`](../../AGENTS.md) and in the documents of

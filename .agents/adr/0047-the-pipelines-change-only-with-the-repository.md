@@ -139,3 +139,27 @@ The pins moved for the first time, through the pull requests of Dependabot (#84,
   and its latest patch, as the decision above says — a new patch of the band reaches the CI without a change of
   `global.json`, the way `dotnet` with `latestPatch` already rolled to the newest patch an image carried. A new band
   still needs `global.json`.
+
+## Note (2026-12-06, issue #223: the LTS line)
+
+The owner's decision of 2026-11-17: LUI stays on the long-term-support line of .NET 10 until a release of its own takes
+.NET 11 — `Microsoft.Data.Sqlite` 11 brings another SQLite engine (`SQLitePCLRaw` 3), and that is a decision with a
+record, not an update of the week. Dependabot proposed the 11.0 packages anyway (#205–#211, closed). The decision above
+— "Dependabot moves the pins" — stays; it moves them **inside the line**:
+
+- **NuGet:** the next major of `Microsoft.Data.Sqlite*`, `Microsoft.Extensions.*` and `Microsoft.SourceLink.*` is
+  ignored (`update-types: version-update:semver-major`); minors and patches are proposed as before.
+  `Microsoft.NET.Test.Sdk` has versions of its own (18.x), not those of .NET, and is not named — its majors are
+  proposed as before.
+- **The SDK:** versions `>= 10.0.500` are ignored — the pin stays in the band of 10.0.4xx that `global.json` names and
+  the CI installs as a channel (the note of 2026-11-09).
+- **The patch of the line:** `Microsoft.Data.Sqlite` and the four `Microsoft.Extensions.*` packages move from 10.0.14 to
+  10.0.15 together (one of them alone fails with NU1109, #209/#210). The resolved `SQLitePCLRaw.*` stays 2.1.13 in all
+  eleven projects (`obj/project.assets.json`), so the SQLite engine and its folding (ADR-0005) are the same; the
+  parity of the normalisation over the whole word list is green.
+- **The guard:** `LtsLineTests` (architecture) holds `net10.0`, the SDK band, the 10.x line of the Microsoft packages,
+  the one version of the runtime family, and both ignore rules at their place in their section, with one ignore list
+  per section; the mutations `dependabot-proposes-a-new-major-of-microsoft` and
+  `dependabot-proposes-a-new-band-of-the-sdk` show that the two rules bite.
+
+To leave the line is a decision of the owner and a record of its own; the rules and the guard move with it.

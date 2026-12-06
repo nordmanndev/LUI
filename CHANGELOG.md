@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The runtime family moves to the patch 10.0.15** (#223): `Microsoft.Data.Sqlite` and the `Microsoft.Extensions` packages, together. The SQLite
+  engine stays the same — SQLitePCLRaw 2.1.13, checked on the resolved packages — and the public API does not move. The repository stays on the
+  LTS line of .NET 10: Dependabot proposes no new major of `Microsoft.Data.Sqlite*`, `Microsoft.Extensions.*` and `Microsoft.SourceLink.*` and no SDK
+  outside the band of 10.0.4xx, and `LtsLineTests` holds the rule ([ADR-0047](.agents/adr/0047-the-pipelines-change-only-with-the-repository.md), note of 2026-12-06).
 - **A connection string is refused as a path** (#233): `LuiCatalog.Open`, `OpenOrCreate` and `OpenReadOnly` throw an `ArgumentException` when the
   path is a connection string of the provider — a part of it names the file with `Data Source`, `DataSource` or `Filename`
   (`"Data Source=app.db"`, `"Mode=ReadWrite;Data Source=app.db"`). Until now the string was taken as a file name: `OpenOrCreate` created a file
