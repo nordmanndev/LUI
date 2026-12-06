@@ -1478,7 +1478,13 @@ expect_caught "the-merge-of-a-sync-leaves-several-segments" "${INTEGRATION_PROJE
 #      the merge over, and an application that writes more often than the merge needs steps keeps the sync from ever ending.
 expect_caught "the-merge-down-to-one-segment-has-no-limit" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedBatchSyncTests.A_refresh_between_the_steps_of_the_merge_does_not_keep_the_sync_from_ending" \
-  "sed -i 's/ || steps >= limit)\$/)/' src/Nordmann.LUI/Indexes/LinkedSync.cs"
+  "sed -i 's/                else if (oneSegment \&\& steps >= limit)/                else if (oneSegment \&\& steps >= long.MaxValue)/' src/Nordmann.LUI/Indexes/LinkedSync.cs"
+
+# 38c. The sync ends at the limit of the merge with the segments it has (issue #298, second review of #315): every restart by another writer left about
+#      two segments more — a dozen to hundreds, where FTS5's own measure, gone on with, leaves a few.
+expect_caught "the-merge-ends-at-its-limit-with-the-segments-it-has" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedBatchSyncTests.A_refresh_between_the_steps_of_the_merge_does_not_keep_the_sync_from_ending" \
+  "sed -i 's/                    oneSegment = false;/                    Complete(connection, transaction); done = true;/' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then

@@ -485,14 +485,16 @@ internal sealed class LinkedSync
     /// Merges the search index in steps, each in a transaction of its own, instead of one <c>optimize</c>, which over a large index is one
     /// long write transaction — down to one segment (<c>'merge', -N</c>, issue #298), as <c>optimize</c> leaves it: every segment that is
     /// left is one more look-up for every query. A segment that another writer (a refresh, <c>ApplyPending</c>) commits between two steps
-    /// starts that merge over, so the steps have a limit (review of #315): twice the steps that the pages of the index need, and the sync
-    /// ends there with the segments it has. The step that finds nothing left — or the last one the limit allows — is the last one of the
-    /// sync: in its transaction the sync is complete — <c>NeedsInitialSync</c> is cleared, the lease is released — or none of it is.
+    /// starts that merge over and adds to the segments, so the steps down to one segment have a limit (reviews of #315): twice the steps
+    /// the pages of the index need. Past it the steps go on with a positive number — FTS5's own measure, which goes on with a merge instead
+    /// of starting it over and ends with a few segments whatever the other writers do. The step that finds nothing left is the last one of
+    /// the sync: in its transaction the sync is complete — <c>NeedsInitialSync</c> is cleared, the lease is released — or none of it is.
     /// </summary>
     private void Merge(SqliteConnection writer, LuiSyncOptions options, CancellationToken cancellationToken)
     {
         var pages = _database.MergePages ?? DefaultMergePages;
         long steps = 0, limit = 0;
+        var oneSegment = true;
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -506,10 +508,16 @@ internal sealed class LinkedSync
                 }
 
                 steps++;
-                if (MergeStep(connection, transaction, LinkedSource.MergeSql(_source.FtsTable), pages) || steps >= limit)
+                var sql = oneSegment ? LinkedSource.MergeSql(_source.FtsTable) : LinkedSource.LevelMergeSql(_source.FtsTable);
+                if (MergeStep(connection, transaction, sql, pages))
                 {
                     Complete(connection, transaction);
                     done = true;
+                }
+                else if (oneSegment && steps >= limit)
+                {
+                    // other writers kept starting the merge over: FTS5's own measure from here on
+                    oneSegment = false;
                 }
             });
 

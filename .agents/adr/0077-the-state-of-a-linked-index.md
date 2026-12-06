@@ -108,9 +108,11 @@ creation, and LUI does nothing on its own. An application — or the host of #26
     together, about `N` pages a step, until **one segment** is left, as `optimize` leaves it. With a positive `N` "nothing left" was FTS5's own measure (every
     level holds fewer segments than `usermerge`, 4): two or three segments were left after a sync, and every one is a look-up for every query — the query
     without a hit was 23 % slower than on 0.3.0, whose sync ended with `optimize`. A segment that another writer (a refresh, `ApplyPending`) commits between two
-    steps starts the negative merge over, so a writer more frequent than the steps the merge needs would keep the sync from ending (review of #315): the steps
-    have a **limit of twice the steps the pages of the index need** (`count(*)` of FTS5's `_data` table, divided by `N`, plus one, read in the first step), and the
-    sync ends there with the segments it has — they cost the speed of a query, nothing else. A first pass with a positive `N` before the negative one was tried
+    steps starts the negative merge over and adds about two segments, so a writer more frequent than the steps the merge needs would keep the sync from ending
+    (first review of #315): the negative steps have a **limit of twice the steps the pages of the index need** (`count(*)` of FTS5's `_data` table, divided by
+    `N`, plus one, read in the first step). Ending the sync at the limit left a dozen to hundreds of segments behind a busy writer (second review of #315), so past
+    the limit the steps **go on with a positive `N`**: FTS5's own measure goes on with a merge in progress instead of starting it over, and ends with a few
+    segments whatever the other writers do — the merge of 0.4.0. Without another writer the limit is not reached. A first pass with a positive `N` before the negative one was tried
     and dropped: its last step finishes a large merge at once and held the lock for 1.7–2.2 s in the second and third sync. In the A/B run of #298 the query
     without a hit was within the tolerance of 0.3.0 again, the sync was not slower, and the longest merge step fell to about 0.5 s. The step that finds
     nothing left is the **last step of the sync**: in its transaction `needs_initial_sync` is cleared, the entries are counted for the report and the

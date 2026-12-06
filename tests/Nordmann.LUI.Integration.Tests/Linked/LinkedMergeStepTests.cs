@@ -147,7 +147,7 @@ public sealed class LinkedMergeStepTests
         var before = TotalChanges(connection);
         using (var merge = connection.CreateCommand())
         {
-            merge.CommandText = positive ? "INSERT INTO f(f, rank) VALUES ('merge', $pages);" : LinkedSource.MergeSql("f");
+            merge.CommandText = positive ? LinkedSource.LevelMergeSql("f") : LinkedSource.MergeSql("f");
             merge.Parameters.AddWithValue("$pages", pages);
             merge.ExecuteNonQuery();
         }

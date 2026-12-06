@@ -887,6 +887,8 @@ public sealed class LinkedBatchSyncTests
         tags.Sync(new LuiSyncOptions { BatchSize = 2_000 });
 
         tags.NeedsInitialSync.ShouldBeFalse("the sync ended, with its last step");
+        Entries(database, "SELECT count(DISTINCT segid) FROM lui_tags_fts_idx")
+            .ShouldBeLessThanOrEqualTo(4, "past the limit the merge goes on with FTS5's own measure: a few segments, not the dozen the restarts leave");
         tags.Search("torte5").Hits.Select(hit => hit.Key).ShouldContain(5L, "a refresh beside the merge is in the index");
     }
 

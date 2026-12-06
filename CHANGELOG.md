@@ -62,8 +62,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   measure of "nothing left", which leaves up to three segments on a level, and every segment is one more look-up for every query of
   the index — a query without a hit was 23 % slower than on 0.3.0, whose sync ended with `optimize`. The steps now merge with a
   negative page count (`'merge', -N`) until one segment is left, each step still about `N` pages in a transaction of its own. A
-  refresh between two steps starts that merge over, so the steps end after twice the number the index needs, with the segments it
-  has ([ADR-0077](.agents/adr/0077-the-state-of-a-linked-index.md)).
+  refresh between two steps starts that merge over, so after twice the steps the index needs the merge goes on with a positive count,
+  which ends with a few segments whatever other writers do ([ADR-0077](.agents/adr/0077-the-state-of-a-linked-index.md)).
 
 ### Migration
 
