@@ -51,12 +51,15 @@ compatibility with 0.4.0 is welcome but not required; the lookup of the mapping 
    `LuiLinkedTableException` that says which. `BINARY` because LUI's own column compares that way: with `NOCASE` the table would
    hold `a` and refuse `A`, while the ranges of a sync and the mapping would tell them apart. A table can give the column one collation and its primary
    key another (`id TEXT COLLATE NOCASE, PRIMARY KEY (id COLLATE BINARY)`); a comparison takes the column's, so every statement of
-   the text source compares the key with `COLLATE BINARY` — the index of the primary key is still used (review of pull request 309).
+   the text source — the triggers included — compares the key with `COLLATE BINARY` — the index of the primary key is still used (review of pull request 309).
 6. **What a key is: a text that is not empty.** A table with a rowid allows `NULL`, the empty text and a blob in a
    `TEXT PRIMARY KEY`. Such a row is left out — by `Sync`, `Refresh`, `ApplyPending` and the triggers —, never refused, and counted
-   in `KeyOutOfRange` of the sync report (three seeks in the index of the primary key, not a pass over the table) when it has a
+   in `KeyOutOfRange` of the sync report (seeks in the index of the primary key; the `NULL` of a table without a rowid costs one pass over the table) when it has a
    text; a row without a key and without a text is in no count — it is no row of the index for two reasons. A key passed to
    `Refresh` that is empty is an `ArgumentOutOfRangeException`, as a number outside the range is.
+   A key is also **valid Unicode**: the driver replaces what is not — a lone surrogate of a .NET string, bytes of a stored text
+   that are no UTF-8 — with U+FFFD. A row with such a key is indexed by `Sync` and comes back with the replaced key; `Refresh` and
+   `ApplyPending` cannot address it. Its note leaves the outbox all the same: `ApplyPending` takes a batch out as it is stored.
 7. **The batches of a sync are ranges of text**: from the empty text (exclusive) to the last key of the batch, and the last batch
    ends at a blob — SQLite orders every blob after every text. Every batch statement takes texts only (`typeof(key) = 'text'`).
 8. **The ranking is the ranking of an integer index.** The packed rowid has the same layout; among rows of the same priority and

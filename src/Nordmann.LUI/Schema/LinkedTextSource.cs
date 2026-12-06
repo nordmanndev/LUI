@@ -17,8 +17,8 @@ namespace Nordmann.LUI.Schema;
 /// <para>
 /// What is a key: a text that is not empty. A row whose key is <c>NULL</c>, empty or not a text (a table with a rowid allows all three in
 /// a <c>TEXT PRIMARY KEY</c>) is left out, never refused, and counted in <c>KeyOutOfRange</c> (<see cref="RowsWithoutAKeySql"/>). The
-/// ranges of a sync run from <c>''</c> (exclusive) to a blob (every blob is greater than every text), and compare with the collation of
-/// the key column — which <c>LinkedTable.Verify</c> holds to <c>BINARY</c>, the collation of LUI's own column.
+/// ranges of a sync run from <c>''</c> (exclusive) to a blob (every blob is greater than every text). Every comparison of the key is
+/// binary (<c>COLLATE BINARY</c>), as LUI's own column compares, and <c>LinkedTable.Verify</c> holds the primary key to that collation.
 /// </para>
 /// </summary>
 internal sealed class LinkedTextSource : LinkedSource
@@ -53,8 +53,8 @@ internal sealed class LinkedTextSource : LinkedSource
     internal override object EndOfTheKeys => AfterEveryText;
 
     /// <summary>
-    /// The rows with a text and no key: a key that is <c>NULL</c>, the empty text, or a blob. Three seeks in the index of the primary key,
-    /// not a pass over the table. The ranges of the batches begin after the empty text and take texts only, so no row is counted twice.
+    /// The rows with a text and no key: a key that is <c>NULL</c>, the empty text, or a blob. Seeks in the index of the primary key —
+    /// but for the <c>NULL</c> of a table without a rowid, which SQLite answers with one pass over the table (and with 0). The ranges of the batches begin after the empty text and take texts only, so no row is counted twice.
     /// </summary>
     internal override string? RowsWithoutAKeySql =>
         $"SELECT (SELECT count(*) FROM {ContentTable} h WHERE {Key} IS NULL AND {HasText}) "
@@ -79,11 +79,19 @@ internal sealed class LinkedTextSource : LinkedSource
 
     internal override string PendingBatchSql => $"SELECT key FROM {PendingTable} ORDER BY key LIMIT $n;";
 
+    /// <summary>
+    /// The batch that was read leaves the outbox <b>as it is stored</b>, not key by key: a text whose bytes are no valid UTF-8 comes
+    /// back from the reader changed, a statement that binds it again finds nothing, and its note would stay in the outbox for ever
+    /// (review of pull request 309).
+    /// </summary>
+    internal override string? ForgetPendingBatchSql =>
+        $"DELETE FROM {PendingTable} WHERE key IN (SELECT key FROM {PendingTable} ORDER BY key LIMIT $n);";
+
     internal override string ForgetPendingSql => $"DELETE FROM {PendingTable} WHERE key = $id;";
 
     /// <summary>A trigger notes a key — and only a key: a row without one is not a row of the index, and nothing would take its note out again.</summary>
     private protected override string Note(string id) =>
-        $"INSERT OR IGNORE INTO {PendingTable}(key) SELECT {id} WHERE typeof({id}) = 'text' AND {id} <> '';";
+        $"INSERT OR IGNORE INTO {PendingTable}(key) SELECT {id} WHERE typeof({id}) = 'text' AND {id} COLLATE BINARY <> '';";
 
     // ---- the sync in batches (ADR-0077) --------------------------------------------------------------------------------------------
 

@@ -144,6 +144,12 @@ internal class LinkedSource : ContentSource
     internal virtual string PendingBatchSql => $"SELECT doc_id FROM {PendingTable} ORDER BY doc_id LIMIT $n;";
 
     /// <summary>Takes <c>$id</c> out of the outbox: its entry is in step with its row.</summary>
+    /// <summary>
+    /// Takes the keys that <see cref="PendingBatchSql"/> just read out of the outbox in one statement, or <see langword="null"/> when the
+    /// keys are forgotten one by one (whole numbers: every key that is read can be bound again).
+    /// </summary>
+    internal virtual string? ForgetPendingBatchSql => null;
+
     internal virtual string ForgetPendingSql => $"DELETE FROM {PendingTable} WHERE doc_id = $id;";
 
     /// <summary>The number of keys in the outbox.</summary>

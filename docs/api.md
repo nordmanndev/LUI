@@ -272,7 +272,7 @@ else, so the overloads of `Create` and `Index` are unambiguous. A variable typed
 - A **linked** `string` index ([ADR-0080](../.agents/adr/0080-a-linked-index-reads-a-table-with-a-text-key-by-its-key.md)) reads a table
   whose primary key is one text column — a ULID, a UUID written as text —, with or without a rowid. The column must be the whole
   primary key, have a text type (`TEXT`, `VARCHAR(…)`, `CHAR(…)`, `CLOB`) and a primary key of the collation `BINARY`; anything else is a
-  `LuiLinkedTableException`. A key is a text that is not empty and is passed in the form the table holds: a row whose key is `NULL`,
+  `LuiLinkedTableException`. A key is a text that is not empty, valid Unicode, and is passed in the form the table holds: a row whose key is `NULL`,
   the empty text or a blob is left out by `Sync`, `Refresh`, `ApplyPending` and the triggers and counted in `KeyOutOfRange`. The index
   gives every key a number of its own and keeps it as long as the row stays indexed; an index has 4,294,967,295 of them over its
   life (updates use none; only `DropIndex` and `Create` start again). The cost against a whole-number key is measured in #267.

@@ -74,7 +74,7 @@ internal static class LinkedTable
         {
             throw new LuiLinkedTableException(
                 $"The key '{link.Key}' of the table '{link.Table}' is compared with the collation {collation ?? "(unknown)"}; a linked index "
-                + "needs the collation BINARY on the key — the default. Declare the column without COLLATE, or index the table as an "
+                + "needs the collation BINARY on the key — the default. Declare the primary key without COLLATE, or index the table as an "
                 + "embedded index.");
         }
     }

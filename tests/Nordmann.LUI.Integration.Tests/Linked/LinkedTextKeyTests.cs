@@ -420,6 +420,45 @@ public sealed class LinkedTextKeyTests
         articles.Check().Problems.ShouldBeEmpty();
     }
 
+    [Fact]
+    public void The_triggers_note_a_key_that_the_collation_of_its_column_takes_for_empty()
+    {
+        // round 2: under RTRIM a blank is equal to the empty text — and it is a key, because the primary key is binary
+        using var database = new TestDatabase();
+        Run(database, "CREATE TABLE article (id TEXT COLLATE RTRIM NOT NULL, title TEXT, hits INTEGER NOT NULL DEFAULT 0, rank INTEGER, PRIMARY KEY (id COLLATE BINARY));");
+        using var catalog = database.Open();
+        var articles = catalog.Create(Definition);
+        articles.CreateTriggers();
+
+        Insert(database, (" ", "apfel", 1), ("b", "birne", 2));
+
+        articles.Pending().ShouldBe(2);
+        articles.ApplyPending().ShouldBe(2);
+        articles.Search("apfel").Hits.ShouldHaveSingleItem().Key.ShouldBe(" ");
+        articles.Check().Problems.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void A_key_of_bytes_that_are_no_text_leaves_the_outbox()
+    {
+        // round 2: the reader gives such a key back changed, and a statement that binds it again finds no note to take out
+        using var database = new TestDatabase();
+        Run(database, Articles(withoutRowId: false));
+        using var catalog = database.Open();
+        var articles = catalog.Create(Definition);
+        articles.CreateTriggers();
+        Run(database, "INSERT INTO article(id, title) VALUES (CAST(x'61ff' AS TEXT), 'apfel'), ('b', 'birne');");
+        articles.Pending().ShouldBe(2);
+
+        articles.ApplyPending().ShouldBe(2);
+
+        articles.Pending().ShouldBe(0, "a note that stays would be read again by every ApplyPending, for ever");
+        articles.Search("birne").Hits.ShouldHaveSingleItem().Key.ShouldBe("b");
+        articles.Sync().Indexed.ShouldBe(2, "a sync reaches the row all the same");
+        articles.Search("apfel").Hits.ShouldHaveSingleItem();
+        articles.Pending().ShouldBe(0);
+    }
+
     // ---- what the table must be ----------------------------------------------------------------------------------------------------
 
     [Theory]
