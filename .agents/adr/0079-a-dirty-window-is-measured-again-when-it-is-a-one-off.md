@@ -1,6 +1,6 @@
 # 0079 — A dirty window is measured again when it is a one-off
 
-- **Status:** Proposed (the owner decides: the rule forgives what the single window caught in part — see "Consequences")
+- **Status:** Accepted (owner, 2026-12-06: the loosening above a period of 200 calls is accepted — see "Consequences")
 - **Date:** 2026-12-06
 - **Builds on:** [0030](./0030-the-similarity-measures-are-luis-own.md) (the measures are LUI's own and allocate
   nothing), [0032](./0032-the-allocation-of-a-query.md) (the allocation is measured, never estimated)
@@ -51,7 +51,7 @@ evidence, not a re-run.
   forgives what the single window caught in part: *p* = 250: 0.20 against 0.40, *p* = 300 and more: 0 against
   100/*p*. A first design (a clean window among three) gave up more — from *p* = 150 on nothing — and was dropped
   in the review of pull request 306.
-- **That is a loosening, and the owner decides it.** It trades the chance to see an allocation rarer than once in two
+- **That is a loosening, and the owner accepted it (2026-12-06).** It trades the chance to see an allocation rarer than once in two
   hundred calls — which the single window saw at most in one run of two or three — for a test that does not fail on a
   one-off of the runtime (four times in 0.2.0–0.4.0). The bound stays 0; no test is skipped.
 - A one-off of the runtime that spans two iterations still fails the rule. No run has shown one; if one does, the

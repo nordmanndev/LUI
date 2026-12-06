@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in one iteration and were green on the re-run (#251, #192, #165). A clean first window of a hundred calls passes — 0 bytes, the bound does
   not move —; a first window with one allocating iteration passes only when the next two windows are clean, two allocating iterations fail at
   once, and the failure names the windows, the iterations and the bytes. An allocation rarer than once in 200 calls is caught less often than
-  by the single window — the owner decides
+  by the single window — accepted by the owner
   ([ADR-0079](.agents/adr/0079-a-dirty-window-is-measured-again-when-it-is-a-one-off.md)).
 
 ### Migration
