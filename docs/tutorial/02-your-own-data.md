@@ -254,12 +254,15 @@ triggers and `ApplyPending()`. Three things are worth knowing:
   binary — the default; `COLLATE NOCASE` on the primary key is refused, with
   a message that says so.
 - **You pass the key as the table holds it.** `Refresh("01JX…")` finds the row
-  whose key is exactly that text. A row whose key is `NULL`, empty or a blob
-  is left out, and `Sync` counts it in `KeyOutOfRange`.
-- **It costs a little more than a number.** The index keeps a table of its
-  own that maps each key to a number; a query reads that table on the way to
-  your row. [The measurement](../benchmarks.md#text-keys-of-a-linked-index)
-  says how much.
+  whose key is exactly that text. A table with a rowid also takes a key that
+  is `NULL`, empty or a blob: such a row is left out, and `Sync` counts it in
+  `KeyOutOfRange` when it has a text.
+- **It costs more than a number.** The index keeps a table of its own that
+  maps each key to a number; a query reads that table on the way to your row,
+  and then your row by its text key. A query takes about two to three times
+  as long, a table without a rowid is the cheaper text table —
+  [the measurement](../benchmarks.md#text-keys-of-a-linked-index) has the
+  numbers.
 
 > **Why so?**
 > The search index of SQLite counts its documents with numbers. A table

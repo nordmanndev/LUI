@@ -56,7 +56,7 @@ compatibility with 0.4.0 is welcome but not required; the lookup of the mapping 
    the text source — the triggers included — compares the key with `COLLATE BINARY` — the index of the primary key is still used (review of pull request 309).
 6. **What a key is: a text that is not empty.** A table with a rowid allows `NULL`, the empty text and a blob in a
    `TEXT PRIMARY KEY`. Such a row is left out — by `Sync`, `Refresh`, `ApplyPending` and the triggers —, never refused, and counted
-   in `KeyOutOfRange` of the sync report (seeks in the index of the primary key — measured below 1 ms at a million rows, with and without a rowid) when it has a
+   in `KeyOutOfRange` of the sync report (seeks in the index of the primary key; the key of a table without a rowid cannot be `NULL`, and SQLite skips that part — below 1 ms at a million rows) when it has a
    text; a row without a key and without a text is in no count — it is no row of the index for two reasons. A key passed to
    `Refresh` that is empty is an `ArgumentOutOfRangeException`, as a number outside the range is.
    A key is also **valid Unicode**: the driver replaces what is not — a lone surrogate of a .NET string, bytes of a stored text

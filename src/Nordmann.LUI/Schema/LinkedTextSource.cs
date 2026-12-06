@@ -53,8 +53,9 @@ internal sealed class LinkedTextSource : LinkedSource
     internal override object EndOfTheKeys => AfterEveryText;
 
     /// <summary>
-    /// The rows with a text and no key: a key that is <c>NULL</c>, the empty text, or a blob. Seeks in the index of the primary key —
-    /// measured below a millisecond at a million rows, with and without a rowid (#267). The ranges of the batches begin after the empty text and take texts only, so no row is counted twice.
+    /// The rows with a text and no key: a key that is <c>NULL</c>, the empty text, or a blob. The empty text and the blobs are seeks in
+    /// the index of the primary key; the <c>NULL</c> is one too with a rowid, and without one SQLite knows that the key cannot be
+    /// <c>NULL</c> and skips that part. Below a millisecond at a million rows, with and without a rowid (#267). The ranges of the batches begin after the empty text and take texts only, so no row is counted twice.
     /// </summary>
     internal override string? RowsWithoutAKeySql =>
         $"SELECT (SELECT count(*) FROM {ContentTable} h WHERE {Key} IS NULL AND {HasText}) "

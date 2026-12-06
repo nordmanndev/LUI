@@ -35,30 +35,27 @@ public sealed class LinkedTextKeyPerformance(ITestOutputHelper output)
         var corpus = Scenario.CorpusOf("query-p50", out var corpusName);
         Report(Scenario.Describe(corpusName, corpus.Count, rows));
         Report($"  {rows:N0} rows, {Environment.ProcessorCount} cores, .NET {Environment.Version}");
+        corpus.Count.ShouldBeGreaterThanOrEqualTo(rows, "every row is an entry of the corpus of its own");
 
         var random = new Random(42);
-        var ulids = Ulids(rows, new Random(7));
-        var uuids = Uuids(rows, new Random(11));
-        Variant[] variants =
-        [
-            new("long", "INTEGER PRIMARY KEY", WithoutRowId: false, i => i + 1L),
-            new("ULID, rowid", "TEXT PRIMARY KEY", WithoutRowId: false, i => ulids[i]),
-            new("ULID, without rowid", "TEXT PRIMARY KEY", WithoutRowId: true, i => ulids[i]),
-            new("UUID, rowid", "TEXT PRIMARY KEY", WithoutRowId: false, i => uuids[i]),
-            new("UUID, without rowid", "TEXT PRIMARY KEY", WithoutRowId: true, i => uuids[i]),
-        ];
+
+        // the rows are the entries of the corpus in a shuffled order: the corpus is sorted by weight, and a key that follows the
+        // weight would put the best candidates of a query on neighbouring pages of the table — which no real key does (review of #312)
+        var order = Enumerable.Range(0, rows).ToArray();
+        new Random(3).Shuffle(order);
+        var variants = Variants(rows);
 
         var runs = new List<Run>();
         try
         {
             foreach (var variant in variants)
             {
-                runs.Add(Prepare(variant, corpus, rows));
+                runs.Add(Prepare(variant, corpus, order));
             }
 
             var inputs = Enumerable.Range(0, Queries).Select(_ =>
             {
-                var text = corpus.Texts[random.Next(rows) % corpus.Count];
+                var text = corpus.Texts[random.Next(rows)];
                 return text[..Math.Min(text.Length, random.Next(1, 9))];
             }).ToList();
 
@@ -87,6 +84,21 @@ public sealed class LinkedTextKeyPerformance(ITestOutputHelper output)
         }
     }
 
+    /// <summary>The five forms of the key, over the same rows.</summary>
+    private static Variant[] Variants(int rows)
+    {
+        var ulids = Ulids(rows, new Random(7));
+        var uuids = Uuids(rows, new Random(11));
+        return
+        [
+            new("long", "INTEGER PRIMARY KEY", WithoutRowId: false, i => i + 1L),
+            new("ULID, rowid", "TEXT PRIMARY KEY", WithoutRowId: false, i => ulids[i]),
+            new("ULID, without rowid", "TEXT PRIMARY KEY", WithoutRowId: true, i => ulids[i]),
+            new("UUID, rowid", "TEXT PRIMARY KEY", WithoutRowId: false, i => uuids[i]),
+            new("UUID, without rowid", "TEXT PRIMARY KEY", WithoutRowId: true, i => uuids[i]),
+        ];
+    }
+
     private void ReportTable(List<Run> runs)
     {
         Report(string.Empty);
@@ -98,13 +110,14 @@ public sealed class LinkedTextKeyPerformance(ITestOutputHelper output)
         }
     }
 
-    private static Run Prepare(Variant variant, Corpus corpus, int rows)
+    private static Run Prepare(Variant variant, Corpus corpus, int[] order)
     {
+        var rows = order.Length;
         var database = new TestDatabase();
         var catalog = database.Open(new LuiCatalogOptions { Pragmas = new LuiPragmas { CacheSizeMegabytes = 512 } });
         try
         {
-            Fill(database, variant, corpus, rows);
+            Fill(database, variant, corpus, order);
             var before = Bytes(database);
             var run = new Run(variant, database, catalog);
             var clock = Stopwatch.StartNew();
@@ -121,7 +134,8 @@ public sealed class LinkedTextKeyPerformance(ITestOutputHelper output)
         }
     }
 
-    private static void Fill(TestDatabase database, Variant variant, Corpus corpus, int rows)
+    /// <summary>The row <c>i</c> has the key <c>i</c> of the variant and the entry <c>order[i]</c> of the corpus.</summary>
+    private static void Fill(TestDatabase database, Variant variant, Corpus corpus, int[] order)
     {
         using var connection = database.Connect();
         using (var create = connection.CreateCommand())
@@ -137,11 +151,11 @@ public sealed class LinkedTextKeyPerformance(ITestOutputHelper output)
         var id = insert.Parameters.Add("$id", variant.IsText ? SqliteType.Text : SqliteType.Integer);
         var name = insert.Parameters.Add("$name", SqliteType.Text);
         var weight = insert.Parameters.Add("$weight", SqliteType.Integer);
-        for (var i = 0; i < rows; i++)
+        for (var i = 0; i < order.Length; i++)
         {
             id.Value = variant.Key(i);
-            name.Value = corpus.Texts[i % corpus.Count];
-            weight.Value = corpus.Weights[i % corpus.Count];
+            name.Value = corpus.Texts[order[i]];
+            weight.Value = corpus.Weights[order[i]];
             insert.ExecuteNonQuery();
         }
 
@@ -191,6 +205,12 @@ public sealed class LinkedTextKeyPerformance(ITestOutputHelper output)
 
         return keys;
     }
+
+    /// <summary>
+    /// The length LUI decides the path of a query by, near enough: the German transliteration is on by default and writes
+    /// ä, ö, ü and ß as two letters — "Üb" goes through FTS5, not through the prefix path.
+    /// </summary>
+    private static int SearchLength(string input) => input.Sum(c => "äöüÄÖÜß".Contains(c, StringComparison.Ordinal) ? 2 : 1);
 
     private static double Percentile(List<double> values, double percentile)
     {
@@ -253,7 +273,7 @@ public sealed class LinkedTextKeyPerformance(ITestOutputHelper output)
         {
             var started = Stopwatch.GetTimestamp();
             var hits = Search(input);
-            (input.Length < 3 ? _prefix : _fts).Add(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+            (SearchLength(input) < 3 ? _prefix : _fts).Add(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
             return hits;
         }
 
