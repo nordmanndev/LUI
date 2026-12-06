@@ -114,9 +114,11 @@ creation, and LUI does nothing on its own. An application — or the host of #26
     #315). A negative number on every step can start the merge over when another writer commits a segment between two steps, and a writer more frequent than
     the steps the merge needs kept the sync from ending (reviews of #315; a limit of steps for the negative ones was tried and dropped: the steps up to it were
     work thrown away whenever another writer committed). A positive step goes on with the merge in progress: beside a busy writer the sync ends with the merged
-    index and at most one segment of the writer per level. What the steps cannot bound is FTS5's own **crisis merge**: a writer whose commit brings a level to
-    `crisismerge` (16) segments merges that level in its own transaction, without a limit of pages — a refresh can then pay for the rest of a merge whose
-    segments are all on one level. That is FTS5's behaviour beside any merge in steps, the one of 0.4.0 included. A first pass
+    index and at most one segment of the writer per level (observed, not guaranteed: a merge of a single segment beside a single new one can still end
+    early, and the sync's loop has no limit besides cancellation — in the probes of the fifth review of #315 every sync beside a writer that refreshed a row
+    after every step ended, after some 32 steps at most). What the steps cannot bound is FTS5's own **crisis merge**: when the segments of the sync were all
+    on level 0 (at most fifteen batches), FTS5 keeps the merge on that level, and a writer whose commit brings it to `crisismerge` (16) segments merges it in
+    its own transaction, without a limit of pages. 0.4.0 had the same exposure. A first pass
     with a positive `N` alone, before a negative one, was tried and dropped too: its last step finishes a large merge at once and held the lock for 1.7–2.2 s
     in the second and third sync. In the A/B run of #298 the query without a hit was within the tolerance of 0.3.0 again, the sync was not slower, and the
     longest merge step of the third sync fell from 1.35–2.21 s to 0.47–0.69 s, about one batch. The step that finds

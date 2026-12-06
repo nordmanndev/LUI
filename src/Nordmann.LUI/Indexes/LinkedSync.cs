@@ -505,7 +505,8 @@ internal sealed class LinkedSync
             {
                 if (first)
                 {
-                    // the positive steps merge a level from two segments on: they never pass over the merge the first step began
+                    // the positive steps merge a level from two segments on: a few segments that other writers commit beside the merge
+                    // the first step began do not end it early (one rare case aside: a merge of a single segment beside a single new one)
                     Execute(connection, transaction, LinkedSource.UserMergeSql(_source.FtsTable));
                 }
 

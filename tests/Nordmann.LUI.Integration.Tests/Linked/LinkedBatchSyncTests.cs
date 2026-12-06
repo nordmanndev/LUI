@@ -910,8 +910,8 @@ public sealed class LinkedBatchSyncTests
                 return;
             }
 
-            // seventeen batches leave segments on two levels: the first step merges two or three of them, and the two segments of the
-            // refreshes on level 0 are as many — FTS5 then took the lower level, found it too small for 'usermerge' (4) and said
+            // seventeen batches leave a segment on each of two levels: the first step puts both into one merge, and the two segments of
+            // the refreshes on level 0 are as many — FTS5 then took the lower level, found it too small for 'usermerge' (4) and said
             // nothing left in the middle of the merge (issue #298, fourth review of #315)
             steps++;
             if (steps <= 2)

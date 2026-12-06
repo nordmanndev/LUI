@@ -265,8 +265,8 @@ internal class LinkedSource : ContentSource
     /// The first step of the incremental merge of a search index (issue #298): about <c>$pages</c> pages of FTS5's segments are merged.
     /// The number FTS5 gets is <b>negative</b>: FTS5 puts every segment on one level and into one merge, which <see cref="LevelMergeSql"/>
     /// goes on with until <b>one segment</b> is left, as <c>optimize</c> leaves it. A positive number alone stops when every level holds
-    /// fewer than <c>usermerge</c> (4) segments, and every segment that is left is one more look-up for every query. A negative number on
-    /// every step would start the merge over whenever another writer commits a segment between two steps.
+    /// fewer than <c>usermerge</c> segments (FTS5's default is 4), and every segment that is left is one more look-up for every query. A
+    /// negative number on every step can start the merge over when another writer commits a segment between two steps.
     /// </summary>
     /// <param name="ftsTable">The (quoted) search index.</param>
     /// <returns>The statement, with the parameter <c>$pages</c> (positive).</returns>
@@ -290,7 +290,6 @@ internal class LinkedSource : ContentSource
     /// <param name="ftsTable">The (quoted) search index.</param>
     /// <returns>The statement.</returns>
     internal static string UserMergeSql(string ftsTable) => $"INSERT INTO {ftsTable}({ftsTable}, rank) VALUES ('usermerge', 2);";
-
 
     // ---- the check (ADR-0016, ADR-0016, ADR-0046): the entries against the table -------------------------------------
 
