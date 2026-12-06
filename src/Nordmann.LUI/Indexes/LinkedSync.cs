@@ -484,10 +484,12 @@ internal sealed class LinkedSync
     /// <summary>
     /// Merges the search index in steps, each in a transaction of its own, instead of one <c>optimize</c>, which over a large index is one
     /// long write transaction — down to one segment, as <c>optimize</c> leaves it: every segment that is left is one more look-up for every
-    /// query (issue #298). The <b>first</b> step gives FTS5 a negative number (<c>'merge', -N</c>): it puts every segment into one merge.
-    /// Every later step gives a positive one (<c>'merge', N</c>), which goes on with that merge until it is done. A negative number on every
-    /// step would start the merge over whenever another writer (a refresh, <c>ApplyPending</c>) commits a segment between two steps
-    /// (reviews of #315); a positive one goes on with it and leaves at most a few small segments beside it. The step that finds nothing
+    /// query (issue #298). The <b>first</b> step gives FTS5 a negative number (<c>'merge', -N</c>): it puts the segments into one merge.
+    /// Every later step gives a positive one (<c>'merge', N</c>), which goes on with that merge until it is done — with <c>usermerge</c> 2,
+    /// set by the first step, so that a level of two or three segments that another writer (a refresh, <c>ApplyPending</c>) commits
+    /// beside it is merged too and is never taken for "nothing left" while the merge is unfinished. A negative number on every step can
+    /// start the merge over when another writer commits a segment between two steps (reviews of #315); a positive one goes on with it and
+    /// leaves at most one segment of the writer per level beside it. The step that finds nothing
     /// left is the last one of the sync: in its transaction the sync is complete — <c>NeedsInitialSync</c> is cleared, the lease is
     /// released — or none of it is.
     /// </summary>
@@ -501,6 +503,12 @@ internal sealed class LinkedSync
             var done = false;
             InTransaction(writer, "merge", ownsTheLease: true, (connection, transaction) =>
             {
+                if (first)
+                {
+                    // the positive steps merge a level from two segments on: they never pass over the merge the first step began
+                    Execute(connection, transaction, LinkedSource.UserMergeSql(_source.FtsTable));
+                }
+
                 var sql = first ? LinkedSource.MergeSql(_source.FtsTable) : LinkedSource.LevelMergeSql(_source.FtsTable);
                 first = false;
                 if (MergeStep(connection, transaction, sql, pages))
@@ -544,12 +552,6 @@ internal sealed class LinkedSync
         }
 
         ReleaseIn(connection, transaction);
-    }
-
-    private static long Scalar(SqliteConnection connection, SqliteTransaction transaction, string sql)
-    {
-        using var command = Command(connection, transaction, sql);
-        return (long)command.ExecuteScalar()!;
     }
 
     private static long Total(SqliteConnection connection, SqliteTransaction transaction)

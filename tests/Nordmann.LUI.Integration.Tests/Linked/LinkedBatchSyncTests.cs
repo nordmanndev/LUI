@@ -894,6 +894,41 @@ public sealed class LinkedBatchSyncTests
     }
 
     [Fact]
+    public void A_merge_that_a_refresh_leaves_fewer_segments_beside_than_it_merges_is_gone_on_with_to_its_end()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Fill(database, 3_400);
+        using var catalog = database.Open();
+        catalog.Database.MergePages = 4;
+        var tags = catalog.Create(LinkedTags);
+        var steps = 0;
+        catalog.Database.AfterSyncTransaction = phase =>
+        {
+            if (!string.Equals(phase, "merge", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            // seventeen batches leave segments on two levels: the first step merges two or three of them, and the two segments of the
+            // refreshes on level 0 are as many — FTS5 then took the lower level, found it too small for 'usermerge' (4) and said
+            // nothing left in the middle of the merge (issue #298, fourth review of #315)
+            steps++;
+            if (steps <= 2)
+            {
+                Run(database, $"UPDATE tag SET name = 'torte{steps}' WHERE id = {steps};");
+                tags.Refresh(steps).ShouldBeTrue();
+            }
+        };
+
+        tags.Sync(new LuiSyncOptions { BatchSize = 200 });
+
+        tags.NeedsInitialSync.ShouldBeFalse();
+        Entries(database, "SELECT count(DISTINCT segid) FROM lui_tags_fts_idx")
+            .ShouldBeLessThanOrEqualTo(2, "the merge went on to its end: the merged index and at most one segment of the refreshes beside it");
+    }
+
+    [Fact]
     public void The_merge_is_done_when_the_sync_returns_and_the_flag_is_cleared_by_its_last_step()
     {
         using var database = new TestDatabase();

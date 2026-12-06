@@ -107,11 +107,16 @@ creation, and LUI does nothing on its own. An application — or the host of #26
     the loop rests on it. The merge goes down to **one segment**, as `optimize` leaves it (issue #298): with a positive `N` alone "nothing left" was FTS5's
     own measure (every level holds fewer segments than `usermerge`, 4), two or three segments were left after a sync, and every one is a look-up for every
     query — the query without a hit was 23 % slower than on 0.3.0, whose sync ended with `optimize`. So the **first step gives FTS5 a negative number**
-    (`'merge', -N`), which puts every segment on one level and into one merge, and **every later step a positive one** (`'merge', N`), which goes on with that
-    merge, about `N` pages a step, until it is done. A negative number on every step would start the merge over whenever another writer (a refresh,
-    `ApplyPending`) commits a segment between two steps, and a writer more frequent than the steps the merge needs would keep the sync from ending (reviews of
-    #315; a limit of steps for the negative ones was tried and dropped: the steps up to it were work thrown away whenever another writer committed). A positive
-    step goes on with the merge in progress: beside a busy writer the sync ends with the merged index and a few small segments of the writer. A first pass
+    (`'merge', -N`), which puts the segments on one level and into one merge, and **every later step a positive one** (`'merge', N`), which goes on with that
+    merge, about `N` pages a step, until it is done. The first step also sets FTS5's **`usermerge` to 2** (its default is 4; a setting of the search index that only
+    the `'merge'` command reads): with 4, a level of two or three segments that another writer (a refresh, `ApplyPending`) committed beside a merge in progress
+    was taken before that merge, found too small, and a step said "nothing left" with the merge unfinished — the sync ended with five segments (fourth review of
+    #315). A negative number on every step can start the merge over when another writer commits a segment between two steps, and a writer more frequent than
+    the steps the merge needs kept the sync from ending (reviews of #315; a limit of steps for the negative ones was tried and dropped: the steps up to it were
+    work thrown away whenever another writer committed). A positive step goes on with the merge in progress: beside a busy writer the sync ends with the merged
+    index and at most one segment of the writer per level. What the steps cannot bound is FTS5's own **crisis merge**: a writer whose commit brings a level to
+    `crisismerge` (16) segments merges that level in its own transaction, without a limit of pages — a refresh can then pay for the rest of a merge whose
+    segments are all on one level. That is FTS5's behaviour beside any merge in steps, the one of 0.4.0 included. A first pass
     with a positive `N` alone, before a negative one, was tried and dropped too: its last step finishes a large merge at once and held the lock for 1.7–2.2 s
     in the second and third sync. In the A/B run of #298 the query without a hit was within the tolerance of 0.3.0 again, the sync was not slower, and the
     longest merge step of the third sync fell from 1.35–2.21 s to 0.52–0.54 s, about one batch. The step that finds
