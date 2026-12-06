@@ -60,9 +60,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ([ADR-0075](.agents/adr/0075-the-catalog-holds-the-definitions-and-the-runtime-of-an-index.md)).
 - **A linked sync leaves its search index in one segment** (#298): the merge in steps at the end of a sync stopped at FTS5's own
   measure of "nothing left", which leaves up to three segments on a level, and every segment is one more look-up for every query of
-  the index — a query without a hit was 23 % slower than on 0.3.0, whose sync ended with `optimize`. The steps now merge with a
-  negative page count (`'merge', -N`) until one segment is left; each step still merges at most `N` pages in a transaction of its own
-  ([ADR-0077](.agents/adr/0077-the-state-of-a-linked-index.md)).
+  the index — a query without a hit was 23 % slower than on 0.3.0, whose sync ended with `optimize`. A second pass of steps now
+  merges with a negative page count (`'merge', -N`) until one segment is left, each step still about `N` pages in a transaction of
+  its own. A refresh between two of its steps starts that merge over, so the pass ends after twice the steps the index needs, with
+  the segments it has ([ADR-0077](.agents/adr/0077-the-state-of-a-linked-index.md)).
 
 ### Migration
 

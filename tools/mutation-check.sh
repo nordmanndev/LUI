@@ -1134,7 +1134,7 @@ expect_caught "a-batch-of-the-sync-is-not-guarded" "${INTEGRATION_PROJECT}" \
 # 35zr. The merge ends after its first step (issue #271, ADR-0077): an index that was written in a hundred segments stays in a hundred segments, and the flag is cleared by a step that was not the last.
 expect_caught "the-merge-stops-after-one-step" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedBatchSyncTests.The_merge_is_done_when_the_sync_returns_and_the_flag_is_cleared_by_its_last_step" \
-  "sed -i 's/if (Total(connection, transaction) - before > 1)/if (Total(connection, transaction) - before > 1_000_000_000)/' src/Nordmann.LUI/Indexes/LinkedSync.cs"
+  "sed -i 's/        return Total(connection, transaction) - before <= 1;/        return Total(connection, transaction) - before <= 1_000_000_000;/' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # 35zs. A single refresh writes generation 0 (issue #271, ADR-0077): the row that a refresh wrote beside a sync is removed with the old generation at its end.
 expect_caught "a-refresh-writes-the-wrong-generation" "${INTEGRATION_PROJECT}" \
@@ -1473,6 +1473,12 @@ expect_caught "create-checks-the-table-before-the-stored-definition" "${INTEGRAT
 expect_caught "the-merge-of-a-sync-leaves-several-segments" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedBatchSyncTests.The_merge_leaves_the_search_index_in_one_segment_as_optimize_does" \
   "sed -i \"s/VALUES ('merge', -\\\$pages);/VALUES ('merge', \\\$pages);/\" src/Nordmann.LUI/Schema/LinkedSource.cs"
+
+# 38b. The merge down to one segment has no limit of steps (issue #298, review of #315): a segment that a refresh commits between two of its steps starts
+#      the merge over, and an application that writes more often than the merge needs steps keeps the sync from ever ending.
+expect_caught "the-merge-down-to-one-segment-has-no-limit" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedBatchSyncTests.A_refresh_between_the_steps_of_the_merge_does_not_keep_the_sync_from_ending" \
+  "sed -i 's/ || steps >= limit)\$/)/' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then

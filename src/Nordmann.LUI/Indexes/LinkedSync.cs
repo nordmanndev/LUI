@@ -34,6 +34,16 @@ internal sealed class LinkedSync
     /// </summary>
     internal const int DefaultMergePages = 4_096;
 
+    /// <summary>The two passes of the merge at the end of a sync (issue #298).</summary>
+    private enum MergePass
+    {
+        /// <summary>FTS5's own measure: every level holds fewer than <c>usermerge</c> segments.</summary>
+        Levels,
+
+        /// <summary>Down to one segment, with a limit of steps.</summary>
+        OneSegment,
+    }
+
     /// <summary>How long a lease is good for without being renewed — a crashed process holds its index for no longer than this.</summary>
     internal static readonly TimeSpan LeaseDuration = TimeSpan.FromSeconds(60);
 
@@ -482,19 +492,46 @@ internal sealed class LinkedSync
     // ---- the merge --------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Merges the search index in steps, each in a transaction of its own, until a step reports that nothing is left — instead of one
-    /// <c>optimize</c>, which over a large index is one long write transaction. The step that finds nothing left is the last one of the
-    /// sync: in its transaction the sync is complete — <c>NeedsInitialSync</c> is cleared, the lease is released — or none of it is.
+    /// Merges the search index in steps, each in a transaction of its own, instead of one <c>optimize</c>, which over a large index is one
+    /// long write transaction. Two passes (issue #298): FTS5's own measure first (<c>'merge', N</c>, until every level holds fewer than
+    /// <c>usermerge</c> segments), then down to one segment (<c>'merge', -N</c>) — every segment that is left is one more look-up for every
+    /// query. The second pass starts its merge over whenever another writer (a refresh, <c>ApplyPending</c>) commits a segment between
+    /// two of its steps, so it has a limit: twice the steps that the pages of the index need, and the sync ends there with the segments it
+    /// has. The step that ends the second pass is the last one of the sync: in its transaction the sync is complete —
+    /// <c>NeedsInitialSync</c> is cleared, the lease is released — or none of it is.
     /// </summary>
     private void Merge(SqliteConnection writer, LuiSyncOptions options, CancellationToken cancellationToken)
     {
         var pages = _database.MergePages ?? DefaultMergePages;
+        var pass = MergePass.Levels;
+        long steps = 0, limit = 0;
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var nothingLeft = false;
-            InTransaction(writer, "merge", ownsTheLease: true, (connection, transaction) => nothingLeft = MergeStep(connection, transaction, pages));
-            if (nothingLeft)
+            var done = false;
+            InTransaction(writer, "merge", ownsTheLease: true, (connection, transaction) =>
+            {
+                if (pass == MergePass.Levels)
+                {
+                    if (MergeStep(connection, transaction, LinkedSource.MergeSql(_source.FtsTable), pages))
+                    {
+                        // FTS5's measure is met: the second pass may take this many steps — a merge rewrites every page of the index once
+                        pass = MergePass.OneSegment;
+                        limit = 2 * ((Scalar(connection, transaction, _source.PagesSql) / pages) + 1);
+                    }
+
+                    return;
+                }
+
+                steps++;
+                if (MergeStep(connection, transaction, LinkedSource.FullMergeSql(_source.FtsTable), pages) || steps >= limit)
+                {
+                    Complete(connection, transaction);
+                    done = true;
+                }
+            });
+
+            if (done)
             {
                 // the commit of the last step has gone through: the lease went with it (set before it, a failing commit would leave the lease to expire)
                 _released = true;
@@ -504,22 +541,23 @@ internal sealed class LinkedSync
         }
     }
 
-    private bool MergeStep(SqliteConnection connection, SqliteTransaction transaction, int pages)
+    /// <summary>One step of a merge; whether it found nothing left.</summary>
+    private static bool MergeStep(SqliteConnection connection, SqliteTransaction transaction, string sql, int pages)
     {
         // FTS5 does its work in its own tables: what it changed shows in total_changes(), not in changes() (LinkedMergeStepTests)
         var before = Total(connection, transaction);
-        using (var merge = Command(connection, transaction, _source.MergeStepSql))
+        using (var merge = Command(connection, transaction, sql))
         {
             merge.Parameters.AddWithValue("$pages", pages);
             merge.ExecuteNonQuery();
         }
 
-        if (Total(connection, transaction) - before > 1)
-        {
-            return false;
-        }
+        return Total(connection, transaction) - before <= 1;
+    }
 
-        // nothing left: the last step. The sync is complete in this transaction, and the lease goes with it
+    /// <summary>The end of the sync, in the transaction of its last step: the flag, the count of the report and the lease commit together.</summary>
+    private void Complete(SqliteConnection connection, SqliteTransaction transaction)
+    {
         IndexStore.MarkSynced(connection, transaction, _name);
         using (var count = Command(connection, transaction, _source.CountSql))
         {
@@ -527,7 +565,12 @@ internal sealed class LinkedSync
         }
 
         ReleaseIn(connection, transaction);
-        return true;
+    }
+
+    private static long Scalar(SqliteConnection connection, SqliteTransaction transaction, string sql)
+    {
+        using var command = Command(connection, transaction, sql);
+        return (long)command.ExecuteScalar()!;
     }
 
     private static long Total(SqliteConnection connection, SqliteTransaction transaction)

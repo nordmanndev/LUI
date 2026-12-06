@@ -857,6 +857,40 @@ public sealed class LinkedBatchSyncTests
     }
 
     [Fact]
+    public void A_refresh_between_the_steps_of_the_merge_does_not_keep_the_sync_from_ending()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Fill(database, 20_000);
+        using var catalog = database.Open();
+        catalog.Database.MergePages = 16;
+        var tags = catalog.Create(LinkedTags);
+        var steps = 0;
+        catalog.Database.AfterSyncTransaction = phase =>
+        {
+            if (!string.Equals(phase, "merge", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            // a segment that another writer commits starts the merge down to one segment over (issue #298, review of #315): an
+            // application that writes more often than the merge needs steps would keep the sync from ever ending
+            steps++;
+            steps.ShouldBeLessThan(5_000, "the merge has a limit of steps");
+            if (steps % 5 == 0)
+            {
+                Run(database, $"UPDATE tag SET name = 'torte{steps}' WHERE id = {steps};");
+                tags.Refresh(steps).ShouldBeTrue();
+            }
+        };
+
+        tags.Sync(new LuiSyncOptions { BatchSize = 2_000 });
+
+        tags.NeedsInitialSync.ShouldBeFalse("the sync ended, with its last step");
+        tags.Search("torte5").Hits.Select(hit => hit.Key).ShouldContain(5L, "a refresh beside the merge is in the index");
+    }
+
+    [Fact]
     public void The_merge_is_done_when_the_sync_returns_and_the_flag_is_cleared_by_its_last_step()
     {
         using var database = new TestDatabase();

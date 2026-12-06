@@ -261,18 +261,23 @@ internal class LinkedSource : ContentSource
     /// </summary>
     internal const string TotalChangesSql = "SELECT total_changes();";
 
+    /// <summary>The step of the incremental merge of a search index: at most about <c>$pages</c> pages of FTS5's segments are merged.</summary>
+    /// <param name="ftsTable">The (quoted) search index.</param>
+    /// <returns>The statement, with the parameter <c>$pages</c>.</returns>
+    internal static string MergeSql(string ftsTable) => $"INSERT INTO {ftsTable}({ftsTable}, rank) VALUES ('merge', $pages);";
+
     /// <summary>
-    /// The step of the incremental merge of a search index: at most <c>$pages</c> pages of FTS5's segments are merged. The number
-    /// FTS5 gets is <b>negative</b> (issue #298): every segment counts as one level and any two are merged, so the steps end with
-    /// <b>one segment</b>, as <c>optimize</c> leaves it. A positive number stops when every level holds fewer than <c>usermerge</c> (4)
-    /// segments, and every segment that is left is one more look-up for every query of the index.
+    /// The step of the merge down to one segment (issue #298): with a <b>negative</b> number FTS5 puts every segment on one level and
+    /// merges them all together, about <c>$pages</c> pages a step, until one segment is left, as <c>optimize</c> leaves it. A segment that
+    /// another writer commits between two steps starts that merge over — <c>LinkedSync</c> limits the steps of this pass.
     /// </summary>
     /// <param name="ftsTable">The (quoted) search index.</param>
     /// <returns>The statement, with the parameter <c>$pages</c> (positive).</returns>
-    internal static string MergeSql(string ftsTable) => $"INSERT INTO {ftsTable}({ftsTable}, rank) VALUES ('merge', -$pages);";
+    internal static string FullMergeSql(string ftsTable) => $"INSERT INTO {ftsTable}({ftsTable}, rank) VALUES ('merge', -$pages);";
 
-    /// <summary><see cref="MergeSql(string)"/> of this index.</summary>
-    internal string MergeStepSql => MergeSql(FtsTable);
+    /// <summary>The pages of the search index — the rows of FTS5's <c>_data</c> table — for the limit of the merge down to one segment.</summary>
+    internal string PagesSql => $"SELECT count(*) FROM {FtsTable}_data;";
+
 
     // ---- the check (ADR-0016, ADR-0016, ADR-0046): the entries against the table -------------------------------------
 
