@@ -193,8 +193,8 @@ public sealed class LinkedIndexTests
         using var catalog = database.Open();
 
         Should.Throw<InvalidOperationException>(
-            () => catalog.Create(new LuiLinkedIndexDefinition<string>("tags", index => index.SingleWord().LinkTo("tag", "id", "name"))))
-            .Message.ShouldContain("INTEGER PRIMARY KEY");
+            () => catalog.Create(new LuiLinkedIndexDefinition<Guid>("tags", index => index.SingleWord().LinkTo("tag", "id", "name"))))
+            .Message.ShouldContain("LuiLinkedIndexDefinition<string>");
 
         // issue #105: the key type of a linked index was read in no test
         Run(database, Table);

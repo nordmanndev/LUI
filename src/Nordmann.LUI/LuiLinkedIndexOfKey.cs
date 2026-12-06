@@ -12,7 +12,7 @@ namespace Nordmann.LUI;
 /// index with <see cref="Refresh"/> and <see cref="Sync"/>, or through triggers it created on purpose. It comes from the
 /// catalog: <c>catalog.Create(definition)</c> or <c>catalog.Index(definition)</c>.
 /// </summary>
-/// <typeparam name="TKey">The type of the keys — <see cref="long"/> or <see cref="int"/>: the <c>INTEGER PRIMARY KEY</c> of the table (text keys come with #267).</typeparam>
+/// <typeparam name="TKey">The type of the keys — <see cref="long"/> or <see cref="int"/>: the <c>INTEGER PRIMARY KEY</c> of the table — or <see cref="string"/>: its text primary key (ADR-0080).</typeparam>
 public sealed class LuiLinkedIndex<TKey> : LuiIndex<TKey>
     where TKey : notnull
 {
@@ -67,7 +67,7 @@ public sealed class LuiLinkedIndex<TKey> : LuiIndex<TKey>
         ArgumentNullException.ThrowIfNull(keys);
         try
         {
-            return _index.RefreshMany(keys.Select(key => LinkedKey.Of(KeyConversion.ToInt64(key))), transaction, cancellationToken);
+            return _index.RefreshMany(keys.Select(key => KeyConversion.ToLinkedKey(key)), transaction, cancellationToken);
         }
         catch (Exception exception) when (IsDropped(exception))
         {

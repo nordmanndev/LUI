@@ -1390,6 +1390,32 @@ expect_caught "dependabot-proposes-a-new-band-of-the-sdk" "${ARCHITECTURE_PROJEC
   "Dependabot_proposes_no_new_band_of_the_sdk" \
   "sed -i \"s|versions: \\['>= 10.0.500'\\]|versions: ['>= 11.0.100']|\" .github/dependabot.yml"
 
+# 37. The text keys of a linked index (issue #267, ADR-0080).
+# 37a. A refresh removes the entry and writes it again: the row would take a new document id with every refresh, and the ids of an index are finite.
+expect_caught "a-refresh-of-a-text-key-takes-a-new-document-id" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedTextKeyTests.A_refresh_follows_an_insert_an_update_and_a_delete_and_keeps_the_document_id" \
+  "sed -i 's/WHERE key = {id} AND NOT EXISTS (SELECT 1 FROM {ContentTable} h WHERE {_key} = {id} AND {Indexable}); \"/WHERE key = {id}; \"/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+
+# 37b. A trigger notes a row that has no key: nothing takes the note out of the outbox again.
+expect_caught "a-trigger-notes-a-row-without-a-key" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedTextKeyTests.The_triggers_note_the_text_keys_and_the_outbox_brings_them_in" \
+  "sed -i \"s/SELECT {id} WHERE typeof({id}) = 'text' AND {id} <> '';/SELECT {id};/\" src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+
+# 37c. The last batch of a sync ends at a text instead of after every text: the keys behind it would never be indexed.
+expect_caught "the-last-batch-of-text-keys-ends-at-a-text" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedTextKeyTests.A_sync_in_small_batches_reaches_every_key_whatever_it_looks_like" \
+  "sed -i 's/EndOfTheKeys => AfterEveryText;/EndOfTheKeys => \"zzzz\";/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+
+# 37d. A key column with another collation is linked: the table and the mapping of the index would not agree on what one key is.
+expect_caught "a-text-key-with-another-collation-is-linked" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedTextKeyTests.A_table_whose_key_is_no_binary_text_primary_key_is_refused" \
+  "sed -i 's/if (!string.Equals(collation, \"BINARY\", StringComparison.OrdinalIgnoreCase))/if (collation is null)/' src/Nordmann.LUI/Indexes/LinkedTable.cs"
+
+# 37e. The rows whose key is a blob are not counted: the report of a sync would hide rows that were left out.
+expect_caught "a-row-with-a-blob-as-key-is-not-counted" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedTextKeyTests.A_row_without_a_key_is_left_out_and_counted" \
+  "sed -i \"s/{_key} >= x'' AND {HasText});\\\"/{_key} >= x'' AND 0);\\\"/\" src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then
     echo "FAIL  no mutation is called ${only}"

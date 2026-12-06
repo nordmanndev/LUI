@@ -423,7 +423,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
     {
         try
         {
-            LinkedTable.Verify(connection, transaction, _source.Link, _payloadColumns);
+            LinkedTable.Verify(connection, transaction, _source.Link, _payloadColumns, _source.TextKeys);
             return true;
         }
         catch (LuiLinkedTableException exception)

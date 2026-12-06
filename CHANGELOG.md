@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A linked index over a table with a text key** (#267, step 2): `LuiLinkedIndexDefinition<string>` links a table whose primary key is
+  one text column — a ULID, a UUID written as text —, with or without a rowid. `Create`, `Sync`, `Refresh`, the triggers with
+  `ApplyPending`, `Check` and the queries work as for a whole-number key, and the ranking is the same. The column must be the whole
+  primary key, of a text type and of the collation `BINARY`; another table is a `LuiLinkedTableException` that says why. A row whose key
+  is `NULL`, the empty text or a blob is left out and counted in `LuiLinkedSyncReport.KeyOutOfRange`. The index gives every key a number
+  of its own and keeps it while the row stays indexed (4,294,967,296 numbers over the life of an index; updates use none). Indexes with
+  `long` and `int` keys are untouched: the same statements, no migration. 0.4.0 cannot use an index with text keys. A `Guid` key of a
+  linked index stays refused and now names the way — `string` keys in the form the table holds — and #307. The cost of the text path is
+  measured in a later step ([ADR-0080](.agents/adr/0080-a-linked-index-reads-a-table-with-a-text-key-by-its-key.md)).
+
 ### Changed
 
 - **The runtime family moves to the patch 10.0.15** (#223): `Microsoft.Data.Sqlite` and the `Microsoft.Extensions` packages, together. The SQLite

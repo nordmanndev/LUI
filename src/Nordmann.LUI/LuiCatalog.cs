@@ -1125,7 +1125,8 @@ public sealed class LuiCatalog : IDisposable
 
         var link = description.Link!;
         var columns = link.PayloadColumns ?? [];
-        return (new LinkedSource(name, definition), (connection, transaction) => LinkedTable.Verify(connection, transaction, link, columns));
+        var source = LinkedSource.For(name, definition);
+        return (source, (connection, transaction) => LinkedTable.Verify(connection, transaction, link, columns, source.TextKeys));
     }
 
     /// <summary>
@@ -1295,7 +1296,7 @@ public sealed class LuiCatalog : IDisposable
     /// <returns>The index; it reads, and it writes if the file allows it.</returns>
     private LinkedIndex OpenLinked(string name, IndexDefinition definition, PayloadReader payload, ILuiSimilarity? similarity = null)
     {
-        var source = new LinkedSource(name, definition);
+        var source = LinkedSource.For(name, definition);
         return new LinkedIndex(
             Database,
             TypoDictionaries,

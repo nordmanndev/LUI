@@ -2,8 +2,8 @@ namespace Nordmann.LUI.Schema;
 
 /// <summary>
 /// The key types an index definition may have (ADR-0073) — one place. An embedded definition has <c>long</c>, <c>int</c>,
-/// <c>string</c> or <see cref="Guid"/> keys; a linked one <c>long</c> or <c>int</c>, because its key is the <c>INTEGER PRIMARY
-/// KEY</c> of the application's table (text keys of a linked index are #267).
+/// <c>string</c> or <see cref="Guid"/> keys; a linked one <c>long</c> or <c>int</c> — the <c>INTEGER PRIMARY KEY</c> of the
+/// application's table — or <c>string</c> — its <c>TEXT PRIMARY KEY</c> (ADR-0080). A <see cref="Guid"/> key of a linked index is #307.
 /// </summary>
 internal static class KeyTypes
 {
@@ -24,25 +24,31 @@ internal static class KeyTypes
             return KeyCodec.Name(LuiKeyType.Int);
         }
 
-        if (keyType == typeof(string) || keyType == typeof(Guid))
+        if (keyType == typeof(string))
+        {
+            // a linked index with text keys: the TEXT PRIMARY KEY of the application's table (issue #267, ADR-0080)
+            return KeyCodec.Name(LuiKeyType.String);
+        }
+
+        if (keyType == typeof(Guid))
         {
             if (source == LuiIndexSource.Embedded)
             {
-                return KeyCodec.Name(keyType == typeof(string) ? LuiKeyType.String : LuiKeyType.Guid);
+                return KeyCodec.Name(LuiKeyType.Guid);
             }
 
             throw new LuiConfigurationException(
-                $"The key type {Display(keyType)} of a linked index definition is not supported yet: a linked index has the keys of the "
-                + "application's table — its INTEGER PRIMARY KEY — and they are long or int. Text keys of a linked index (string, Guid) come with "
-                + "issue #267; until then declare the definition as LuiLinkedIndexDefinition<long> or LuiLinkedIndexDefinition<int>, "
-                + $"or index the table as an embedded index with a {Display(keyType)} key.");
+                "The key type Guid of a linked index definition is not supported: a linked index reads the rows of the application's table by "
+                + "the key as the table stores it, and LUI cannot know the form a GUID was stored in (upper or lower case, with or without "
+                + "hyphens, or a blob). Declare the definition as LuiLinkedIndexDefinition<string> and pass the key in the form the table holds "
+                + "— guid.ToString(…) in that form. Guid and binary keys of a linked index are issue #307.");
         }
 
         throw new LuiConfigurationException(
             $"The key type {Display(keyType)} of an index definition is not supported: the keys are long, int, string or Guid"
-            + (source == LuiIndexSource.Linked ? " (a linked index: long or int)." : ".")
+            + (source == LuiIndexSource.Linked ? " (a linked index: long, int or string)." : ".")
             + " Declare the definition as LuiIndexDefinition<long>, LuiIndexDefinition<int>, LuiIndexDefinition<string> or "
-            + "LuiIndexDefinition<Guid> (a linked one: LuiLinkedIndexDefinition<long> or LuiLinkedIndexDefinition<int>).");
+            + "LuiIndexDefinition<Guid> (a linked one: LuiLinkedIndexDefinition<long>, LuiLinkedIndexDefinition<int> or LuiLinkedIndexDefinition<string>).");
     }
 
     /// <summary>The name of a key type as C# writes it: <c>long</c>, <c>int</c>, <c>string</c>, <c>Guid</c>.</summary>
