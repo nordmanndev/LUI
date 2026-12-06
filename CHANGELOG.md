@@ -58,6 +58,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   used between the drop and the next `Create` came back after it instead of failing. The drop now creates and drops a table no index
   can have (`lui_meta-drop`) in its transaction, so the counter moves. Every process that writes the file needs this version for it
   ([ADR-0075](.agents/adr/0075-the-catalog-holds-the-definitions-and-the-runtime-of-an-index.md)).
+- **A linked sync leaves its search index in one segment** (#298): the merge in steps at the end of a sync stopped at FTS5's own
+  measure of "nothing left", which leaves up to three segments on each level, and every segment is one more look-up for every query of
+  the index — a query without a hit was 23 % slower than on 0.3.0, whose sync ended with `optimize`. The first step of the merge now
+  gives a negative page count (`'merge', -N`), which puts the segments into one merge, and the later steps a positive one with
+  `usermerge` 2, which goes on with that merge until one segment is left — each step still about `N` pages in a transaction of its
+  own, and a refresh between two steps does not start the merge over ([ADR-0077](.agents/adr/0077-the-state-of-a-linked-index.md)).
 
 ### Migration
 

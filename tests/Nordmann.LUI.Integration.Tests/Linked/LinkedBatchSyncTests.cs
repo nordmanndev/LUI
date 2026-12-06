@@ -838,6 +838,97 @@ public sealed class LinkedBatchSyncTests
     }
 
     [Fact]
+    public void The_merge_leaves_the_search_index_in_one_segment_as_optimize_does()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Fill(database, 2_000);
+        using var catalog = database.Open();
+        catalog.Database.MergePages = 4;
+        var tags = catalog.Create(LinkedTags);
+
+        // a few pages a step, so that the positive steps after the first go on with its merge over many steps; twenty batches: FTS5's own measure of "nothing left" (fewer than four on a level) leaves two segments here,
+        // and every segment is one more look-up for every query of the index (issue #298)
+        tags.Sync(new LuiSyncOptions { BatchSize = 100 });
+        Entries(database, "SELECT count(DISTINCT segid) FROM lui_tags_fts_idx").ShouldBe(1, "the first sync merged down to one segment");
+
+        Run(database, "DELETE FROM tag WHERE id % 10 = 0;");
+        tags.Sync(new LuiSyncOptions { BatchSize = 100 });
+        Entries(database, "SELECT count(DISTINCT segid) FROM lui_tags_fts_idx").ShouldBe(1, "a sync over a full index, with a removal, too");
+    }
+
+    [Fact]
+    public void A_refresh_between_the_steps_of_the_merge_does_not_keep_the_sync_from_ending()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Fill(database, 20_000);
+        using var catalog = database.Open();
+        catalog.Database.MergePages = 16;
+        var tags = catalog.Create(LinkedTags);
+        var steps = 0;
+        catalog.Database.AfterSyncTransaction = phase =>
+        {
+            if (!string.Equals(phase, "merge", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            // a segment that another writer commits would start a negative merge over (issue #298, reviews of #315): an application
+            // that writes more often than the merge needs steps would keep the sync from ever ending
+            steps++;
+            steps.ShouldBeLessThan(5_000, "the steps after the first go on with the merge instead of starting it over");
+            if (steps % 5 == 0)
+            {
+                Run(database, $"UPDATE tag SET name = 'torte{steps}' WHERE id = {steps};");
+                tags.Refresh(steps).ShouldBeTrue();
+            }
+        };
+
+        tags.Sync(new LuiSyncOptions { BatchSize = 2_000 });
+
+        tags.NeedsInitialSync.ShouldBeFalse("the sync ended, with its last step");
+        Entries(database, "SELECT count(DISTINCT segid) FROM lui_tags_fts_idx")
+            .ShouldBeLessThanOrEqualTo(4, "the merged index and a few small segments of the refreshes, not the dozen that restarts leave");
+        tags.Search("torte5").Hits.Select(hit => hit.Key).ShouldContain(5L, "a refresh beside the merge is in the index");
+    }
+
+    [Fact]
+    public void A_merge_that_a_refresh_leaves_fewer_segments_beside_than_it_merges_is_gone_on_with_to_its_end()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Fill(database, 3_400);
+        using var catalog = database.Open();
+        catalog.Database.MergePages = 4;
+        var tags = catalog.Create(LinkedTags);
+        var steps = 0;
+        catalog.Database.AfterSyncTransaction = phase =>
+        {
+            if (!string.Equals(phase, "merge", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            // seventeen batches leave a segment on each of two levels: the first step puts both into one merge, and the two segments of
+            // the refreshes on level 0 are as many — FTS5 then took the lower level, found it too small for 'usermerge' (4) and said
+            // nothing left in the middle of the merge (issue #298, fourth review of #315)
+            steps++;
+            if (steps <= 2)
+            {
+                Run(database, $"UPDATE tag SET name = 'torte{steps}' WHERE id = {steps};");
+                tags.Refresh(steps).ShouldBeTrue();
+            }
+        };
+
+        tags.Sync(new LuiSyncOptions { BatchSize = 200 });
+
+        tags.NeedsInitialSync.ShouldBeFalse();
+        Entries(database, "SELECT count(DISTINCT segid) FROM lui_tags_fts_idx")
+            .ShouldBeLessThanOrEqualTo(2, "the merge went on to its end: the merged index and at most one segment of the refreshes beside it");
+    }
+
+    [Fact]
     public void The_merge_is_done_when_the_sync_returns_and_the_flag_is_cleared_by_its_last_step()
     {
         using var database = new TestDatabase();

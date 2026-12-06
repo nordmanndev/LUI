@@ -261,13 +261,35 @@ internal class LinkedSource : ContentSource
     /// </summary>
     internal const string TotalChangesSql = "SELECT total_changes();";
 
-    /// <summary>The step of the incremental merge of a search index: at most <c>$pages</c> pages of FTS5's segments are merged.</summary>
+    /// <summary>
+    /// The first step of the incremental merge of a search index (issue #298): about <c>$pages</c> pages of FTS5's segments are merged.
+    /// The number FTS5 gets is <b>negative</b>: FTS5 puts every segment on one level and into one merge, which <see cref="LevelMergeSql"/>
+    /// goes on with until <b>one segment</b> is left, as <c>optimize</c> leaves it. A positive number alone stops when every level holds
+    /// fewer than <c>usermerge</c> segments (FTS5's default is 4), and every segment that is left is one more look-up for every query. A
+    /// negative number on every step can start the merge over when another writer commits a segment between two steps.
+    /// </summary>
+    /// <param name="ftsTable">The (quoted) search index.</param>
+    /// <returns>The statement, with the parameter <c>$pages</c> (positive).</returns>
+    internal static string MergeSql(string ftsTable) => $"INSERT INTO {ftsTable}({ftsTable}, rank) VALUES ('merge', -$pages);";
+
+    /// <summary>
+    /// Every later step of the merge (<c>'merge', N</c>): FTS5 goes on with the merge in progress — the one <see cref="MergeSql"/> began —
+    /// and merges a level while it holds <c>usermerge</c> segments (2, <see cref="UserMergeSql"/>); a segment that another writer commits
+    /// does not start it over (reviews of #315).
+    /// </summary>
     /// <param name="ftsTable">The (quoted) search index.</param>
     /// <returns>The statement, with the parameter <c>$pages</c>.</returns>
-    internal static string MergeSql(string ftsTable) => $"INSERT INTO {ftsTable}({ftsTable}, rank) VALUES ('merge', $pages);";
+    internal static string LevelMergeSql(string ftsTable) => $"INSERT INTO {ftsTable}({ftsTable}, rank) VALUES ('merge', $pages);";
 
-    /// <summary><see cref="MergeSql(string)"/> of this index.</summary>
-    internal string MergeStepSql => MergeSql(FtsTable);
+    /// <summary>
+    /// FTS5's <c>usermerge</c> to 2 (its default is 4): a positive merge step merges any level of two segments or more (issue #298, fourth
+    /// review of #315). With 4, a level of two or three segments that another writer committed beside a merge in progress was taken
+    /// before that merge, found too small, and the step said nothing was left with the merge unfinished. A setting of the search index,
+    /// kept in its <c>_config</c> table; only the <c>'merge'</c> command of the sync reads it.
+    /// </summary>
+    /// <param name="ftsTable">The (quoted) search index.</param>
+    /// <returns>The statement.</returns>
+    internal static string UserMergeSql(string ftsTable) => $"INSERT INTO {ftsTable}({ftsTable}, rank) VALUES ('usermerge', 2);";
 
     // ---- the check (ADR-0016, ADR-0016, ADR-0046): the entries against the table -------------------------------------
 

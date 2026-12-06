@@ -1143,6 +1143,9 @@ gives 29.2 and 30.8 s for the first sync (it follows a cancelled first sync that
 - **The merge step.** `LinkedSync.DefaultMergePages` is 4,096 pages. In the first and the second sync a merge step (0.31–0.50 s over the probe and the head's test) is shorter than the longest batch. In the third sync, after the removal, the longest merge step is
   1.24 and 1.17 s in the probe and 1.31 and 1.34 s in the head's test — **longer than the longest batch** (0.66, 0.70, 0.66 and 0.73 s) in all four runs, and it is, to the rounding, the `LongestLock` of that sync. The rule of #271 (move `N` if a step is longer than a batch) says
   lower it; **it was not changed here** (no optimization in this issue) — the finding is part of [#298](https://github.com/nordmanndev/LUI/issues/298).
+  #298 changed the merge to go down to one segment (a first step with `'merge', -N`, the later ones with `'merge', N`; for the query of budget 1, below). In its A/B run (one session)
+  the longest merge step of the third sync was 1.35 and 2.21 s before the change and 0.69 and 0.47 s after it, against the longest batch of the same runs (0.55 and 0.50 s): about one
+  batch, where it was up to four — `N` stays.
 - **The first removal step.** The longest of the eleven removal steps took 0.36–0.38 s against a median of 0.31–0.35 s in the four runs, so the first one cannot have held the lock for the 3.14 s of #271's first run: that agrees with the fix of #271, which turns FTS5's own merge off during the removal.
 - **The batch size.** One run each of the probe on the head, same session, not alternated: `BatchSize` 50,000 gives 20.1 / 31.6 / 30.5 s for the three syncs (`LongestLock` 1.10 / 1.96 / 1.58 s), 100,000 gives 19.1 / 29.5 / 29.5 s (`LongestLock` 1.97 / 2.99 / 3.00 s), against
   the default 10,000's 29.05 / 45.35 / 42.75 s (`LongestLock` 0.49–0.54 / 0.79–0.89 / 1.17–1.24 s). Against the medians of v0.3.0 that is −24.9 % / +18.1 % / +34.4 % at 50,000 and −28.6 % / +10.3 % / +30.0 % at 100,000. A bigger batch is faster and
@@ -1159,6 +1162,9 @@ gives 29.2 and 30.8 s for the first sync (it follows a cancelled first sync that
 a command, a data reader and a boxed `long`, about 750 B and one more statement per operation — the +752 B / +824 B measured above are of that size); its suggested ways out are to put the pragma into the first statement of the query (a command text of two statements)
 or to read it through the raw SQLitePCL handle without a command. The other cost of #280 for a query, that `LuiIndex<TKey>.Search` converts the result twice, has nothing to convert for a query without a hit. Why this one case is slower and the same input on `Embedded` is not
 is not explained by any observation; it needs a profile of its own, which is an issue of its own, [#298](https://github.com/nordmanndev/LUI/issues/298), and not part of this one.
+**Found in #298:** the linked sync left its search index in two or three segments (`'merge', N` stops when every level holds fewer than four), the embedded sync and the sync of 0.3.0 in one
+(`optimize`); a query looks up every segment. With the merge down to one segment the A/B run of #298 (v0.3.0 and the head alternating, two runs each, one session) has all 16 cases within
+the tolerance — `titles` / `apfelkuc` / `Linked` −2.8 % (80.0 / 86.4 µs against 81.7 / 80.1 µs), where the same session gave +23.2 % before the change.
 
 **Budget 4, the second and the third sync.** #280 (from #271): a sync into an index that holds the rows is dearer than into an empty one — the head deletes the search entry of every replaced row and writes it again (a contentless FTS5 table with `contentless_delete`
 marks a delete in the segments, and its cost grows with the number of segments, which `automerge` off lets grow during the sync), where 0.3.0 cleared the table in one statement; the removal is dear per entry; `gen` and its index cost every write of an entry (a column and a B-tree entry

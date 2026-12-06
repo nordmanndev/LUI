@@ -482,19 +482,44 @@ internal sealed class LinkedSync
     // ---- the merge --------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Merges the search index in steps, each in a transaction of its own, until a step reports that nothing is left — instead of one
-    /// <c>optimize</c>, which over a large index is one long write transaction. The step that finds nothing left is the last one of the
-    /// sync: in its transaction the sync is complete — <c>NeedsInitialSync</c> is cleared, the lease is released — or none of it is.
+    /// Merges the search index in steps, each in a transaction of its own, instead of one <c>optimize</c>, which over a large index is one
+    /// long write transaction — down to one segment, as <c>optimize</c> leaves it: every segment that is left is one more look-up for every
+    /// query (issue #298). The <b>first</b> step gives FTS5 a negative number (<c>'merge', -N</c>): it puts the segments into one merge.
+    /// Every later step gives a positive one (<c>'merge', N</c>), which goes on with that merge until it is done — with <c>usermerge</c> 2,
+    /// set by the first step, so that a level of two or three segments that another writer (a refresh, <c>ApplyPending</c>) commits
+    /// beside it is merged too and is never taken for "nothing left" while the merge is unfinished. A negative number on every step can
+    /// start the merge over when another writer commits a segment between two steps (reviews of #315); a positive one goes on with it and
+    /// leaves at most one segment of the writer per level beside it. The step that finds nothing
+    /// left is the last one of the sync: in its transaction the sync is complete — <c>NeedsInitialSync</c> is cleared, the lease is
+    /// released — or none of it is.
     /// </summary>
     private void Merge(SqliteConnection writer, LuiSyncOptions options, CancellationToken cancellationToken)
     {
         var pages = _database.MergePages ?? DefaultMergePages;
+        var first = true;
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var nothingLeft = false;
-            InTransaction(writer, "merge", ownsTheLease: true, (connection, transaction) => nothingLeft = MergeStep(connection, transaction, pages));
-            if (nothingLeft)
+            var done = false;
+            InTransaction(writer, "merge", ownsTheLease: true, (connection, transaction) =>
+            {
+                if (first)
+                {
+                    // the positive steps merge a level from two segments on: a few segments that other writers commit beside the merge
+                    // the first step began do not end it early (one rare case aside: a merge of a single segment beside a single new one)
+                    Execute(connection, transaction, LinkedSource.UserMergeSql(_source.FtsTable));
+                }
+
+                var sql = first ? LinkedSource.MergeSql(_source.FtsTable) : LinkedSource.LevelMergeSql(_source.FtsTable);
+                first = false;
+                if (MergeStep(connection, transaction, sql, pages))
+                {
+                    Complete(connection, transaction);
+                    done = true;
+                }
+            });
+
+            if (done)
             {
                 // the commit of the last step has gone through: the lease went with it (set before it, a failing commit would leave the lease to expire)
                 _released = true;
@@ -504,22 +529,23 @@ internal sealed class LinkedSync
         }
     }
 
-    private bool MergeStep(SqliteConnection connection, SqliteTransaction transaction, int pages)
+    /// <summary>One step of a merge; whether it found nothing left.</summary>
+    private static bool MergeStep(SqliteConnection connection, SqliteTransaction transaction, string sql, int pages)
     {
         // FTS5 does its work in its own tables: what it changed shows in total_changes(), not in changes() (LinkedMergeStepTests)
         var before = Total(connection, transaction);
-        using (var merge = Command(connection, transaction, _source.MergeStepSql))
+        using (var merge = Command(connection, transaction, sql))
         {
             merge.Parameters.AddWithValue("$pages", pages);
             merge.ExecuteNonQuery();
         }
 
-        if (Total(connection, transaction) - before > 1)
-        {
-            return false;
-        }
+        return Total(connection, transaction) - before <= 1;
+    }
 
-        // nothing left: the last step. The sync is complete in this transaction, and the lease goes with it
+    /// <summary>The end of the sync, in the transaction of its last step: the flag, the count of the report and the lease commit together.</summary>
+    private void Complete(SqliteConnection connection, SqliteTransaction transaction)
+    {
         IndexStore.MarkSynced(connection, transaction, _name);
         using (var count = Command(connection, transaction, _source.CountSql))
         {
@@ -527,7 +553,6 @@ internal sealed class LinkedSync
         }
 
         ReleaseIn(connection, transaction);
-        return true;
     }
 
     private static long Total(SqliteConnection connection, SqliteTransaction transaction)

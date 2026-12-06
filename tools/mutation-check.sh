@@ -1134,7 +1134,7 @@ expect_caught "a-batch-of-the-sync-is-not-guarded" "${INTEGRATION_PROJECT}" \
 # 35zr. The merge ends after its first step (issue #271, ADR-0077): an index that was written in a hundred segments stays in a hundred segments, and the flag is cleared by a step that was not the last.
 expect_caught "the-merge-stops-after-one-step" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedBatchSyncTests.The_merge_is_done_when_the_sync_returns_and_the_flag_is_cleared_by_its_last_step" \
-  "sed -i 's/if (Total(connection, transaction) - before > 1)/if (Total(connection, transaction) - before > 1_000_000_000)/' src/Nordmann.LUI/Indexes/LinkedSync.cs"
+  "sed -i 's/        return Total(connection, transaction) - before <= 1;/        return Total(connection, transaction) - before <= 1_000_000_000;/' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # 35zs. A single refresh writes generation 0 (issue #271, ADR-0077): the row that a refresh wrote beside a sync is removed with the old generation at its end.
 expect_caught "a-refresh-writes-the-wrong-generation" "${INTEGRATION_PROJECT}" \
@@ -1466,6 +1466,25 @@ expect_caught "a-batch-of-text-keys-forgets-every-note-of-its-range" "${INTEGRAT
 expect_caught "create-checks-the-table-before-the-stored-definition" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedTextKeyTests.Create_with_another_key_type_under_the_same_name_is_a_mismatch_naming_the_key_type" \
   "perl -0pi -e 's|(            onIndex\\(name\\);\\n)|\$1            Verify(verify, connection, transaction, name);\\n|' src/Nordmann.LUI/Indexes/IndexStore.cs"
+
+# 38. The performance of a linked index (issue #298).
+# 38a. The merge of a sync stops at FTS5's own measure of "nothing left" (fewer than usermerge segments on every level): several segments are left, and every query
+#      of the index looks up each of them — the query that finds nothing was 23 % slower than on 0.3.0, which ended a sync with one optimize.
+expect_caught "the-merge-of-a-sync-leaves-several-segments" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedMergeStepTests.One_negative_step_and_positive_steps_after_it_go_on_where_FTS5s_own_measure_stops_down_to_one_segment|FullyQualifiedName~LinkedBatchSyncTests.The_merge_leaves_the_search_index_in_one_segment_as_optimize_does" \
+  "sed -i \"s/VALUES ('merge', -\\\$pages);/VALUES ('merge', \\\$pages);/\" src/Nordmann.LUI/Schema/LinkedSource.cs"
+
+# 38b. Every step of the merge is negative (issue #298, reviews of #315): a segment that a refresh commits between two steps starts the merge over, and
+#      an application that writes more often than the merge needs steps keeps the sync from ever ending.
+expect_caught "every-step-of-the-merge-is-negative" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedBatchSyncTests.A_refresh_between_the_steps_of_the_merge_does_not_keep_the_sync_from_ending" \
+  "sed -i '/^                first = false;\$/d' src/Nordmann.LUI/Indexes/LinkedSync.cs"
+
+# 38c. The merge keeps FTS5's usermerge of 4 (issue #298, fourth review of #315): a level of two or three segments that refreshes commit beside the merge
+#      in progress is taken first, found too small, and a step says nothing is left with the merge unfinished — the sync ends with five segments.
+expect_caught "the-merge-keeps-a-usermerge-of-four" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedBatchSyncTests.A_merge_that_a_refresh_leaves_fewer_segments_beside_than_it_merges_is_gone_on_with_to_its_end" \
+  "sed -i '/^                    Execute(connection, transaction, LinkedSource.UserMergeSql(_source.FtsTable));\$/d' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then
