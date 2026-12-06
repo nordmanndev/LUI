@@ -210,7 +210,7 @@ public sealed class OpenWaysTests
             writer.Create(new LuiLinkedIndexDefinition<long>("linked", index => index.SingleWord().LinkTo("tag", "id", "name")));
         }
 
-        SqliteConnection.ClearAllPools();
+        database.ClearPool();
 
         using var reader = LuiCatalog.OpenReadOnly(database.FilePath);
         var tags = reader.Index(new LuiIndexDefinition<long>("tags", i => i.SingleWord()));
@@ -324,7 +324,7 @@ public sealed class OpenWaysTests
                     catalog.Create(new LuiIndexDefinition<long>("tags", index => index.SingleWord())).Upsert(1, "vegan");
                 }
 
-                SqliteConnection.ClearAllPools();
+                TestDatabase.ClearPoolOf(FilePath);
             }
 
             if (!OperatingSystem.IsWindows())
@@ -342,7 +342,7 @@ public sealed class OpenWaysTests
                 File.SetUnixFileMode(_directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
             }
 
-            SqliteConnection.ClearAllPools();
+            TestDatabase.ClearPoolOf(FilePath);
             Directory.Delete(_directory, recursive: true);
         }
     }
@@ -363,7 +363,7 @@ public sealed class OpenWaysTests
             command.ExecuteNonQuery();
         }
 
-        SqliteConnection.ClearAllPools();
+        database.ClearPool();
     }
 
     /// <summary>The database of an application: one table with one row, no <c>lui_meta</c>, the rollback journal.</summary>
@@ -376,7 +376,7 @@ public sealed class OpenWaysTests
             command.ExecuteNonQuery();
         }
 
-        SqliteConnection.ClearAllPools();
+        database.ClearPool();
     }
 
     /// <summary>The hash of the bytes of the file.</summary>

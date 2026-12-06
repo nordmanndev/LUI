@@ -151,7 +151,7 @@ public sealed class ReadConnectionTests
         }
         finally
         {
-            SqliteConnection.ClearAllPools();
+            TestDatabase.ClearPoolOf(copy);
             File.Delete(copy);
             File.Delete(copy + "-wal");
             File.Delete(copy + "-shm");
@@ -199,12 +199,12 @@ public sealed class ReadConnectionTests
             catalog.Create(new LuiIndexDefinition<long>("tags", index => index.SingleWord())).Upsert(1, "vegan");
         }
 
-        SqliteConnection.ClearAllPools();
+        database.ClearPool();
         if (!string.Equals(journalMode, "WAL", StringComparison.Ordinal))
         {
             using var connection = database.Connect();
             Execute(connection, $"PRAGMA journal_mode = {journalMode};");
-            SqliteConnection.ClearAllPools();
+            database.ClearPool();
         }
     }
 
