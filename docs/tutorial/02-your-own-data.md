@@ -36,8 +36,10 @@ using (var connection = new SqliteConnection("Data Source=app.db"))
 }
 ```
 
-Two things make this table fit a linked index: the key is an
-`INTEGER PRIMARY KEY`, and the text is a column of text.
+Two things make this table fit a linked index: the key is its primary key —
+here an `INTEGER PRIMARY KEY`; a text key works too, see
+[a table with a text key](#a-table-with-a-text-key) — and the text is a column
+of text.
 
 ## The linked index
 
@@ -204,11 +206,78 @@ grows while you do not call it.
 > `ApplyPending()` — so call it regularly, on a timer, after a burst of
 > writes.
 
+## A table with a text key
+
+Not every table has a number as its key. A table whose rows have a ULID, a
+UUID or a slug has a `TEXT PRIMARY KEY` — and the linked index takes it as a
+`string`.
+
+```csharp
+using Microsoft.Data.Sqlite;
+using Nordmann.LUI;
+
+using (var connection = new SqliteConnection("Data Source=app.db"))
+{
+    connection.Open();
+    using var command = connection.CreateCommand();
+    command.CommandText = """
+        CREATE TABLE IF NOT EXISTS recipe (
+            id    TEXT PRIMARY KEY,
+            title TEXT NOT NULL
+        ) WITHOUT ROWID;
+        INSERT OR REPLACE INTO recipe VALUES
+            ('01JX8V5M9T6Q3W2E1R0Y9U8I7A', 'Apfelkuchen vom Blech'),
+            ('01JX8V5M9T6Q3W2E1R0Y9U8I7B', 'Zwetschgenkuchen');
+        """;
+    command.ExecuteNonQuery();
+}
+
+using var catalog = LuiCatalog.OpenOrCreate("app.db");
+
+// The key type is string: the key of the table is a text.
+var recipes = catalog.Create(new LuiLinkedIndexDefinition<string>("recipes",
+    index => index.SingleWord().LinkTo(table: "recipe", key: "id", text: "title")));
+recipes.Sync();
+
+var hit = recipes.Search("apfel").Hits[0];
+Console.WriteLine($"{hit.Key}: {hit.Text}");
+```
+
+```text
+01JX8V5M9T6Q3W2E1R0Y9U8I7A: Apfelkuchen vom Blech
+```
+
+Everything else is the same as with a number: `Sync`, `Refresh(key)`, the
+triggers and `ApplyPending()`. Three things are worth knowing:
+
+- **The key is the whole primary key**, a column of a text type, compared
+  binary — the default; `COLLATE NOCASE` on the primary key is refused, with
+  a message that says so.
+- **You pass the key as the table holds it.** `Refresh("01JX…")` finds the row
+  whose key is exactly that text. A table with a rowid also takes a key that
+  is `NULL`, empty or a blob: such a row is left out, and `Sync` counts it in
+  `KeyOutOfRange` when it has a text.
+- **It costs more than a number.** The index keeps a table of its own that
+  maps each key to a number; a query reads that table on the way to your row,
+  and then your row by its text key. At a million rows a query takes about
+  1.7 to 3 times as long and the index is 25–35 % larger; a table without a
+  rowid is the cheaper text table —
+  [the measurement](../benchmarks.md#text-keys-of-a-linked-index) has the
+  numbers.
+
+> **Why so?**
+> The search index of SQLite counts its documents with numbers. A table
+> with a number as its key gives LUI that number directly; a table with a
+> text key does not, and the hidden row number of such a table is no way in:
+> `VACUUM` may renumber it, and a `WITHOUT ROWID` table has none. So the index
+> gives every key a number of its own and keeps it for as long as the row is
+> indexed. See ADR-0080.
+
 ## What you have now
 
 - A table of your own, untouched by LUI.
 - A linked index over it, filled with `Sync`, kept in step with `Refresh` or
-  with the triggers.
+  with the triggers — with a number or a text as its key.
 - Two indexes in one database: one that LUI owns, one that reads your table.
 
 Next: what comes back with a hit — step 3,

@@ -261,8 +261,8 @@ Console.WriteLine($"{(string)hit.Key}: {hit.Text}");
 01JX8V5M9T: Apfelkuchen
 ```
 
-A linked index always has the numbers of its table — its `INTEGER PRIMARY
-KEY` — and refuses a text key.
+A linked index takes the key its table has: a number for an `INTEGER PRIMARY
+KEY`, a text for a `TEXT PRIMARY KEY` — step 2 shows both.
 
 ## What you have now
 
