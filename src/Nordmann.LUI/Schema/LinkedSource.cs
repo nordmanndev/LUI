@@ -261,10 +261,15 @@ internal class LinkedSource : ContentSource
     /// </summary>
     internal const string TotalChangesSql = "SELECT total_changes();";
 
-    /// <summary>The step of the incremental merge of a search index: at most <c>$pages</c> pages of FTS5's segments are merged.</summary>
+    /// <summary>
+    /// The step of the incremental merge of a search index: at most <c>$pages</c> pages of FTS5's segments are merged. The number
+    /// FTS5 gets is <b>negative</b> (issue #298): every segment counts as one level and any two are merged, so the steps end with
+    /// <b>one segment</b>, as <c>optimize</c> leaves it. A positive number stops when every level holds fewer than <c>usermerge</c> (4)
+    /// segments, and every segment that is left is one more look-up for every query of the index.
+    /// </summary>
     /// <param name="ftsTable">The (quoted) search index.</param>
-    /// <returns>The statement, with the parameter <c>$pages</c>.</returns>
-    internal static string MergeSql(string ftsTable) => $"INSERT INTO {ftsTable}({ftsTable}, rank) VALUES ('merge', $pages);";
+    /// <returns>The statement, with the parameter <c>$pages</c> (positive).</returns>
+    internal static string MergeSql(string ftsTable) => $"INSERT INTO {ftsTable}({ftsTable}, rank) VALUES ('merge', -$pages);";
 
     /// <summary><see cref="MergeSql(string)"/> of this index.</summary>
     internal string MergeStepSql => MergeSql(FtsTable);

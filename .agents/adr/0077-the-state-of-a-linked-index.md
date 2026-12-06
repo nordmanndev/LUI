@@ -104,7 +104,10 @@ creation, and LUI does nothing on its own. An application — or the host of #26
     step reports that nothing is left, instead of one `optimize`, which over a large index would be one write transaction of the length of the whole merge. A step
     reports through SQLite's **`total_changes()`**, read before and after it on the connection: more than the one change of the `INSERT` itself means that FTS5
     wrote, exactly one means nothing was left. **`changes()` says 1 after every step and is no signal** — the behaviour is pinned in `LinkedMergeStepTests`, because
-    the loop rests on it. "Nothing left" is FTS5's own measure (every level holds fewer segments than `usermerge`, 4), not "one segment" as `optimize` leaves. The step that finds
+    the loop rests on it. The number FTS5 gets is **negative** (`'merge', -N`, issue #298): every segment counts as one level and any two are merged, so "nothing left" is
+    **one segment**, as `optimize` leaves it. With a positive `N` "nothing left" was FTS5's own measure (every level holds fewer segments than `usermerge`, 4): two or three
+    segments were left after a sync, and every one is a look-up for every query — the query without a hit was 23 % slower than on 0.3.0, whose sync ended with
+    `optimize`, and after the change it is not (the A/B run of #298; a sync is not slower for it, and the longest merge step of the third sync fell from 1.35–2.21 s to 0.49–0.50 s). The step that finds
     nothing left is the **last step of the sync**: in its transaction `needs_initial_sync` is cleared, the entries are counted for the report and the
     lease is released — the content, the flag and the lease commit together or not at all (decision 4). `N` is **4,096 pages** (`LinkedSync.DefaultMergePages`):
     a probe on a trigram index of 400,000 rows took 130–190 ms for a step of that size against about 700 ms for a batch of 10,000 rows, so a step stays below a batch

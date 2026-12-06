@@ -1467,6 +1467,13 @@ expect_caught "create-checks-the-table-before-the-stored-definition" "${INTEGRAT
   "FullyQualifiedName~LinkedTextKeyTests.Create_with_another_key_type_under_the_same_name_is_a_mismatch_naming_the_key_type" \
   "perl -0pi -e 's|(            onIndex\\(name\\);\\n)|\$1            Verify(verify, connection, transaction, name);\\n|' src/Nordmann.LUI/Indexes/IndexStore.cs"
 
+# 38. The performance of a linked index (issue #298).
+# 38a. The merge of a sync stops at FTS5's own measure of "nothing left" (fewer than usermerge segments on every level): several segments are left, and every query
+#      of the index looks up each of them — the query that finds nothing was 23 % slower than on 0.3.0, which ended a sync with one optimize.
+expect_caught "the-merge-of-a-sync-leaves-several-segments" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedBatchSyncTests.The_merge_leaves_the_search_index_in_one_segment_as_optimize_does" \
+  "sed -i \"s/VALUES ('merge', -\\\$pages);/VALUES ('merge', \\\$pages);/\" src/Nordmann.LUI/Schema/LinkedSource.cs"
+
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then
     echo "FAIL  no mutation is called ${only}"

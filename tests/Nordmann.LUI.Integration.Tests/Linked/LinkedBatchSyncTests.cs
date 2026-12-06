@@ -838,6 +838,25 @@ public sealed class LinkedBatchSyncTests
     }
 
     [Fact]
+    public void The_merge_leaves_the_search_index_in_one_segment_as_optimize_does()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Fill(database, 2_000);
+        using var catalog = database.Open();
+        var tags = catalog.Create(LinkedTags);
+
+        // twenty batches: FTS5's own measure of "nothing left" (fewer than four on a level) leaves two segments here,
+        // and every segment is one more look-up for every query of the index (issue #298)
+        tags.Sync(new LuiSyncOptions { BatchSize = 100 });
+        Entries(database, "SELECT count(DISTINCT segid) FROM lui_tags_fts_idx").ShouldBe(1, "the first sync merged down to one segment");
+
+        Run(database, "DELETE FROM tag WHERE id % 10 = 0;");
+        tags.Sync(new LuiSyncOptions { BatchSize = 100 });
+        Entries(database, "SELECT count(DISTINCT segid) FROM lui_tags_fts_idx").ShouldBe(1, "a sync over a full index, with a removal, too");
+    }
+
+    [Fact]
     public void The_merge_is_done_when_the_sync_returns_and_the_flag_is_cleared_by_its_last_step()
     {
         using var database = new TestDatabase();
