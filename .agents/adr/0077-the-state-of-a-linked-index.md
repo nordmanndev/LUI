@@ -119,7 +119,7 @@ creation, and LUI does nothing on its own. An application — or the host of #26
     segments are all on one level. That is FTS5's behaviour beside any merge in steps, the one of 0.4.0 included. A first pass
     with a positive `N` alone, before a negative one, was tried and dropped too: its last step finishes a large merge at once and held the lock for 1.7–2.2 s
     in the second and third sync. In the A/B run of #298 the query without a hit was within the tolerance of 0.3.0 again, the sync was not slower, and the
-    longest merge step of the third sync fell from 1.35–2.21 s to 0.52–0.54 s, about one batch. The step that finds
+    longest merge step of the third sync fell from 1.35–2.21 s to 0.47–0.69 s, about one batch. The step that finds
     nothing left is the **last step of the sync**: in its transaction `needs_initial_sync` is cleared, the entries are counted for the report and the
     lease is released — the content, the flag and the lease commit together or not at all (decision 4). `N` is **4,096 pages** (`LinkedSync.DefaultMergePages`):
     a probe on a trigram index of 400,000 rows took 130–190 ms for a step of that size against about 700 ms for a batch of 10,000 rows, so a step stays below a batch
