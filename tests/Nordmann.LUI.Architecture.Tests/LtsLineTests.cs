@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Shouldly;
 
@@ -74,26 +75,52 @@ public sealed class LtsLineTests
         family.Select(p => p.Version).Distinct(StringComparer.Ordinal).ShouldHaveSingleItem("the runtime family has one version");
     }
 
-    [Fact]
-    public void Dependabot_proposes_no_new_major_of_microsoft_and_no_new_band_of_the_sdk()
+    [Theory]
+    [InlineData("Microsoft.Data.Sqlite*")]
+    [InlineData("Microsoft.Extensions.*")]
+    [InlineData("Microsoft.SourceLink.*")]
+    public void Dependabot_proposes_no_new_major_of_the_line_of_dotnet(string package)
     {
-        var text = File.ReadAllText(Path.Combine(Root, ".github", "dependabot.yml"));
-
-        Section(text, "nuget").ShouldMatch(
-            @"ignore:\s*\n\s*-\s*dependency-name:\s*['""]?Microsoft\.\*['""]?\s*\n\s*update-types:\s*\[\s*['""]version-update:semver-major['""]\s*\]",
-            customMessage: "the packages of Microsoft move inside their major only (issue #223)");
-        Section(text, "dotnet-sdk").ShouldMatch(
-            @"ignore:\s*\n\s*-\s*dependency-name:\s*['""]?\*['""]?\s*\n\s*versions:\s*\[\s*['""]>=\s*10\.0\.500['""]\s*\]",
-            customMessage: "the SDK moves inside the band of 10.0.4xx only (issue #223)");
+        // the rule stands in the ignore list of the section itself: four spaces for "ignore:", six for the item, eight
+        // for its keys — a rule moved under groups or commit-message is not read by Dependabot as an ignore rule
+        var pattern = @"^    ignore:\n(?:      - .*\n(?:        .*\n)*)*?      - dependency-name: '" + Regex.Escape(package)
+            + @"'\n        update-types: \['version-update:semver-major'\]$";
+        Regex.IsMatch(Section("nuget"), pattern, RegexOptions.Multiline, TimeSpan.FromSeconds(1))
+            .ShouldBeTrue($"{package} moves inside its major only (issue #223)");
     }
 
-    private static string Section(string dependabot, string ecosystem)
+    [Fact]
+    public void Dependabot_proposes_no_new_band_of_the_sdk()
     {
-        var blocks = dependabot.Replace("\r\n", "\n", StringComparison.Ordinal).Split("package-ecosystem:", StringSplitOptions.TrimEntries);
-        return blocks.FirstOrDefault(b => b.StartsWith(ecosystem + "\n", StringComparison.Ordinal))
-            ?? throw new ShouldAssertException($"dependabot.yml has no section for {ecosystem}");
+        const string pattern = @"^    ignore:\n      - dependency-name: '\*'\n        versions: \['>= 10\.0\.500'\]$";
+        Regex.IsMatch(Section("dotnet-sdk"), pattern, RegexOptions.Multiline, TimeSpan.FromSeconds(1))
+            .ShouldBeTrue("the SDK moves inside the band of 10.0.4xx only (issue #223)");
+    }
+
+    [Fact]
+    public void The_sections_of_dependabot_have_one_ignore_list()
+    {
+        // a second "ignore:" of a section replaces the first one in YAML — the rules above would be gone
+        foreach (var ecosystem in new[] { "nuget", "dotnet-sdk" })
+        {
+            Regex.Count(Section(ecosystem), "^    ignore:", RegexOptions.Multiline, TimeSpan.FromSeconds(1))
+                .ShouldBe(1, $"the section {ecosystem} has one ignore list");
+        }
+    }
+
+    private static string Section(string ecosystem)
+    {
+        var text = File.ReadAllText(Path.Combine(Root, ".github", "dependabot.yml")).Replace("\r\n", "\n", StringComparison.Ordinal);
+        var start = text.IndexOf("  - package-ecosystem: " + ecosystem + "\n", StringComparison.Ordinal);
+        if (start < 0)
+        {
+            throw new ShouldAssertException($"dependabot.yml has no section for {ecosystem}");
+        }
+
+        var end = text.IndexOf("\n  - package-ecosystem:", start + 1, StringComparison.Ordinal);
+        return end < 0 ? text[start..] : text[start..(end + 1)];
     }
 
     private static bool IsBuildOutput(string path) =>
-        path.Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj" or "node_modules" or "artifacts");
+        Path.GetRelativePath(Root, path).Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj" or "node_modules" or "artifacts");
 }

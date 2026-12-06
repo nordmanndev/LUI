@@ -1360,10 +1360,16 @@ expect_caught "the-refusal-repeats-the-connection-string" "${INTEGRATION_PROJECT
   "The_refusal_of_a_connection_string_does_not_repeat_it" \
   "sed -i \"s|and this is a connection string: it names|and '{path}' is a connection string: it names|\" src/Nordmann.LUI/LuiCatalog.cs"
 
-# Dependabot may propose the next major of Microsoft again (issue #223): the packages of 11.0 bring another SQLite engine.
+# Dependabot may propose the next major of the line of .NET again (issue #223, ADR-0047): the packages of 11.0 bring another
+# SQLite engine.
 expect_caught "dependabot-proposes-a-new-major-of-microsoft" "${ARCHITECTURE_PROJECT}" \
-  "Dependabot_proposes_no_new_major_of_microsoft_and_no_new_band_of_the_sdk" \
-  "sed -i \"s|update-types: \\['version-update:semver-major'\\]|update-types: ['version-update:semver-patch']|\" .github/dependabot.yml"
+  "Dependabot_proposes_no_new_major_of_the_line_of_dotnet" \
+  "sed -i \"s|- dependency-name: 'Microsoft.Data.Sqlite\\*'|- dependency-name: 'Microsoft.Data.Sqlite'|\" .github/dependabot.yml"
+
+# Dependabot may propose the next band of the SDK (issue #223, ADR-0047): global.json and the CI name the band of 10.0.4xx.
+expect_caught "dependabot-proposes-a-new-band-of-the-sdk" "${ARCHITECTURE_PROJECT}" \
+  "Dependabot_proposes_no_new_band_of_the_sdk" \
+  "sed -i \"s|versions: \\['>= 10.0.500'\\]|versions: ['>= 11.0.100']|\" .github/dependabot.yml"
 
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then
