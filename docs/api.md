@@ -262,12 +262,21 @@ else, so the overloads of `Create` and `Index` are unambiguous. A variable typed
 - The key type is a **compared field**: opening an index with another key type — `int` against `long` included — is a changed
   definition and throws a `LuiDefinitionMismatchException` naming `keyType`. `DropIndex`, `Create`, fill it again.
 - Any other `TKey` (`short`, `double`, a class …) is a `LuiConfigurationException` on first use that names the definition and the allowed
-  types; `string` or `Guid` on a **linked** definition names #267 (a linked index has the `INTEGER PRIMARY KEY` of the application's table).
+  types; a **linked** definition takes `long` or `int` (the `INTEGER PRIMARY KEY` of the application's table) or `string` (its text
+  primary key, see below); `Guid` on a linked definition names the way with `string` keys and #307.
 - A `Guid` is written and compared in the canonical form `"D"`, lower case (`0f8fad5b-d9cb-469f-a165-70867728950e`), so there is one
   stored key per GUID and no stored text that is not a GUID. An `int` is stored in invariant digits.
 - An `int` key of an **embedded** index can only be written through an `int` handle, so it always fits. A **linked** `int` index reads
   the keys of the application's table: a row whose key is outside `0 … 2,147,483,647` is left out by `Sync`, `Refresh` and
   `ApplyPending`, counted in `KeyOutOfRange` of the `Sync` report, and never reaches a query.
+- A **linked** `string` index ([ADR-0080](../.agents/adr/0080-a-linked-index-reads-a-table-with-a-text-key-by-its-key.md)) reads a table
+  whose primary key is one text column — a ULID, a UUID written as text —, with or without a rowid. The column must be the whole
+  primary key, have a text type (`TEXT`, `VARCHAR(…)`, `CHAR(…)`, `CLOB`) and a primary key of the collation `BINARY`; anything else is a
+  `LuiLinkedTableException`. A key is a text that is not empty, valid Unicode, and is passed in the form the table holds: a row whose key is `NULL`,
+  the empty text or a blob is left out by `Sync`, `ApplyPending` and the triggers and counted in `KeyOutOfRange`; `Refresh` with an empty
+  key is an `ArgumentOutOfRangeException`, with `null` an `ArgumentNullException`. The index
+  gives every key a number of its own and keeps it as long as the row stays indexed; an index has 4,294,967,295 of them over its
+  life (updates use none; only `DropIndex` and `Create` start again). The cost against a whole-number key is measured in #267.
 - There is **no `CheckKeys()`**: a stored key always converts. A key that does not — a damaged file — fails the read with a
   `LuiKeyException` that names the index and the stored key.
 
@@ -677,7 +686,7 @@ returns the builder, so the chain reads as one sentence.
 
 | Member | What it does |
 |---|---|
-| `LuiLinkedIndexBuilder LinkTo(string table, string key, string text, string? weight = null, string? priority = null)` | turns the description into a linked one: the table of the application, its `INTEGER PRIMARY KEY`, the column with the text, and — optional — the columns with the weight and the priority |
+| `LuiLinkedIndexBuilder LinkTo(string table, string key, string text, string? weight = null, string? priority = null)` | turns the description into a linked one: the table of the application, its primary key (the `INTEGER PRIMARY KEY`, or one text column for a `string` definition), the column with the text, and — optional — the columns with the weight and the priority |
 | `LuiEmbeddedIndexBuilder Similarity(ILuiSimilarity similarity)` | the measure of the ranking. The default of the kind is used when it is left out. |
 | `LuiEmbeddedIndexBuilder GermanTransliteration(bool enabled)` | `ä` → `ae`, `ü` → `ue`, `ß` → `ss`. On by default. |
 | `LuiEmbeddedIndexBuilder TypoTolerance(LuiTypoDistance distance = LuiTypoDistance.OneError)` | how many errors are forgiven: `None`, `OneError` or `TwoErrors`. Off by default — the dictionary of the word beginnings costs 194 MB for 685,739 words with one error (the list of the repository has 685,829 words; the measurement uses the ones of three letters or more, without a digit), and more with two ([`docs/typo-dictionary.md`](./typo-dictionary.md)). The distance is part of the stored definition: an index that is opened again forgives what it forgave before. |
@@ -846,7 +855,7 @@ The report of a `Sync` of a linked index:
 |---|---|
 | `long Indexed` | the entries in the index when the sync is through |
 | `long WithoutText` | the rows with no text — they are not indexed |
-| `long KeyOutOfRange` | the rows whose key cannot be the key of the index: outside `0 … 4,294,967,295`, and for an `int` index outside `0 … 2,147,483,647` |
+| `long KeyOutOfRange` | the rows whose key cannot be the key of the index: outside `0 … 4,294,967,295`, and for an `int` index outside `0 … 2,147,483,647`; for a `string` index the rows whose key is `NULL`, the empty text or a blob |
 | `int Batches` | how many batches of rows of the table were written, each in a transaction of its own (an empty table has none) |
 | `long Removed` | how many entries were removed at the end because their row is not in the table any more |
 | `TimeSpan LongestLock` | the longest time the sync held the write lock of the file in one transaction — a batch, a step of the removal or of the merge, the lease — the checkpoint before it plus the time from its begin to its commit; the time the sync waited for the lock of the application to begin is not counted. Another writer waits for the lock at most this long per transaction — plus the batches that follow each other: a writer can starve (see below) |
@@ -1085,7 +1094,7 @@ library.
 | `LuiIndexNotFoundException` | there is no index of that name in the database — or the handle belongs to an index that was dropped. It carries `IndexName`. |
 | `LuiConfigurationException` | the configuration is wrong: an index definition that is not valid (a name that is no name, a key type that is not allowed, a step the definition does not know) — thrown on the **first use** of the definition by a catalog, never in the initializer of its field —, or the payload registry (a payload type that no registration knows or that two contexts know, a type registered twice). The message names the definition. An invalid argument of a call stays an argument error. |
 | `LuiCatalogNotFoundException` | there is no catalog at the path: the file is missing, it is no SQLite database, or it has no lui_meta table. The ways to open a catalog that is there do not create one; the way that creates one refuses a file that is no SQLite database. It carries `Path`. |
-| `LuiLinkedTableException` | the table of the application is missing, or a column of it, or its key is not the `INTEGER PRIMARY KEY` |
+| `LuiLinkedTableException` | the table of the application is missing, or a column of it, or its key is not what the definition needs: the `INTEGER PRIMARY KEY`, or for text keys one text column with the binary collation that is the whole primary key |
 | `LuiFormatException` | the file was written in another LUI format than this version reads — thrown when the catalog is **opened** (Open, OpenReadOnly and OpenOrCreate of a file that has indexes). Format 2 is the format of 0.4.0; a file of 0.3.0 has format 1 and is not read (no migration): "The file 'app.db' was written by LUI 0.3.0 (format 1); this version reads format 2. Recreate the indexes." A newer format is rejected the same way. It carries `Path`, `FoundFormat` and `SupportedFormat`. |
 | `LuiKeyException` | a stored key does not convert to the key type of its definition — a damaged file, not an expected state (LUI only writes keys that convert, so there is no check to run). The message names the index and the stored key. It carries `IndexName`, `StoredKey` and `KeyType`. |
 | `LuiPayloadException` | a payload cannot be read in the type asked for — and, for a handle with a payload, a query meets a payload that is missing, that the serializer cannot read, or that a map did not build (it threw, or it returned null): the query fails and the message names the index, the key and the type. It carries `IndexName`, `Key` and `RequestedType`; the exception of the serializer or the map is the inner one. |

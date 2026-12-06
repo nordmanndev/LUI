@@ -12,7 +12,7 @@ namespace Nordmann.LUI;
 /// <c>catalog.Create(definition)</c> creates LUI's tables and checks the table of the application; it never syncs and
 /// never installs triggers. <c>catalog.Index(definition)</c> opens an index that is there.
 /// </summary>
-/// <typeparam name="TKey">The type of the keys — <see cref="long"/> or <see cref="int"/>: the <c>INTEGER PRIMARY KEY</c> of the table (text keys come with #267).</typeparam>
+/// <typeparam name="TKey">The type of the keys — <see cref="long"/> or <see cref="int"/>: the <c>INTEGER PRIMARY KEY</c> of the table — or <see cref="string"/>: its text primary key (ADR-0080).</typeparam>
 public sealed class LuiLinkedIndexDefinition<TKey> : LuiIndexDefinitionBase
     where TKey : notnull
 {

@@ -348,11 +348,28 @@ internal sealed class LinkedSync
 
             if (batch.Upper is not { } upper)
             {
+                // the last batch is written: the rows the batches never read, because they have no key
+                CountRowsWithoutAKey(writer);
                 return;
             }
 
             last = upper;
         }
+    }
+
+    /// <summary>
+    /// The rows that have a text and no key the index can hold, where the batches do not read them (text keys: a key that is <c>NULL</c>,
+    /// empty or not a text). They are left out like a key out of range, and counted with them. A read of its own, outside the batches.
+    /// </summary>
+    private void CountRowsWithoutAKey(SqliteConnection writer)
+    {
+        if (_source.RowsWithoutAKeySql is not { } sql)
+        {
+            return;
+        }
+
+        using var count = Command(writer, null, sql);
+        _outOfRange += (long)count.ExecuteScalar()!;
     }
 
     /// <summary>One batch: the rows with a key in <c>(from, upper]</c> — <c>upper</c> is the key that ends a batch of <paramref name="size"/> rows.</summary>
@@ -372,12 +389,12 @@ internal sealed class LinkedSync
             }
         }
 
-        var to = upper ?? _source.AfterTheLastKey;
+        var to = upper?.Value ?? _source.EndOfTheKeys;
         long read, withoutText, outOfRange;
         using (var rows = Command(connection, transaction, _source.BatchRowsSql))
         {
             rows.Parameters.AddWithValue("$from", from.Value);
-            rows.Parameters.AddWithValue("$to", to.Value);
+            rows.Parameters.AddWithValue("$to", to);
             using var reader = rows.ExecuteReader();
             reader.Read();
             (read, withoutText, outOfRange) = (reader.GetInt64(0), reader.GetInt64(1), reader.GetInt64(2));
@@ -391,7 +408,7 @@ internal sealed class LinkedSync
             cancellationToken.ThrowIfCancellationRequested();
             using var statement = Command(connection, transaction, sql);
             statement.Parameters.AddWithValue("$from", from.Value);
-            statement.Parameters.AddWithValue("$to", to.Value);
+            statement.Parameters.AddWithValue("$to", to);
             if (sql.Contains("$gen", StringComparison.Ordinal))
             {
                 statement.Parameters.AddWithValue("$gen", _generation);

@@ -294,6 +294,14 @@ internal sealed class LinkedIndex : IMaintainedIndex
             }
         }
 
+        if (_source.ForgetPendingBatchSql is { } forgetTheBatch)
+        {
+            // text keys: the batch leaves the outbox as it is stored — a key the reader changed could not be forgotten by its value
+            using var forget = Command(connection, transaction, forgetTheBatch);
+            forget.Parameters.AddWithValue("$n", PendingBatch);
+            forget.ExecuteNonQuery();
+        }
+
         using var refresher = new Refresher(connection, transaction, _source);
         foreach (var key in keys)
         {
@@ -423,7 +431,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
     {
         try
         {
-            LinkedTable.Verify(connection, transaction, _source.Link, _payloadColumns);
+            LinkedTable.Verify(connection, transaction, _source.Link, _payloadColumns, _source.TextKeys);
             return true;
         }
         catch (LuiLinkedTableException exception)

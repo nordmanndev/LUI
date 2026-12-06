@@ -67,7 +67,7 @@ internal sealed class IndexRuntimes(Database database, TypoDictionaries typos, P
                 guard);
         }
 
-        var linked = new LinkedSource(name, entry.Definition);
+        var linked = LinkedSource.For(name, entry.Definition);
         PayloadReader reader = description.PayloadMap is { } map
             ? new ColumnPayload(name, entry.Definition.Link?.PayloadColumns ?? [], map, entry.Definition.KeyType, description.PayloadType)
             : byName && entry.Definition.Link?.PayloadColumns is { Count: > 0 } columns

@@ -82,6 +82,18 @@ internal static class KeyConversion
         : typeof(TKey) == typeof(int) ? (int)(object)key
         : throw new NotSupportedException($"The key type {typeof(TKey).Name} is not a number.");
 
+    /// <summary>The key of a linked index as its statements take it: the number of a <c>long</c> or <c>int</c> key, the text of a <c>string</c> key (issue #267).</summary>
+    /// <typeparam name="TKey">The key type: <c>long</c>, <c>int</c> or <c>string</c>.</typeparam>
+    /// <param name="key">The key.</param>
+    /// <returns>The key.</returns>
+    internal static Schema.LinkedKey ToLinkedKey<TKey>(TKey key)
+        where TKey : notnull
+    {
+        // a null string is no key — and must not become the number 0 on its way
+        ArgumentNullException.ThrowIfNull(key);
+        return typeof(TKey) == typeof(string) ? Schema.LinkedKey.Of((string)(object)key) : Schema.LinkedKey.Of(ToInt64(key));
+    }
+
     /// <summary>The key of a stored text; a text that is not a key of the type is a <see cref="LuiKeyException"/>.</summary>
     /// <typeparam name="TKey">The key type.</typeparam>
     /// <param name="text">The stored key.</param>

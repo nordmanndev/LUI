@@ -1390,6 +1390,55 @@ expect_caught "dependabot-proposes-a-new-band-of-the-sdk" "${ARCHITECTURE_PROJEC
   "Dependabot_proposes_no_new_band_of_the_sdk" \
   "sed -i \"s|versions: \\['>= 10.0.500'\\]|versions: ['>= 11.0.100']|\" .github/dependabot.yml"
 
+# 37. The text keys of a linked index (issue #267, ADR-0080).
+# 37a. A refresh removes the entry and writes it again: the row would take a new document id with every refresh, and the ids of an index are finite.
+expect_caught "a-refresh-of-a-text-key-takes-a-new-document-id" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedTextKeyTests.A_refresh_follows_an_insert_an_update_and_a_delete_and_keeps_the_document_id" \
+  "sed -i 's/WHERE key = {id} AND NOT EXISTS (SELECT 1 FROM {ContentTable} h WHERE {Key} = {id} AND {Indexable}); \"/WHERE key = {id}; \"/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+
+# 37b. A trigger notes a row that has no key: nothing takes the note out of the outbox again.
+expect_caught "a-trigger-notes-a-row-without-a-key" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedTextKeyTests.The_triggers_note_the_text_keys_and_the_outbox_brings_them_in" \
+  "sed -i \"s/SELECT {id} WHERE typeof({id}) = 'text' AND {id} COLLATE BINARY <> '';/SELECT {id};/\" src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+
+# 37c. The last batch of a sync ends at a text instead of after every text: the keys behind it would never be indexed.
+expect_caught "the-last-batch-of-text-keys-ends-at-a-text" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedTextKeyTests.A_sync_in_small_batches_reaches_every_key_whatever_it_looks_like" \
+  "sed -i 's/EndOfTheKeys => AfterEveryText;/EndOfTheKeys => \"zzzz\";/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+
+# 37d. A key column with another collation is linked: the table and the mapping of the index would not agree on what one key is.
+expect_caught "a-text-key-with-another-collation-is-linked" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedTextKeyTests.A_table_whose_key_is_no_binary_text_primary_key_is_refused" \
+  "sed -i 's/if (!string.Equals(collation, \"BINARY\", StringComparison.OrdinalIgnoreCase))/if (collation is null)/' src/Nordmann.LUI/Indexes/LinkedTable.cs"
+
+# 37e. The rows whose key is a blob are not counted: the report of a sync would hide rows that were left out.
+expect_caught "a-row-with-a-blob-as-key-is-not-counted" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedTextKeyTests.A_row_without_a_key_is_left_out_and_counted" \
+  "sed -i \"s/{Key} >= x'' AND {HasText});\\\"/{Key} >= x'' AND 0);\\\"/\" src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+
+# 37f. The text source compares the key with the collation of the column (review of pull request 309): a column that says NOCASE under a binary primary
+#      key would lose rows in the batches of a sync and join two rows to one entry.
+expect_caught "a-text-key-is-compared-with-the-collation-of-its-column" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedTextKeyTests.A_key_column_with_another_collation_than_its_primary_key_is_compared_binary" \
+  "sed -i 's/private string Key => \$\"{_key} COLLATE BINARY\";/private string Key => _key;/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+
+# 37g. ApplyPending forgets the text keys one by one (review of pull request 309, round 2): the note of a key that the reader changed stays, and an outbox
+#      with a batch of them is applied for ever.
+expect_caught "a-key-of-no-text-stays-in-the-outbox" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedTextKeyTests.A_key_of_bytes_that_are_no_text_leaves_the_outbox" \
+  "sed -i 's/if (_source.ForgetPendingBatchSql is { } forgetTheBatch)/if (_source.ForgetPendingBatchSql is { Length: 0 } forgetTheBatch)/' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
+
+# 37h. A trigger compares the key with the collation of its column (review of pull request 309, round 2): a key that RTRIM takes for empty leaves no note.
+expect_caught "a-trigger-compares-the-key-with-the-collation-of-its-column" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedTextKeyTests.The_triggers_note_a_key_that_the_collation_of_its_column_takes_for_empty" \
+  "sed -i \"s/AND {id} COLLATE BINARY <> '';/AND {id} <> '';/\" src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+
+# 37i. The batch that leaves the outbox is the whole outbox (review of pull request 309, round 3): the notes behind the first thousand are gone and their rows
+#      are never brought in.
+expect_caught "a-batch-of-text-keys-empties-the-whole-outbox" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedTextKeyTests.An_outbox_of_more_keys_than_a_batch_is_applied_whole" \
+  "sed -i 's/WHERE key IN (SELECT key FROM {PendingTable} ORDER BY key LIMIT \$n);/WHERE key IN (SELECT key FROM {PendingTable} WHERE \$n > 0);/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then
     echo "FAIL  no mutation is called ${only}"

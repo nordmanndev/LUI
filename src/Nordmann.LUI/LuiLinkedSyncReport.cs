@@ -9,10 +9,13 @@ public sealed record LuiLinkedSyncReport
     /// <summary>The entries in the index now, when the sync is through.</summary>
     public long Indexed { get; init; }
 
-    /// <summary>The rows left out because their text is <c>NULL</c> or empty.</summary>
+    /// <summary>The rows left out because their text is <c>NULL</c> or empty. For a <c>string</c> index: of the rows that have a key.</summary>
     public long WithoutText { get; init; }
 
-    /// <summary>The rows left out because their key is outside 0 … 4,294,967,295 (0 … 2,147,483,647 for an <c>int</c> index) — it cannot be a document id of the index.</summary>
+    /// <summary>
+    /// The rows left out because their key cannot be a key of the index: outside 0 … 4,294,967,295 (0 … 2,147,483,647 for an <c>int</c>
+    /// index), and for a <c>string</c> index a key that is <c>NULL</c>, the empty text or a blob.
+    /// </summary>
     public long KeyOutOfRange { get; init; }
 
     /// <summary>The batches of the table that were written, each in a transaction of its own. A table without a row has none.</summary>

@@ -6,14 +6,29 @@ namespace Nordmann.LUI.Schema;
 /// as this value and ask the source for what depends on the kind of key (the type of the parameter, the reading of a key from a result,
 /// the range of a valid key, the ends of a sync), so that a source with text keys needs no change of them.
 /// </summary>
-/// <param name="Number">The key of a table with whole-number keys.</param>
-/// <param name="Text">The key of a table with text keys; <see langword="null"/> for a number.</param>
-internal readonly record struct LinkedKey(long Number, string? Text = null)
+internal readonly record struct LinkedKey
 {
+    private LinkedKey(long number, string? text)
+    {
+        Number = number;
+        Text = text;
+    }
+
+    /// <summary>The key of a table with whole-number keys; 0 for a text.</summary>
+    internal long Number { get; }
+
+    /// <summary>The key of a table with text keys; <see langword="null"/> for a number.</summary>
+    internal string? Text { get; }
+
     /// <summary>A key that is a whole number.</summary>
     /// <param name="number">The key.</param>
     /// <returns>The key.</returns>
-    internal static LinkedKey Of(long number) => new(number);
+    internal static LinkedKey Of(long number) => new(number, null);
+
+    /// <summary>A key that is a text. Two keys of the same text are the same key.</summary>
+    /// <param name="text">The key.</param>
+    /// <returns>The key.</returns>
+    internal static LinkedKey Of(string text) => new(0, text);
 
     /// <summary>Whether the key is a text.</summary>
     internal bool IsText => Text is not null;

@@ -14,7 +14,7 @@ public enum LuiKeyType
     /// <summary>An <see cref="int"/> — an embedded or a linked index. Stored as <c>int</c>.</summary>
     Int = 1,
 
-    /// <summary>A <see cref="string"/> — an embedded index (a linked one follows with #267). Stored as <c>string</c>.</summary>
+    /// <summary>A <see cref="string"/> — an embedded index, or a linked one over a table with a text primary key (ADR-0080). Stored as <c>string</c>.</summary>
     String = 2,
 
     /// <summary>A <see cref="System.Guid"/> in the canonical form <c>"D"</c>, lower case — an embedded index. Stored as <c>guid</c>.</summary>

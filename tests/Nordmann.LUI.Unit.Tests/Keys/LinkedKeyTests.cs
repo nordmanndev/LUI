@@ -22,7 +22,7 @@ public sealed class LinkedKeyTests
     [Fact]
     public void A_text_is_the_value_of_its_parameter_and_is_shown_as_it_is()
     {
-        var key = new LinkedKey(0, "01JC0FFEE");
+        var key = LinkedKey.Of("01JC0FFEE");
 
         key.IsText.ShouldBeTrue();
         key.Value.ShouldBe("01JC0FFEE");
@@ -32,7 +32,7 @@ public sealed class LinkedKeyTests
     [Fact]
     public void A_key_that_comes_twice_is_one_key()
     {
-        LinkedKey[] keys = [LinkedKey.Of(7), LinkedKey.Of(8), LinkedKey.Of(7), new(0, "a"), new(0, "a"), new(0, "A")];
+        LinkedKey[] keys = [LinkedKey.Of(7), LinkedKey.Of(8), LinkedKey.Of(7), LinkedKey.Of("a"), LinkedKey.Of("a"), LinkedKey.Of("A")];
 
         keys.Distinct().Count().ShouldBe(4, "7, 8, 'a' and 'A' — a text is compared as it is, and never with a number");
     }
