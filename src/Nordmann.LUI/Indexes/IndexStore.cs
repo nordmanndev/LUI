@@ -159,7 +159,8 @@ internal static class IndexStore
     /// <param name="source">The source of the index: its name, its definition, its statements.</param>
     /// <param name="createdAt">The time stored with a new index.</param>
     /// <param name="verify">A check of the environment of the index in the same transaction — for <c>Linked</c>, the
-    /// application's table — that runs every time, not only when the index is created.</param>
+    /// application's table — that runs every time the stored definition is this one or there is none, not only when the index is
+    /// created; a stored definition that is another one is a mismatch first (ADR-0080, decision 10).</param>
     /// <exception cref="LuiDefinitionMismatchException">The index exists with another definition.</exception>
     /// <exception cref="LuiReadOnlyException">The file may not be written.</exception>
     internal static void Create(
