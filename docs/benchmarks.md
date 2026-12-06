@@ -342,43 +342,47 @@ code in the history — `git show 0cbc02f:tests/Nordmann.LUI.Integration.Tests/L
 
 A linked index over a table whose key is a text (#267, [ADR-0080](../.agents/adr/0080-a-linked-index-reads-a-table-with-a-text-key-by-its-key.md)):
 the same rows, the same texts and weights (the word list), once with an `INTEGER PRIMARY KEY` and four times with a text key — a
-ULID (26 characters, written in the order of the keys) and a UUID (36 characters, in random order), each in a table with a rowid and
-in one without. Every variant finds the same number of hits for every input (asserted). The container of this round, 4 cores,
-.NET 10.0.14, one run each; 2,000 queries of 1–8 characters (1–2 go through the prefix path, 3–8 through FTS5), 500 refreshes of
-one row after a write of its weight:
+ULID (26 characters, in the order the rows are written) and a UUID (36 characters, in random order), each in a table with a rowid
+and in one without. The rows are written in a shuffled order (a fixed seed), so neither the number nor the ULID runs in the order
+of the weights: a candidate list in rank order is scattered over the keys for every variant, as it is in an application whose
+popular rows are not its oldest ones. Every variant finds the same number of hits for every input (asserted). The container of
+this round, 4 cores, .NET 10.0.14, one run each; 2,000 queries of 1–8 characters (an input shorter than 3 characters after the
+normalisation goes through the prefix path, the others through FTS5), 500 refreshes of one row after a write of its weight:
 
 | 1,000,000 rows | first sync | second sync | size of the index | prefix p50 / p95 | FTS p50 / p95 | refresh p50 / p95 | rows without a key |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `long` | 20.0 s | 42.4 s | 192.7 MB | 0.54 / 1.00 ms | 1.18 / 2.63 ms | 0.65 / 1.31 ms | — |
-| ULID, rowid | 23.6 s | 45.4 s | 247.0 MB | 1.27 / 2.63 ms | 2.27 / 4.29 ms | 0.87 / 1.95 ms | 0.7 ms |
-| ULID, without rowid | 22.9 s | 45.7 s | 247.0 MB | 1.03 / 2.06 ms | 1.90 / 3.78 ms | 0.79 / 1.60 ms | 0.3 ms |
-| UUID, rowid | 51.0 s | 101.0 s | 293.4 MB | 3.01 / 3.69 ms | 3.14 / 5.07 ms | 0.99 / 2.03 ms | 0.2 ms |
-| UUID, without rowid | 44.2 s | 88.3 s | 293.4 MB | 2.62 / 3.09 ms | 2.64 / 4.27 ms | 0.95 / 1.71 ms | 0.1 ms |
+| `long` | 48.3 s | 89.9 s | 217.7 MB | 1.00 / 1.45 ms | 1.28 / 2.85 ms | 0.73 / 1.70 ms | — |
+| ULID, rowid | 44.0 s | 89.7 s | 272.7 MB | 2.71 / 3.65 ms | 2.69 / 4.47 ms | 0.86 / 1.61 ms | 1.8 ms |
+| ULID, without rowid | 43.3 s | 88.5 s | 272.7 MB | 2.07 / 3.00 ms | 2.17 / 3.75 ms | 0.83 / 2.69 ms | 0.4 ms |
+| UUID, rowid | 49.4 s | 94.8 s | 293.6 MB | 2.89 / 4.08 ms | 2.87 / 4.75 ms | 0.98 / 1.93 ms | 0.4 ms |
+| UUID, without rowid | 43.2 s | 89.8 s | 293.6 MB | 2.18 / 3.23 ms | 2.22 / 3.89 ms | 0.94 / 1.79 ms | 0.3 ms |
 
 | 200,000 rows | first sync | second sync | size of the index | prefix p50 / p95 | FTS p50 / p95 | refresh p50 / p95 | rows without a key |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `long` | 3.0 s | 4.7 s | 41.4 MB | 0.51 / 0.90 ms | 0.53 / 1.20 ms | 0.43 / 0.92 ms | — |
-| ULID, rowid | 3.1 s | 4.7 s | 50.3 MB | 1.21 / 2.29 ms | 0.77 / 2.59 ms | 0.51 / 0.86 ms | 0.2 ms |
-| ULID, without rowid | 3.1 s | 5.4 s | 50.3 MB | 0.95 / 1.76 ms | 0.67 / 2.08 ms | 0.47 / 0.73 ms | 0.1 ms |
-| UUID, rowid | 5.7 s | 8.2 s | 58.2 MB | 2.37 / 3.07 ms | 1.00 / 3.25 ms | 0.50 / 0.93 ms | 0.1 ms |
-| UUID, without rowid | 4.3 s | 7.7 s | 58.2 MB | 1.92 / 2.38 ms | 0.85 / 2.52 ms | 0.51 / 0.94 ms | 0.0 ms |
+| `long` | 3.9 s | 8.0 s | 43.1 MB | 0.78 / 1.00 ms | 0.66 / 1.37 ms | 0.52 / 0.85 ms | — |
+| ULID, rowid | 4.0 s | 7.0 s | 54.1 MB | 2.11 / 2.68 ms | 0.87 / 2.78 ms | 0.52 / 0.93 ms | 0.1 ms |
+| ULID, without rowid | 4.0 s | 7.0 s | 54.1 MB | 1.56 / 2.05 ms | 0.77 / 2.18 ms | 0.44 / 0.74 ms | 0.1 ms |
+| UUID, rowid | 4.6 s | 7.9 s | 58.2 MB | 2.25 / 2.88 ms | 0.89 / 2.96 ms | 0.46 / 0.73 ms | 0.0 ms |
+| UUID, without rowid | 4.2 s | 7.1 s | 58.2 MB | 1.62 / 2.08 ms | 0.79 / 2.26 ms | 0.46 / 1.06 ms | 0.0 ms |
 
-What it says:
+What it says (the medians at a million rows, unless a line says otherwise):
 
-- **A query costs twice to five times as much with a text key, and the order of the keys decides most of it.** Every candidate of a
-  query is read through LUI's table (by its document id) and then from the table of the application by its text key: two seeks
-  where a whole number needs one. The prefix path reads the most candidates per query and pays the most: at a million rows
-  0.54 ms with a number, 1.0–1.3 ms with a ULID, 2.6–3.0 ms with a UUID (median). Keys in random order (UUID) fall on pages
-  all over the index of the key; keys written in their order (ULID) on a few.
-- **A table without a rowid is the cheaper text table**: its primary key is the table, one seek less per candidate (−15 to −20 %
-  in a query).
-- **The sync of a ULID table costs 15 % more than that of a number; of a UUID table more than twice as much** — the upsert by
-  key in LUI's table, in random order for a UUID. The second sync updates every entry in place (no document id is used up) and
-  costs as much again as with a number.
-- **The index is larger by the keys it maps**: +28 % with a ULID, +52 % with a UUID at a million rows.
-- **A refresh costs 20–50 % more** — one seek by key in each of the two tables.
-- **Counting the rows without a key costs nothing that shows** (0.0–0.7 ms at a million rows): SQLite answers it from the index
-  of the primary key, also in a table without a rowid, whose key cannot be `NULL`.
+- **A query costs about twice to three times as much with a text key.** Every candidate is read by its document id: with a
+  number that is one seek (the index of the rank covers the key); with a text it is a seek in LUI's table of the keys and then
+  one in the table of the application by its text key — two seeks without a rowid, three with one (the index of the key, then
+  the row). The prefix path reads the most candidates per query and pays the most: 1.00 ms with a number, 2.07–2.89 ms with a
+  text (2.1× to 2.9×); FTS5 1.28 ms against 2.17–2.87 ms (1.7× to 2.2×). At 200,000 rows the prefix path shows the same
+  (0.78 ms against 1.56–2.25 ms).
+- **The kind of text key hardly matters, the shape of the table does.** A UUID costs at most 7 % more than a ULID in a query: the
+  candidates come in the order of the rank, not of the keys, so the order of the keys does not save a page. A table without a
+  rowid is the cheaper text table — one seek less per candidate, 19 % to 25 % less time in a query.
+- **The sync costs the same for every key** (43–49 s the first, 88–95 s the second, one run each): with the rows in random order
+  of the weights, the writes into the indexes of the rank and into FTS5 are scattered for every variant, and the upsert of the
+  keys into LUI's table does not show beside them. The second sync updates every entry in place and uses up no document id.
+- **The index is larger by the keys it maps**: +25 % with a ULID, +35 % with a UUID — the same at both row counts.
+- **A refresh costs 14 % to 34 % more** (0.73 ms against 0.83–0.98 ms) — the seek by key in each of the two tables.
+- **Counting the rows without a key costs nothing that shows** (0.3–1.8 ms, one run each): in a table with a rowid it is a seek in
+  the index of the key; in a table without one SQLite skips the `NULL` part, because such a key cannot be `NULL`.
 
 There is no budget for the text path yet (the owner's decision in #267): these are the numbers it will be set against.
 

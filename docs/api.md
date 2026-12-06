@@ -276,7 +276,7 @@ else, so the overloads of `Create` and `Index` are unambiguous. A variable typed
   the empty text or a blob is left out by `Sync`, `ApplyPending` and the triggers and counted in `KeyOutOfRange`; `Refresh` with an empty
   key is an `ArgumentOutOfRangeException`, with `null` an `ArgumentNullException`. The index
   gives every key a number of its own and keeps it as long as the row stays indexed; an index has 4,294,967,295 of them over its
-  life (updates use none; only `DropIndex` and `Create` start again). What it costs against a whole-number key is [measured](./benchmarks.md#text-keys-of-a-linked-index): a query twice to five times as much, a table without a rowid and keys in their order (ULID) the cheaper end.
+  life (updates use none; only `DropIndex` and `Create` start again). What it costs against a whole-number key is [measured](./benchmarks.md#text-keys-of-a-linked-index): a query about twice to three times as much (median at a million rows), the sync as much as with a number, the index a quarter to a third larger; a table without a rowid is the cheaper text table, the kind of key (ULID or UUID) hardly matters.
 - There is **no `CheckKeys()`**: a stored key always converts. A key that does not — a damaged file — fails the read with a
   `LuiKeyException` that names the index and the stored key.
 

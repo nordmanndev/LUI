@@ -17,8 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of its own and keeps it while the row stays indexed (4,294,967,295 numbers over the life of an index; updates use none). Indexes with
   `long` and `int` keys are untouched: the same statements, no migration. 0.4.0 cannot use an index with text keys. A `Guid` key of a
   linked index stays refused and now names the way — `string` keys in the form the table holds — and #307. What the text path costs is
-  measured against a whole-number key on the same rows: at a million rows a query twice (ULID) to five times (UUID) as much, the
-  first sync 15 % (ULID) to 2.6 times (UUID) as long, an index 28–52 % larger; a table without a rowid is the cheaper text table
+  measured against a whole-number key on the same rows: at a million rows a query 1.7 to 2.9 times as much (median), ULID and UUID
+  within 7 % of each other, a table without a rowid 19–25 % less than one with a rowid; the sync as long as with a number; an
+  index 25 % (ULID) to 35 % (UUID) larger
   ([`docs/benchmarks.md`](docs/benchmarks.md#text-keys-of-a-linked-index), `LinkedTextKeyPerformance`;
   [ADR-0080](.agents/adr/0080-a-linked-index-reads-a-table-with-a-text-key-by-its-key.md)).
 

@@ -260,7 +260,8 @@ triggers and `ApplyPending()`. Three things are worth knowing:
 - **It costs more than a number.** The index keeps a table of its own that
   maps each key to a number; a query reads that table on the way to your row,
   and then your row by its text key. A query takes about two to three times
-  as long, a table without a rowid is the cheaper text table —
+  as long, the index is a quarter to a third larger, and a table without a
+  rowid is the cheaper text table —
   [the measurement](../benchmarks.md#text-keys-of-a-linked-index) has the
   numbers.
 
