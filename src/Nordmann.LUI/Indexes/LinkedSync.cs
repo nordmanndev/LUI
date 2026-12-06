@@ -330,7 +330,7 @@ internal sealed class LinkedSync
     private void WriteBatches(SqliteConnection writer, LuiSyncOptions options, CancellationToken cancellationToken)
     {
         // from the smallest key on, a batch of rows of the table at a time; a key out of range is left out by the statements and counted
-        var last = long.MinValue;
+        var last = _source.BeforeTheFirstKey;
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -356,28 +356,28 @@ internal sealed class LinkedSync
     }
 
     /// <summary>One batch: the rows with a key in <c>(from, upper]</c> — <c>upper</c> is the key that ends a batch of <paramref name="size"/> rows.</summary>
-    private BatchResult WriteBatch(SqliteConnection connection, SqliteTransaction transaction, long from, int size, CancellationToken cancellationToken)
+    private BatchResult WriteBatch(SqliteConnection connection, SqliteTransaction transaction, LinkedKey from, int size, CancellationToken cancellationToken)
     {
         // the key that ends the batch, if the table has more rows than the batch — and the one after it, to know that there is a next batch
-        long? upper = null;
+        LinkedKey? upper = null;
         using (var end = Command(connection, transaction, _source.ChunkEndSql))
         {
-            end.Parameters.AddWithValue("$from", from);
+            end.Parameters.AddWithValue("$from", from.Value);
             end.Parameters.AddWithValue("$size", size);
             using var keys = end.ExecuteReader();
             if (keys.Read())
             {
-                var boundary = keys.GetInt64(0);
+                var boundary = _source.ReadKey(keys, 0);
                 upper = keys.Read() ? boundary : null;
             }
         }
 
-        var to = upper ?? long.MaxValue;
+        var to = upper ?? _source.AfterTheLastKey;
         long read, withoutText, outOfRange;
         using (var rows = Command(connection, transaction, _source.BatchRowsSql))
         {
-            rows.Parameters.AddWithValue("$from", from);
-            rows.Parameters.AddWithValue("$to", to);
+            rows.Parameters.AddWithValue("$from", from.Value);
+            rows.Parameters.AddWithValue("$to", to.Value);
             using var reader = rows.ExecuteReader();
             reader.Read();
             (read, withoutText, outOfRange) = (reader.GetInt64(0), reader.GetInt64(1), reader.GetInt64(2));
@@ -390,8 +390,8 @@ internal sealed class LinkedSync
         {
             cancellationToken.ThrowIfCancellationRequested();
             using var statement = Command(connection, transaction, sql);
-            statement.Parameters.AddWithValue("$from", from);
-            statement.Parameters.AddWithValue("$to", to);
+            statement.Parameters.AddWithValue("$from", from.Value);
+            statement.Parameters.AddWithValue("$to", to.Value);
             if (sql.Contains("$gen", StringComparison.Ordinal))
             {
                 statement.Parameters.AddWithValue("$gen", _generation);
@@ -554,5 +554,5 @@ internal sealed class LinkedSync
     }
 
     /// <summary>What a batch found: the key that ends it (none for the last one), the rows it read, and the rows it left out.</summary>
-    private sealed record BatchResult(long? Upper, long Read, long WithoutText, long OutOfRange);
+    private sealed record BatchResult(LinkedKey? Upper, long Read, long WithoutText, long OutOfRange);
 }
