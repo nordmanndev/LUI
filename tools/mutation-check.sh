@@ -1394,7 +1394,7 @@ expect_caught "dependabot-proposes-a-new-band-of-the-sdk" "${ARCHITECTURE_PROJEC
 # 37a. A refresh removes the entry and writes it again: the row would take a new document id with every refresh, and the ids of an index are finite.
 expect_caught "a-refresh-of-a-text-key-takes-a-new-document-id" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedTextKeyTests.A_refresh_follows_an_insert_an_update_and_a_delete_and_keeps_the_document_id" \
-  "sed -i 's/WHERE key = {id} AND NOT EXISTS (SELECT 1 FROM {ContentTable} h WHERE {_key} = {id} AND {Indexable}); \"/WHERE key = {id}; \"/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+  "sed -i 's/WHERE key = {id} AND NOT EXISTS (SELECT 1 FROM {ContentTable} h WHERE {Key} = {id} AND {Indexable}); \"/WHERE key = {id}; \"/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
 
 # 37b. A trigger notes a row that has no key: nothing takes the note out of the outbox again.
 expect_caught "a-trigger-notes-a-row-without-a-key" "${INTEGRATION_PROJECT}" \
@@ -1414,7 +1414,13 @@ expect_caught "a-text-key-with-another-collation-is-linked" "${INTEGRATION_PROJE
 # 37e. The rows whose key is a blob are not counted: the report of a sync would hide rows that were left out.
 expect_caught "a-row-with-a-blob-as-key-is-not-counted" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedTextKeyTests.A_row_without_a_key_is_left_out_and_counted" \
-  "sed -i \"s/{_key} >= x'' AND {HasText});\\\"/{_key} >= x'' AND 0);\\\"/\" src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+  "sed -i \"s/{Key} >= x'' AND {HasText});\\\"/{Key} >= x'' AND 0);\\\"/\" src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+
+# 37f. The text source compares the key with the collation of the column (review of pull request 309): a column that says NOCASE under a binary primary
+#      key would lose rows in the batches of a sync and join two rows to one entry.
+expect_caught "a-text-key-is-compared-with-the-collation-of-its-column" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedTextKeyTests.A_key_column_with_another_collation_than_its_primary_key_is_compared_binary" \
+  "sed -i 's/private string Key => \$\"{_key} COLLATE BINARY\";/private string Key => _key;/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
 
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then

@@ -299,10 +299,133 @@ public sealed class LinkedTextKeyTests
         report.Problems.ShouldContain(problem => problem.Contains("heavier-key", StringComparison.Ordinal));
     }
 
+    // ---- the review of pull request 309 ----------------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_key_column_with_another_collation_than_its_primary_key_is_compared_binary(bool withoutRowId)
+    {
+        // the primary key is binary, so the table holds 'A' and 'a' — and the column says NOCASE, which every comparison would take
+        using var database = new TestDatabase();
+        Run(database, "CREATE TABLE article (id TEXT COLLATE NOCASE NOT NULL, title TEXT, hits INTEGER NOT NULL DEFAULT 0, rank INTEGER, "
+            + $"PRIMARY KEY (id COLLATE BINARY)){(withoutRowId ? " WITHOUT ROWID" : string.Empty)};");
+        Insert(database, ("B", "birne", 1), ("a", "apfel", 2), ("A", "apfelmus", 3));
+        using var catalog = database.Open();
+        var articles = catalog.Create(Definition);
+
+        var report = articles.Sync(new LuiSyncOptions { BatchSize = 1 });
+
+        report.Indexed.ShouldBe(3);
+        articles.Search("birne").Hits.ShouldHaveSingleItem().Key.ShouldBe("B");
+        articles.Search("apfel").Hits.Select(hit => hit.Key).Order(StringComparer.Ordinal).ToArray().ShouldBe(["A", "a"]);
+
+        Run(database, "UPDATE article SET title = 'ananas' WHERE id = 'a' COLLATE BINARY;");
+        articles.Refresh("a").ShouldBeTrue();
+        articles.Refresh("b").ShouldBeFalse("there is no row with the key b");
+
+        articles.Search("ananas").Hits.ShouldHaveSingleItem().Key.ShouldBe("a");
+        articles.Search("apfelmus").Hits.ShouldHaveSingleItem().Key.ShouldBe("A");
+        articles.Check().Problems.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_key_that_changes_is_a_row_that_goes_and_a_row_that_comes(bool withTriggers)
+    {
+        using var database = new TestDatabase();
+        Run(database, Articles(withoutRowId: true));
+        Insert(database, ("a", "apfel", 1), ("b", "birne", 2));
+        using var catalog = database.Open();
+        var articles = catalog.Create(Definition);
+        articles.Sync();
+        if (withTriggers)
+        {
+            articles.CreateTriggers();
+        }
+
+        Run(database, "UPDATE article SET id = 'z' WHERE id = 'a';");
+        if (withTriggers)
+        {
+            articles.Pending().ShouldBe(2, "the old key and the new one");
+            articles.ApplyPending().ShouldBe(2);
+        }
+        else
+        {
+            articles.RefreshMany(["a", "z"]).ShouldBe(1, "one of the two is a row");
+        }
+
+        articles.Search("apfel").Hits.ShouldHaveSingleItem().Key.ShouldBe("z");
+        articles.Count().ShouldBe(2);
+        DocIds(database).Keys.ShouldBe(["b", "z"], ignoreOrder: true);
+        articles.Check().Problems.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void A_refresh_beside_a_running_sync_leaves_the_index_as_the_table_is()
+    {
+        using var database = new TestDatabase();
+        Run(database, Articles(withoutRowId: false));
+        Insert(database, [.. Enumerable.Range(0, 30).Select(i => ($"k{i:D2}", (string?)$"wort{i:D2}", i))]);
+        using var catalog = database.Open();
+        var articles = catalog.Create(Definition);
+        articles.Sync();
+
+        var done = false;
+        articles.Sync(new LuiSyncOptions
+        {
+            BatchSize = 10,
+            Progress = new Inline(_ =>
+            {
+                if (done)
+                {
+                    return;
+                }
+
+                // after the first batch: k00 … k09 are reached, the others are not
+                done = true;
+                Run(database, "UPDATE article SET hits = 500 WHERE id IN ('k03', 'k25'); DELETE FROM article WHERE id IN ('k05', 'k27'); "
+                    + "UPDATE article SET title = NULL WHERE id = 'k15'; INSERT INTO article(id, title, hits) VALUES ('k155', 'wortneu', 7), ('k99', 'wortende', 8);");
+                articles.RefreshMany(["k03", "k25", "k05", "k27", "k15", "k155", "k99"]).ShouldBe(4);
+            }),
+        });
+
+        var hits = articles.Query("wort").Take(50).Execute().Hits;
+        hits.Select(hit => hit.Key).ShouldBe(
+            [.. Enumerable.Range(0, 30).Where(i => i is not (5 or 27 or 15)).Select(i => $"k{i:D2}"), "k155", "k99"], ignoreOrder: true);
+        hits.Where(hit => hit.Weight == 500).Select(hit => hit.Key).ShouldBe(["k03", "k25"], ignoreOrder: true);
+        articles.Count().ShouldBe(29);
+        Count(database, "SELECT count(*) FROM lui_articles_fts;").ShouldBe(29, "one search entry for every entry");
+        articles.Check().Problems.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void A_table_without_a_rowid_can_hold_an_empty_key_and_a_blob_and_they_are_left_out()
+    {
+        using var database = new TestDatabase();
+        Run(database, Articles(withoutRowId: true));
+        Run(database, "INSERT INTO article(id, title) VALUES ('a', 'apfel'), ('', 'apfelsaft'), (x'0102', 'apfelkuchen');");
+        using var catalog = database.Open();
+        var articles = catalog.Create(Definition);
+        articles.CreateTriggers();
+        Run(database, "UPDATE article SET hits = 3;");
+
+        articles.Pending().ShouldBe(1, "only the row with a key leaves a note");
+        var report = articles.Sync();
+
+        report.Indexed.ShouldBe(1);
+        report.KeyOutOfRange.ShouldBe(2);
+        articles.Search("apfel").Hits.ShouldHaveSingleItem().Key.ShouldBe("a");
+        articles.Check().Problems.ShouldBeEmpty();
+    }
+
     // ---- what the table must be ----------------------------------------------------------------------------------------------------
 
     [Theory]
     [InlineData("CREATE TABLE article (id TEXT PRIMARY KEY COLLATE NOCASE, title TEXT, hits INTEGER, rank INTEGER);", "BINARY")]
+    [InlineData("CREATE TABLE article (id TEXT PRIMARY KEY COLLATE NOCASE, title TEXT, hits INTEGER, rank INTEGER) WITHOUT ROWID;", "BINARY")]
+    [InlineData("CREATE TABLE article (id TEXT NOT NULL, title TEXT, hits INTEGER, rank INTEGER, PRIMARY KEY (id COLLATE NOCASE));", "BINARY")]
     [InlineData("CREATE TABLE article (id TEXT, part TEXT, title TEXT, hits INTEGER, rank INTEGER, PRIMARY KEY (id, part));", "primary key")]
     [InlineData("CREATE TABLE article (id TEXT UNIQUE, title TEXT, hits INTEGER, rank INTEGER);", "primary key")]
     [InlineData("CREATE TABLE article (id INTEGER PRIMARY KEY, title TEXT, hits INTEGER, rank INTEGER);", "LuiLinkedIndexDefinition<long>")]
@@ -370,6 +493,20 @@ public sealed class LinkedTextKeyTests
             hits.Value = row.Weight;
             command.ExecuteNonQuery();
         }
+    }
+
+    private static long Count(TestDatabase database, string sql)
+    {
+        using var connection = database.Connect();
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        return (long)command.ExecuteScalar()!;
+    }
+
+    /// <summary>A progress that runs on the thread of the sync, right where it is told.</summary>
+    private sealed class Inline(Action<LuiSyncReport> action) : IProgress<LuiSyncReport>
+    {
+        public void Report(LuiSyncReport value) => action(value);
     }
 
     /// <summary>The document ids of the entries, by key — LUI's own table of the index.</summary>

@@ -31,8 +31,8 @@ internal sealed class LinkedTextSource : LinkedSource
     {
         CandidateSql =
             $"SELECT f.rowid, {_text} FROM {FtsTable} f JOIN {EntryTable} s ON s.doc_id = (f.rowid & {RowId.MaxDocId}) "
-            + $"JOIN {ContentTable} h ON {_key} = s.key WHERE {FtsTable} MATCH $expr ORDER BY f.rowid LIMIT $n;";
-        TextsSql = $"SELECT {_text}, {_weight} FROM {EntryTable} s JOIN {ContentTable} h ON {_key} = s.key;";
+            + $"JOIN {ContentTable} h ON {Key} = s.key WHERE {FtsTable} MATCH $expr ORDER BY f.rowid LIMIT $n;";
+        TextsSql = $"SELECT {_text}, {_weight} FROM {EntryTable} s JOIN {ContentTable} h ON {Key} = s.key;";
     }
 
     // ---- the kind of key ---------------------------------------------------------------------------------------------------------
@@ -57,9 +57,9 @@ internal sealed class LinkedTextSource : LinkedSource
     /// not a pass over the table. The ranges of the batches begin after the empty text and take texts only, so no row is counted twice.
     /// </summary>
     internal override string? RowsWithoutAKeySql =>
-        $"SELECT (SELECT count(*) FROM {ContentTable} h WHERE {_key} IS NULL AND {HasText}) "
-        + $"+ (SELECT count(*) FROM {ContentTable} h WHERE {_key} = '' AND {HasText}) "
-        + $"+ (SELECT count(*) FROM {ContentTable} h WHERE {_key} >= x'' AND {HasText});";
+        $"SELECT (SELECT count(*) FROM {ContentTable} h WHERE {Key} IS NULL AND {HasText}) "
+        + $"+ (SELECT count(*) FROM {ContentTable} h WHERE {Key} = '' AND {HasText}) "
+        + $"+ (SELECT count(*) FROM {ContentTable} h WHERE {Key} >= x'' AND {HasText});";
 
     // ---- the read path -------------------------------------------------------------------------------------------------------------
 
@@ -68,12 +68,12 @@ internal sealed class LinkedTextSource : LinkedSource
     internal override string TextsSql { get; }
 
     internal override string PrefixSql(int length) =>
-        $"SELECT s.s_rowid, {_text} FROM {EntryTable} s JOIN {ContentTable} h ON {_key} = s.key "
+        $"SELECT s.s_rowid, {_text} FROM {EntryTable} s JOIN {ContentTable} h ON {Key} = s.key "
         + $"WHERE s.s_p{length} = $q ORDER BY s.s_rowid LIMIT $n;";
 
     internal override string HitsSql(string parameters, IReadOnlyList<string> payloadColumns) =>
-        $"SELECT s.doc_id, {_key}{string.Concat(payloadColumns.Select(column => $", h.{Identifier.Quote(column)}"))} "
-        + $"FROM {EntryTable} s JOIN {ContentTable} h ON {_key} = s.key WHERE s.doc_id IN ({parameters});";
+        $"SELECT s.doc_id, {Key}{string.Concat(payloadColumns.Select(column => $", h.{Identifier.Quote(column)}"))} "
+        + $"FROM {EntryTable} s JOIN {ContentTable} h ON {Key} = s.key WHERE s.doc_id IN ({parameters});";
 
     // ---- the outbox ----------------------------------------------------------------------------------------------------------------
 
@@ -88,7 +88,7 @@ internal sealed class LinkedTextSource : LinkedSource
     // ---- the sync in batches (ADR-0077) --------------------------------------------------------------------------------------------
 
     internal override string ChunkEndSql =>
-        $"SELECT {_key} FROM {ContentTable} h WHERE {RowsOfTheBatch("$from")} ORDER BY {_key} LIMIT 2 OFFSET $size - 1;";
+        $"SELECT {Key} FROM {ContentTable} h WHERE {RowsOfTheBatch("$from")} ORDER BY {Key} LIMIT 2 OFFSET $size - 1;";
 
     /// <summary>
     /// <c>(rows read, rows without a text, 0)</c>: a batch reads rows that have a key only — the rows without one are counted by
@@ -96,18 +96,18 @@ internal sealed class LinkedTextSource : LinkedSource
     /// </summary>
     internal override string BatchRowsSql =>
         $"SELECT count(*), coalesce(sum(CASE WHEN NOT ({HasText}) THEN 1 ELSE 0 END), 0), 0 FROM {ContentTable} h "
-        + $"WHERE {RowsOfTheBatch("$from")} AND {_key} <= $to;";
+        + $"WHERE {RowsOfTheBatch("$from")} AND {Key} <= $to;";
 
     internal override string BatchDropUnreachedFtsSql =>
         $"DELETE FROM {FtsTable} WHERE rowid IN (SELECT s.s_rowid FROM {EntryTable} s WHERE {EntriesOfTheBatch("s.key")} AND s.gen = -$gen "
-        + $"AND NOT EXISTS (SELECT 1 FROM {ContentTable} h WHERE {_key} = s.key AND {Indexable}));";
+        + $"AND NOT EXISTS (SELECT 1 FROM {ContentTable} h WHERE {Key} = s.key AND {Indexable}));";
 
     internal override string BatchDropUnreachedEntriesSql =>
         $"DELETE FROM {EntryTable} WHERE {EntriesOfTheBatch("key")} AND gen = -$gen "
-        + $"AND NOT EXISTS (SELECT 1 FROM {ContentTable} h WHERE {_key} = {EntryTable}.key AND {Indexable});";
+        + $"AND NOT EXISTS (SELECT 1 FROM {ContentTable} h WHERE {Key} = {EntryTable}.key AND {Indexable});";
 
     internal override string BatchDropReplacedSql =>
-        $"DELETE FROM {FtsTable} WHERE rowid IN (SELECT s.s_rowid FROM {EntryTable} s JOIN {ContentTable} h ON {_key} = s.key "
+        $"DELETE FROM {FtsTable} WHERE rowid IN (SELECT s.s_rowid FROM {EntryTable} s JOIN {ContentTable} h ON {Key} = s.key "
         + $"WHERE {EntriesOfTheBatch("s.key")} AND {Indexable});";
 
     /// <summary>
@@ -116,13 +116,13 @@ internal sealed class LinkedTextSource : LinkedSource
     /// </summary>
     internal override string BatchEntriesSql =>
         $"INSERT INTO {EntryTable}(key, s_rank, s_p1, s_p2, gen) "
-        + $"SELECT {_key}, {RankValue}, substr({Prefix}, 1, 1), substr({Prefix}, 1, 2), $gen "
-        + $"FROM {ContentTable} h WHERE {RowsOfTheBatch("$from")} AND {_key} <= $to AND {Indexable} ORDER BY {_key} "
+        + $"SELECT {Key}, {RankValue}, substr({Prefix}, 1, 1), substr({Prefix}, 1, 2), $gen "
+        + $"FROM {ContentTable} h WHERE {RowsOfTheBatch("$from")} AND {Key} <= $to AND {Indexable} ORDER BY {Key} "
         + "ON CONFLICT(key) DO UPDATE SET s_rank = excluded.s_rank, s_p1 = excluded.s_p1, s_p2 = excluded.s_p2, gen = excluded.gen;";
 
     internal override string BatchSearchSql =>
         $"INSERT INTO {FtsTable}(rowid, {Rules.IndexedColumn}) "
-        + $"SELECT s.s_rowid, {Rules.IndexedValue(_norm)} FROM {EntryTable} s JOIN {ContentTable} h ON {_key} = s.key "
+        + $"SELECT s.s_rowid, {Rules.IndexedValue(_norm)} FROM {EntryTable} s JOIN {ContentTable} h ON {Key} = s.key "
         + $"WHERE {EntriesOfTheBatch("s.key")} AND s.gen = $gen AND {Indexable} ORDER BY s.s_rowid;";
 
     internal override string BatchForgetPendingSql =>
@@ -132,15 +132,15 @@ internal sealed class LinkedTextSource : LinkedSource
     // ---- the check -----------------------------------------------------------------------------------------------------------------
 
     internal override string MissingSql(bool count) =>
-        $"SELECT {(count ? "count(*)" : _key)} FROM {ContentTable} h WHERE {_key} > '' AND {Indexable} "
-        + $"AND NOT EXISTS (SELECT 1 FROM {EntryTable} s WHERE s.key = {_key}){(count ? ";" : $" ORDER BY {_key} LIMIT $n;")}";
+        $"SELECT {(count ? "count(*)" : Key)} FROM {ContentTable} h WHERE {Key} > '' AND {Indexable} "
+        + $"AND NOT EXISTS (SELECT 1 FROM {EntryTable} s WHERE s.key = {Key}){(count ? ";" : $" ORDER BY {Key} LIMIT $n;")}";
 
     internal override string ExtraSql(bool count) =>
         $"SELECT {(count ? "count(*)" : "s.key")} FROM {EntryTable} s WHERE NOT EXISTS "
-        + $"(SELECT 1 FROM {ContentTable} h WHERE {_key} = s.key AND {Indexable}){(count ? ";" : " ORDER BY s.key LIMIT $n;")}";
+        + $"(SELECT 1 FROM {ContentTable} h WHERE {Key} = s.key AND {Indexable}){(count ? ";" : " ORDER BY s.key LIMIT $n;")}";
 
     internal override string DifferentSql(bool count) =>
-        $"SELECT {(count ? "count(*)" : "s.key")} FROM {EntryTable} s JOIN {ContentTable} h ON {_key} = s.key "
+        $"SELECT {(count ? "count(*)" : "s.key")} FROM {EntryTable} s JOIN {ContentTable} h ON {Key} = s.key "
         + $"WHERE {Indexable} AND (s.s_rank IS NOT {RankValue} OR s.s_p1 IS NOT substr({Prefix}, 1, 1) "
         + $"OR s.s_p2 IS NOT substr({Prefix}, 1, 2)){(count ? ";" : " ORDER BY s.key LIMIT $n;")}";
 
@@ -180,17 +180,26 @@ internal sealed class LinkedTextSource : LinkedSource
     /// </summary>
     internal override string RefreshSql(string id) =>
         $"DELETE FROM {FtsTable} WHERE rowid = (SELECT s_rowid FROM {EntryTable} WHERE key = {id}); "
-        + $"DELETE FROM {EntryTable} WHERE key = {id} AND NOT EXISTS (SELECT 1 FROM {ContentTable} h WHERE {_key} = {id} AND {Indexable}); "
+        + $"DELETE FROM {EntryTable} WHERE key = {id} AND NOT EXISTS (SELECT 1 FROM {ContentTable} h WHERE {Key} = {id} AND {Indexable}); "
         + $"INSERT INTO {EntryTable}(key, s_rank, s_p1, s_p2, gen) "
-        + $"SELECT {_key}, {RankValue}, substr({Prefix}, 1, 1), substr({Prefix}, 1, 2), {CurrentGeneration} "
-        + $"FROM {ContentTable} h WHERE {_key} = {id} AND {Indexable} "
+        + $"SELECT {Key}, {RankValue}, substr({Prefix}, 1, 1), substr({Prefix}, 1, 2), {CurrentGeneration} "
+        + $"FROM {ContentTable} h WHERE {Key} = {id} AND {Indexable} "
         + "ON CONFLICT(key) DO UPDATE SET s_rank = excluded.s_rank, s_p1 = excluded.s_p1, s_p2 = excluded.s_p2, gen = excluded.gen; "
         + $"INSERT INTO {FtsTable}(rowid, {Rules.IndexedColumn}) "
-        + $"SELECT s.s_rowid, {Rules.IndexedValue(_norm)} FROM {EntryTable} s JOIN {ContentTable} h ON {_key} = s.key "
+        + $"SELECT s.s_rowid, {Rules.IndexedValue(_norm)} FROM {EntryTable} s JOIN {ContentTable} h ON {Key} = s.key "
         + $"WHERE s.key = {id} ORDER BY s.s_rowid;";
 
+    /// <summary>
+    /// The key column, compared <b>binary</b> whatever collation the column declares: a table may give the column one collation and its
+    /// primary key another (<c>id TEXT COLLATE NOCASE, PRIMARY KEY (id COLLATE BINARY)</c>), and a comparison without this would take
+    /// the column's. The index of the primary key is binary (<c>LinkedTable.Verify</c>), so every seek still uses it.
+    /// </summary>
+    private string Key => $"{_key} COLLATE BINARY";
+
+    internal override string ReadRowSql => $"SELECT {_text}, {_weight} FROM {ContentTable} h WHERE {Key} = $id AND {Indexable};";
+
     /// <summary>A row is indexed when it has a text and a key: a text that is not empty.</summary>
-    private protected override string Indexable => $"{HasText} AND typeof({_key}) = 'text' AND {_key} <> ''";
+    private protected override string Indexable => $"{HasText} AND typeof({Key}) = 'text' AND {Key} <> ''";
 
     /// <summary>The rank of a row: the packed rowid (ADR-0006) without the document id.</summary>
     private string RankValue => $"(({_priority} << 61) | (({RowId.MaxWeight} - {_weight}) << 32))";
@@ -198,7 +207,7 @@ internal sealed class LinkedTextSource : LinkedSource
     private string Prefix => $"lower({Rules.PrefixValue(_norm)})";
 
     /// <summary>The rows of the table after <paramref name="from"/> that have a key: texts — the blobs after them are no keys.</summary>
-    private string RowsOfTheBatch(string from) => $"{_key} > {from} AND typeof({_key}) = 'text'";
+    private string RowsOfTheBatch(string from) => $"{Key} > {from} AND typeof({Key}) = 'text'";
 
     /// <summary>The entries (or the keys of the outbox) of the batch <c>($from, $to]</c>.</summary>
     private static string EntriesOfTheBatch(string key) => $"{key} > $from AND {key} <= $to";

@@ -9,7 +9,7 @@ public sealed record LuiLinkedSyncReport
     /// <summary>The entries in the index now, when the sync is through.</summary>
     public long Indexed { get; init; }
 
-    /// <summary>The rows left out because their text is <c>NULL</c> or empty.</summary>
+    /// <summary>The rows left out because their text is <c>NULL</c> or empty. For a <c>string</c> index: of the rows that have a key.</summary>
     public long WithoutText { get; init; }
 
     /// <summary>

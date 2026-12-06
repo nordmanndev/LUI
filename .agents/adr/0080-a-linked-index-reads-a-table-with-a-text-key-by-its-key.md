@@ -41,17 +41,21 @@ compatibility with 0.4.0 is welcome but not required; the lookup of the mapping 
    `lui_<name>_pending(key TEXT PRIMARY KEY) WITHOUT ROWID`.
 3. **An entry keeps its document id as long as it lives.** A sync and a refresh write an entry with
    `INSERT … ON CONFLICT(key) DO UPDATE`; they remove it only when its row is gone or not indexable any more. A row that changes
-   a thousand times uses one id.
+   a thousand times uses one id — as long as it stays indexed: a row that loses its text and gets one again, or whose key changes,
+   is a new entry.
 4. **The table is read by its primary key, never by its rowid.** Every statement of the text source is the statement of the
    integer source with the join `table.key = lui_<name>.key`. The candidates of a query are one statement:
    `fts → lui_<name> (by doc_id, the primary key) → table (by its primary key)`. Tables with and without a rowid work the same.
 5. **What the table must be** (`LinkedTable.Verify`, at `Create` and wherever a linked index checks its table): the key is the only column of the primary key,
-   its declared type has text affinity (`TEXT`, `VARCHAR(…)`, `CHAR(…)`, `CLOB`), and its collation is `BINARY`. Anything else is a
+   its declared type has text affinity (`TEXT`, `VARCHAR(…)`, `CHAR(…)`, `CLOB`), and the collation of the primary key is `BINARY`. Anything else is a
    `LuiLinkedTableException` that says which. `BINARY` because LUI's own column compares that way: with `NOCASE` the table would
-   hold `a` and refuse `A`, while the ranges of a sync and the mapping would tell them apart.
+   hold `a` and refuse `A`, while the ranges of a sync and the mapping would tell them apart. A table can give the column one collation and its primary
+   key another (`id TEXT COLLATE NOCASE, PRIMARY KEY (id COLLATE BINARY)`); a comparison takes the column's, so every statement of
+   the text source compares the key with `COLLATE BINARY` — the index of the primary key is still used (review of pull request 309).
 6. **What a key is: a text that is not empty.** A table with a rowid allows `NULL`, the empty text and a blob in a
    `TEXT PRIMARY KEY`. Such a row is left out — by `Sync`, `Refresh`, `ApplyPending` and the triggers —, never refused, and counted
-   in `KeyOutOfRange` of the sync report (three seeks in the index of the primary key, not a pass over the table). A key passed to
+   in `KeyOutOfRange` of the sync report (three seeks in the index of the primary key, not a pass over the table) when it has a
+   text; a row without a key and without a text is in no count — it is no row of the index for two reasons. A key passed to
    `Refresh` that is empty is an `ArgumentOutOfRangeException`, as a number outside the range is.
 7. **The batches of a sync are ranges of text**: from the empty text (exclusive) to the last key of the batch, and the last batch
    ends at a blob — SQLite orders every blob after every text. Every batch statement takes texts only (`typeof(key) = 'text'`).
@@ -65,8 +69,7 @@ compatibility with 0.4.0 is welcome but not required; the lookup of the mapping 
 
 - **The ids of a text index are finite: 2³².** SQLite gives the next id after the highest one in use; the id of a removed entry
   comes back only when it was the highest. An index whose table sees a very large number of *new* keys over its life (not
-  updates — they use no id) reaches the end, and the next entry fails the `CHECK` of `doc_id`. `DropIndex`, `Create` and `Sync`
-  start at 0 again. At a million new keys a day this is eleven years; it is documented and not guarded.
+  updates — they use no id) reaches the end, and the next entry fails the `CHECK` of `doc_id`. Only `DropIndex` and `Create` start again — a `Sync` keeps every entry that survives, and its id. At a million new keys a day this is eleven years; it is documented and not guarded.
 - **A candidate costs two seeks instead of one** (the mapping, then the row by a text key), and the mapping stores every key once
   more. What that is in milliseconds and bytes is measured in step 4 of #267 against the integer path on the same rows; until then
   the text path has no budget of its own, and the budgets of the integer path are untouched because its statements are.
