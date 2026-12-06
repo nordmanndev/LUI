@@ -6,13 +6,13 @@ namespace Nordmann.LUI.Integration.Tests.Linked;
 
 /// <summary>
 /// What FTS5's <c>'merge'</c> command says about the work it did (#271, ADR-0077). The linked sync merges its search index in
-/// steps — <c>INSERT INTO fts(fts, rank) VALUES('merge', N)</c> in a transaction of its own, repeated until nothing is left —, so the
+/// steps — <c>INSERT INTO fts(fts, rank) VALUES('merge', -N)</c> in a transaction of its own, repeated until nothing is left —, so the
 /// loop depends on one fact of SQLite that no document of LUI owns: <b>how a step reports that it had nothing to do</b>. The
 /// SQLite function <c>changes()</c> says 1 after every step (the <c>INSERT</c> itself); <c>total_changes()</c> counts what FTS5 wrote
 /// into its shadow tables, so a step that merged something moves it by more than the one change of the <c>INSERT</c>, and a step that
 /// found nothing left moves it by exactly one. The tests pin that behaviour down with a table of the shape LUI creates
-/// (contentless, with <c>contentless_delete</c>, the trigram tokenizer) before the sync relies on it. The second pass of the sync merges
-/// down to one segment with a negative number (<c>'merge', -N</c>, issue #298), and reports the same way.
+/// (contentless, with <c>contentless_delete</c>, the trigram tokenizer) before the sync relies on it. The number is negative since
+/// issue #298: the merge goes on down to one segment, where a positive one stops at FTS5's own measure, and reports the same way.
 /// </summary>
 public sealed class LinkedMergeStepTests
 {
@@ -49,8 +49,8 @@ public sealed class LinkedMergeStepTests
     [Fact]
     public void When_the_steps_say_nothing_is_left_the_index_is_smaller_and_the_next_step_says_it_again()
     {
-        // "nothing left" is FTS5's own measure — segments of a level are merged while the level holds the number of segments of
-        // 'usermerge' (4 by default) —, not "one segment": optimize merges on from there, and the sync does not ask for it
+        // with the negative number of LUI (issue #298) "nothing left" is one segment, as optimize leaves it; with a positive one it is
+        // FTS5's own measure — a level is merged while it holds 'usermerge' (4 by default) segments — and more can be left
         using var database = new TestDatabase();
         using var connection = database.Connect();
         Exec(connection, Fts);
@@ -91,16 +91,16 @@ public sealed class LinkedMergeStepTests
         Exec(connection, Fts);
         Exec(connection, "INSERT INTO f(f, rank) VALUES ('automerge', 0);");
         Load(connection, firstRowid: 1, batches: 4, rowsPerBatch: 400);
-        MergeUntilNothingIsLeft(connection, pages: 64);
+        MergeUntilNothingIsLeft(connection, pages: 64, positive: true);
         Load(connection, firstRowid: 10_000, batches: 2, rowsPerBatch: 400);
-        MergeUntilNothingIsLeft(connection, pages: 64);
+        MergeUntilNothingIsLeft(connection, pages: 64, positive: true);
         var segments = Scalar(connection, "SELECT count(DISTINCT segid) FROM f_idx;");
         segments.ShouldBeGreaterThan(1, "two new segments beside a merged one: FTS5's own measure (four on a level) leaves them (issue #298)");
 
-        MergeUntilNothingIsLeft(connection, pages: 64, full: true).ShouldBeGreaterThan(1, "the negative number merges what is left");
+        MergeUntilNothingIsLeft(connection, pages: 64).ShouldBeGreaterThan(1, "the negative number of LUI merges what is left");
 
         Scalar(connection, "SELECT count(DISTINCT segid) FROM f_idx;").ShouldBe(1, "one segment, as optimize leaves it");
-        Step(connection, pages: 64, full: true).Delta.ShouldBe(1, "a step on one segment changes only the INSERT");
+        Step(connection, pages: 64).Delta.ShouldBe(1, "a step on one segment changes only the INSERT");
     }
 
     [Fact]
@@ -125,13 +125,13 @@ public sealed class LinkedMergeStepTests
     }
 
     /// <summary>Merges in steps of <paramref name="pages"/> until a step reports nothing left; the number of steps, the last one included.</summary>
-    private static int MergeUntilNothingIsLeft(SqliteConnection connection, int pages, bool full = false)
+    private static int MergeUntilNothingIsLeft(SqliteConnection connection, int pages, bool positive = false)
     {
         var steps = 0;
         while (true)
         {
             steps++;
-            if (Step(connection, pages, full).Delta <= 1)
+            if (Step(connection, pages, positive).Delta <= 1)
             {
                 return steps;
             }
@@ -141,13 +141,13 @@ public sealed class LinkedMergeStepTests
     }
 
     /// <summary>One step in a transaction of its own: how far <c>total_changes()</c> moved and what <c>changes()</c> says.</summary>
-    private static (long Delta, long Changes) Step(SqliteConnection connection, int pages, bool full = false)
+    private static (long Delta, long Changes) Step(SqliteConnection connection, int pages, bool positive = false)
     {
         Exec(connection, "BEGIN IMMEDIATE;");
         var before = TotalChanges(connection);
         using (var merge = connection.CreateCommand())
         {
-            merge.CommandText = full ? LinkedSource.FullMergeSql("f") : LinkedSource.MergeSql("f");
+            merge.CommandText = positive ? "INSERT INTO f(f, rank) VALUES ('merge', $pages);" : LinkedSource.MergeSql("f");
             merge.Parameters.AddWithValue("$pages", pages);
             merge.ExecuteNonQuery();
         }
