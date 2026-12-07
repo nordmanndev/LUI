@@ -1,5 +1,7 @@
 using System.IO.Hashing;
 using System.Text;
+using Nordmann.LUI.Normalization;
+using Nordmann.LUI.Schema;
 using Shouldly;
 
 namespace Nordmann.LUI.Integration.Tests.Linked;
@@ -177,6 +179,50 @@ public sealed class LinkedUnchangedRowsTests
         items.Count().ShouldBe(18);
         items.Search("kuchen").ShouldBe(18);
         items.Check().ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_statements_of_the_changed_rows_start_from_the_changed_rows_and_not_from_the_whole_table(bool textKeys)
+    {
+        // without statistics SQLite chose to walk every entry of the index in the order of the rowid and look each one up among the
+        // changed rows: 2.4 s per sync of a million rows for each of two statements, with not one row changed (#298)
+        using var database = new TestDatabase();
+        using var items = Items.Create(database, textKeys, rows: 10);
+        var source = LinkedSource.For(
+            "items",
+            new IndexDefinition(LuiIndexKind.SingleWord, LinkedSource.SourceName, textKeys ? "string" : "long", GermanTransliteration: true, TokenizerFold.Version,
+                new LinkDefinition("item", "id", "name", "weight", Priority: null)));
+        using var connection = database.Connect();
+        TextHash.Register(connection);
+        using (var changed = connection.CreateCommand())
+        {
+            changed.CommandText = source.BatchChangedSql;
+            changed.Parameters.AddWithValue("$from", textKeys ? string.Empty : -1L);
+            changed.Parameters.AddWithValue("$to", textKeys ? "z" : 100L);
+            changed.Parameters.AddWithValue("$gen", 1L);
+            changed.ExecuteNonQuery();
+        }
+
+        foreach (var sql in new[] { source.BatchDropReplacedSql, source.BatchEntriesSql, source.BatchSearchSql })
+        {
+            using var explain = connection.CreateCommand();
+            explain.CommandText = "EXPLAIN QUERY PLAN " + sql;
+            explain.Parameters.AddWithValue("$gen", 1L);
+            var plan = new List<string>();
+            using (var reader = explain.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    plan.Add(reader.GetString(3));
+                }
+            }
+
+            var described = $"{sql[..40]}…: {string.Join(" | ", plan)}";
+            plan.ShouldContain(line => line.StartsWith("SCAN c", StringComparison.Ordinal), described);
+            plan.ShouldNotContain(line => line.StartsWith("SCAN s", StringComparison.Ordinal) || line.StartsWith("SCAN h", StringComparison.Ordinal), described);
+        }
     }
 
     /// <summary>

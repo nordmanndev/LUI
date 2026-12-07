@@ -1528,6 +1528,16 @@ expect_caught "a-refresh-takes-the-fingerprint-of-the-text-as-dotnet-reads-it" "
   "FullyQualifiedName~LinkedUnchangedRowsTests.A_refresh_writes_the_fingerprint_that_the_next_sync_takes" \
   "sed -i 's|reader.GetFieldValue<byte\\[\\]>(2)|System.Text.Encoding.UTF8.GetBytes(reader.GetString(0))|' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
+# 38i. The statements of the changed rows start from the whole table (issue #298, ADR-0081): without the fixed order of CROSS JOIN, SQLite walked every
+#      entry of the index and looked each one up among the changed rows — 2.4 s per sync of a million rows for each of two statements, with no row changed.
+expect_caught "the-statements-of-the-changed-rows-start-from-the-whole-table" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedUnchangedRowsTests.The_statements_of_the_changed_rows_start_from_the_changed_rows_and_not_from_the_whole_table" \
+  "sed -i 's|c CROSS JOIN|c JOIN|g' src/Nordmann.LUI/Schema/LinkedSource.cs"
+
+expect_caught "the-statements-of-the-changed-keys-start-from-the-whole-table" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedUnchangedRowsTests.The_statements_of_the_changed_rows_start_from_the_changed_rows_and_not_from_the_whole_table" \
+  "sed -i 's|c CROSS JOIN|c JOIN|g' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then
     echo "FAIL  no mutation is called ${only}"

@@ -221,7 +221,7 @@ internal class LinkedSource : ContentSource
     /// one is complete.
     /// </summary>
     internal virtual string BatchDropReplacedSql =>
-        $"DELETE FROM {FtsTable} WHERE rowid IN (SELECT s.s_rowid FROM {ChangedRows} c JOIN {EntryTable} s ON s.doc_id = c.doc_id);";
+        $"DELETE FROM {FtsTable} WHERE rowid IN (SELECT s.s_rowid FROM {ChangedRows} c CROSS JOIN {EntryTable} s ON s.doc_id = c.doc_id);";
 
     /// <summary>
     /// The entries of the changed rows, added or replaced by key, with the generation <c>$gen</c> of the sync and the fingerprint of their
@@ -230,7 +230,7 @@ internal class LinkedSource : ContentSource
     internal virtual string BatchEntriesSql =>
         $"INSERT INTO {EntryTable}(doc_id, s_rowid, s_p1, s_p2, gen, text_hash) "
         + $"SELECT {_key}, {RowIdValue}, substr({Prefix}, 1, 1), substr({Prefix}, 1, 2), $gen, c.text_hash "
-        + $"FROM {ChangedRows} c JOIN {ContentTable} h ON {_key} = c.doc_id WHERE true "
+        + $"FROM {ChangedRows} c CROSS JOIN {ContentTable} h ON {_key} = c.doc_id WHERE true "
         + "ON CONFLICT(doc_id) DO UPDATE SET s_rowid = excluded.s_rowid, s_p1 = excluded.s_p1, s_p2 = excluded.s_p2, gen = excluded.gen, "
         + "text_hash = excluded.text_hash;";
 
@@ -252,8 +252,8 @@ internal class LinkedSource : ContentSource
     /// <summary>The search index, in the order of the rowid, for the entries of the changed rows.</summary>
     internal virtual string BatchSearchSql =>
         $"INSERT INTO {FtsTable}(rowid, {Rules.IndexedColumn}) "
-        + $"SELECT s.s_rowid, {Rules.IndexedValue(_norm)} FROM {ChangedRows} c JOIN {EntryTable} s ON s.doc_id = c.doc_id "
-        + $"JOIN {ContentTable} h ON {_key} = c.doc_id ORDER BY s.s_rowid;";
+        + $"SELECT s.s_rowid, {Rules.IndexedValue(_norm)} FROM {ChangedRows} c CROSS JOIN {EntryTable} s ON s.doc_id = c.doc_id "
+        + $"CROSS JOIN {ContentTable} h ON {_key} = c.doc_id ORDER BY s.s_rowid;";
 
     /// <summary>
     /// Last statement of a batch: the keys of the outbox that the batch brought in step leave it — their rows are current now. A key whose

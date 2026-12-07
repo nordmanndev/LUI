@@ -123,7 +123,7 @@ internal sealed class LinkedTextSource : LinkedSource
         + $"AND (s.key IS NULL OR s.s_rank IS NOT {RankValue} OR s.text_hash IS NOT {TextHash.Of(_text)});";
 
     internal override string BatchDropReplacedSql =>
-        $"DELETE FROM {FtsTable} WHERE rowid IN (SELECT s.s_rowid FROM {ChangedRows} c JOIN {EntryTable} s ON s.key = c.key);";
+        $"DELETE FROM {FtsTable} WHERE rowid IN (SELECT s.s_rowid FROM {ChangedRows} c CROSS JOIN {EntryTable} s ON s.key = c.key);";
 
     /// <summary>
     /// The entries of the changed rows of the batch, added or updated <b>by key</b>: an entry that exists keeps its document id, and its
@@ -132,7 +132,7 @@ internal sealed class LinkedTextSource : LinkedSource
     internal override string BatchEntriesSql =>
         $"INSERT INTO {EntryTable}(key, s_rank, s_p1, s_p2, gen, text_hash) "
         + $"SELECT {Key}, {RankValue}, substr({Prefix}, 1, 1), substr({Prefix}, 1, 2), $gen, c.text_hash "
-        + $"FROM {ChangedRows} c JOIN {ContentTable} h ON {Key} = c.key WHERE true ORDER BY c.key "
+        + $"FROM {ChangedRows} c CROSS JOIN {ContentTable} h ON {Key} = c.key WHERE true ORDER BY c.key "
         + "ON CONFLICT(key) DO UPDATE SET s_rank = excluded.s_rank, s_p1 = excluded.s_p1, s_p2 = excluded.s_p2, gen = excluded.gen, "
         + "text_hash = excluded.text_hash;";
 
@@ -142,8 +142,8 @@ internal sealed class LinkedTextSource : LinkedSource
 
     internal override string BatchSearchSql =>
         $"INSERT INTO {FtsTable}(rowid, {Rules.IndexedColumn}) "
-        + $"SELECT s.s_rowid, {Rules.IndexedValue(_norm)} FROM {ChangedRows} c JOIN {EntryTable} s ON s.key = c.key "
-        + $"JOIN {ContentTable} h ON {Key} = c.key ORDER BY s.s_rowid;";
+        + $"SELECT s.s_rowid, {Rules.IndexedValue(_norm)} FROM {ChangedRows} c CROSS JOIN {EntryTable} s ON s.key = c.key "
+        + $"CROSS JOIN {ContentTable} h ON {Key} = c.key ORDER BY s.s_rowid;";
 
     internal override string BatchForgetPendingSql =>
         $"DELETE FROM {PendingTable} WHERE {EntriesOfTheBatch("key")} "
