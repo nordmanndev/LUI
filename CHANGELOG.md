@@ -72,6 +72,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   gives a negative page count (`'merge', -N`), which puts the segments into one merge, and the later steps a positive one with
   `usermerge` 2, which goes on with that merge until one segment is left — each step still about `N` pages in a transaction of its
   own, and a refresh between two steps does not start the merge over ([ADR-0077](.agents/adr/0077-the-state-of-a-linked-index.md)).
+- **A query builds its hits once** (#298): the typed handle converted the hits of a query a second time; the query now makes the typed hit
+  while it reads it. A query with twenty hits allocates about 1.2 KB less. `LuiTimings.Payload` and `Total` now include the conversion of
+  key and payload, as the documentation of `Payload` says ([ADR-0073](.agents/adr/0073-the-index-definition-and-the-typed-handles.md)).
 - **A linked sync writes the changed rows only** (#298): every batch of a sync deleted the search entries of its rows and wrote them again,
   whatever changed — at a million rows the second sync took twice as long as on 0.3.0. LUI's table of a linked index now keeps the
   fingerprint of the text each search entry was written from (`text_hash`, XxHash3 over the bytes of the text), and a batch writes a row

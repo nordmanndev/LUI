@@ -18,6 +18,7 @@
     `LuiConfigurationException.cs` — the definition and its exception
   - `src/Nordmann.LUI/LuiIndexOfKey.cs`, `LuiEmbeddedIndexOfKey.cs`, `LuiLinkedIndexOfKey.cs`, `LuiEntryOfKey.cs`, `LuiQueryOfKey.cs`,
     `LuiResultOfKey.cs`, `LuiHitOfKey.cs` — the typed handles
+  - `src/Nordmann.LUI/HitSink.cs`, `HitCollector.cs`, `RawResult.cs` — the hits of a query, made once in the type of the handle (#298)
   - `src/Nordmann.LUI/LuiCatalog.cs`, `LuiIndexKindBuilder.cs`, `LuiEmbeddedIndexBuilder.cs`, `LuiLinkedIndexBuilder.cs` — the catalog
     creates from a description, the builders only describe
   - `src/Nordmann.LUI/Indexes/IndexStore.cs`, `src/Nordmann.LUI/Schema/IndexDescription.cs` — the creation in one transaction, the comparison by field
