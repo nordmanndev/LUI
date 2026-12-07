@@ -77,8 +77,8 @@ A definition is just an object: it holds no catalog and does no I/O, and a mista
 thrown the first time a catalog uses it.
 
 **The key types.** The first type argument is the type of the key, and `hit.Key` and every key parameter of the handle have it: `long`, `int`, `string` or `Guid`, **stored exactly** — `1` and
-`"1"` are two keys, and an index that was created with `long` keys does not open with `int`. A **linked** index takes `long` or `int` in this release: it reads the `INTEGER PRIMARY KEY` of your table,
-and a text key (a ULID, a GUID) is not supported yet.
+`"1"` are two keys, and an index that was created with `long` keys does not open with `int`. A **linked** index takes `long` or `int` — the `INTEGER PRIMARY KEY` of your table — or `string`, its
+`TEXT PRIMARY KEY` ([step 2](./02-your-own-data.md#a-table-with-a-text-key), ADR-0080); a `Guid` key of a linked index is not supported yet (#307), store it as text.
 
 ### The registry of the catalog
 
@@ -476,8 +476,8 @@ Ernährung #3a3
 
 Three things are different from the index of LUI's own table:
 
-- **The table needs an `INTEGER PRIMARY KEY`** in this release — the key of the definition is that column, `long` or `int`. A definition with a `string` or a `Guid` key (a ULID, a GUID) is a
-  `LuiConfigurationException` for now, and a table whose key column is not its `INTEGER PRIMARY KEY` is a `LuiLinkedTableException`.
+- **The key of the definition is the primary key of the table**: `long` or `int` for an `INTEGER PRIMARY KEY`, `string` for a `TEXT PRIMARY KEY` (ADR-0080). A
+  definition with a `Guid` key is a `LuiConfigurationException` for now (#307), and a table whose key column does not fit is a `LuiLinkedTableException`.
 - **The sync is not atomic, and it works in batches.** `Sync()` reads your table in batches of `LuiSyncOptions.BatchSize` rows (10,000 by default), each in a transaction of its own, with no clear at the start: while it
   runs, a search sees the old state plus the batches that are written so far — never an empty index, but an index that is partly old and partly new. A sync that is cancelled keeps its batches, and running it
   again is always correct. Other writers of the file wait for one batch at a time, not for the whole sync; for a very large table the README says [what to do about the write lock](../../README.md#linked-indexes-and-the-sync).

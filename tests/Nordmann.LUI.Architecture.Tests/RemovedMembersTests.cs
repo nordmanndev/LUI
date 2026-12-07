@@ -132,12 +132,13 @@ public sealed partial class RemovedMembersTests
     public void The_changelog_has_a_migration_note_for_every_row_of_the_removal_table()
     {
         var changelog = Repository.NormalizedText(Path.Combine(Repository.RootPath, "CHANGELOG.md"));
-        var unreleased = changelog[changelog.IndexOf("## [Unreleased]", StringComparison.Ordinal)..];
-        unreleased = unreleased[..unreleased.IndexOf("\n## [0.3.0]", StringComparison.Ordinal)];
+        var release = changelog[changelog.IndexOf("## [0.4.0]", StringComparison.Ordinal)..];
+        release = release[..release.IndexOf("\n## [0.3.0]", StringComparison.Ordinal)];
+        var rows = release[release.IndexOf("Row by row", StringComparison.Ordinal)..];
 
-        var missing = MigrationNotes.Where(name => !unreleased.Contains(name, StringComparison.Ordinal)).ToArray();
+        var missing = MigrationNotes.Where(name => !rows.Contains(name, StringComparison.Ordinal)).ToArray();
 
-        missing.ShouldBeEmpty("the '## [Unreleased]' section of CHANGELOG.md names every removed member with its replacement (#263, criterion 4). Missing: " + string.Join(", ", missing));
+        missing.ShouldBeEmpty("the migration notes of 0.4.0, row by row, name every removed member with its replacement (#263, criterion 4). Missing: " + string.Join(", ", missing));
     }
 
     [Fact]

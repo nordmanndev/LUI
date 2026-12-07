@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The sample and the documentation show the typed API end to end** (#263): the sample declares its indexes once
+  (`SearchIndexes`), types its payloads (`[LuiPayloadName]`, the registry) and follows the host pattern — the factory of `AddLui`
+  only opens the catalog, `Create` after `Build()`, a background `Initialize()` and a readiness check; its tests show how an
+  application tests its search with a real catalog. The README and `docs/api.md` start the typed section with a before / after
+  example, step 3 of the tutorial is the payload in the application's type, and the migration notes of 0.4.0 name every removed
+  member row by row (in the section of 0.4.0, which promised them). A test keeps the removed members out of every page but this
+  changelog and the *before* halves of the examples.
 - **A linked index over a table with a text key** (#267, step 2): `LuiLinkedIndexDefinition<string>` links a table whose primary key is
   one text column — a ULID, a UUID written as text —, with or without a rowid. `Create`, `Sync`, `Refresh`, the triggers with
   `ApplyPending`, `Check` and the queries work as for a whole-number key, and the ranking is the same. The column must be the whole

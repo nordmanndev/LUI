@@ -57,7 +57,7 @@ public abstract class LuiIndexDefinitionBase
     /// <summary>Where the content of the index lives: <see cref="LuiIndexSource.Embedded"/> or <see cref="LuiIndexSource.Linked"/>.</summary>
     public LuiIndexSource Source { get; }
 
-    /// <summary>The type of the keys: the first type argument of the definition: <see cref="long"/>, <see cref="int"/>, <see cref="string"/> or <see cref="Guid"/> (a linked definition: <see cref="long"/> or <see cref="int"/>).</summary>
+    /// <summary>The type of the keys: the first type argument of the definition: <see cref="long"/>, <see cref="int"/>, <see cref="string"/> or <see cref="Guid"/> (a linked definition: <see cref="long"/>, <see cref="int"/> or <see cref="string"/>, ADR-0080).</summary>
     public Type KeyType { get; }
 
     /// <summary>The type of the payload: the second type argument of a definition with a payload; <see langword="null"/> for an index without payload.</summary>

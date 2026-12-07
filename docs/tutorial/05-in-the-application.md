@@ -102,6 +102,12 @@ var catalog = host.Services.GetRequiredService<LuiCatalog>();
 var tags = catalog.Index(SearchIndexes.Tags);
 
 Console.WriteLine(tags.Search("veg").Hits[0].Text);
+
+// The indexes of the application (the class of the first block).
+public static class SearchIndexes
+{
+    public static readonly LuiIndexDefinition<long> Tags = new("tags", index => index.SingleWord());
+}
 ```
 
 ```text
@@ -120,6 +126,12 @@ using var catalog = LuiCatalog.OpenOrCreate("app.db");
 var tags = catalog.Create(SearchIndexes.Tags);
 tags.Upsert(1, "vegan", weight: 120);
 tags.Upsert(2, "vegetarisch", weight: 80);
+
+// The indexes of the application (the class of the first block).
+public static class SearchIndexes
+{
+    public static readonly LuiIndexDefinition<long> Tags = new("tags", index => index.SingleWord());
+}
 ```
 
 ## Only reading
@@ -145,6 +157,12 @@ try
 catch (LuiReadOnlyException e)
 {
     Console.WriteLine($"refused: {e.Message}");
+}
+
+// The indexes of the application (the class of the first block).
+public static class SearchIndexes
+{
+    public static readonly LuiIndexDefinition<long> Tags = new("tags", index => index.SingleWord());
 }
 ```
 

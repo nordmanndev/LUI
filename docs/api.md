@@ -700,7 +700,8 @@ content of the index, **lives in memory** and is not in the file — so the file
 | `OneError` | built | 4.0–5.2 s | 194 MB |
 | `TwoErrors` | built | 10.7–12.2 s | 388 MB |
 
-The numbers are the ones of 685,739 words (the German word list of the repository, words of three letters or more), measured on 2026-11-19 on a Linux container of four cores:
+The numbers are the ones of the 685,739 words of the corpus `words.txt` (its first 685,739 entries), measured on 2026-11-19 on a Linux container of four cores — a list of
+shorter words costs less ([both lists](./typo-dictionary.md#2-what-every-distance-costs)):
 a time belongs to its machine, and the memory grows with the number of different words — measure on your own data. The method and the numbers are in
 [`typo-dictionary.md`](./typo-dictionary.md).
 

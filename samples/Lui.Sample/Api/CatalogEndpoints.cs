@@ -53,7 +53,9 @@ internal static class CatalogEndpoints
 
     /// <summary>
     /// The indexes of the start that are not ready, with what each needs. The bulk indexes are loaded when the user asks for them and
-    /// are no part of the start: a dictionary that waits for its fill must not turn the readiness of the whole application off.
+    /// are no part of the start: a dictionary that waits for its fill must not turn the readiness of the whole application off. After a
+    /// restart, a bulk index that was filled is initialized with the others — <c>Initialize()</c> without a list takes every index — and
+    /// its dictionary may be built before theirs; an application that must not wait for it initializes in parts (README).
     /// </summary>
     internal static IReadOnlyList<WaitingIndex> Waiting(LuiCatalog catalog)
     {

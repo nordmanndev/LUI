@@ -354,8 +354,8 @@ is never copied.
 ## Linked indexes and the sync
 
 A `Linked` index starts empty, and LUI does nothing on its own: **you** fill it, once, with `Sync()`, and keep it current with the
-triggers, `Refresh(id)` or the next `Sync()`. The key of your table has to be its `INTEGER PRIMARY KEY` (`long` or `int`); a text key, a ULID or a GUID, is not
-supported yet. The order matters — **create the triggers first, then run the first sync**, so that a row
+triggers, `Refresh(id)` or the next `Sync()`. The key of your table is its `INTEGER PRIMARY KEY` (`long` or `int`) or its `TEXT PRIMARY KEY` (`string`, a ULID or a slug,
+ADR-0080); a `Guid` key of a linked index is not supported yet (#307) — store it as text. The order matters — **create the triggers first, then run the first sync**, so that a row
 written between the two calls is noted in the outbox and not lost:
 
 ```csharp
@@ -676,7 +676,7 @@ declared once, as a definition, and its keys and payloads are typed. The freeze 
 ([ADR-0071](.agents/adr/0071-the-freeze-comes-with-1-0-0.md)): until then a `0.x` minor may break the API in any part,
 whenever a break makes it clearer. Each break has a reason, a minor version, a migration note in the CHANGELOG and a record
 of its own, and no member is marked `[Obsolete]` first; from `1.0.0` on the API grows and never shrinks. **A file is read
-only by the LUI format it was written in**: the next version writes format 3 and rejects the files of `0.4.0` (format 2)
+only by the LUI format it was written in**: the *Unreleased* version (`0.5.0`) writes format 3 and rejects the files of `0.4.0` (format 2)
 when the catalog is opened, and the indexes are created again (the migration note is in the CHANGELOG). The design is
 specified, and the implementation follows it; every decision of the repository is written down and dated.
 

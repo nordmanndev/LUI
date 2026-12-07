@@ -56,7 +56,7 @@ public static class SampleApp
 
         // 2. The indexes — fast, all or none, safe on every start. A definition that does not match the file, a table that is
         //    missing, a payload type that the registry does not know: each is an exception here, naming the definition.
-        catalog.Create(SearchIndexes.Recipes, SearchIndexes.Names, SearchIndexes.Tags, SearchIndexes.Sessions);
+        catalog.Create([.. SearchIndexes.AtTheStart]);
 
         // 3. The seed of the embedded indexes — the application's own data, loaded once. What LUI needs at the start of a process
         //    (the triggers and the first sync of the linked index, the typo dictionaries) is the call of SearchInitializer.
