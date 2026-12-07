@@ -559,6 +559,7 @@ public sealed record Chef(string City);
        public Badge Deserialize(ReadOnlySpan<byte> bytes) => new(System.Text.Encoding.UTF8.GetString(bytes));
    }
 
+   [LuiPayloadName("badge")]
    public sealed record Badge(string Colour);   // the payload of an embedded index of the application
 
    [System.Text.Json.Serialization.JsonSerializable(typeof(Recipe))]

@@ -277,7 +277,8 @@ This is what the second way looks like. The first block is the application as it
 using System.Text.Json.Serialization;
 using Nordmann.LUI;
 
-// the application as it was: a chip has a colour and a group
+// the application as it was: a chip has a colour and a group — in a file of its own, chips.db, so that the
+// change of the payload type below does not touch the indexes of app.db
 using var catalog = LuiCatalog.OpenOrCreate("chips.db", new LuiCatalogOptions
 {
     Payloads = new LuiPayloadRegistry().Use(OldChipJson.Default),
