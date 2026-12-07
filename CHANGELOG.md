@@ -77,7 +77,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   whatever changed — at a million rows the second sync took twice as long as on 0.3.0. LUI's table of a linked index now keeps the
   fingerprint of the text each search entry was written from (`text_hash`, XxHash3 over the bytes of the text), and a batch writes a row
   only when it is new or its text, weight or priority changed; the entries of the other rows only take the generation of the sync.
-  A_B_CHANGELOG ([ADR-0081](.agents/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md)).
+  At a million rows a sync that changes nothing takes 5.5 s instead of 31 s (17.5 s on 0.3.0), and a sync after 14 % of the texts
+  changed 10.7 s instead of 28 s (15.5 s on 0.3.0) ([ADR-0081](.agents/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md)).
 
 ### Migration
 

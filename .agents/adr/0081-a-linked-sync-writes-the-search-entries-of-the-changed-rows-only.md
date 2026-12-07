@@ -77,7 +77,16 @@ created again.
 ## Consequences
 
 - **Measured at a million rows** (the probe of #298, same session, v0.3.0, `dev` after #315 and this change, two runs each):
-  A/B_NUMBERS
+
+  | Sync | v0.3.0 | `dev` | this change |
+  |---|---|---|---|
+  | first, into an empty index | 17.7 / 17.6 s | 19.0 / 19.6 s | 17.4 / 18.4 s |
+  | second, nothing changed | 17.6 / 17.4 s | 30.9 / 31.3 s | 5.6 / 5.5 s |
+  | third, 100,000 rows deleted | 15.2 / 15.5 s | 30.4 / 30.3 s | 7.8 / 7.9 s |
+  | fourth, the text of 128,572 rows changed | 15.5 / 15.4 s | 27.4 / 28.7 s | 10.8 / 10.6 s |
+
+  Against the medians of v0.3.0: +1.4 % / −68.3 % / −48.9 % / −30.7 %. The longest lock of the second sync went from 0.49–0.52 s to
+  0.08 s; that of the others stays at 0.33–0.47 s. A query is not touched by this change.
 - **The risk of a collision is 2⁻⁶⁴ per changed row.** A text that changed to one with the same fingerprint, at the same weight and
   priority, keeps its old search entry until its text changes again: a query would find it by the old text and show the new one (the
   text of a hit is always read from the row). `Check()` does not see it, as it does not see a changed text behind the first two letters

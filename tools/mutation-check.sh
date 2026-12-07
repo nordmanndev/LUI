@@ -1506,7 +1506,7 @@ expect_caught "a-sync-of-text-keys-takes-a-new-weight-for-an-unchanged-row" "${I
   "FullyQualifiedName~LinkedUnchangedRowsTests.A_row_whose_weight_alone_changed_is_written_again" \
   "sed -i 's| OR s.s_rank IS NOT {RankValue} OR | OR |' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
 
-# 38f. A sync writes every row again (issue #298, ADR-0081): the second sync of an unchanged table of a million rows took 34 s instead of 7 s — a delete and
+# 38f. A sync writes every row again (issue #298, ADR-0081): the second sync of an unchanged table of a million rows took 31 s instead of 5.5 s — a delete and
 #      an insert in the search index for every row.
 expect_caught "a-sync-writes-every-row-again" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedUnchangedRowsTests.A_sync_of_a_table_that_did_not_change_leaves_the_search_index_as_it_was" \
