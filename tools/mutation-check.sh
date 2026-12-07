@@ -1075,7 +1075,7 @@ expect_caught "create-installs-the-triggers-of-a-linked-index" "${INTEGRATION_PR
 # 35zg. The open does not look for the column of the state (issue #272, ADR-0077, review of pull request 290): a file of an early build
 #       would fail later, at the first read or write of the state, with a SQLite error.
 expect_caught "an-early-build-file-without-the-state-column-is-opened" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~FormatVersionTests.A_format_2_file_of_an_early_build_without_the_state_column_is_rejected_on_open" \
+  "FullyQualifiedName~FormatVersionTests.A_file_of_the_format_without_the_state_column_is_rejected_on_open" \
   "sed -i 's#if (missing.Count > 0 \&\& HasAnyIndex(connection))#if (missing.Count > 0 \&\& !HasAnyIndex(connection))#' src/Nordmann.LUI/Indexes/IndexStore.cs"
 
 # 35zh. The open refuses a lui_meta of 0.3.0 that has no row (issue #272, review of pull request 290, round 2): a catalog without an
@@ -1158,7 +1158,7 @@ expect_caught "the-generation-column-has-no-index" "${INTEGRATION_PROJECT}" \
 
 # 35zw. The open check forgets a column of the sync (issue #271, ADR-0077): a file of the build of #272 would fail later, with a SQLite error, at the first sync.
 expect_caught "an-early-file-without-the-lease-column-is-opened" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~FormatVersionTests.A_format_2_file_of_an_early_build_without_a_column_of_the_sync_is_rejected_on_open" \
+  "FullyQualifiedName~FormatVersionTests.A_file_of_the_format_without_a_column_of_the_sync_is_rejected_on_open" \
   "sed -i '/(\"sync_lease_expires\", \"INTEGER\"),/d' src/Nordmann.LUI/Schema/Meta.cs"
 
 # 35zx. The linked sync clears the table before it fills it (issue #271, ADR-0077): a search during the sync would see an empty index.
