@@ -1277,13 +1277,13 @@ tools/benchmarks.sh       # runs everything, copies the reports, renders the tab
 ## The A/B run of the 0.5.0 schema package (issue #333)
 
 The three schema changes of [ADR-0082](../.agents/adr/0082-the-schema-of-0-5-0-drops-what-no-statement-reads.md) — no unique index on the packed rowid (#331), no
-`_docsize` table (#332), the text stored once with VIRTUAL normalised columns (#333) — were measured together, by [the A/B rule](#the-ab-rule-for-the-rest-of-the-release), with `dev` at `40004e9` as the baseline (ADR-0082, decision 5):
-baseline `dev` at `40004e9`, head `dev` at `ac64662`, the same session, alternating baseline / head / baseline / head, two runs each, `TMPDIR` on a local disk,
+`_docsize` table (#332), the text stored once with VIRTUAL normalised columns (#333) — were measured together, by [the A/B rule](#the-ab-rule-for-the-rest-of-the-release) (ADR-0082, decision 5):
+baseline `dev` at `40004e9`, head `dev` at `ac64662` (the range also holds #330, a test seam in `CountingConnection`, inert when no recorder runs), the same session, alternating baseline / head / baseline / head, two runs each, `TMPDIR` on a local disk,
 nothing else running. The reports are not committed.
 
 ### Queries (`QueryBenchmarks`, 16 cases)
 
-Medians per case over the two runs, against the tolerance of the case (max(+3 %, 2 × spread), table 1 of [the budget of 0.4.0](#1-the-reference-queries-without-payload)).
+Medians per case over the two runs, against the tolerance of the case (max(+3 %, 2 × spread), the table of [the baseline of 0.4.0](#the-baseline-of-040-issue-274)).
 
 | Corpus | Input | Source | Baseline µs | Head µs | Change | Tolerance | Result |
 |---|---|---|---:|---:|---:|---:|---|
