@@ -1274,11 +1274,10 @@ tools/fetch-wordlist.sh   # once: the full word list
 tools/benchmarks.sh       # runs everything, copies the reports, renders the tables, runs the guard
 ```
 
-
 ## The A/B run of the 0.5.0 schema package (issue #333)
 
 The three schema changes of [ADR-0082](../.agents/adr/0082-the-schema-of-0-5-0-drops-what-no-statement-reads.md) — no unique index on the packed rowid (#331), no
-`_docsize` table (#332), the text stored once with VIRTUAL normalised columns (#333) — were measured together, by [the A/B rule](#the-ab-rule-for-the-rest-of-the-release):
+`_docsize` table (#332), the text stored once with VIRTUAL normalised columns (#333) — were measured together, by [the A/B rule](#the-ab-rule-for-the-rest-of-the-release), with `dev` at `40004e9` as the baseline (ADR-0082, decision 5):
 baseline `dev` at `40004e9`, head `dev` at `ac64662`, the same session, alternating baseline / head / baseline / head, two runs each, `TMPDIR` on a local disk,
 nothing else running. The reports are not committed.
 
@@ -1307,7 +1306,7 @@ Medians per case over the two runs, against the tolerance of the case (max(+3 %,
 
 All 16 cases are within their tolerance; none is a real change in either direction. The allocation per query is unchanged.
 
-### Single writes (`WriteBenchmarks`, 200,000 entries, means of the two runs)
+### Single writes (`WriteBenchmarks`, 200,000 entries, means of the two runs; with two runs the mean is the median)
 
 | Method | Baseline µs | Head µs | Change | Allocated |
 |---|---:|---:|---:|---:|
@@ -1315,7 +1314,7 @@ All 16 cases are within their tolerance; none is a real change in either directi
 | `UpsertTheSame` | 188.8 | 180.0 | −4.7 % | 4.51 KB, unchanged |
 | `UpsertAnotherText` | 480.5 | 431.1 | −10.3 % | 4.51 KB, unchanged |
 
-The two runs of each side lie 4–7 % apart for `UpdateWeight` and `UpsertAnotherText`; the head's slower run (413.8 / 443.9 µs) is still faster than the
+The two runs of each side lie 2–7 % apart for `UpdateWeight` and `UpsertAnotherText`; the head's slower run (413.8 / 443.9 µs) is still faster than the
 baseline's faster run (518.5 / 476.1 µs). The saving is the fewer pages a write dirties (ADR-0082, decisions 1 and 2).
 
 ### Linked sync of one million rows (probe, batch 10,000; seconds)
@@ -1326,5 +1325,5 @@ baseline's faster run (518.5 / 476.1 µs). The saving is the fewer pages a write
 | second (nothing changed) | 6.9 / 7.2 | 7.0 / 7.9 | 0.10 / 0.10 | 0.11 / 0.12 |
 | third (100,000 removed) | 10.0 / 10.5 | 9.5 / 11.0 | 0.61 / 0.58 | 0.55 / 0.68 |
 
-The runs of one side differ by up to 12 % among themselves, which is more than any difference between the sides: the sync is neither slower nor faster.
-The longest lock stays far below the budget of the write lock ([the write lock of a linked sync](#the-write-lock-of-a-linked-sync-issue-31)).
+The runs of one side differ by up to 16 % among themselves, which is more than any difference between the sides: the sync is neither slower nor faster.
+The longest lock (0.10–0.68 s) stays far below the 5 s busy timeout of the catalog (ADR-0046), against the 26.7 s that 0.3.0 held it ([the write lock of a linked sync](#the-write-lock-of-a-linked-sync-issue-31)).

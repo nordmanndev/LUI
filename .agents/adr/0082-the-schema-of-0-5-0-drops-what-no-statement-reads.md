@@ -33,8 +33,8 @@ agrees with the three shares (8.1 + 6.8 + 7 %). The A/B run of decision 5 (below
 
 The A/B run of 2026-12-07 (baseline `40004e9`, head `ac64662`, same session, alternating, two runs each; the tables are in
 [`docs/benchmarks.md`](../../docs/benchmarks.md#the-ab-run-of-the-050-schema-package-issue-333)): all 16 query cases stay within their tolerance (between −9.8 % and
-+4.4 %), the allocation per query is unchanged; the single writes get faster — `UpdateWeight` −24.5 %, `UpsertAnotherText` −10.3 %, `UpsertTheSame` −4.7 %;
-the linked sync of a million rows is unchanged within its spread. No budget and no tolerance is missed.
++4.4 %), the allocation per query is unchanged; the single writes get faster — `UpdateWeight` −24.5 %, `UpsertAnotherText` −10.3 %; `UpsertTheSame` −4.7 %, within the spread of its runs;
+the linked sync of a million rows is unchanged within its spread. No query case misses its tolerance; no limit is lowered.
 
 ## Decision
 
