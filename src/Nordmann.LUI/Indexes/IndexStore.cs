@@ -81,8 +81,9 @@ internal static class IndexStore
 
         // format 2 gained the columns of the state of a linked index and of its sync (ADR-0077) before any release had them; the files of
         // those early builds say format 2 and are refused above, as every file of 0.4.0 is (ADR-0081). A file of this format without them
-        // was written by no release — it is refused here, with its own words, and not at the first read or write of the state. A lui_meta without a row has no format to reject — it may be the table of 0.3.0, whose last index
-        // was dropped — and the first Create adds the columns in its transaction (EnsureStateColumns)
+        // was written by no release — it is refused here, with its own words, and not at the first read or write of the state. A lui_meta
+        // without a row has no format to reject — it may be the table of 0.3.0, whose last index was dropped — and the first Create adds the
+        // columns in its transaction (EnsureStateColumns)
         var missing = MissingStateColumns(connection);
         if (missing.Count > 0 && HasAnyIndex(connection))
         {

@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   primary key and of a text type, and the primary key of the collation `BINARY`; another table is a `LuiLinkedTableException` that says why. A row whose key
   is `NULL`, the empty text or a blob is left out and counted in `LuiLinkedSyncReport.KeyOutOfRange`. The index gives every key a number
   of its own and keeps it while the row stays indexed (4,294,967,295 numbers over the life of an index; updates use none). Indexes with
-  `long` and `int` keys are untouched: the same statements, no migration. 0.4.0 cannot use an index with text keys. A `Guid` key of a
+  `long` and `int` keys keep their schema and their statements beside it (the fingerprint of #298, below, changes both kinds). 0.4.0 cannot use an index with text keys. A `Guid` key of a
   linked index stays refused and now names the way — `string` keys in the form the table holds — and #307. What the text path costs is
   measured against a whole-number key on the same rows: at a million rows a query 1.7 to 2.9 times as much (median), ULID and UUID
   within 7 % of each other, a table without a rowid 19–25 % less than one with a rowid; the sync as long as with a number; an
@@ -28,9 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The LUI format is 3: a file of 0.4.0 is refused** (#298): a linked index keeps the fingerprint of its texts in its table (below), and
   `Open`, `OpenReadOnly` and `OpenOrCreate` of a file whose indexes 0.4.0 wrote throw a `LuiFormatException`: "The file 'app.db' was written
   by LUI 0.4.0 (format 2); this version reads format 3. Recreate the indexes." There is no migration — a file that 0.4.0 could still write
-  on would carry fingerprints 0.4.0 does not keep. **Migration:** drop the `lui_*` tables and `lui_meta` of the database once — the
-  application's own tables are not touched — and create the indexes again; a linked index needs its first `Sync()`, an embedded one its
-  content ([ADR-0081](.agents/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md)).
+  on would carry fingerprints 0.4.0 does not keep. See *Migration* below
+  ([ADR-0081](.agents/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md)).
 - **`Nordmann.LUI` depends on `System.IO.Hashing`** (#298): Microsoft's package of the line of .NET 10 (10.0.15, MIT, no dependency of its
   own on `net10.0`), for the fingerprint of the texts of a linked index. It moves with `Microsoft.Data.Sqlite`
   ([ADR-0081](.agents/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md), [ADR-0004](.agents/adr/0004-dependencies.md)).
@@ -82,6 +81,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Migration
 
+- **Recreate the indexes of a file of 0.4.0** (#298, format 3): `Open`, `OpenReadOnly` and `OpenOrCreate` refuse it, and `DropIndex` is out
+  of reach with them. Once, before the first start of 0.5.0: a file that holds only LUI is deleted; in the application's own database a
+  migration of the application drops `lui_meta`, the tables `lui_<name>`, `lui_<name>_fts` and, for a linked index, `lui_<name>_pending` of
+  every index, and the triggers of a linked index on the application's table (`lui_<name>_ai`, `lui_<name>_au`, `lui_<name>_ad`) — they
+  write into the outbox and would fail until it is there again. The application's own tables stay. Then `Create` the indexes again and
+  fill them: `Sync()` for a linked one, `UpsertMany` or `Sync` for an embedded one
+  ([ADR-0081](.agents/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md)).
 - **Pass the file, not the connection string** (#233): `LuiCatalog.OpenOrCreate("Data Source=app.db")` → `LuiCatalog.OpenOrCreate("app.db")`. A call
   that still passes a connection string fails at start with an `ArgumentException` that says so. If an earlier version created a file named
   `Data Source=app.db` next to the application, it is an empty catalog of its own — delete it (with its `-wal` and `-shm`).

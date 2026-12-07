@@ -898,7 +898,7 @@ public sealed class LuiCatalog : IDisposable
     /// <param name="name">The name of the index.</param>
     /// <exception cref="ArgumentException">The name is no index name.</exception>
     /// <exception cref="LuiIndexNotFoundException">There is no index of that name in the database — or it was dropped under the call.</exception>
-    /// <exception cref="InvalidOperationException">The index is a linked one: "'chefs' is a linked index; rebuild it from its table with Sync() on its handle."</exception>
+    /// <exception cref="InvalidOperationException">The index is a linked one: "'chefs' is a linked index; drop it with DropIndex, create it and Sync() it to build its search index anew."</exception>
     /// <exception cref="LuiDefinitionMismatchException">The index was written by another version of the library (another LUI format, another folding), or its stored definition cannot be read (<c>null</c>, malformed JSON): the exception names the index, and <see cref="DropIndex"/> is the way out.</exception>
     /// <exception cref="LuiReadOnlyException">The file may not be written; the message names the index.</exception>
     /// <exception cref="ObjectDisposedException">The catalog is disposed.</exception>
@@ -911,7 +911,7 @@ public sealed class LuiCatalog : IDisposable
                 return true;
             },
             entry => string.Equals(entry.Source, LinkedSource.SourceName, StringComparison.Ordinal)
-                ? new InvalidOperationException($"'{name}' is a linked index; rebuild it from its table with Sync() on its handle.")
+                ? new InvalidOperationException($"'{name}' is a linked index; drop it with DropIndex, create it and Sync() it to build its search index anew.")
                 : null);
 
     /// <summary>

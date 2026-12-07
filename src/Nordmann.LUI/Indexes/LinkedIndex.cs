@@ -403,7 +403,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
                             + "CreateTriggers() creates them anew — or put TriggerScript() into a migration.");
                     }
 
-                    IndexCheck.SearchIndex(writer, transaction, _source, problems, "Sync() builds the index anew.");
+                    IndexCheck.SearchIndex(writer, transaction, _source, problems, "DropIndex, Create and Sync() build the index anew (a sync writes the changed rows only, ADR-0081).");
                 }
 
                 transaction.Rollback();

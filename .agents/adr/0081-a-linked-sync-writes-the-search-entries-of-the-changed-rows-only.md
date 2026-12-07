@@ -12,9 +12,12 @@
     `Meta.cs` (format 3)
   - `src/Nordmann.LUI/Indexes/LinkedSync.cs` (the order of the statements of a batch, the function on the connection of the sync), `LinkedIndex.cs`
     (the refresh binds the fingerprint), `IndexStore.cs`, `src/Nordmann.LUI/LuiFormatException.cs` (the message of a file of 0.4.0)
+  - `src/Nordmann.LUI/LuiCatalog.cs`, `LinkedIndex.cs` (the messages of `Rebuild(name)` and `Check()` for a linked index: `DropIndex`,
+    `Create` and `Sync()` build a damaged search index anew), `README.md` (the dependencies)
   - `Directory.Packages.props`, `src/Nordmann.LUI/Nordmann.LUI.csproj`, `.github/dependabot.yml` (`System.IO.Hashing`)
   - `tests/Nordmann.LUI.Integration.Tests/Linked/LinkedUnchangedRowsTests.cs` (new), `tests/Nordmann.LUI.Integration.Tests/Catalog/FormatVersionTests.cs`,
     `SchemaCounterTests.cs`, `tests/Nordmann.LUI.Architecture.Tests/RepositoryLayoutTests.cs`, `LtsLineTests.cs`
+  - `tests/Nordmann.LUI.Integration.Tests/Maintenance/MaintenanceByNameTests.cs`, `.agents/adr/0076-maintenance-works-by-name.md`
   - `tools/mutation-check.sh`, `docs/api.md`, `docs/testing.md`, `docs/benchmarks.md`, `CHANGELOG.md`, `.agents/adr/README.md`
 - **Issues:** [#298](https://github.com/nordmanndev/LUI/issues/298) (the second part: the sync), [#316](https://github.com/nordmanndev/LUI/issues/316) (the names)
 
@@ -92,11 +95,12 @@ created again.
   text of a hit is always read from the row). `Check()` does not see it, as it does not see a changed text behind the first two letters
   today (`DifferentSql`). Accepted.
 - **The table of a linked index is 8 bytes per row larger.**
-- **A file of 0.4.0 cannot be opened by 0.5.0, and the other way round.** The application drops the `lui_*` tables and `lui_meta` once
-  and creates its indexes again, as for a file of 0.3.0 (ADR-0073 §16); its own tables are not touched.
+- **A file of 0.4.0 cannot be opened by 0.5.0, and the other way round.** The application drops the `lui_*` tables, `lui_meta` and the
+  `lui_*` triggers on its own tables once and creates its indexes again, as for a file of 0.3.0 (ADR-0073 §16); its own tables are not touched.
 - **A sync trusts LUI's table.** A search entry that is missing although its entry is there — the file was changed by hand — is not
   repaired by a sync any more, only when its row changes; `Rebuild` is for an embedded index only. Every writer of LUI writes an entry
-  and its search entry in one transaction.
+  and its search entry in one transaction. The way to build a damaged search index anew is `DropIndex`, `Create` and `Sync()`; the
+  message of `Rebuild(name)` for a linked index and that of `Check()` for a search index that FTS5's integrity check refuses say so.
 
 ## Alternatives
 

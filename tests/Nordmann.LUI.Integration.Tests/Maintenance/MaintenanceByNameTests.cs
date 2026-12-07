@@ -743,7 +743,7 @@ public sealed class MaintenanceByNameTests
         var exception = Record.Exception(() => tool.Rebuild(name));
 
         exception.ShouldBeOfType<InvalidOperationException>("not a LuiException: nothing is wrong with the index, the call is not for it");
-        exception.Message.ShouldBe($"'{name}' is a linked index; rebuild it from its table with Sync() on its handle.");
+        exception.Message.ShouldBe($"'{name}' is a linked index; drop it with DropIndex, create it and Sync() it to build its search index anew.");
         tool.Count(name).ShouldBe(count, "nothing was touched");
         tool.Check(name).IsHealthy.ShouldBeTrue();
     }
@@ -810,6 +810,6 @@ public sealed class MaintenanceByNameTests
         _ = first.Create(LinkedTags);
 
         var exception = Should.Throw<InvalidOperationException>(() => second.Rebuild("linked_tags"));
-        exception.Message.ShouldBe("'linked_tags' is a linked index; rebuild it from its table with Sync() on its handle.");
+        exception.Message.ShouldBe("'linked_tags' is a linked index; drop it with DropIndex, create it and Sync() it to build its search index anew.");
     }
 }
