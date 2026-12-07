@@ -1471,7 +1471,7 @@ expect_caught "create-checks-the-table-before-the-stored-definition" "${INTEGRAT
 # 38a. The merge of a sync stops at FTS5's own measure of "nothing left" (fewer than usermerge segments on every level): several segments are left, and every query
 #      of the index looks up each of them — the query that finds nothing was 23 % slower than on 0.3.0, which ended a sync with one optimize.
 expect_caught "the-merge-of-a-sync-leaves-several-segments" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedMergeStepTests.One_negative_step_and_positive_steps_after_it_go_on_where_FTS5s_own_measure_stops_down_to_one_segment|FullyQualifiedName~LinkedBatchSyncTests.The_merge_leaves_the_search_index_in_one_segment_as_optimize_does" \
+  "FullyQualifiedName~LinkedMergeStepTests.One_negative_step_and_positive_steps_after_it_go_on_where_FTS5s_own_measure_stops_down_to_one_segment|FullyQualifiedName~LinkedBatchSyncTests.The_merge_leaves_the_search_index_in_one_segment_as_optimize_does|FullyQualifiedName~LinkedBatchSyncTests.A_sync_that_writes_one_segment_beside_a_merged_index_merges_the_two_levels_into_one" \
   "sed -i \"s/VALUES ('merge', -\\\$pages);/VALUES ('merge', \\\$pages);/\" src/Nordmann.LUI/Schema/LinkedSource.cs"
 
 # 38b. Every step of the merge is negative (issue #298, reviews of #315): a segment that a refresh commits between two steps starts the merge over, and

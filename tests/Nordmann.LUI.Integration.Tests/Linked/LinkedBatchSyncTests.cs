@@ -858,6 +858,28 @@ public sealed class LinkedBatchSyncTests
     }
 
     [Fact]
+    public void A_sync_that_writes_one_segment_beside_a_merged_index_merges_the_two_levels_into_one()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Fill(database, 2_000);
+        using var catalog = database.Open();
+        catalog.Database.MergePages = 4;
+        var tags = catalog.Create(LinkedTags);
+        tags.Sync(new LuiSyncOptions { BatchSize = 100 });
+        Entries(database, "SELECT count(DISTINCT segid) FROM lui_tags_fts_idx").ShouldBe(1, "the first sync merged down to one segment");
+
+        // a sync writes the changed rows only (ADR-0081): one changed row is one small segment on level 0 beside the merged index on a
+        // higher level — one segment on each of two levels, which positive steps leave as they are, even with usermerge 2: only the
+        // negative first step puts the two into one merge (issue #298, the test gap of the last review of #315)
+        Run(database, "UPDATE tag SET name = 'torte' WHERE id = 7;");
+        tags.Sync(new LuiSyncOptions { BatchSize = 100 });
+
+        Entries(database, "SELECT count(DISTINCT segid) FROM lui_tags_fts_idx").ShouldBe(1, "the second sync merged the two levels into one segment");
+        tags.Search("torte").Hits.Select(hit => hit.Key).ShouldBe([7L]);
+    }
+
+    [Fact]
     public void A_refresh_between_the_steps_of_the_merge_does_not_keep_the_sync_from_ending()
     {
         using var database = new TestDatabase();
