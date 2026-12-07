@@ -43,6 +43,33 @@ public sealed class EmbeddedIndexTests
     }
 
     [Theory]
+    [InlineData(false, "s_norm")]
+    [InlineData(true, "s_compact")]
+    public void The_text_is_stored_once_and_the_column_the_search_index_reads_is_computed(bool multiWord, string column)
+    {
+        using var database = new TestDatabase();
+        using var catalog = database.Open();
+        var recipes = catalog.Create(new LuiIndexDefinition<long>("recipes", index => multiWord ? index.MultiWord() : index.SingleWord()));
+        recipes.UpsertMany([new LuiEntry<long>(1, "Apfelkuchen mit Sahne") { Weight = 5 }, new LuiEntry<long>(2, "Äpfel & Birnen") { Weight = 9 }]).ShouldBe(2);
+
+        // hidden = 2: a VIRTUAL generated column, computed when it is read; hidden = 3: a STORED one (ADR-0082)
+        Hidden(database, "s_norm").ShouldBe(2);
+        Hidden(database, column).ShouldBe(2);
+        Hidden(database, "s_p1").ShouldBe(3);
+        Hidden(database, "s_p2").ShouldBe(3);
+        Hidden(database, "s_rowid").ShouldBe(3);
+
+        // the search index is written by the triggers from the computed column, and rebuilt and checked from it
+        recipes.Search("apfelkuchen").Hits.Select(hit => hit.Key).ShouldBe([1L]);
+        recipes.Search("aepfel").Hits.Select(hit => hit.Key).ShouldBe([2L]);
+        recipes.UpdateWeight(1, 1).ShouldBeTrue();
+        recipes.Check().IsHealthy.ShouldBeTrue();
+        recipes.Rebuild();
+        recipes.Check().IsHealthy.ShouldBeTrue();
+        recipes.Search("aepfel").Hits.Select(hit => hit.Key).ShouldBe([2L]);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void The_search_index_keeps_no_table_of_entry_sizes_and_a_drop_leaves_nothing_behind(bool multiWord)
@@ -204,6 +231,9 @@ public sealed class EmbeddedIndexTests
 
         tags.Query("vegan").Execute().Hits.ShouldHaveSingleItem().Key.ShouldBe(1);
     }
+
+    private static long Hidden(TestDatabase database, string column) =>
+        database.Scalar<long>($"SELECT hidden FROM pragma_table_xinfo('lui_recipes') WHERE name = '{column}';");
 
     private static List<string> Names(TestDatabase database, string condition)
     {

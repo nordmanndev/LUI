@@ -1,5 +1,7 @@
 # 0011 — The multi-word index: one indexed column, one expression, a Dice that allocates nothing
 
+> **Note (ADR-0082, 2026-12-07, issue #333):** since 0.5.0 `s_compact` is a `VIRTUAL` column as well, and a single-word index computes `s_norm` too; the text is stored once.
+
 > **Name note (ADR-0023, 2026-11-04):** since this record was written, `Owned` is called `Embedded`: `ILuiOwnedIndex` is
 > `ILuiEmbeddedIndex`, `LuiIndexBuilder` is `LuiEmbeddedIndexBuilder`, and `OwnedIndex`, `OwnedSource`, `OwnedSync` and
 > `OwnedCheck` are `Embedded…`. The text below is history and stays as it was written.

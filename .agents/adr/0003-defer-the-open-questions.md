@@ -1,5 +1,8 @@
 # 0003 — The nine open questions of the specification are deferred
 
+> **Note (ADR-0082, 2026-12-07, issue #333):** O2 is answered: `s_norm` of a multi-word index was `VIRTUAL` since ADR-0011, and since 0.5.0 the other normalised columns are too
+> (`s_norm` of a single-word index, `s_compact`), at the price ADR-0082 measures. The row below is history.
+
 > **Note (ADR-0061, 2026-11-13, issue #125):** the specification this record was written against is deleted.
 > Every section of it has a home — the ADR or the page that carries the same rule; the mapping is in
 > [ADR-0061](./0061-the-specification-is-deleted-and-every-section-of-it-has-a-home.md). The sentences below

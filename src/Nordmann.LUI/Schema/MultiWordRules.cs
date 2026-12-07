@@ -37,14 +37,11 @@ internal sealed class MultiWordRules : IndexKindRules
 
     // the separators stripped from the transliterated text (ADR-0005); the tokenizer folds it, as it folds s_norm
     internal override string? CompactColumnDefinition =>
-        $"s_compact TEXT GENERATED ALWAYS AS ({SqlNormalizer.Compact("s_norm")}) STORED";
+        $"s_compact TEXT GENERATED ALWAYS AS ({SqlNormalizer.Compact("s_norm")}) VIRTUAL";
 
     internal override string IndexedValue(string searchForm) => SqlNormalizer.Compact(searchForm);
 
     internal override string PrefixValue(string searchForm) => SqlNormalizer.Compact(searchForm);
-
-    // nothing reads s_norm but s_compact, which derives from it: a stored copy of every title is a tenth of the file
-    internal override string NormStorage => "VIRTUAL";
 
     internal override IReadOnlyList<string> Words(string search)
     {

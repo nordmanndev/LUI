@@ -127,7 +127,8 @@ Each finding of a check names its repair.
 
 Everything in ADR-0003, with the reason and the revival condition in
 ADR-0003: multi-word
-prefix matching (O1), virtual normalised columns (O2), hashtags as word
+prefix matching (O1), hashtags as word
 beginnings (O3), weight expressions (O4), languages beyond German (O5),
 filters on linked indices (O6), soft ranking (O7), suggestions for an empty
-input (O8), more than four priority classes (O9).
+input (O8), more than four priority classes (O9). (O2, virtual normalised
+columns, is done: ADR-0082.)

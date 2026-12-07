@@ -27,9 +27,6 @@ internal sealed class SingleWordRules : IndexKindRules
 
     internal override string PrefixValue(string searchForm) => $"replace({searchForm}, '#', '')";
 
-    // the search index reads s_norm
-    internal override string NormStorage => "STORED";
-
     internal override IReadOnlyList<string> Words(string search) => [];
 
     internal override string PrefixKey(string search, string compact) =>

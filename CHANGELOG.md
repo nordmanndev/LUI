@@ -32,6 +32,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The file is smaller: the text is stored once** (ADR-0082, #333): `s_norm` of a single-word index and `s_compact` of a multi-word index are `VIRTUAL` generated columns,
+  computed by the triggers, by FTS5 `rebuild` and by the integrity check instead of being stored a second time (−7 % of the file at 200,000 entries, both kinds; the load and the
+  queries are unchanged). The price is maintenance: at 200,000 entries `Check()` takes 0.6 s instead of 0.3 s (single-word) and 2.5 s instead of 0.4 s (multi-word), `Rebuild()` 6.8 s instead of 4.2 s
+  (multi-word). The file format stays 3.
+
 - **The file is smaller: no `_docsize` table in an embedded index** (ADR-0082, #332): the FTS5 table of an embedded index (single-word and multi-word) is created with
   `columnsize = 0`, so FTS5 keeps no length of its entries (3.1 MB of 46 MB at 200,000 entries). Only `bm25` reads them, and LUI never calls it. A linked index is
   unchanged — SQLite refuses `columnsize = 0` together with `contentless_delete = 1`. Hits and their order are the same. The file format stays 3.
