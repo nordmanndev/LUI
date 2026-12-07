@@ -218,6 +218,24 @@ The files of the linked index share one table of the application ([`LinkedTable`
 | [`HitPayloadTests`](../tests/Nordmann.LUI.Integration.Tests/Querying/HitPayloadTests.cs) | Integration | the payload of a hit is loaded with the query: `hit.Payload` is set when the query returns and reading it calls no serializer and no map, an unreadable payload, a throwing map and a map that returns `null` fail the query with a `LuiPayloadException` that names the index, the key and the type, the payload can be read after the catalog is disposed, a handle that is dropped or whose index was created again fails a payload query like any other operation, a query of twenty hits with a payload of about 200 bytes of JSON stays inside the allocation budget, and a query on an index without payload type reads no payload column | ADR-0074, #262 |
 | [`TypedIndexTests`](../tests/Nordmann.LUI.Integration.Tests/Querying/TypedIndexTests.cs) | Integration | the handle of a definition with a payload type (it replaced the typed view of 0.3.0): the payload is read in the type of the application (`hit.Payload`), the handle answers as the handle without a payload answers, it describes the index as the catalog does (the kind, the key, the typo tolerance, the state of the dictionary), and the fluent path ends in the same answer | issue #59, ADR-0044, ADR-0073, issue #107, issue #268 |
 
+### Statements
+
+| Test file | Layer | Proves | The rule |
+|---|---|---|---|
+| [`StatementRecordTests`](../tests/Nordmann.LUI.Integration.Tests/Statements/StatementRecordTests.cs) | Integration | every statement LUI runs against an index, with its query plan, is the one of the record: a file per shape of an index — embedded single-word and multi-word, linked single-word with whole-number keys and linked multi-word with text keys — under [`Statements/Recorded`](../tests/Nordmann.LUI.Integration.Tests/Statements/Recorded). The test runs every operation of the handles once against a real file, takes down what LUI ran and holds it against the file: a statement that changes, a plan that changes and a schema that changes are a difference in a pull request. The writes inside a transaction of the application, which run on its connection, are in it too. Every statement a content source offers as a property, and every one the library holds as a constant, is run by an operation — one that is added for an operation the test does not run fails it | issue #330, ADR-0006, ADR-0008 |
+
+The record is the place to **read** the SQL of LUI: the statements of an operation, complete, in the order LUI runs them, each with
+the plan SQLite gives for it. It is recorded anew on purpose only — `LUI_RECORD_STATEMENTS=1` (below) — and the difference of the
+files is read before it is committed. The wording of a plan belongs to the SQLite that the provider brings: an update of
+`Microsoft.Data.Sqlite` may change the files. A statement an operation runs more than once says how often.
+
+What the record does not hold: the statements that open a catalog (`lui_meta`, the pragmas of its first connections) — the record
+watches the catalog that is open, and the pragmas of a connection the pool opens later stand under the operation that needed it.
+An operation that only passes on to a recorded one has no part of its own (`LuiCatalog.Count`, `Check`, `Optimize` and `Rebuild`
+by name, `LuiCatalog.Index`, `WarmUpTypoDictionaries`, `UpsertMany` and `RefreshMany` in a transaction of the application, `Sync`
+of an asynchronous sequence, `LuiQuery`). And a definition has more variants than four records: an index without a payload, without
+German transliteration, a linked index without a weight or a priority column leave parts out of the statements that are here.
+
 ### Typos
 
 | Test file | Layer | Proves | The rule |
@@ -407,6 +425,10 @@ bash tools/load-run.sh --runs 20
 bash tools/load-run.sh --serial --load none
 bash tools/load-run.sh --name artifacts/load-run/<stamp>/run-01-integration.trx
 bash tools/load-run.sh --self-test
+
+# the record of the statements and their plans, anew — after a change of a statement or of the schema that is wanted
+# (issue #330); read the difference of the files before you commit them
+LUI_RECORD_STATEMENTS=1 dotnet test tests/Nordmann.LUI.Integration.Tests --filter "FullyQualifiedName~StatementRecordTests"
 
 # the C# blocks of the tutorial: compiled, run, and compared with the pages (issue #128)
 python tools/tutorial-check.py
