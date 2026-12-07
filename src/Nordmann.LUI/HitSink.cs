@@ -7,7 +7,7 @@ namespace Nordmann.LUI;
 /// </summary>
 internal abstract class HitSink
 {
-    /// <summary>The query reads its hits: at most <paramref name="capacity"/> follow. A query that reads none, as one of an empty input, may not call it.</summary>
+    /// <summary>The query reads its hits: at most <paramref name="capacity"/> follow. A query that reads none, as one of an empty input, does not call it.</summary>
     /// <param name="capacity">How many hits the query can add at most.</param>
     internal abstract void Start(int capacity);
 

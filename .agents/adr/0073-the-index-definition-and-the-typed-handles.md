@@ -176,7 +176,8 @@ chain ended in a `Create()` that the catalog called — the description and the 
 - `LuiIndex<TKey>.Search` converted the result twice: the internal result (struct hits), then `LuiResult<TKey>` with a `LuiHit<TKey>` per
   hit; recorded in #280. **#298 removed it:** the handle passes a `HitSink` without a type parameter to the index, the query hands each hit to
   it while it reads it, and the handle's `HitCollector<THit>` makes the typed hit at once — the index and the storage layer keep no type
-  parameter (ADR-0035). Key and payload conversion now run inside the read of the hits, so `LuiTimings.Payload` and `Total` include them.
+  parameter (ADR-0035). Key and payload conversion now run inside the read of the hits, so `LuiTimings.Payload` and `Total` include them, and the serializer
+  of an embedded payload runs while the query holds its read snapshot, as the map of a linked payload already did.
 - `TriggerScript()` is pure (built from the definition, no database read), so it also answers on a handle of a dropped index.
 - An invalid definition keeps its failure, not its exception object: every use throws a new `LuiConfigurationException` with the same message and cause.
 - A `LuiLinkedIndex<TKey>.Sync(LuiSyncOptions?, …)` accepts the options and does not use them yet: the batches come with #271.

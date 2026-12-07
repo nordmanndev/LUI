@@ -1187,8 +1187,11 @@ The first sync stays within the tolerance (+3 %). Each side found the 128,572 ch
 
 **Not missed, but where the cost sits.** The allocation of a query grew by 1,864 B (`Embedded`) and 1,944 B (`Linked`) for twenty hits. #280 names two candidates: the schema check of every operation (~750 B) and the double conversion of the result; how the growth divides between them was not measured. For the payload (budget 2, observations of #262 in #280): `SerializedPayload.Read` copies the blob of every hit into a `byte[]` that is read once, and the typed handle builds the result a second time with a payload on it.
 **Found in #298:** the double conversion is gone — the query hands each hit to a sink of the handle, which makes the typed hit at once (ADR-0073).
-A query with twenty hits (`kuc`, 2,000 entries embedded, 50 rows linked, no payload; `GC.GetAllocatedBytesForCurrentThread`, the smallest of
-five rounds of 1,000 calls, the base and the head in one session) allocates 1,184 B less: `Embedded` 38,824 → 37,640 B, `Linked` 16,936 → 15,784 B.
+A query with twenty hits (`kuc`, 2,000 entries embedded, 50 rows linked, no payload; `GC.GetAllocatedBytesForCurrentThread` around the typed
+`Search`, the smallest of five rounds of 1,000 calls after 300 warm-up calls) allocates 1,184 B (`Embedded`, 38,824 → 37,640 B) and 1,152 B
+(`Linked`, 16,936 → 15,784 B) less. This is not a run of the A/B rule above: it compares the base branch (`dev` at `9624a70`) with the head
+in one session, with an integration test that was not committed, because what changed is the allocation of this one step, and a count of
+bytes is the same on every run.
 
 ### The commands of the session
 
