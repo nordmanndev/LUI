@@ -32,6 +32,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The file is smaller: no `_docsize` table in an embedded index** (ADR-0082, #332): the FTS5 table of an embedded index (single-word and multi-word) is created with
+  `columnsize = 0`, so FTS5 keeps no length of its entries (3.1 MB of 46 MB at 200,000 entries). Only `bm25` reads them, and LUI never calls it. A linked index is
+  unchanged — SQLite refuses `columnsize = 0` together with `contentless_delete = 1`. Hits and their order are the same. The file format stays 3.
+
 - **The file is smaller: no unique index on `s_rowid`** (ADR-0082, #331): an embedded index is created without `lui_<name>_rowid` (3.7 MB of 46 MB at
   200,000 entries), a linked index with whole-number keys without `UNIQUE` on `s_rowid`. The join from the search index runs over `doc_id` since ADR-0006,
   so no query, write or sync changes; `Count()` of an embedded index reads the index on its key. The file format stays 3.

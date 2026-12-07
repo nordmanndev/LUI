@@ -172,7 +172,7 @@ internal sealed class EmbeddedSource : ContentSource
             $"""
             CREATE VIRTUAL TABLE {fts} USING fts5(
                 {column},
-                content = '{content}', content_rowid = 's_rowid',
+                content = '{content}', content_rowid = 's_rowid', columnsize = 0,
                 tokenize = 'trigram remove_diacritics 1');
             """,
             .. Triggers(content, fts, column),

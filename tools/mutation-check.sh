@@ -1582,6 +1582,11 @@ expect_caught "a-linked-index-keeps-a-unique-constraint-on-the-packed-rowid" "${
   "FullyQualifiedName~LinkedIndexTests" \
   "sed -i 's|            s_rowid INTEGER NOT NULL,|            s_rowid INTEGER NOT NULL UNIQUE,|' src/Nordmann.LUI/Schema/LinkedSource.cs"
 
+# 41. FTS5 keeps the length of every entry again in an embedded index (issue #332, ADR-0082): 3.1 MB of 46 that no statement reads.
+expect_caught "an-embedded-search-index-keeps-the-sizes-of-its-entries" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~EmbeddedIndexTests" \
+  "sed -i \"s|content_rowid = 's_rowid', columnsize = 0,|content_rowid = 's_rowid',|\" src/Nordmann.LUI/Schema/EmbeddedSource.cs"
+
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then
     echo "FAIL  no mutation is called ${only}"

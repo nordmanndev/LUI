@@ -42,6 +42,30 @@ public sealed class EmbeddedIndexTests
         recipes.Search("apfel").Hits.Select(hit => hit.Key).Order().ShouldBe([1L, 2L]);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_search_index_keeps_no_table_of_entry_sizes_and_a_drop_leaves_nothing_behind(bool multiWord)
+    {
+        using var database = new TestDatabase();
+        using var catalog = database.Open();
+        var recipes = catalog.Create(new LuiIndexDefinition<long>("recipes", index => multiWord ? index.MultiWord() : index.SingleWord()));
+        recipes.UpsertMany([new LuiEntry<long>(1, "Apfelkuchen mit Sahne") { Weight = 5 }, new LuiEntry<long>(2, "Apfelstrudel") { Weight = 9 }]).ShouldBe(2);
+        recipes.UpdateWeight(2, 3).ShouldBeTrue();
+        recipes.Remove(1).ShouldBeTrue();
+
+        // only bm25 reads the sizes, and LUI ranks by the packed rowid and its own similarity (ADR-0082, columnsize = 0)
+        Names(database, "type = 'table' AND name LIKE '%docsize%'").ShouldBeEmpty();
+        recipes.Check().IsHealthy.ShouldBeTrue();
+        recipes.Optimize();
+        recipes.Rebuild();
+        recipes.Check().IsHealthy.ShouldBeTrue();
+        recipes.Search("apfel").Hits.Select(hit => hit.Key).ShouldBe([2L]);
+
+        catalog.DropIndex("recipes").ShouldBeTrue();
+        Names(database, "name LIKE '%recipes%'").ShouldBeEmpty();
+    }
+
     [Fact]
     public void Ensure_writes_the_definition_into_the_meta_table()
     {
