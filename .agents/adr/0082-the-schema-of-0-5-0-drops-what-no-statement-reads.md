@@ -62,9 +62,14 @@ corpora of the repository; the ratios hold, the absolute numbers do not):
    - *The price:* the integrity check of FTS5 and the rebuild compute the column per row. A single-word index pays 0.3 s on a check. A multi-word
      index computes `s_compact` over `s_norm`, two chains of `replace`: the check takes 6.7 times as long, the rebuild 1.6 times. Both are
      maintenance, run rarely; no budget covers them (`budgets.json` holds none for `Check` or `Rebuild`), and the load and the queries do not
-     change. The decision stands because the file is 7 % smaller in both kinds and a write moves one column less; the owner is told the
+     change. The decision stands because the file is 7 % smaller in both kinds; the owner is told the
      multi-word price (#333).
+   - *By object* (`dbstat`, same files): the content table `lui_<name>` shrinks from 13.32 to 10.11 MB (−24 %, single-word) and from 14.46 to 10.85 MB
+     (−25 %, multi-word); the FTS5 data (15.07 / 18.13 MB), `_p1`, `_p2` and the key index do not change.
+   - *WAL frames per single write* (50 writes after a checkpoint, 200,000 entries): unchanged — weight change 11.1 (single) and 11.6 (multi), insert 10.4 and 10.4,
+     delete 9.9 and 10.9. The stored copy sat in the page of its row, which a write rewrites in any case; the saving is in the file, not in a write.
 4. **The file format stays 3.** 0.5.0 is not released; a file of 0.4.0 is refused as before (ADR-0081).
+   Both layouts are valid format 3: a file of a `dev` build before this change keeps its `STORED` columns, and works (nothing compares the table DDL).
 5. **Which pull request carries which part:** #331 the first and the ADR, #332 (this record's second decision) the second, #333 the third; one A/B run over the three
    together against `dev` at `40004e9`, after #333, by the A/B rule. Its numbers go into this record and into `docs/benchmarks.md`.
    No limit is lowered.
