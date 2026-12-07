@@ -235,7 +235,7 @@ using (var connection = new SqliteConnection("Data Source=app.db"))
 using var catalog = LuiCatalog.OpenOrCreate("app.db");
 
 // The key type is string: the key of the table is a text.
-var recipes = catalog.Create(new LuiLinkedIndexDefinition<string>("recipes",
+var recipes = catalog.Create(new LuiLinkedIndexDefinition<string>("recipe_titles",
     index => index.SingleWord().LinkTo(table: "recipe", key: "id", text: "title")));
 recipes.Sync();
 

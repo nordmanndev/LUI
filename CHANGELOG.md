@@ -546,18 +546,20 @@ public sealed record Chef(string City);
    {
        Payloads = new LuiPayloadRegistry()
            .Use(LuiPayloadSerializer.Json<Recipe>(AppJson.Default))      // strict JSON, the format "json-strict-v1"
-           .Use<Chef>(new ChefSerializer()),                             // any other format, for exactly this type
+           .Use<Badge>(new BadgeSerializer()),                             // any other format, for exactly this (embedded) type
    };
 
    // the serializer of one type
-   public sealed class ChefSerializer : ILuiPayloadSerializer<Chef>
+   public sealed class BadgeSerializer : ILuiPayloadSerializer<Badge>
    {
-       public string Format => "chef-text-v1";
+       public string Format => "badge-text-v1";
 
-       public byte[] Serialize(Chef payload) => System.Text.Encoding.UTF8.GetBytes(payload.City);
+       public byte[] Serialize(Badge payload) => System.Text.Encoding.UTF8.GetBytes(payload.Colour);
 
-       public Chef Deserialize(ReadOnlySpan<byte> bytes) => new(System.Text.Encoding.UTF8.GetString(bytes));
+       public Badge Deserialize(ReadOnlySpan<byte> bytes) => new(System.Text.Encoding.UTF8.GetString(bytes));
    }
+
+   public sealed record Badge(string Colour);   // the payload of an embedded index of the application
 
    [System.Text.Json.Serialization.JsonSerializable(typeof(Recipe))]
    public sealed partial class AppJson : System.Text.Json.Serialization.JsonSerializerContext;

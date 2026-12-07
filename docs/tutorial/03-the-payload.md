@@ -58,7 +58,7 @@ catalog.Dispose();
 // The indexes of the application, declared once.
 public static class SearchIndexes
 {
-    public static readonly LuiIndexDefinition<long, TagChip> Tags = new("tags", index => index.SingleWord());
+    public static readonly LuiIndexDefinition<long, TagChip> Tags = new("tag_chips", index => index.SingleWord());
 }
 
 // The payload type and its context, as above.
@@ -84,7 +84,7 @@ thrown the first time a catalog uses it.
 
 The payload is written by a serializer **of its type**: the catalog holds a registry, one serializer per payload type, and it is set when the catalog is opened.
 `Use(context)` registers every type of a source-generated JSON context as strict JSON; `Use<T>(serializer)` registers one serializer for one type — MessagePack, protocol buffers, a format
-of your own. Two registrations that both know a type are an error, and no registration is a catch-all: **there is no untyped payload and no silent precedence.**
+of your own. `Use<T>` wins over a context that knows the same type; two contexts that both know a type, or `Use<T>` twice, are an error, and no registration is a catch-all: **there is no untyped payload and no hidden precedence.**
 
 **The serializer belongs to the payload type.** A catalog without a registry refuses an index with a payload type when the index is created, and a type that the registry does not know is
 refused the same way — a `LuiConfigurationException` that names the definition, and nothing is written.
@@ -121,7 +121,7 @@ IEnumerable<string> Colours(LuiIndex<long, TagChip> index, string input) =>
 
 public static class SearchIndexes
 {
-    public static readonly LuiIndexDefinition<long, TagChip> Tags = new("tags", index => index.SingleWord());
+    public static readonly LuiIndexDefinition<long, TagChip> Tags = new("tag_chips", index => index.SingleWord());
 }
 
 [LuiPayloadName("tag-chip")]
@@ -173,8 +173,8 @@ using var catalog = LuiCatalog.OpenOrCreate("app.db", new LuiCatalogOptions
 
 try
 {
-    // the index "tags" stores payloads named "tag-chip"; this definition declares another type
-    catalog.Index(new LuiIndexDefinition<long, OtherPayload>("tags", index => index.SingleWord()));
+    // the index "tag_chips" stores payloads named "tag-chip"; this definition declares another type
+    catalog.Index(new LuiIndexDefinition<long, OtherPayload>("tag_chips", index => index.SingleWord()));
 }
 catch (LuiDefinitionMismatchException e)
 {
@@ -193,7 +193,7 @@ public sealed partial class FingerprintJson : JsonSerializerContext;
 ```
 
 ```text
-tags: True
+tag_chips: True
 ```
 
 The fingerprint checks **who** wrote the payloads, not **what shape** they have: adding, renaming or removing a field of the payload type is the business of the serializer and of you — see below.
@@ -217,7 +217,7 @@ using var catalog = LuiCatalog.OpenOrCreate("app.db", new LuiCatalogOptions
 });
 
 // the definition changed: the tags now forgive one typo
-var changed = new LuiIndexDefinition<long, TagChip>("tags", index => index.SingleWord().TypoTolerance());
+var changed = new LuiIndexDefinition<long, TagChip>("tag_chips", index => index.SingleWord().TypoTolerance());
 
 try
 {
@@ -229,7 +229,7 @@ catch (LuiDefinitionMismatchException e)
 }
 
 // drop → create → fill again
-catalog.DropIndex("tags");
+catalog.DropIndex("tag_chips");
 var tags = catalog.Create(changed);
 tags.UpsertMany([new LuiEntry<long, TagChip>(1, "vegan", new TagChip("#3a3", "System")) { Weight = 120 }]);
 
@@ -248,7 +248,7 @@ refused: True
 ```
 
 Between the drop and the end of the fill the index is gone or incomplete. If the application cannot be without its search for that long, use the other way: give the new definition a **new name**
-(`tags_v2`) next to the old index, fill it from your source, switch the application over, and drop the old one. The old index answers until the switch, and no query fails.
+(`tag_chips_v2`) next to the old index, fill it from your source, switch the application over, and drop the old one. The old index answers until the switch, and no query fails.
 
 ## When the payload type changes
 
@@ -267,7 +267,7 @@ Upgrading old payloads — a tolerant reading by LUI, upgrade functions, version
 
 The two ways, in the order of what they cost:
 
-1. **Without a window — a new index.** Declare the new payload type in a new definition (`tags_v2`), fill it from the source, switch the application to it, drop the old one. No query fails.
+1. **Without a window — a new index.** Declare the new payload type in a new definition (`tag_chips_v2`), fill it from the source, switch the application to it, drop the old one. No query fails.
 2. **In place.** Deploy the new type and rewrite every entry with `Upsert`, `UpsertMany` or `Sync`. **`CheckPayloads()`** reads every stored payload and lists the entries that are still unreadable; it is healthy when the last one is written.
    It is a full read of the index — a maintenance call, not a probe (`Check()` reads no payload).
 
@@ -382,7 +382,7 @@ finally
 
 public static class SearchIndexes
 {
-    public static readonly LuiIndexDefinition<long, TagChip> Tags = new("tags", index => index.SingleWord());
+    public static readonly LuiIndexDefinition<long, TagChip> Tags = new("tag_chips", index => index.SingleWord());
 }
 
 [LuiPayloadName("tag-chip")]

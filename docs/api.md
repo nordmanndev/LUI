@@ -206,7 +206,7 @@ public static class SearchIndexes
     public static readonly LuiLinkedIndexDefinition<long> Articles =
         new("articles", index => index.MultiWord().LinkTo(table: "articles", key: "id", text: "title").TypoTolerance());
 
-    // the key type is the type argument: long, int, string or Guid (a linked index: long or int)
+    // the key type is the type argument: long, int, string or Guid (a linked index: long, int or string)
     public static readonly LuiIndexDefinition<Guid> Sessions =
         new("sessions", index => index.SingleWord());
 
@@ -713,7 +713,7 @@ a time belongs to its machine, and the memory grows with the number of different
 - **The cost adds up.** Several typo-tolerant indexes cost their times and their memory together; give typo tolerance to the indexes whose users misspell
   (names, titles) and not to the ones they pick from (tags, hashtags). Two errors cost 2.0 times the memory of one error and about 2.5 times the time.
 - **It only grows.** A word written after the build is learned at once by this process; a word that is removed stays until `RebuildTypoDictionary()`, and the writes of another process reach
-  this process the same way.
+  this process only through `RebuildTypoDictionary()`.
 
 ---
 
