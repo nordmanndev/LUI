@@ -1550,6 +1550,23 @@ expect_caught "the-statements-of-the-changed-keys-start-from-the-whole-table" "$
   "FullyQualifiedName~LinkedUnchangedRowsTests.The_statements_of_the_changed_rows_start_from_the_changed_rows_and_not_from_the_whole_table" \
   "sed -i 's|c CROSS JOIN|c JOIN|g' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
 
+# 39a. A statement of LUI changes and no file shows it (issue #330): the record of the statements and their plans is what a reviewer reads, and
+#      a statement that is not the recorded one fails the test until the file is recorded anew.
+expect_caught "a-statement-changes-and-the-record-does-not-show-it" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~StatementRecordTests.The_statements_of_an_embedded_single_word_index_are_the_recorded_ones" \
+  "sed -i 's|FROM {ContentTable} ORDER BY doc_id;|FROM {ContentTable} ORDER BY key;|' src/Nordmann.LUI/Schema/EmbeddedSource.cs"
+
+# 39b. The same for a linked index with text keys, and for a plan (issue #330): without the fixed order of CROSS JOIN the statements of the changed rows
+#      have another text and another plan.
+expect_caught "a-plan-changes-and-the-record-does-not-show-it" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~StatementRecordTests.The_statements_of_a_linked_index_with_text_keys_are_the_recorded_ones" \
+  "sed -i 's|c CROSS JOIN|c JOIN|g' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+
+# 39c. A statement is added to a content source for an operation the record does not run (issue #330): the record has a gap, and nobody sees it.
+expect_caught "a-statement-of-a-source-that-no-operation-of-the-record-runs" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~StatementRecordTests.The_statements_of_a_linked_index_with_whole_number_keys_are_the_recorded_ones" \
+  "sed -i 's|    internal string PendingCountSql => |    internal string NobodyRunsThisSql => \$\"SELECT max(rowid) FROM {PendingTable};\";\n\n    internal string PendingCountSql => |' src/Nordmann.LUI/Schema/LinkedSource.cs"
+
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then
     echo "FAIL  no mutation is called ${only}"

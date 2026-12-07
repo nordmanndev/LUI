@@ -1,3 +1,5 @@
+using Microsoft.Data.Sqlite;
+
 namespace Nordmann.LUI.Storage;
 
 /// <summary>
@@ -12,6 +14,12 @@ internal sealed class CommandCounter
 
     /// <summary>How many commands were created since the counter was set.</summary>
     internal long Count => Interlocked.Read(ref _count);
+
+    /// <summary>
+    /// Called with every command right before it runs, on the thread that runs it — the tests record every statement of LUI with its
+    /// query plan through it (issue #330). <see langword="null"/>: the commands are the plain ones of the provider.
+    /// </summary>
+    internal Action<SqliteCommand>? Running { get; init; }
 
     internal void Increment() => Interlocked.Increment(ref _count);
 }

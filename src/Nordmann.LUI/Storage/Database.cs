@@ -186,8 +186,8 @@ internal sealed class Database : IDisposable
     internal SqliteConnection OpenReadConnection() => Open(ReadConnectionString);
 
     /// <summary>
-    /// The count of the commands LUI creates — a seam of the tests (ADR-0075); <see langword="null"/> in production, where
-    /// the connections are plain ones.
+    /// The count of the commands LUI creates, and the watch on them — a seam of the tests (ADR-0075, issue #330);
+    /// <see langword="null"/> in production, where the connections are plain ones.
     /// </summary>
     internal CommandCounter? CommandCounter { get; set; }
 
