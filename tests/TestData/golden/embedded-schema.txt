@@ -56,9 +56,6 @@ CREATE INDEX lui_many_p1 ON lui_many(s_p1, s_rowid)
 index lui_many_p2
 CREATE INDEX lui_many_p2 ON lui_many(s_p2, s_rowid)
 ---
-index lui_many_rowid
-CREATE UNIQUE INDEX lui_many_rowid ON lui_many(s_rowid)
----
 table lui_meta
 CREATE TABLE lui_meta (
     index_name     TEXT PRIMARY KEY,
@@ -128,6 +125,3 @@ CREATE INDEX lui_one_p1 ON lui_one(s_p1, s_rowid)
 ---
 index lui_one_p2
 CREATE INDEX lui_one_p2 ON lui_one(s_p2, s_rowid)
----
-index lui_one_rowid
-CREATE UNIQUE INDEX lui_one_rowid ON lui_one(s_rowid)

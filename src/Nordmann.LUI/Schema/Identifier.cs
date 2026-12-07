@@ -34,7 +34,7 @@ internal static class Identifier
 
         if (string.Equals(name, "meta", StringComparison.Ordinal)
             || name!.Contains("_fts", StringComparison.Ordinal)
-            || name.EndsWith("_rowid", StringComparison.Ordinal)
+            || name.EndsWith("_rowid", StringComparison.Ordinal) // no such index since 0.5.0, but the suffix stays reserved (ADR-0082)
             || name.EndsWith("_p1", StringComparison.Ordinal)
             || name.EndsWith("_p2", StringComparison.Ordinal)
             || name.EndsWith("_pending", StringComparison.Ordinal))

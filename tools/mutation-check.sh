@@ -1572,6 +1572,16 @@ expect_caught "a-constant-statement-that-no-operation-of-the-records-runs" "${IN
   "FullyQualifiedName~StatementRecordTests.Every_statement_the_library_holds_as_a_constant_is_in_a_record" \
   "sed -i 's|    internal const string GenerationSql = |    internal const string NobodyRunsThisSql = \"SELECT max(sync_generation) FROM lui_meta;\";\n\n    internal const string GenerationSql = |' src/Nordmann.LUI/Indexes/SyncLease.cs"
 
+# 40a. The unique index on s_rowid comes back in an embedded index (issue #331, ADR-0082): 3.7 MB of 46 that no statement reads.
+expect_caught "an-embedded-index-keeps-a-unique-index-on-the-packed-rowid" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~EmbeddedIndexTests" \
+  "sed -i 's|            \$\"CREATE INDEX {content}_p1 ON|            \$\"CREATE UNIQUE INDEX {content}_rowid ON {content}(s_rowid);\",\n            \$\"CREATE INDEX {content}_p1 ON|' src/Nordmann.LUI/Schema/EmbeddedSource.cs"
+
+# 40b. The same for a linked index with whole-number keys: UNIQUE on s_rowid.
+expect_caught "a-linked-index-keeps-a-unique-constraint-on-the-packed-rowid" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedIndexTests" \
+  "sed -i 's|            s_rowid INTEGER NOT NULL,|            s_rowid INTEGER NOT NULL UNIQUE,|' src/Nordmann.LUI/Schema/LinkedSource.cs"
+
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then
     echo "FAIL  no mutation is called ${only}"

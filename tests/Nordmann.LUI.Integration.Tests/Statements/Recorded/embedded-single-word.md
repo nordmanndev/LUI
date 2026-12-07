@@ -42,10 +42,6 @@ CREATE TABLE lui_tags (
 ```
 
 ```sql
-CREATE UNIQUE INDEX lui_tags_rowid ON lui_tags(s_rowid);
-```
-
-```sql
 CREATE INDEX lui_tags_p1 ON lui_tags(s_p1, s_rowid);
 ```
 
@@ -344,7 +340,7 @@ SELECT count(*) FROM lui_tags;
 ```
 
 ```text
-SCAN lui_tags USING COVERING INDEX lui_tags_rowid
+SCAN lui_tags USING COVERING INDEX sqlite_autoindex_lui_tags_1
 ```
 
 ```sql

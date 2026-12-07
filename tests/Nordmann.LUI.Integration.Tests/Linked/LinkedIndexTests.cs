@@ -12,6 +12,26 @@ public sealed class LinkedIndexTests
     // ---- the table of the application is not touched ------------------------------------------------------------
 
     [Fact]
+    public void The_table_of_an_index_with_whole_number_keys_has_no_unique_index_on_the_packed_rowid()
+    {
+        using var database = new TestDatabase();
+        using var catalog = database.Open();
+        Run(database, Table);
+        Insert(database, (1, "Apfelkuchen", 5), (2, "Apfelstrudel", 9));
+        var tags = Tags(catalog);
+        tags.Sync();
+
+        // the join from the search index runs over doc_id, the primary key; s_rowid is stored, not looked up
+        LinkedTable.Schema(database, "lui_tags").ShouldNotContain("UNIQUE");
+        database.Scalar<long>("SELECT count(*) FROM pragma_index_list('lui_tags') WHERE \"unique\" = 1;").ShouldBe(0);
+        tags.Count().ShouldBe(2);
+        tags.Check().IsHealthy.ShouldBeTrue();
+        tags.Optimize();
+        tags.Sync();
+        tags.Check().IsHealthy.ShouldBeTrue();
+    }
+
+    [Fact]
     public void Ensure_sync_and_refresh_leave_the_schema_of_the_application_table_as_it_was()
     {
         using var database = new TestDatabase();
