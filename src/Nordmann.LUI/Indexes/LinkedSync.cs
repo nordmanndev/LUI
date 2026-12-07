@@ -341,14 +341,15 @@ internal sealed class LinkedSync
             BatchResult batch = null!;
             InTransaction(writer, "batch", ownsTheLease: true, (connection, transaction) => batch = WriteBatch(connection, transaction, last, options.BatchSize, cancellationToken));
 
+            // a batch that read no row can still drop the entry a refresh wrote for a row that is gone
+            _written += batch.Written;
+            _removed += batch.Dropped;
             if (batch.Read > 0)
             {
                 _batches++;
                 _read += batch.Read;
                 _withoutText += batch.WithoutText;
                 _outOfRange += batch.OutOfRange;
-                _written += batch.Written;
-                _removed += batch.Dropped;
                 options.Progress?.Report(Progress(merged: false));
             }
 

@@ -41,6 +41,10 @@ a built dictionary of 685,739 words):
    needs no flag: the dictionary is not built then.
 4. **What lingers** (the rule of ADR-0025, point 2, unchanged): a word of a row that `Refresh` removed — the entry goes at once, the word stays — stays
    until the next sync that writes or removes something, `RebuildTypoDictionary()` or a restart. A sync that changed nothing does not clean it.
+   The dictionary is shared by every instance of the index of a catalog, and so is the mark. **Not covered:** rows that another catalog or
+   another process wrote (its `Sync`, `Refresh`, `ApplyPending`) are unchanged when this catalog syncs; a dictionary that was built here learns
+   them at the next `RebuildTypoDictionary()` or restart, as ADR-0025 point 2 says for every write beside this catalog. Before this record any
+   local `Sync()` did it; an application with a reader process and a writer process calls `RebuildTypoDictionary()` in a quiet phase.
 5. **Not done here:** teaching the dictionary the changed words one by one instead of a rebuild. A sync that changes one row still rebuilds; that is a
    further step and gets an issue of its own if the numbers ask for it.
 

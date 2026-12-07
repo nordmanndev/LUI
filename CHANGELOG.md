@@ -36,7 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   wrote or removed no row leaves the dictionary as it is — an unchanged second sync of a million rows no longer pays 5.4 s and a 575 MB peak for a
   rebuild that changes nothing. `LuiLinkedSyncReport` has a new property `Written` (the rows whose search entry the sync wrote), and `Removed` counts
   the entries a batch removed for a row that is gone, too. A sync that ended half way makes the next one rebuild. A word of a row that `Refresh`
-  removed lingers until a sync that changes something, `RebuildTypoDictionary()` or a restart.
+  removed lingers until a sync that changes something, `RebuildTypoDictionary()` or a restart, and so do the rows another process wrote: a reader process
+  calls `RebuildTypoDictionary()` in a quiet phase.
 
 - **The file is smaller: the text is stored once** (ADR-0082, #333): `s_norm` of a single-word index and `s_compact` of a multi-word index are `VIRTUAL` generated columns,
   computed by the triggers, by FTS5 `rebuild` and by the integrity check instead of being stored a second time (−7 % of the file at 200,000 entries, both kinds; the load and the

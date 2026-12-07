@@ -1327,6 +1327,46 @@ public sealed class LinkedBatchSyncTests
         tags.Search("zimtsten", new LuiQueryOptions { TypoTolerance = true }).Hits.Select(hit => hit.Text).Contains("zimtstern", StringComparer.Ordinal).ShouldBeTrue("the words of the half sync are in the dictionary now");
     }
 
+    [Fact]
+    public void A_sync_after_one_that_ended_half_way_on_another_handle_rebuilds_the_typo_dictionary_too()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Insert(database, (1, "kuchen", 5), (2, "torte", 5));
+        using var catalog = database.Open();
+        var tags = catalog.Create(Corrected);
+        tags.Sync();
+        tags.WarmUpTypoDictionary();
+        Run(database, "UPDATE tag SET name = 'zimtstern' WHERE id = 1;");
+        using var cancel = new CancellationTokenSource();
+        var options = new LuiSyncOptions { BatchSize = 1, Progress = Hear(_ => cancel.Cancel()) };
+        Should.Throw<OperationCanceledException>(() => tags.Sync(options, cancel.Token));
+
+        var other = catalog.Index(Corrected); // another handle of the same index: the dictionary is the same
+        var second = other.Sync();
+
+        second.Written.ShouldBe(0);
+        tags.Search("zimtsten", new LuiQueryOptions { TypoTolerance = true }).Hits.Select(hit => hit.Text).Contains("zimtstern", StringComparer.Ordinal).ShouldBeTrue("the mark belongs to the dictionary, not to the handle");
+    }
+
+    [Fact]
+    public void The_report_of_an_index_with_text_keys_counts_the_rows_the_sync_wrote_and_removed()
+    {
+        using var database = new TestDatabase();
+        Run(database, "CREATE TABLE tag(id TEXT PRIMARY KEY, name TEXT, usage_count INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID;");
+        Run(database, "INSERT INTO tag VALUES ('a', 'kuchen', 5), ('b', 'torte', 5), ('c', 'keks', 5);");
+        using var catalog = database.Open();
+        var tags = catalog.Create(new LuiLinkedIndexDefinition<string>("tags_by_text", index => index.SingleWord().LinkTo("tag", "id", "name", weight: "usage_count")));
+
+        var first = tags.Sync();
+        var unchanged = tags.Sync();
+        Run(database, "UPDATE tag SET name = 'zimtstern' WHERE id = 'a'; DELETE FROM tag WHERE id = 'c';");
+        var changed = tags.Sync();
+
+        (first.Written, unchanged.Written, unchanged.Removed).ShouldBe((3, 0, 0));
+        (changed.Written, changed.Removed).ShouldBe((1, 1));
+    }
+
     // ---- helpers ----------------------------------------------------------------------------------------------------
 
     /// <summary>The first call of the progress after the first batch: another catalog drops the index and creates it again — a swap, between two batches.</summary>

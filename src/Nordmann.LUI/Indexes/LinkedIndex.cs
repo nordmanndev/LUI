@@ -346,9 +346,6 @@ internal sealed class LinkedIndex : IMaintainedIndex
     internal LuiLinkedSyncReport? SyncWhenNeeded(LuiSyncOptions? options, CancellationToken cancellationToken) =>
         SyncCore(options, onlyWhenNeeded: true, cancellationToken);
 
-    // a sync ended half way, or its rebuild of the dictionary did: the next one rebuilds whatever it changed
-    private volatile bool _typosBehind;
-
     private LuiLinkedSyncReport? SyncCore(LuiSyncOptions? options, bool onlyWhenNeeded, CancellationToken cancellationToken)
     {
         using var scope = _database.Begin();
@@ -360,7 +357,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
         catch
         {
             // a sync that ends half way has written rows the dictionary does not know: the next sync that ends rebuilds it, changed or not
-            _typosBehind = true;
+            _typos.Behind = true;
             throw;
         }
 
@@ -370,20 +367,27 @@ internal sealed class LinkedIndex : IMaintainedIndex
         }
 
         // a built dictionary is built anew from the table — when the sync wrote or removed a row, or an earlier one ended half way (ADR-0083)
-        if (_typos.IsBuilt && (result.Written > 0 || result.Removed > 0 || _typosBehind))
+        if (_typos.IsBuilt && (result.Written > 0 || result.Removed > 0 || _typos.Behind))
         {
-            _guard?.Check();
+            // the mark goes before the build and comes back when the build or the check fails: a sync of another thread that ends half way
+            // meanwhile sets it too, and nothing clears what it set
+            _typos.Behind = false;
             try
             {
-                _typosBehind = true; // until the rebuild is through: a cancelled one leaves the work to the next sync
+                _guard?.Check();
                 _typos.Rebuild(cancellationToken);
-                _typosBehind = false;
                 CheckAfterTheWork();
             }
             catch (SqliteException exception) when (_guard is not null)
             {
                 // the texts are read on a connection of their own: a table that is missing under the check is the check's answer
+                _typos.Behind = true;
                 _guard.Explain(exception);
+                throw;
+            }
+            catch
+            {
+                _typos.Behind = true;
                 throw;
             }
         }
