@@ -27,6 +27,10 @@ corpora of the repository; the ratios hold, the absolute numbers do not):
 | WAL pages per insert | 13.8 | 10.5 | −24 % |
 | WAL pages per delete | 12.2 | 9.7 | −20 % |
 
+The three rows of WAL pages are the estimate of #329, taken on a prototype of all three changes. Measured per pull request, #333 leaves the WAL frames per
+write unchanged (decision 3), so the saving in a write is the share of #331 and #332; after all three a weight change measured 11.1 frames, not 9.3. The file row
+agrees with the three shares (8.1 + 6.8 + 7 %). The A/B run of decision 5 replaces these numbers.
+
 ## Decision
 
 1. **No unique index on `s_rowid`** (#331, this pull request). An embedded index does not create `lui_<name>_rowid`; a linked index with
