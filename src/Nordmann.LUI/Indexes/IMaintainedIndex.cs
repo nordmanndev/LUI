@@ -16,7 +16,7 @@ internal interface IMaintainedIndex
 
     long Count();
 
-    RawResult Search(string text, LuiQueryOptions? options = null, CancellationToken cancellationToken = default);
+    RawResult Search(string text, LuiQueryOptions? options, HitSink hits, CancellationToken cancellationToken);
 
     LuiIntegrityReport Check();
 

@@ -159,11 +159,12 @@ internal sealed class LinkedIndex : IMaintainedIndex
 
     public RawResult Search(
         string text,
-        LuiQueryOptions? options = null,
-        CancellationToken cancellationToken = default)
+        LuiQueryOptions? options,
+        HitSink hits,
+        CancellationToken cancellationToken)
     {
-        RawResult result = null!;
-        Guarded(() => result = _runner.Execute(text, options ?? DefaultOptions, cancellationToken));
+        RawResult result = default;
+        Guarded(() => result = _runner.Execute(text, options ?? DefaultOptions, hits, cancellationToken));
         return result;
     }
 

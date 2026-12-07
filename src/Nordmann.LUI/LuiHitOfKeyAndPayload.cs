@@ -38,8 +38,11 @@ public sealed record LuiHit<TKey, TPayload>
     /// <summary>Whether the query matched at the beginning of a word.</summary>
     public bool AtWordStart { get; init; }
 
+    /// <summary>Makes the hits of a query of the handle while the query reads them (issue #280).</summary>
+    internal static readonly HitMaker<LuiHit<TKey, TPayload>> Make = From;
+
     /// <summary>The hit of the index below the handle, with a typed key.</summary>
-    internal static LuiHit<TKey, TPayload> From(RawHit hit, string indexName) =>
+    private static LuiHit<TKey, TPayload> From(in RawHit hit, string indexName) =>
         new()
         {
             Key = KeyConversion.FromText<TKey>(hit.Key, indexName),

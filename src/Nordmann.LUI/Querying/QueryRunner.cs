@@ -46,7 +46,7 @@ internal sealed class QueryRunner
     /// <summary>How many errors a query of this instance forgives unless its options say otherwise.</summary>
     internal LuiTypoDistance TypoDistance => _typoDefault;
 
-    internal RawResult Execute(string input, LuiQueryOptions options, CancellationToken cancellationToken)
+    internal RawResult Execute(string input, LuiQueryOptions options, HitSink hits, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(options);
@@ -57,7 +57,7 @@ internal sealed class QueryRunner
         var query = PreparedQuery.Create(input, _source.Normalization, _source.Rules);
         if (query.IsEmpty)
         {
-            return new RawResult { Query = input, Hits = [], Timings = Timings(options, started, started, started, started, started) };
+            return new RawResult { Query = input, Timings = Timings(options, started, started, started, started, started) };
         }
 
         using var connection = _database.OpenReadConnection();
@@ -94,14 +94,14 @@ internal sealed class QueryRunner
                 candidates, count, queries, order, options.PriorityMode, similarity, _source.Normalization, options.MaxResults, cancellationToken);
             var rankedAt = Stopwatch.GetTimestamp();
 
-            var hits = _hits.Read(
+            _hits.Read(
                 connection, snapshot, ranked, queries, similarity, order,
                 textFromHits: !_candidates.CarriesText(query),
                 wordStartFromHits: !wordStarts && !_candidates.Verifies,
-                query.Compact);
+                query.Compact, hits);
             var done = Stopwatch.GetTimestamp();
 
-            return Result(input, hits, count, truncated, corrected, skipped, Timings(options, started, read, corrections, rankedAt, done));
+            return Result(input, count, truncated, corrected, skipped, Timings(options, started, read, corrections, rankedAt, done));
         }
         finally
         {
@@ -140,7 +140,6 @@ internal sealed class QueryRunner
     /// </summary>
     private static RawResult Result(
         string input,
-        IReadOnlyList<RawHit> hits,
         int count,
         bool truncated,
         string? corrected,
@@ -149,7 +148,6 @@ internal sealed class QueryRunner
         new()
         {
             Query = input,
-            Hits = hits,
             CandidatesConsidered = count,
             Truncated = truncated,
             CorrectedQuery = corrected,

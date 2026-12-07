@@ -396,9 +396,10 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
 
     public RawResult Search(
         string text,
-        LuiQueryOptions? options = null,
-        CancellationToken cancellationToken = default) =>
-        _runner.Execute(text, options ?? DefaultOptions, cancellationToken);
+        LuiQueryOptions? options,
+        HitSink hits,
+        CancellationToken cancellationToken) =>
+        _runner.Execute(text, options ?? DefaultOptions, hits, cancellationToken);
 
     /// <summary>
     /// The schema counter on the connection of the application's transaction, before the first statement of the write
