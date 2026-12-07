@@ -42,14 +42,15 @@ corpora of the repository; the ratios hold, the absolute numbers do not):
      is a scan now. LUI does it nowhere, and the tables `lui_*` are not to be touched by hand (AGENTS.md).
    - *The reserved suffix `_rowid`* of `Identifier.cs` **stays reserved.** Freeing it would allow an index name that a later layout
      (#316 renames the objects) may need again, and gains nobody anything.
-2. **The FTS5 table of an embedded index is created with `columnsize = 0`** (#332, a later pull request): no `_docsize` table, 3.1 MB
-   (6.8 %) of the file at 200,000 entries. Only `bm25` needs it, and LUI ranks by the packed rowid and its own similarity. A linked index
+2. **The FTS5 table of an embedded index is created with `columnsize = 0`** (#332): no `_docsize` table, 3.1 MB
+   (6.8 %) of the file at 200,000 entries of the corpora (2.0 MB, 14 %, of a file of random words of the same count). The record of #330 changes in
+   the DDL of the FTS5 table only; `Rebuild`, `Optimize`, `Check`, a drop and a search work, and a test shows it for both kinds. Only `bm25` needs it, and LUI ranks by the packed rowid and its own similarity. A linked index
    is unchanged: SQLite refuses `contentless_delete=1` together with `columnsize=0`. A later feature that wants `bm25` needs a new format.
 3. **`s_norm` of a single-word index and `s_compact` of a multi-word index are `VIRTUAL`** (#333, a later pull request): the text is stored
    once, the content table is 24 % smaller. `s_p1`, `s_p2` and `s_rowid` stay `STORED` (indexes and the prefix path read them). The price:
    the FTS5 integrity check computes the column per row, 0.43 s today against 0.69 s with the column virtual, at 200,000 entries; it is measured again by that pull request.
 4. **The file format stays 3.** 0.5.0 is not released; a file of 0.4.0 is refused as before (ADR-0081).
-5. **Which pull request carries which part:** #331 the first and the ADR, #332 the second, #333 the third; one A/B run over the three
+5. **Which pull request carries which part:** #331 the first and the ADR, #332 (this record's second decision) the second, #333 the third; one A/B run over the three
    together against `dev` at `40004e9`, after #333, by the A/B rule. Its numbers go into this record and into `docs/benchmarks.md`.
    No limit is lowered.
 

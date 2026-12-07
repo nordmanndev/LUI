@@ -54,7 +54,7 @@ CREATE INDEX lui_tags_p2 ON lui_tags(s_p2, s_rowid);
 ```sql
 CREATE VIRTUAL TABLE lui_tags_fts USING fts5(
     s_compact,
-    content = 'lui_tags', content_rowid = 's_rowid',
+    content = 'lui_tags', content_rowid = 's_rowid', columnsize = 0,
     tokenize = 'trigram remove_diacritics 1');
 ```
 
