@@ -130,8 +130,8 @@ and the corpus are in [`docs/benchmarks.md`](./docs/benchmarks.md).
 | allocation per query, p50 / p95 | 20 / 44 KB | ≤ 60 / ≤ 100 KB |
 | `Upsert` / `UpdateWeight` / `Remove`, p95 | 0.51–0.78 ms (2026-11-05) | ≤ 1 ms |
 | first load of 3 M entries (`Sync`) | 67.0 s for 1.9 M entries | ≤ 3 min (#32) |
-| typo dictionary of 685,739 words | 194 MB, 4.0–5.2 s | ≤ 200 MB, ≤ 10 s |
-| typo dictionary of two errors, 685,739 words | 388 MB | ≤ 420 MB |
+| typo dictionary of 685,739 words (corpus `words.txt`) | 194 MB, 4.0–5.2 s | ≤ 200 MB, ≤ 10 s |
+| typo dictionary of two errors, 685,739 words (corpus `words.txt`) | 388 MB | ≤ 420 MB |
 | file of 1 M titles | 243 MB | ≤ 500 MB |
 
 The **limits** live in one file — [`tests/Nordmann.LUI.Testing/Budgets/budgets.json`](./tests/Nordmann.LUI.Testing/Budgets/budgets.json)
@@ -140,10 +140,10 @@ values** are the numbers of the last measurement of each row, with its date and 
 build, the file and the dictionary of one error are from the lane of 2026-11-19 (run 9, the entries of the word list — not three million), a write from the CI of
 2026-11-05 (the lane does not report it for the entries it has); a time belongs to the machine it was measured on
 ([ADR-0041](.agents/adr/0041-the-budgets-of-16-run-on-a-schedule.md)). The typo dictionary was measured again on
-2026-11-19 — **4.0–5.2 s** for **194 MB** with one error, **10.7–12.2 s** for **388 MB** with two
-([`docs/typo-dictionary.md`](./docs/typo-dictionary.md)). The 138 MB and 240 MB that stood here before could not be
-reproduced — the same code of `0.1.1`, `0.2.0` and this version gives 194 and 388 MB here (a Linux container and a hosted
-runner); why the first measurements were lower is not known.
+2026-11-19 — **4.0–5.2 s** for **194 MB** with one error, **10.7–12.2 s** for **388 MB** with two, on the corpus
+`words.txt` the budgets name. The 138 MB and 240 MB that stood here before were measured on another German word list, the one
+of `tools/fetch-wordlist.sh`, whose words are shorter; each number is reproduced on its own list (issue #246,
+[`docs/typo-dictionary.md`](./docs/typo-dictionary.md#2-what-every-distance-costs)).
 A measured value does **not** live in the file: it belongs to a run and to its machine, and a file that carried it would
 be a second truth beside the promise.
 
@@ -302,8 +302,8 @@ not have to know it.
 
 ### The four combinations
 
-The typo tolerance is a decision of the application: the dictionary of the words of an index costs 194 MB for 685,739
-words, so it is **off by default** and switched on with `TypoTolerance()`.
+The typo tolerance is a decision of the application: the dictionary of the words of an index costs 194 MB for the 685,739
+words of the corpus `words.txt`, so it is **off by default** and switched on with `TypoTolerance()`.
 
 | | **Typo tolerance off** (the default) | **Typo tolerance on** |
 |---|---|---|
@@ -315,8 +315,9 @@ find hits in the middle of other words. The dictionary belongs to the index: a q
 towards the words of a name index.
 
 **The dictionary is built on request.** `WarmUpTypoDictionary()` reads the content table and builds it — at three million
-entries that is seconds and 194 MB, which the application should not pay at the start. A query never builds it: it
-answers with what the input found, sets `CorrectionSkipped` and waits for the application to ask for the build.
+entries that is seconds and some hundred MB (194 MB for the 685,739 words of the corpus `words.txt`), which the
+application should not pay at the start. A query never builds it: it answers with what the input found, sets
+`CorrectionSkipped` and waits for the application to ask for the build.
 
 ## Embedded or linked
 
@@ -433,7 +434,7 @@ Console.WriteLine(ready);
   what was finished stays. Cancel it with the token: the batches that are committed stay, and the next call continues by state (a cancelled call throws only the `OperationCanceledException`; the errors of indexes that had failed by then are found again by the next call).
 - **A call that is not ready is repeated.** When another process runs the first sync (`InitialSyncRunningElsewhere`), this call neither waits nor fails, and the dictionary of that index waits too: call `Initialize()` again after a pause — see the host pattern below.
 - **A read-only catalog** builds the dictionaries and leaves the file steps to the process that writes.
-- **The cost:** each typo dictionary takes seconds and some hundred MB at the size of the German word list (194 MB for 685,739 words), so with several typo-tolerant indexes the time adds up.
+- **The cost:** each typo dictionary takes seconds and some hundred MB at the size of the German word list (194 MB for the 685,739 words of the corpus `words.txt`), so with several typo-tolerant indexes the time adds up.
 
 ## A payload
 
