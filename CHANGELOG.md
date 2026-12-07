@@ -82,6 +82,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   At a million rows a sync that changes nothing takes 5.5 s instead of 31 s (17.5 s on 0.3.0), and a sync after 14 % of the texts
   changed 10.7 s instead of 28 s (15.5 s on 0.3.0) ([ADR-0081](.agents/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md)).
 
+- **The numbers of the typo dictionary name their word list** (#246): the documentation said that the 138 MB of the first records
+  could not be reproduced and that the 194 MB of the budget were unexplained. Both are reproduced: the budgets are measured on the corpus
+  `words.txt`, the first records and `TypoContractTests` on the list of `tools/fetch-wordlist.sh`, whose words are shorter (138 MB and
+  241 MB against 194 MB and 388 MB). The size does not depend on the runtime, the GC or the machine. No limit changed
+  ([the typo dictionary](docs/typo-dictionary.md#2-what-every-distance-costs)).
+
 ### Migration
 
 - **Recreate the indexes of a file of 0.4.0** (#298, format 3): `Open`, `OpenReadOnly` and `OpenOrCreate` refuse it, and `DropIndex` is out

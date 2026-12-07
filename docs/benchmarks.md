@@ -28,8 +28,8 @@ corpus.
 | allocation p50 / p95 | 20 / 44 KB (2026-11-19) | ≤ 60 / ≤ 100 KB |
 | single write p95 | 0.51–0.78 ms (2026-11-05) | ≤ 1 ms |
 | build of 3 M | 120.4 s on the machine of the record, 165.1–172.9 s on the machine of the report (1,908,798 entries — the whole corpus of the repository); at 3 M on 2026-11-04: 172.5–174.2 s on one container, 194.9–205.9 s on the next (`Sync`, batches of 1,000,000) | ≤ 180 s (#32) |
-| typo dictionary of 685,739 words | 194 MB, 4.0–5.2 s (2026-11-19, the container of the round) | ≤ 200 MB, ≤ 10 s |
-| typo dictionary of two errors, 685,739 words | 388 MB (2026-11-19) | ≤ 420 MB |
+| typo dictionary of 685,739 words (corpus `words.txt`) | 194 MB, 4.0–5.2 s (2026-11-19, the container of the round) | ≤ 200 MB, ≤ 10 s |
+| typo dictionary of two errors, 685,739 words (corpus `words.txt`) | 388 MB (2026-11-19) | ≤ 420 MB |
 | file of 1 M titles | 243 MB (2026-11-19) | ≤ 500 MB |
 
 The lane of 2026-11-19 ran on a hosted runner (Ubuntu 24.04, 4 cores, .NET 10.0.15) with the scenario `other`: the sizes are
@@ -48,9 +48,11 @@ the dictionary of one error, and the two-error dictionary measures **388 MB** �
 (≤ 200 MB). That is a **miss of the old promise** — it is written down as one, in the ADR of the typo distance and in
 [`docs/typo-dictionary.md`](typo-dictionary.md). The limit of the file was first set to the 240 MB that were believed to be measured, then to 260 MB
 (owner, 2026-11-14, issue #175). The first measurement against it (issue #242, 2026-11-19) gave **388 MB** — and the same
-code gives 194 MB for one error, not the 138 MB of the record: the numbers of 2026-11-12 could not be reproduced (the code of
-`0.1.1`, `0.2.0` and this version agree). The owner set the limit to the measurement, **420 MB** (+ 8 %), and the record to
-194 and 388 MB. The older records below keep the numbers of their day.
+code gives 194 MB for one error, not the 138 MB of the record. The owner set the limit to the measurement, **420 MB** (+ 8 %),
+and the record to 194 and 388 MB. **Issue #246 found why:** the budgets are measured on the corpus `words.txt` (since #122/#123),
+the records of 2026-11-12 on the list of `tools/fetch-wordlist.sh` — another German word list, with shorter words. On that list
+the same code gives 138 MB and 241 MB today, on the corpus 194 MB and 388 MB; the runtime, the GC and the machine do not change
+either ([the typo dictionary](typo-dictionary.md#2-what-every-distance-costs)). The older records below keep the numbers of their day.
 
 ## The targets
 
@@ -821,10 +823,9 @@ and the **numbers** over the whole word list.
 | the method | the dictionary of LUI (`TypoDictionary`), built over the whole list; the corrections of every word with one letter wrong (the third one), hashed into a SHA-256 — the same number in every run |
 | machine | AMD Ryzen 7 4800U, 8 cores (16 threads), 15.4 GB RAM, Windows 11 Pro 10.0.26300, .NET 10.0.404 (runtime 10.0.15), Microsoft.Data.Sqlite 10.0.14 |
 
-The **memory** of this record is 138 MB — the number of the record of 2026-11-12 ([the typo dictionary](./typo-dictionary.md)).
-It was **not reproduced** on 2026-11-19: the same code (`TypoDictionary` over the whole list) gives **194 MB** on a Linux
-container and on a hosted runner; why the first measurements gave 138 MB is not known (issue #242). The record keeps the
-number of its day. The **fingerprint** is what an own implementation of the dictionary would
+The **memory** of this record is 138 MB, on the list of `tools/fetch-wordlist.sh` — the number of the record of 2026-11-12
+([the typo dictionary](./typo-dictionary.md)). It is reproduced on that list (138 MB on 2026-12-07, issue #246). The 194 MB of
+the budget are of another list, the corpus `words.txt`, whose words are longer. The **fingerprint** is what an own implementation of the dictionary would
 have to reproduce — and the reason the decision could be made with numbers and not with an impression.
 
 ## The write lock of a linked sync (issue #31)
