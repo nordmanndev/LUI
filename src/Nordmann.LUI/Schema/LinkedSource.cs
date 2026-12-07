@@ -7,7 +7,8 @@ namespace Nordmann.LUI.Schema;
 /// The content source <c>Linked</c> (ADR-0014, ADR-0015, ADR-0015, ADR-0015): the content lives in a table of the
 /// application, and LUI never changes that table on its own — no column, no index, no trigger unless the
 /// application asks for one. LUI keeps two tables of its own: <c>lui_&lt;name&gt;</c> without text (the document
-/// id, the packed rowid, the two prefix keys and the generation of the sync that wrote the row) and a <b>contentless</b> FTS5 table over the search form. The text
+/// id, the packed rowid, the two prefix keys, the generation of the sync that wrote the row and the fingerprint of its text,
+/// <see cref="TextHash"/>) and a <b>contentless</b> FTS5 table over the search form. The text
 /// and the payload are read from the application's table by its primary key, so the text is not stored twice.
 /// <para>
 /// The forms are computed by the same SQL expressions that generate the columns of <c>Embedded</c>, inside the
@@ -128,9 +129,10 @@ internal class LinkedSource : ContentSource
     internal sealed override string FtsTable { get; }
 
     /// <summary>
-    /// The table of LUI: <c>(doc_id, s_rowid, s_p1, s_p2, gen)</c>, no text. <c>gen</c> is the generation of the sync that wrote the
-    /// row (ADR-0077): a sync takes the next number, every batch writes it, and what still carries an older one when the batches are
-    /// done is not in the table of the application any more.
+    /// The table of LUI: <c>(doc_id, s_rowid, s_p1, s_p2, gen, text_hash)</c>, no text. <c>gen</c> is the generation of the sync that wrote
+    /// or kept the row (ADR-0077): a sync takes the next number, every batch writes it, and what still carries an older one when the batches
+    /// are done is not in the table of the application any more. <c>text_hash</c> is the fingerprint of the text the search entry was
+    /// written from (<see cref="TextHash"/>, ADR-0081): a batch writes the search entry of a row again only when it or the packed rowid changed.
     /// </summary>
     internal string EntryTable { get; }
 
@@ -162,8 +164,11 @@ internal class LinkedSource : ContentSource
     /// <summary>The texts of the entries that are in the index — not of every row of the table.</summary>
     internal override string TextsSql { get; }
 
-    /// <summary>The text and the weight of one row, if it would be indexed: <c>(text, weight)</c> for <c>$id</c>.</summary>
-    internal virtual string ReadRowSql => $"SELECT {_text}, {_weight} FROM {ContentTable} h WHERE {_key} = $id AND {Indexable};";
+    /// <summary>
+    /// The text and the weight of one row, if it would be indexed, and the bytes of the text its fingerprint is taken from:
+    /// <c>(text, weight, bytes)</c> for <c>$id</c>.
+    /// </summary>
+    internal virtual string ReadRowSql => $"SELECT {_text}, {_weight}, CAST({_text} AS BLOB) FROM {ContentTable} h WHERE {_key} = $id AND {Indexable};";
 
     // ---- the sync in batches (ADR-0077) ----------------------------------------------------------------------------------------
 
@@ -199,36 +204,56 @@ internal class LinkedSource : ContentSource
         + $"AND NOT EXISTS (SELECT 1 FROM {ContentTable} h WHERE {_key} = {EntryTable}.doc_id AND {Indexable});";
 
     /// <summary>
-    /// First statement of a batch: the search entries of the rows of the batch that exist already — and will be written again — leave the
-    /// search index. An entry whose row is not indexable any more stays until the removal at the end: nothing of the previous state goes
-    /// before the new one is complete.
+    /// A statement of a batch after the drops of the unreached entries (issue #298, ADR-0081): the rows of <c>($from, $to]</c> that the batch
+    /// writes — an indexable row without an entry, or whose packed rowid or text fingerprint is another one than its entry holds — go into
+    /// a temporary table of the connection, <c>(doc_id, text_hash)</c>. Every other indexable row of the batch is in the index as it is
+    /// now, and <see cref="BatchKeepSql"/> only marks its entry. The table is emptied first: it lives on with the connection.
     /// </summary>
-    internal virtual string BatchDropReplacedSql =>
-        $"DELETE FROM {FtsTable} WHERE rowid IN (SELECT s.s_rowid FROM {EntryTable} s JOIN {ContentTable} h ON {_key} = s.doc_id "
-        + $"WHERE s.doc_id > $from AND s.doc_id <= $to AND {Indexable});";
+    internal virtual string BatchChangedSql =>
+        $"CREATE TEMP TABLE IF NOT EXISTS {ChangedRows} (doc_id INTEGER PRIMARY KEY, text_hash INTEGER NOT NULL); DELETE FROM {ChangedRows}; "
+        + $"INSERT INTO {ChangedRows}(doc_id, text_hash) SELECT {_key}, {TextHash.Of(_text)} FROM {ContentTable} h "
+        + $"LEFT JOIN {EntryTable} s ON s.doc_id = {_key} WHERE {_key} > $from AND {_key} <= $to AND {Indexable} "
+        + $"AND (s.doc_id IS NULL OR s.s_rowid IS NOT {RowIdValue} OR s.text_hash IS NOT {TextHash.Of(_text)});";
 
     /// <summary>
-    /// Second statement of a batch: the entries of the indexable rows of <c>($from, $to]</c>, added or replaced by key, with the
-    /// generation <c>$gen</c> of the sync.
+    /// The search entries of the rows that <see cref="BatchChangedSql"/> found changed and that have an entry leave the search index. An
+    /// entry whose row is not indexable any more stays until the removal at the end: nothing of the previous state goes before the new
+    /// one is complete.
     /// </summary>
-    internal virtual string BatchEntriesSql
-    {
-        get
-        {
-            var prefix = $"lower({Rules.PrefixValue(_norm)})";
-            return
-                $"INSERT INTO {EntryTable}(doc_id, s_rowid, s_p1, s_p2, gen) "
-                + $"SELECT {_key}, {RowIdValue}, substr({prefix}, 1, 1), substr({prefix}, 1, 2), $gen "
-                + $"FROM {ContentTable} h WHERE {_key} > $from AND {_key} <= $to AND {Indexable} "
-                + "ON CONFLICT(doc_id) DO UPDATE SET s_rowid = excluded.s_rowid, s_p1 = excluded.s_p1, s_p2 = excluded.s_p2, gen = excluded.gen;";
-        }
-    }
+    internal virtual string BatchDropReplacedSql =>
+        $"DELETE FROM {FtsTable} WHERE rowid IN (SELECT s.s_rowid FROM {ChangedRows} c CROSS JOIN {EntryTable} s ON s.doc_id = c.doc_id);";
 
-    /// <summary>Third statement of a batch: the search index, in the order of the rowid, for the entries the batch wrote.</summary>
+    /// <summary>
+    /// The entries of the changed rows, added or replaced by key, with the generation <c>$gen</c> of the sync and the fingerprint of their
+    /// text.
+    /// </summary>
+    internal virtual string BatchEntriesSql =>
+        $"INSERT INTO {EntryTable}(doc_id, s_rowid, s_p1, s_p2, gen, text_hash) "
+        + $"SELECT {_key}, {RowIdValue}, substr({Prefix}, 1, 1), substr({Prefix}, 1, 2), $gen, c.text_hash "
+        + $"FROM {ChangedRows} c CROSS JOIN {ContentTable} h ON {_key} = c.doc_id WHERE true "
+        + "ON CONFLICT(doc_id) DO UPDATE SET s_rowid = excluded.s_rowid, s_p1 = excluded.s_p1, s_p2 = excluded.s_p2, gen = excluded.gen, "
+        + "text_hash = excluded.text_hash;";
+
+    /// <summary>
+    /// The entries of the rows of <c>($from, $to]</c> that are in the index as they are now — indexable, and not changed — take the
+    /// generation <c>$gen</c> of the sync: the batch reached them, and the removal at the end leaves them. Their search entries stay.
+    /// </summary>
+    internal virtual string BatchKeepSql =>
+        $"UPDATE {EntryTable} SET gen = $gen WHERE doc_id > $from AND doc_id <= $to AND gen <> $gen "
+        + $"AND doc_id NOT IN (SELECT doc_id FROM {ChangedRows}) "
+        + $"AND EXISTS (SELECT 1 FROM {ContentTable} h WHERE {_key} = {EntryTable}.doc_id AND {Indexable});";
+
+    /// <summary>
+    /// The last statement of a batch: the temporary table of <see cref="BatchChangedSql"/> is emptied — it lives on with the connection,
+    /// which goes back to the pool.
+    /// </summary>
+    internal string BatchClearChangedSql => $"DELETE FROM {ChangedRows};";
+
+    /// <summary>The search index, in the order of the rowid, for the entries of the changed rows.</summary>
     internal virtual string BatchSearchSql =>
         $"INSERT INTO {FtsTable}(rowid, {Rules.IndexedColumn}) "
-        + $"SELECT s.s_rowid, {Rules.IndexedValue(_norm)} FROM {EntryTable} s JOIN {ContentTable} h ON {_key} = s.doc_id "
-        + $"WHERE s.doc_id > $from AND s.doc_id <= $to AND s.gen = $gen AND {Indexable} ORDER BY s.s_rowid;";
+        + $"SELECT s.s_rowid, {Rules.IndexedValue(_norm)} FROM {ChangedRows} c CROSS JOIN {EntryTable} s ON s.doc_id = c.doc_id "
+        + $"CROSS JOIN {ContentTable} h ON {_key} = c.doc_id ORDER BY s.s_rowid;";
 
     /// <summary>
     /// Last statement of a batch: the keys of the outbox that the batch brought in step leave it — their rows are current now. A key whose
@@ -339,7 +364,8 @@ internal class LinkedSource : ContentSource
             s_rowid INTEGER NOT NULL UNIQUE,
             s_p1    TEXT    NOT NULL,
             s_p2    TEXT    NOT NULL,
-            gen     INTEGER NOT NULL
+            gen     INTEGER NOT NULL,
+            text_hash INTEGER NOT NULL
         );
         """,
         $"CREATE INDEX {EntryTable}_p1 ON {EntryTable}(s_p1, s_rowid);",
@@ -361,7 +387,8 @@ internal class LinkedSource : ContentSource
 
     /// <summary>
     /// Brings the entry of <paramref name="id"/> (an SQL expression) in step with its row: removes it, and indexes the
-    /// row again if it is there and has a text.
+    /// row again if it is there and has a text — with the fingerprint <c>$hash</c> of its text, which the caller computed from the bytes
+    /// <see cref="ReadRowSql"/> read in the same transaction (<see cref="TextHash.Compute"/>).
     /// </summary>
     internal virtual string RefreshSql(string id) => RemoveSql(id) + " " + Insert($"{_key} = {id}", $"s.doc_id = {id}");
 
@@ -458,14 +485,19 @@ internal class LinkedSource : ContentSource
     /// <summary>The packed rowid of a row (ADR-0006) — the same expression as the generated column of <c>Embedded</c>.</summary>
     private string RowIdValue => $"({_priority} << 61) | (({RowId.MaxWeight} - {_weight}) << 32) | {_key}";
 
+    /// <summary>The lower-case search form the prefix keys are taken from.</summary>
+    private protected string Prefix => $"lower({Rules.PrefixValue(_norm)})";
+
+    /// <summary>The temporary table of a batch: the rows it writes (<see cref="BatchChangedSql"/>).</summary>
+    private protected virtual string ChangedRows => "temp.lui_changed_rows";
+
     /// <summary>The two inserts that index the rows of a condition: the entry with its keys, then the search form.</summary>
     private string Insert(string rows, string entries)
     {
-        var prefix = $"lower({Rules.PrefixValue(_norm)})";
         return
-            $"INSERT INTO {EntryTable}(doc_id, s_rowid, s_p1, s_p2, gen) "
+            $"INSERT INTO {EntryTable}(doc_id, s_rowid, s_p1, s_p2, gen, text_hash) "
             + $"SELECT {_key}, {RowIdValue}, "
-            + $"substr({prefix}, 1, 1), substr({prefix}, 1, 2), {CurrentGeneration} "
+            + $"substr({Prefix}, 1, 1), substr({Prefix}, 1, 2), {CurrentGeneration}, $hash "
             + $"FROM {ContentTable} h WHERE {rows} AND {Indexable}; "
             + $"INSERT INTO {FtsTable}(rowid, {Rules.IndexedColumn}) "
             + $"SELECT s.s_rowid, {Rules.IndexedValue(_norm)} FROM {EntryTable} s JOIN {ContentTable} h ON {_key} = s.doc_id "

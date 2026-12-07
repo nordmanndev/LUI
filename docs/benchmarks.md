@@ -1170,6 +1170,21 @@ the tolerance — `titles` / `apfelkuc` / `Linked` −2.8 % (80.0 / 86.4 µs aga
 marks a delete in the segments, and its cost grows with the number of segments, which `automerge` off lets grow during the sync), where 0.3.0 cleared the table in one statement; the removal is dear per entry; `gen` and its index cost every write of an entry (a column and a B-tree entry
 more per row); every batch reads its range three times; the lease costs two one-row `UPDATE`s per transaction (below anything measured here). None of them was measured separately. The batch size (above) is the one lever whose numbers exist: it moves the second sync from +69.5 % to +10.3 % at 100,000.
 
+**Found in #298 (ADR-0081):** the sync wrote every row again, changed or not. LUI's table of a linked index now keeps a fingerprint of the text (`text_hash`, XxHash3), and a batch
+writes the search entries of the rows that are new or whose text, weight or priority changed only. The probe of the second, the third and a fourth sync (one row in seven of the rest
+gets a new text: 128,572 rows), `prefixLength` 1,000,000, one session, v0.3.0, `dev` (after #315) and the change alternating, two runs each:
+
+| Sync | v0.3.0 | `dev` | the change | the change against the median of v0.3.0 | `LongestLock` of the change |
+|---|---|---|---|---:|---|
+| first | 17.7 / 17.6 s | 19.0 / 19.6 s | 17.4 / 18.4 s | +1.4 % | 0.33 / 0.34 s |
+| second | 17.6 / 17.4 s | 30.9 / 31.3 s | 5.6 / 5.5 s | −68.3 % | 0.08 / 0.08 s |
+| third | 15.2 / 15.5 s | 30.4 / 30.3 s | 7.8 / 7.9 s | −48.9 % | 0.40 / 0.42 s |
+| fourth | 15.5 / 15.4 s | 27.4 / 28.7 s | 10.8 / 10.6 s | −30.7 % | 0.46 / 0.47 s |
+
+The first sync stays within the tolerance (+3 %). Each side found the 128,572 changed rows by the new text. A first version of the change took 26–27 s for the first sync and
+24–25 s for the fourth: without statistics SQLite ran the drop and the search statement of a batch over every entry of the index and looked each one up among the changed rows
+(2.4 s each per sync); a `CROSS JOIN` fixes the order, and `LinkedUnchangedRowsTests` holds the plan.
+
 **Not missed, but where the cost sits.** The allocation of a query grew by 1,864 B (`Embedded`) and 1,944 B (`Linked`) for twenty hits. #280 names two candidates: the schema check of every operation (~750 B) and the double conversion of the result; how the growth divides between them was not measured. For the payload (budget 2, observations of #262 in #280): `SerializedPayload.Read` copies the blob of every hit into a `byte[]` that is read once, and the typed handle builds the result a second time with a payload on it.
 
 ### The commands of the session

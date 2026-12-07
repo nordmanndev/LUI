@@ -403,7 +403,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
                             + "CreateTriggers() creates them anew — or put TriggerScript() into a migration.");
                     }
 
-                    IndexCheck.SearchIndex(writer, transaction, _source, problems, "Sync() builds the index anew.");
+                    IndexCheck.SearchIndex(writer, transaction, _source, problems, "DropIndex, Create and Sync() build the index anew; a sync writes the changed rows only.");
                 }
 
                 transaction.Rollback();
@@ -639,6 +639,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
         private readonly SqliteCommand _forget;
         private readonly SqliteParameter _readKey;
         private readonly SqliteParameter _refreshKey;
+        private readonly SqliteParameter _refreshHash;
         private readonly SqliteParameter _forgetKey;
 
         internal Refresher(SqliteConnection connection, SqliteTransaction transaction, LinkedSource source)
@@ -648,21 +649,27 @@ internal sealed class LinkedIndex : IMaintainedIndex
             _forget = Command(connection, transaction, source.ForgetPendingSql);
             _readKey = _read.Parameters.Add("$id", source.KeyParameterType);
             _refreshKey = _refresh.Parameters.Add("$id", source.KeyParameterType);
+            _refreshHash = _refresh.Parameters.Add("$hash", SqliteType.Integer);
             _forgetKey = _forget.Parameters.Add("$id", source.KeyParameterType);
         }
 
         internal void Refresh(LinkedKey key, List<(string Text, int Weight)> learned)
         {
             _readKey.Value = key.Value;
+            object hash = DBNull.Value;
             using (var reader = _read.ExecuteReader())
             {
                 if (reader.Read())
                 {
                     learned.Add((reader.GetString(0), reader.GetInt32(1)));
+
+                    // the fingerprint of the bytes the file holds (ADR-0081), as the batches of a sync take it — a row without one is not indexed
+                    hash = TextHash.Compute(reader.GetFieldValue<byte[]>(2))!;
                 }
             }
 
             _refreshKey.Value = key.Value;
+            _refreshHash.Value = hash;
             _refresh.ExecuteNonQuery();
             Forget(key);
         }

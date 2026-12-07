@@ -67,6 +67,7 @@ public sealed class LtsLineTests
             .Where(e => string.Equals(e.Name.LocalName, "PackageVersion", StringComparison.Ordinal))
             .Select(e => (Name: (string)e.Attribute("Include")!, Version: (string)e.Attribute("Version")!))
             .Where(p => string.Equals(p.Name, "Microsoft.Data.Sqlite", StringComparison.Ordinal)
+                || string.Equals(p.Name, "System.IO.Hashing", StringComparison.Ordinal)
                 || (p.Name.StartsWith("Microsoft.Extensions.", StringComparison.Ordinal)
                     && !string.Equals(p.Name, "Microsoft.Extensions.TimeProvider.Testing", StringComparison.Ordinal)))
             .ToList();
@@ -79,6 +80,7 @@ public sealed class LtsLineTests
     [InlineData("Microsoft.Data.Sqlite*")]
     [InlineData("Microsoft.Extensions.*")]
     [InlineData("Microsoft.SourceLink.*")]
+    [InlineData("System.IO.Hashing")]
     public void Dependabot_proposes_no_new_major_of_the_line_of_dotnet(string package)
     {
         // the rule stands in the ignore list of the section itself: four spaces for "ignore:", six for the item, eight

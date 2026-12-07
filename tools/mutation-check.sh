@@ -1075,7 +1075,7 @@ expect_caught "create-installs-the-triggers-of-a-linked-index" "${INTEGRATION_PR
 # 35zg. The open does not look for the column of the state (issue #272, ADR-0077, review of pull request 290): a file of an early build
 #       would fail later, at the first read or write of the state, with a SQLite error.
 expect_caught "an-early-build-file-without-the-state-column-is-opened" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~FormatVersionTests.A_format_2_file_of_an_early_build_without_the_state_column_is_rejected_on_open" \
+  "FullyQualifiedName~FormatVersionTests.A_file_of_the_format_without_the_state_column_is_rejected_on_open" \
   "sed -i 's#if (missing.Count > 0 \&\& HasAnyIndex(connection))#if (missing.Count > 0 \&\& !HasAnyIndex(connection))#' src/Nordmann.LUI/Indexes/IndexStore.cs"
 
 # 35zh. The open refuses a lui_meta of 0.3.0 that has no row (issue #272, review of pull request 290, round 2): a catalog without an
@@ -1139,7 +1139,7 @@ expect_caught "the-merge-stops-after-one-step" "${INTEGRATION_PROJECT}" \
 # 35zs. A single refresh writes generation 0 (issue #271, ADR-0077): the row that a refresh wrote beside a sync is removed with the old generation at its end.
 expect_caught "a-refresh-writes-the-wrong-generation" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedBatchSyncTests.A_row_that_a_refresh_wrote_beside_the_sync_stays_when_the_old_generation_is_removed" \
-  "sed -i 's|substr({prefix}, 1, 2), {CurrentGeneration} \"|substr({prefix}, 1, 2), 0 \"|' src/Nordmann.LUI/Schema/LinkedSource.cs"
+  "sed -i 's|substr({Prefix}, 1, 2), {CurrentGeneration}, \$hash \"|substr({Prefix}, 1, 2), 0, \$hash \"|' src/Nordmann.LUI/Schema/LinkedSource.cs"
 
 # 35zt. The lease reads the system clock and not the one of the catalog (issue #271, ADR-0077): a test — and an application that fakes its time — cannot say when a lease expires.
 expect_caught "the-lease-ignores-the-clock-of-the-catalog" "${INTEGRATION_PROJECT}" \
@@ -1158,7 +1158,7 @@ expect_caught "the-generation-column-has-no-index" "${INTEGRATION_PROJECT}" \
 
 # 35zw. The open check forgets a column of the sync (issue #271, ADR-0077): a file of the build of #272 would fail later, with a SQLite error, at the first sync.
 expect_caught "an-early-file-without-the-lease-column-is-opened" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~FormatVersionTests.A_format_2_file_of_an_early_build_without_a_column_of_the_sync_is_rejected_on_open" \
+  "FullyQualifiedName~FormatVersionTests.A_file_of_the_format_without_a_column_of_the_sync_is_rejected_on_open" \
   "sed -i '/(\"sync_lease_expires\", \"INTEGER\"),/d' src/Nordmann.LUI/Schema/Meta.cs"
 
 # 35zx. The linked sync clears the table before it fills it (issue #271, ADR-0077): a search during the sync would see an empty index.
@@ -1485,6 +1485,58 @@ expect_caught "every-step-of-the-merge-is-negative" "${INTEGRATION_PROJECT}" \
 expect_caught "the-merge-keeps-a-usermerge-of-four" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedBatchSyncTests.A_merge_that_a_refresh_leaves_fewer_segments_beside_than_it_merges_is_gone_on_with_to_its_end" \
   "sed -i '/^                    Execute(connection, transaction, LinkedSource.UserMergeSql(_source.FtsTable));\$/d' src/Nordmann.LUI/Indexes/LinkedSync.cs"
+
+# 38d. A sync takes a row whose text changed for an unchanged one (issue #298, ADR-0081): the prefix keys and the weight stay, only the fingerprint of the
+#      text tells the change — without it the search entry of the old text stays, whole-number keys and text keys alike.
+expect_caught "a-sync-takes-a-changed-text-for-an-unchanged-one" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedUnchangedRowsTests.A_text_that_changed_behind_its_first_two_letters_is_written_again" \
+  "sed -i 's| OR s.text_hash IS NOT {TextHash.Of(_text)});\";|);\";|' src/Nordmann.LUI/Schema/LinkedSource.cs"
+
+expect_caught "a-sync-of-text-keys-takes-a-changed-text-for-an-unchanged-one" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedUnchangedRowsTests.A_text_that_changed_behind_its_first_two_letters_is_written_again" \
+  "sed -i 's| OR s.text_hash IS NOT {TextHash.Of(_text)});\";|);\";|' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+
+# 38e. A sync takes a row whose weight alone changed for an unchanged one (issue #298, ADR-0081): the packed rowid of its search entry keeps the old weight,
+#      and the ranking with it.
+expect_caught "a-sync-takes-a-new-weight-for-an-unchanged-row" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedUnchangedRowsTests.A_row_whose_weight_alone_changed_is_written_again" \
+  "sed -i 's| OR s.s_rowid IS NOT {RowIdValue} OR | OR |' src/Nordmann.LUI/Schema/LinkedSource.cs"
+
+expect_caught "a-sync-of-text-keys-takes-a-new-weight-for-an-unchanged-row" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedUnchangedRowsTests.A_row_whose_weight_alone_changed_is_written_again" \
+  "sed -i 's| OR s.s_rank IS NOT {RankValue} OR | OR |' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+
+# 38f. A sync writes every row again (issue #298, ADR-0081): the second sync of an unchanged table of a million rows took 31 s instead of 5.5 s — a delete and
+#      an insert in the search index for every row.
+expect_caught "a-sync-writes-every-row-again" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedUnchangedRowsTests.A_sync_of_a_table_that_did_not_change_leaves_the_search_index_as_it_was" \
+  "sed -i 's|AND (s.doc_id IS NULL OR |AND (1 OR |' src/Nordmann.LUI/Schema/LinkedSource.cs"
+
+expect_caught "a-sync-of-text-keys-writes-every-row-again" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedUnchangedRowsTests.A_sync_of_a_table_that_did_not_change_leaves_the_search_index_as_it_was" \
+  "sed -i 's|AND (s.key IS NULL OR |AND (1 OR |' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+
+# 38g. A batch does not mark the entries of its unchanged rows (issue #298, ADR-0081): they keep an old generation, and the removal at the end of the sync
+#      takes them out of the index.
+expect_caught "a-batch-does-not-keep-its-unchanged-rows" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedUnchangedRowsTests.A_sync_of_a_table_that_did_not_change_leaves_the_search_index_as_it_was" \
+  "sed -i 's|_source.BatchKeepSql, ||' src/Nordmann.LUI/Indexes/LinkedSync.cs"
+
+# 38h. A refresh takes the fingerprint of the text as .NET reads it (issue #298, ADR-0081): a text whose bytes are no valid UTF-8 comes back changed, its
+#      fingerprint is not the one the sync takes from the bytes, and the next sync writes the row again.
+expect_caught "a-refresh-takes-the-fingerprint-of-the-text-as-dotnet-reads-it" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedUnchangedRowsTests.A_refresh_writes_the_fingerprint_that_the_next_sync_takes" \
+  "sed -i 's|reader.GetFieldValue<byte\\[\\]>(2)|System.Text.Encoding.UTF8.GetBytes(reader.GetString(0))|' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
+
+# 38i. The statements of the changed rows start from the whole table (issue #298, ADR-0081): without the fixed order of CROSS JOIN, SQLite walked every
+#      entry of the index and looked each one up among the changed rows — 2.4 s per sync of a million rows for each of two statements, with no row changed.
+expect_caught "the-statements-of-the-changed-rows-start-from-the-whole-table" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedUnchangedRowsTests.The_statements_of_the_changed_rows_start_from_the_changed_rows_and_not_from_the_whole_table" \
+  "sed -i 's|c CROSS JOIN|c JOIN|g' src/Nordmann.LUI/Schema/LinkedSource.cs"
+
+expect_caught "the-statements-of-the-changed-keys-start-from-the-whole-table" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedUnchangedRowsTests.The_statements_of_the_changed_rows_start_from_the_changed_rows_and_not_from_the_whole_table" \
+  "sed -i 's|c CROSS JOIN|c JOIN|g' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
 
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then

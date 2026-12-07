@@ -650,7 +650,7 @@ breaks are named in the migration note of the [CHANGELOG](./CHANGELOG.md). The d
 implementation follows it; every decision of the repository is written down and dated.
 
 Two packages, one version: `Nordmann.LUI` (the library) and `Nordmann.LUI.Hosting` (the dependency injection). The core
-takes `Microsoft.Data.Sqlite` and `symspell` and nothing else; the target framework is `net10.0`, the licence is MIT.
+takes `Microsoft.Data.Sqlite`, `symspell` and `System.IO.Hashing` and nothing else; the target framework is `net10.0`, the licence is MIT.
 Until `1.0.0` every break of the public API has a reason, a new minor version, a migration note in the
 [CHANGELOG](./CHANGELOG.md) and its own ADR, and no member is marked `[Obsolete]` before `1.0.0`; from `1.0.0` the API grows
 only additively again. The sample application was moved only as far as the new API needs (it compiles and its tests pass); its showcase of the

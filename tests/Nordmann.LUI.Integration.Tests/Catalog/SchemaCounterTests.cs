@@ -89,8 +89,8 @@ public sealed class SchemaCounterTests
         Execute(database, "CREATE TABLE app(id INTEGER PRIMARY KEY);");
 
         // the LUI format version is a value in a row of lui_meta, the same for every index of the format
-        database.Scalar<long>("SELECT schema_version FROM lui_meta WHERE index_name = 'tags'").ShouldBe(2);
-        Counter(database).ShouldNotBe(2, "the schema counter counts the changes of the schema of the file");
+        database.Scalar<long>("SELECT schema_version FROM lui_meta WHERE index_name = 'tags'").ShouldBe(3);
+        Counter(database).ShouldNotBe(3, "the schema counter counts the changes of the schema of the file");
     }
 
     private static long Counter(TestDatabase database)

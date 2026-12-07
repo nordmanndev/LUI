@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   primary key and of a text type, and the primary key of the collation `BINARY`; another table is a `LuiLinkedTableException` that says why. A row whose key
   is `NULL`, the empty text or a blob is left out and counted in `LuiLinkedSyncReport.KeyOutOfRange`. The index gives every key a number
   of its own and keeps it while the row stays indexed (4,294,967,295 numbers over the life of an index; updates use none). Indexes with
-  `long` and `int` keys are untouched: the same statements, no migration. 0.4.0 cannot use an index with text keys. A `Guid` key of a
+  `long` and `int` keys keep their schema and their statements beside it (the fingerprint of #298, below, changes both kinds). 0.4.0 cannot use an index with text keys. A `Guid` key of a
   linked index stays refused and now names the way — `string` keys in the form the table holds — and #307. What the text path costs is
   measured against a whole-number key on the same rows: at a million rows a query 1.7 to 2.9 times as much (median), ULID and UUID
   within 7 % of each other, a table without a rowid 19–25 % less than one with a rowid; the sync as long as with a number; an
@@ -25,6 +25,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The LUI format is 3: a file of 0.4.0 is refused** (#298): a linked index keeps the fingerprint of its texts in its table (below), and
+  `Open`, `OpenReadOnly` and `OpenOrCreate` of a file whose indexes 0.4.0 wrote throw a `LuiFormatException`: "The file 'app.db' was written
+  by LUI 0.4.0 (format 2); this version reads format 3. Recreate the indexes." There is no migration — a file that 0.4.0 could still write
+  on would carry fingerprints 0.4.0 does not keep. See *Migration* below
+  ([ADR-0081](.agents/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md)).
+- **`Nordmann.LUI` depends on `System.IO.Hashing`** (#298): Microsoft's package of the line of .NET 10 (10.0.15, MIT, no dependency of its
+  own on `net10.0`), for the fingerprint of the texts of a linked index. It moves with `Microsoft.Data.Sqlite`
+  ([ADR-0081](.agents/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md), [ADR-0004](.agents/adr/0004-dependencies.md)).
 - **`Create` compares the stored definition before it checks the table** (#267): an index that exists under the name with another
   definition — another table, another key type — is a `LuiDefinitionMismatchException` naming the fields, as `Index` says it. Until now the
   table was checked first: `Create` of a linked definition over a table that is not there (yet), under the name of an index over another
@@ -64,9 +72,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   gives a negative page count (`'merge', -N`), which puts the segments into one merge, and the later steps a positive one with
   `usermerge` 2, which goes on with that merge until one segment is left — each step still about `N` pages in a transaction of its
   own, and a refresh between two steps does not start the merge over ([ADR-0077](.agents/adr/0077-the-state-of-a-linked-index.md)).
+- **A linked sync writes the changed rows only** (#298): every batch of a sync deleted the search entries of its rows and wrote them again,
+  whatever changed — at a million rows the second sync took twice as long as on 0.3.0. LUI's table of a linked index now keeps the
+  fingerprint of the text each search entry was written from (`text_hash`, XxHash3 over the bytes of the text), and a batch writes a row
+  only when it is new or its text, weight or priority changed; the entries of the other rows only take the generation of the sync.
+  At a million rows a sync that changes nothing takes 5.5 s instead of 31 s (17.5 s on 0.3.0), and a sync after 14 % of the texts
+  changed 10.7 s instead of 28 s (15.5 s on 0.3.0) ([ADR-0081](.agents/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md)).
 
 ### Migration
 
+- **Recreate the indexes of a file of 0.4.0** (#298, format 3): `Open`, `OpenReadOnly` and `OpenOrCreate` refuse it, and `DropIndex` is out
+  of reach with them. Once, before the first start of 0.5.0: a file that holds only LUI is deleted; in the application's own database a
+  migration of the application drops `lui_meta`, the tables `lui_<name>`, `lui_<name>_fts` and, for a linked index, `lui_<name>_pending` of
+  every index, and the triggers of a linked index on the application's table (`lui_<name>_ai`, `lui_<name>_au`, `lui_<name>_ad`) — they
+  write into the outbox and would fail until it is there again. The application's own tables stay. Then `Create` the indexes again and
+  fill them: `Sync()` for a linked one, `UpsertMany` or `Sync` for an embedded one
+  ([ADR-0081](.agents/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md)).
 - **Pass the file, not the connection string** (#233): `LuiCatalog.OpenOrCreate("Data Source=app.db")` → `LuiCatalog.OpenOrCreate("app.db")`. A call
   that still passes a connection string fails at start with an `ArgumentException` that says so. If an earlier version created a file named
   `Data Source=app.db` next to the application, it is an empty catalog of its own — delete it (with its `-wal` and `-shm`).
