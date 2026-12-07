@@ -55,5 +55,5 @@ corpora of the repository; the ratios hold, the absolute numbers do not):
 
 ## Consequences
 
-- Older records that quote the layout keep their text; ADR-0006 and ADR-0015 carry a note that points here.
+- Older records that quote the layout keep their text; ADR-0006, ADR-0010 and ADR-0015 carry a note that points here.
 - The plan record of #330 shows each change as a difference of the files.

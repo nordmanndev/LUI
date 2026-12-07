@@ -25,7 +25,7 @@ public sealed class EmbeddedIndexTests
     }
 
     [Fact]
-    public void No_index_orders_the_table_by_the_packed_rowid_and_the_maintenance_works_without_one()
+    public void No_unique_index_on_the_packed_rowid_and_the_maintenance_works_without_one()
     {
         using var database = new TestDatabase();
         using var catalog = database.Open();
