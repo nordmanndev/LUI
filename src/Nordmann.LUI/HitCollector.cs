@@ -1,4 +1,4 @@
-#pragma warning disable MA0048 // the one type of this file is generic over the hit of the handle (issue #280)
+#pragma warning disable MA0048 // the delegate and the collector of the hits of a handle belong together (issue #280)
 namespace Nordmann.LUI;
 
 /// <summary>

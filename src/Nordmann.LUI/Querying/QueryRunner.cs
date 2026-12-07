@@ -136,7 +136,7 @@ internal sealed class QueryRunner
     }
 
     /// <summary>
-    /// The result of a query: the hits and what the query did.
+    /// The result of a query: what the query did; the hits went to the sink of the handle.
     /// </summary>
     private static RawResult Result(
         string input,

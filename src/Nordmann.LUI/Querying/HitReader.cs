@@ -78,7 +78,6 @@ internal sealed class HitReader(ContentSource source, PayloadReader payload)
         {
             ArrayPool<char>.Shared.Return(buffer);
         }
-
     }
 
     /// <summary>

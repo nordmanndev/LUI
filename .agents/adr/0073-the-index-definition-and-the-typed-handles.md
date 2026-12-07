@@ -172,8 +172,10 @@ chain ended in a `Create()` that the catalog called — the description and the 
   own connection, and a handle whose definition is gone throws `LuiIndexNotFoundException`, one whose definition is another
   `LuiDefinitionMismatchException`; the failure is kept, and the next open call builds a new handle. A dropped index is no longer detected by the
   missing table alone, and an index created again with the **same** definition is not stale — the handle goes on with it.
-- `LuiIndex<TKey>.Search` converts the result twice: the internal `LuiResult` (struct hits), then `LuiResult<TKey>` with a `LuiHit<TKey>` per
-  hit. Avoiding it needs the query path to build the typed result itself — it is not part of #265 (the thin handle); recorded in #280.
+- `LuiIndex<TKey>.Search` converted the result twice: the internal result (struct hits), then `LuiResult<TKey>` with a `LuiHit<TKey>` per
+  hit; recorded in #280. **#298 removed it:** the handle passes a `HitSink` without a type parameter to the index, the query hands each hit to
+  it while it reads it, and the handle's `HitCollector<THit>` makes the typed hit at once — the index and the storage layer keep no type
+  parameter (ADR-0035). Key and payload conversion now run inside the read of the hits, so `LuiTimings.Payload` and `Total` include them.
 - `TriggerScript()` is pure (built from the definition, no database read), so it also answers on a handle of a dropped index.
 - An invalid definition keeps its failure, not its exception object: every use throws a new `LuiConfigurationException` with the same message and cause.
 - A `LuiLinkedIndex<TKey>.Sync(LuiSyncOptions?, …)` accepts the options and does not use them yet: the batches come with #271.
