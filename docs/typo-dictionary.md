@@ -77,7 +77,7 @@ same machine makes it twice as slow. **The memory** is the same on every run: a 
 machine. It is the same with the workstation and the server GC, built directly or through an index, on a Linux container and
 on a hosted runner, and the code of `0.1.1`, `0.2.0` and `0.3.0` gives the same (2026-11-19, issue #242; 2026-12-07, issue
 #246). **The two lists explain the two numbers** (issue #246): the words of the corpus are longer, so more of them reach the
-head of ten letters, and every beginning has more delete variants. The 138 MB and 240 MB of the first records were measured on
+head of ten letters and give more and longer beginnings (three to ten letters), each with delete variants of its own. The 138 MB and 240 MB of the first records were measured on
 the list of `fetch-wordlist.sh`, the 194 MB and 388 MB since #242 on the corpus; each of them is reproduced on its own list.
 
 On the corpus, two errors cost **2.0 times** the memory of one and about **2.5 times** the time — and

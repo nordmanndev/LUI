@@ -183,10 +183,10 @@ for three million entries, and the number at three million is the one of
 its search index in the file; a linked index holds the text only in your own
 table — that is the argument for step 2 when the stock is large.
 
-**The typo dictionary**: 685,739 German words take **194 MB** and **4.0–5.2 s**
-to build (limits: ≤ 200 MB, ≤ 10 s); a list of shorter words takes less: 138 MB
-for the list of `tools/fetch-wordlist.sh`. A query never builds it: the application
-asks for it with `WarmUpTypoDictionary()` — at the start, or after a load — and
+**The typo dictionary**: the 685,739 words of the corpus `words.txt` take
+**194 MB** and **4.0–5.2 s** to build (limits: ≤ 200 MB, ≤ 10 s); a list of
+shorter words takes less: 138 MB for the list of `tools/fetch-wordlist.sh`. A
+query never builds it: the application asks for it with `WarmUpTypoDictionary()` — at the start, or after a load — and
 until then the index answers without corrections (`CorrectionSkipped`).
 
 **A sync of a million entries**, single word, batches of 10,000: **77.8 s**

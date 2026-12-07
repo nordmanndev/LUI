@@ -303,7 +303,7 @@ not have to know it.
 ### The four combinations
 
 The typo tolerance is a decision of the application: the dictionary of the words of an index costs 194 MB for the 685,739
-words, so it is **off by default** and switched on with `TypoTolerance()`.
+words of the corpus `words.txt`, so it is **off by default** and switched on with `TypoTolerance()`.
 
 | | **Typo tolerance off** (the default) | **Typo tolerance on** |
 |---|---|---|
@@ -315,7 +315,8 @@ find hits in the middle of other words. The dictionary belongs to the index: a q
 towards the words of a name index.
 
 **The dictionary is built on request.** `WarmUpTypoDictionary()` reads the content table and builds it — at three million
-entries that is seconds and 194 MB, which the application should not pay at the start. A query never builds it: it
+entries that is seconds and some hundred MB (194 MB for the 685,739 words of the corpus `words.txt`), which the
+application should not pay at the start. A query never builds it: it
 answers with what the input found, sets `CorrectionSkipped` and waits for the application to ask for the build.
 
 ## Embedded or linked

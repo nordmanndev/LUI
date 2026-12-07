@@ -49,7 +49,7 @@ the dictionary of one error, and the two-error dictionary measures **388 MB** �
 [`docs/typo-dictionary.md`](typo-dictionary.md). The limit of the file was first set to the 240 MB measured on the list of `tools/fetch-wordlist.sh`, then to 260 MB
 (owner, 2026-11-14, issue #175). The first measurement against it (issue #242, 2026-11-19) gave **388 MB** — and the same
 code gives 194 MB for one error, not the 138 MB of the record. The owner set the limit to the measurement, **420 MB** (+ 8 %),
-and the record to 194 and 388 MB. **Issue #246 found why:** the budgets are measured on the corpus `words.txt` (since #122/#123),
+and the record to 194 and 388 MB. **Issue #246 found why:** the budgets are measured on the corpus `words.txt` (since #123),
 the records of 2026-11-12 on the list of `tools/fetch-wordlist.sh` — another German word list, with shorter words. On that list
 the same code gives 138 MB and 241 MB today, on the corpus 194 MB and 388 MB; neither the runtime, the GC nor the machine changes
 them ([the typo dictionary](typo-dictionary.md#2-what-every-distance-costs)). The older records below keep the numbers of their day.
