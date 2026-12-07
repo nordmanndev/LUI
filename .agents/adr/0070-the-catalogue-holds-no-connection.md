@@ -2,7 +2,7 @@
 
 > **Note (issue #248, 2026-12-07):** two sentences below are wrong — *"the provider keeps the plan of a statement per physical
 > connection and reuses it"* (Context) and *"the provider's plan per physical connection does the rest"* (Decision §1), and §3 of
-> [ADR-0067](./0067-the-read-path-opens-a-read-only-connection.md) says the same. The provider (`Microsoft.Data.Sqlite`) keeps the
+> [ADR-0067](./0067-the-read-path-opens-a-read-only-connection.md) says the same (Context and §3). The provider (`Microsoft.Data.Sqlite`) keeps the
 > compiled statements of a command only while the command lives: disposing it finalizes them (`SqliteCommand.Dispose`,
 > `DisposePreparedStatements`), and closing the connection finalizes them too, because `SqliteConnection.Close` disposes every
 > command of the connection before the physical connection goes back to the pool. It has no cache by SQL text
@@ -22,8 +22,9 @@
 > (the same index, the mean of 3,000 writes after a warm-up, two runs, a 4-core container, local disk): an `Upsert` took 274 and
 > 380 µs, the same upsert through one prepared command, each in a transaction of its own (`BEGIN IMMEDIATE`, the upsert,
 > `COMMIT`; without the check of the schema counter), 197 and 259 µs — compiling it again is about 80–120 µs, about 30 % of a
-> single `Upsert`; the rest is mostly the commit. A cache of statements per physical connection of LUI's own (through the raw SQLite handle), and the check of
-> the schema counter and the transaction through the raw handle, were measured as ways out and **rejected by the owner**: LUI works
+> single `Upsert`; the rest is mostly the commit. A cache of statements per physical connection of LUI's own (through the raw
+> SQLite handle), and the check of the schema counter and the transaction through the raw handle, were measured as ways out and
+> **rejected by the owner**: LUI works
 > with the pool of the provider as it is and builds nothing beside it. When the provider keeps statements across commands
 > (#14044), LUI's writes get it without a change. The decision — the catalogue holds no connection — stands as it was written.
 
