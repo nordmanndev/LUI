@@ -29,7 +29,12 @@ corpora of the repository; the ratios hold, the absolute numbers do not):
 
 The three rows of WAL pages are the estimate of #329, taken on a prototype of all three changes. Measured per pull request, #333 leaves the WAL frames per
 write unchanged (decision 3), so the saving in a write is the share of #331 and #332; after all three a weight change measured 11.1 frames, not 9.3. The file row
-agrees with the three shares (8.1 + 6.8 + 7 %). The A/B run of decision 5 replaces these numbers.
+agrees with the three shares (8.1 + 6.8 + 7 %). The A/B run of decision 5 (below) replaces these numbers.
+
+The A/B run of 2026-12-07 (baseline `40004e9`, head `ac64662`, same session, alternating, two runs each; the tables are in
+[`docs/benchmarks.md`](../../docs/benchmarks.md#the-ab-run-of-the-050-schema-package-issue-333)): all 16 query cases stay within their tolerance (between −9.8 % and
++4.4 %), the allocation per query is unchanged; the single writes get faster — `UpdateWeight` −24.5 %, `UpsertAnotherText` −10.3 %; `UpsertTheSame` −4.7 %, within the spread of its runs;
+the linked sync of a million rows is unchanged within its spread. No query case misses its tolerance; no limit is lowered.
 
 ## Decision
 
