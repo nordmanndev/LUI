@@ -1,5 +1,7 @@
 using System.Reflection;
+using Microsoft.Data.Sqlite;
 using Nordmann.LUI.Schema;
+using Nordmann.LUI.Storage;
 using Shouldly;
 
 namespace Nordmann.LUI.Integration.Tests.Statements;
@@ -23,45 +25,92 @@ public sealed class StatementRecordTests
 
     private static readonly LuiSyncOptions SmallBatches = new() { BatchSize = 10 };
 
+    /// <summary>The four shapes of an index, each run once: every test of this class reads the same four records.</summary>
+    private static readonly Lazy<Recorded> EmbeddedSingleWord = new(() => Embedded(
+        multiWord: false,
+        "The statements of an embedded single-word index",
+        "An index `tags` with keys of the type `long` and a payload, created with `SingleWord()`."));
+
+    private static readonly Lazy<Recorded> EmbeddedMultiWord = new(() => Embedded(
+        multiWord: true,
+        "The statements of an embedded multi-word index",
+        "An index `tags` with keys of the type `long` and a payload, created with `MultiWord()`."));
+
+    private static readonly Lazy<Recorded> LinkedWholeNumberKeys = new(() => Linked(
+        "INTEGER",
+        row => (long)row,
+        "The statements of a linked index with whole-number keys",
+        "An index `tags` over the table `tag` of the application (`id INTEGER PRIMARY KEY`), with a weight, a priority and one payload column."));
+
+    private static readonly Lazy<Recorded> LinkedTextKeys = new(() => Linked(
+        "TEXT",
+        row => $"k{row:D4}",
+        "The statements of a linked index with text keys",
+        "An index `tags` over the table `tag` of the application (`id TEXT PRIMARY KEY`), with a weight, a priority and one payload column."));
+
+    /// <summary>
+    /// The statements that are constants of the library and that no operation of the four records runs, each with the reason.
+    /// A new one that is not here and not in a record fails <see cref="Every_statement_the_library_holds_as_a_constant_is_in_a_record"/>.
+    /// </summary>
+    private static readonly Dictionary<string, string> NotInARecord = new(StringComparer.Ordinal)
+    {
+    };
+
     [Fact]
     public void The_statements_of_an_embedded_single_word_index_are_the_recorded_ones() =>
-        Compare(
-            "embedded-single-word",
-            Embedded(
-                multiWord: false,
-                "The statements of an embedded single-word index",
-                "An index `tags` with keys of the type `long` and a payload, created with `SingleWord()`."));
+        Compare("embedded-single-word", EmbeddedSingleWord.Value.Text);
 
     [Fact]
     public void The_statements_of_an_embedded_multi_word_index_are_the_recorded_ones() =>
-        Compare(
-            "embedded-multi-word",
-            Embedded(
-                multiWord: true,
-                "The statements of an embedded multi-word index",
-                "An index `tags` with keys of the type `long` and a payload, created with `MultiWord()`."));
+        Compare("embedded-multi-word", EmbeddedMultiWord.Value.Text);
 
     [Fact]
     public void The_statements_of_a_linked_index_with_whole_number_keys_are_the_recorded_ones() =>
-        Compare(
-            "linked-whole-number-keys",
-            Linked(
-                "INTEGER",
-                row => (long)row,
-                "The statements of a linked index with whole-number keys",
-                "An index `tags` over the table `tag` of the application (`id INTEGER PRIMARY KEY`), with a weight, a priority and one payload column."));
+        Compare("linked-whole-number-keys", LinkedWholeNumberKeys.Value.Text);
 
     [Fact]
     public void The_statements_of_a_linked_index_with_text_keys_are_the_recorded_ones() =>
-        Compare(
-            "linked-text-keys",
-            Linked(
-                "TEXT",
-                row => $"k{row:D4}",
-                "The statements of a linked index with text keys",
-                "An index `tags` over the table `tag` of the application (`id TEXT PRIMARY KEY`), with a weight, a priority and one payload column."));
+        Compare("linked-text-keys", LinkedTextKeys.Value.Text);
 
-    private static string Embedded(bool multiWord, string heading, string about)
+    /// <summary>
+    /// The records are complete beyond the content sources: a statement the library holds as a constant or as a static property
+    /// (the lease of a sync, the read of the stored definition) is run by an operation of one of the four records, or it is named
+    /// in <see cref="NotInARecord"/> with the reason. (The properties of a content source are held per record, see
+    /// <c>EveryStatementOfTheSourceRan</c>; a statement that is built inside a method is in the record through the operation that runs it.)
+    /// </summary>
+    [Fact]
+    public void Every_statement_the_library_holds_as_a_constant_is_in_a_record()
+    {
+        const BindingFlags Static = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+        StatementRecord[] records = [EmbeddedSingleWord.Value.Record, EmbeddedMultiWord.Value.Record, LinkedWholeNumberKeys.Value.Record, LinkedTextKeys.Value.Record];
+        var statements = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var type in typeof(LuiCatalog).Assembly.GetTypes())
+        {
+            foreach (var field in type.GetFields(Static).Where(field => field.FieldType == typeof(string) && Named(field.Name)))
+            {
+                statements[$"{type.Name}.{field.Name}"] = (string)field.GetValue(null)!;
+            }
+
+            foreach (var property in type.GetProperties(Static).Where(property => property.PropertyType == typeof(string) && Named(property.Name) && !type.ContainsGenericParameters))
+            {
+                statements[$"{type.Name}.{property.Name}"] = (string)property.GetValue(null)!;
+            }
+        }
+
+        statements.Count.ShouldBeGreaterThan(5, "the statements the library holds are its static members that end in 'Sql'");
+        var missing = statements
+            .Where(statement => !NotInARecord.ContainsKey(statement.Key) && !Array.Exists(records, record => record.NotRun(statement.Value).Count == 0))
+            .Select(statement => statement.Key)
+            .ToArray();
+        missing.ShouldBeEmpty("no operation of the four records runs these statements: add the operation that does, or name the statement in NotInARecord with the reason");
+
+        var stale = NotInARecord.Keys.Where(name => !statements.ContainsKey(name) || Array.Exists(records, record => record.NotRun(statements[name]).Count == 0)).ToArray();
+        stale.ShouldBeEmpty("these statements are excused, and are gone or in a record by now: take them out of NotInARecord");
+
+        static bool Named(string name) => name.EndsWith("Sql", StringComparison.Ordinal);
+    }
+
+    private static Recorded Embedded(bool multiWord, string heading, string about)
     {
         using var database = new TestDatabase();
         using var catalog = database.Open();
@@ -78,6 +127,17 @@ public sealed class StatementRecordTests
         record.Run("UpdatePriority", () => tags.UpdatePriority(1, LuiPriority.High)).ShouldBeTrue();
         record.Run("Remove", () => tags.Remove(1)).ShouldBeTrue();
         record.Run("UpsertMany", () => tags.UpsertMany(Entries(1, 30))).ShouldBe(30);
+        InATransactionOfTheApplication(
+            record,
+            database,
+            "Upsert, UpdateWeight, UpdatePriority and Remove: in a transaction of the application, on its connection",
+            transaction =>
+            {
+                tags.Upsert(Entry(40, "Mohnkuchen", weight: 1), transaction);
+                tags.UpdateWeight(40, 2, transaction).ShouldBeTrue();
+                tags.UpdatePriority(40, LuiPriority.High, transaction).ShouldBeTrue();
+                tags.Remove(40, transaction).ShouldBeTrue();
+            });
 
         Reads(record, tags);
 
@@ -99,13 +159,13 @@ public sealed class StatementRecordTests
         EveryStatementOfTheSourceRan(source, record);
 
         record.OutsideAnOperation.ShouldBeEmpty("every statement belongs to an operation of the record");
-        return record.Render(heading, about);
+        return new Recorded(record.Render(heading, about), record);
 
         static LuiEntry<long, Chip> Changed(LuiEntry<long, Chip> entry) =>
             entry.Key == 7 ? new LuiEntry<long, Chip>(7, "Birnenkuchen", entry.Payload) { Weight = entry.Weight } : entry;
     }
 
-    private static string Linked<TKey>(string keyType, Func<int, TKey> key, string heading, string about)
+    private static Recorded Linked<TKey>(string keyType, Func<int, TKey> key, string heading, string about)
         where TKey : notnull
     {
         using var database = new TestDatabase();
@@ -130,16 +190,17 @@ public sealed class StatementRecordTests
         var tags = record.Run("Create the index", () => catalog.Create(definition));
         record.Run("Create the index again: it is there", () => catalog.Create(definition));
         record.Run("NeedsInitialSync", () => tags.NeedsInitialSync).ShouldBeTrue();
+        record.Run("LuiCatalog.Indexes: the first sync is due", () => catalog.Indexes()).ShouldHaveSingleItem().NeedsInitialization.HasFlag(LuiInitializationNeeds.InitialSync).ShouldBeTrue();
 
-        Syncs(record, database, tags, key);
+        Syncs(record, database, catalog, tags, key);
         Outbox(record, database, catalog, tags, key);
         Reads(record, tags);
 
         record.Run("Check", () => tags.Check()).IsHealthy.ShouldBeTrue();
         record.Run("Optimize", () => tags.Optimize());
 
-        record.Run("LuiCatalog.Indexes", () => catalog.Indexes());
-        record.Run("LuiCatalog.Initialize", () => catalog.Initialize());
+        record.Run("LuiCatalog.Indexes: nothing is due", () => catalog.Indexes()).ShouldHaveSingleItem().NeedsInitialization.ShouldBe(LuiInitializationNeeds.None);
+        record.Run("LuiCatalog.Initialize: nothing is due", () => catalog.Initialize()).Ready.ShouldBeTrue();
         record.Run("DropTriggers", () => tags.DropTriggers());
         var source = LinkedSource.For("tags", StoredDefinition(database));
         record.Run("LuiCatalog.DropIndex", () => catalog.DropIndex("tags", dropTriggers: true)).ShouldBeTrue();
@@ -147,16 +208,20 @@ public sealed class StatementRecordTests
         EveryStatementOfTheSourceRan(source, record);
 
         record.OutsideAnOperation.ShouldBeEmpty("every statement belongs to an operation of the record");
-        return record.Render(heading, about);
+        return new Recorded(record.Render(heading, about), record);
     }
 
     /// <summary>The syncs and the refreshes of a linked index: the application changes its table, and tells the index.</summary>
-    private static void Syncs<TKey>(StatementRecord record, TestDatabase database, LuiLinkedIndex<TKey, string> tags, Func<int, TKey> key)
+    private static void Syncs<TKey>(StatementRecord record, TestDatabase database, LuiCatalog catalog, LuiLinkedIndex<TKey, string> tags, Func<int, TKey> key)
         where TKey : notnull
     {
-        var first = record.Run("Sync: the first, in batches of ten rows", () => tags.Sync(SmallBatches));
+        // the first sync is the one of Initialize: it reads the lease, takes it, and syncs — without the triggers, which have their own part
+        var start = record.Run(
+            "LuiCatalog.Initialize: the first sync, in batches of ten rows",
+            () => catalog.Initialize(new LuiInitializeOptions { InstallTriggers = false, Sync = SmallBatches }));
+        var first = start.Indexes.ShouldHaveSingleItem().Sync.ShouldNotBeNull();
         (first.Indexed, first.WithoutText).ShouldBe((30, 1));
-        record.Run("Sync: the table did not change", () => tags.Sync(SmallBatches)).Removed.ShouldBe(0);
+        record.Run("Sync: the table did not change, in batches of ten rows", () => tags.Sync(SmallBatches)).Removed.ShouldBe(0);
         Application(database, $"UPDATE tag SET name = 'Birnenkuchen' WHERE id = {Literal(key(7))};");
         Application(database, $"INSERT INTO tag(id, name, usage_count, slug) VALUES ({Literal(key(31))}, 'Zimtschnecke', 1, 'slug-31');");
         Application(database, $"DELETE FROM tag WHERE id = {Literal(key(30))};");
@@ -167,6 +232,12 @@ public sealed class StatementRecordTests
         Application(database, $"DELETE FROM tag WHERE id = {Literal(key(9))};");
         record.Run("Refresh: a row that is gone", () => tags.Refresh(key(9))).ShouldBeFalse();
         record.Run("RefreshMany", () => tags.RefreshMany([key(1), key(2), key(3)])).ShouldBe(3);
+        Application(database, $"UPDATE tag SET name = 'Mohnkuchen' WHERE id = {Literal(key(13))};");
+        InATransactionOfTheApplication(
+            record,
+            database,
+            "Refresh: in a transaction of the application, on its connection",
+            transaction => tags.Refresh(key(13), transaction).ShouldBeTrue());
     }
 
     /// <summary>The triggers of a linked index and the outbox they fill.</summary>
@@ -250,6 +321,23 @@ public sealed class StatementRecordTests
         command.ExecuteNonQuery();
     }
 
+    /// <summary>
+    /// A write of LUI inside a transaction of the application (ADR-0005): the statements run on the connection of the application and
+    /// not on one of the catalog. The connection is opened as a counting one so that the record sees them; opening it, <c>BEGIN</c> and
+    /// <c>COMMIT</c> are the application's and are in the record with them.
+    /// </summary>
+    private static void InATransactionOfTheApplication(StatementRecord record, TestDatabase database, string title, Action<SqliteTransaction> writes) =>
+        record.Run(
+            title,
+            () =>
+            {
+                using var connection = new CountingConnection(database.ConnectionString, record.Counter);
+                connection.Open();
+                using var transaction = connection.BeginTransaction();
+                writes(transaction);
+                transaction.Commit();
+            });
+
     /// <summary>Holds what was recorded against the file of the repository, or writes the file when the switch says so.</summary>
     private static void Compare(string name, string recorded)
     {
@@ -271,4 +359,7 @@ public sealed class StatementRecordTests
                 + "of the file and commit it (docs/testing.md).");
         }
     }
+
+    /// <summary>One shape of an index, run: the text of its record and the record itself.</summary>
+    private sealed record Recorded(string Text, StatementRecord Record);
 }

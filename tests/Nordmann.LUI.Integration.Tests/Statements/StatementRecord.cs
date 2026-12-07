@@ -17,6 +17,11 @@ namespace Nordmann.LUI.Integration.Tests.Statements;
 /// A command of several statements can create the temporary table its next statement reads. That statement cannot be explained before
 /// the command ran: it waits, and is explained when the next command of the same connection comes by. One that never gets its plan
 /// says so in the record.
+/// <para>
+/// A statement is explained before the statements ahead of it in its own command ran. For the plans of the record that makes no
+/// difference — a plan depends on the schema and its statistics, not on the rows — and a statement that needs what an earlier one
+/// creates is the one that waits.
+/// </para>
 /// </remarks>
 internal sealed partial class StatementRecord
 {

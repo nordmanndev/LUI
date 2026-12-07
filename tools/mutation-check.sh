@@ -1556,9 +1556,9 @@ expect_caught "a-statement-changes-and-the-record-does-not-show-it" "${INTEGRATI
   "FullyQualifiedName~StatementRecordTests.The_statements_of_an_embedded_single_word_index_are_the_recorded_ones" \
   "sed -i 's|FROM {ContentTable} ORDER BY doc_id;|FROM {ContentTable} ORDER BY key;|' src/Nordmann.LUI/Schema/EmbeddedSource.cs"
 
-# 39b. The same for a linked index with text keys, and for a plan (issue #330): without the fixed order of CROSS JOIN the statements of the changed rows
-#      have another text and another plan.
-expect_caught "a-plan-changes-and-the-record-does-not-show-it" "${INTEGRATION_PROJECT}" \
+# 39b. The same for a linked index with text keys (issue #330): without the fixed order of CROSS JOIN the statements of the changed rows
+#      have another text, and SQLite is free to plan them another way.
+expect_caught "a-statement-of-a-linked-index-changes-and-the-record-does-not-show-it" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~StatementRecordTests.The_statements_of_a_linked_index_with_text_keys_are_the_recorded_ones" \
   "sed -i 's|c CROSS JOIN|c JOIN|g' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
 
@@ -1566,6 +1566,11 @@ expect_caught "a-plan-changes-and-the-record-does-not-show-it" "${INTEGRATION_PR
 expect_caught "a-statement-of-a-source-that-no-operation-of-the-record-runs" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~StatementRecordTests.The_statements_of_a_linked_index_with_whole_number_keys_are_the_recorded_ones" \
   "sed -i 's|    internal string PendingCountSql => |    internal string NobodyRunsThisSql => \$\"SELECT max(rowid) FROM {PendingTable};\";\n\n    internal string PendingCountSql => |' src/Nordmann.LUI/Schema/LinkedSource.cs"
+
+# 39d. The same for a statement the library holds as a constant, outside a content source (issue #330).
+expect_caught "a-constant-statement-that-no-operation-of-the-records-runs" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~StatementRecordTests.Every_statement_the_library_holds_as_a_constant_is_in_a_record" \
+  "sed -i 's|    internal const string GenerationSql = |    internal const string NobodyRunsThisSql = \"SELECT max(sync_generation) FROM lui_meta;\";\n\n    internal const string GenerationSql = |' src/Nordmann.LUI/Indexes/SyncLease.cs"
 
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then

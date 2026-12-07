@@ -204,7 +204,81 @@ SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
 ROLLBACK;
 ```
 
-## Sync: the first, in batches of ten rows
+## LuiCatalog.Indexes: the first sync is due
+
+```sql
+PRAGMA schema_version;
+```
+
+```sql
+BEGIN;
+```
+
+```sql
+SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name IN ('lui_tags_ai', 'lui_tags_au', 'lui_tags_ad');
+```
+
+```text
+SCAN sqlite_master
+```
+
+```sql
+SELECT needs_initial_sync FROM lui_meta WHERE index_name = $name;
+```
+
+```text
+SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
+```
+
+```sql
+SELECT sync_lease_owner, sync_lease_expires FROM lui_meta WHERE index_name = $name;
+```
+
+```text
+SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
+```
+
+```sql
+ROLLBACK;
+```
+
+## LuiCatalog.Initialize: the first sync, in batches of ten rows
+
+```sql
+PRAGMA schema_version;
+```
+
+```sql
+BEGIN;
+```
+
+```sql
+SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name IN ('lui_tags_ai', 'lui_tags_au', 'lui_tags_ad');
+```
+
+```text
+SCAN sqlite_master
+```
+
+```sql
+SELECT needs_initial_sync FROM lui_meta WHERE index_name = $name;
+```
+
+```text
+SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
+```
+
+```sql
+SELECT sync_lease_owner, sync_lease_expires FROM lui_meta WHERE index_name = $name;
+```
+
+```text
+SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
+```
+
+```sql
+ROLLBACK;
+```
 
 ```sql
 PRAGMA busy_timeout = 0;
@@ -220,10 +294,6 @@ PRAGMA busy_timeout = 5000;
 
 ```sql
 BEGIN IMMEDIATE;
-```
-
-```sql
-PRAGMA schema_version;
 ```
 
 ```sql
@@ -421,7 +491,15 @@ UPDATE lui_meta SET sync_lease_owner = NULL, sync_lease_expires = NULL WHERE ind
 SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
 ```
 
-## Sync: the table did not change
+```sql
+SELECT count(*) FROM lui_tags_pending;
+```
+
+```text
+SCAN lui_tags_pending
+```
+
+## Sync: the table did not change, in batches of ten rows
 
 ```sql
 PRAGMA busy_timeout = 0;
@@ -1007,6 +1085,81 @@ COMMIT;
 
 ```sql
 BEGIN IMMEDIATE;
+```
+
+```sql
+PRAGMA schema_version;
+```
+
+```sql
+SELECT h."name", min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911), CAST(h."name" AS BLOB) FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
+```
+
+```text
+SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
+```
+
+```sql
+DELETE FROM lui_tags_fts WHERE rowid = (SELECT s_rowid FROM lui_tags WHERE doc_id = $id);
+```
+
+```text
+SCAN lui_tags_fts VIRTUAL TABLE INDEX 0:=
+SCALAR SUBQUERY 1
+  SEARCH lui_tags USING INTEGER PRIMARY KEY (rowid=?)
+```
+
+```sql
+DELETE FROM lui_tags WHERE doc_id = $id;
+```
+
+```text
+SEARCH lui_tags USING INTEGER PRIMARY KEY (rowid=?)
+```
+
+```sql
+INSERT INTO lui_tags(doc_id, s_rowid, s_p1, s_p2, gen, text_hash) SELECT h."id", (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id", substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 1), substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 2), -(SELECT sync_generation FROM lui_meta WHERE index_name = 'tags'), $hash FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
+```
+
+```text
+SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
+SCALAR SUBQUERY 1
+  SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
+```
+
+```sql
+INSERT INTO lui_tags_fts(rowid, s_norm) SELECT s.s_rowid, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss') FROM lui_tags s JOIN "tag" h ON h."id" = s.doc_id WHERE s.doc_id = $id ORDER BY s.s_rowid;
+```
+
+```text
+SEARCH s USING INTEGER PRIMARY KEY (rowid=?)
+SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
+```
+
+```sql
+DELETE FROM lui_tags_pending WHERE doc_id = $id;
+```
+
+```text
+SEARCH lui_tags_pending USING INTEGER PRIMARY KEY (rowid=?)
+```
+
+```sql
+COMMIT;
+```
+
+## Refresh: in a transaction of the application, on its connection
+
+```sql
+BEGIN IMMEDIATE;
+```
+
+```sql
+SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = $name;
+```
+
+```text
+SCAN sqlite_master
 ```
 
 ```sql
@@ -1725,7 +1878,7 @@ INSERT INTO lui_tags_fts(lui_tags_fts) VALUES ('optimize');
 COMMIT;
 ```
 
-## LuiCatalog.Indexes
+## LuiCatalog.Indexes: nothing is due
 
 ```sql
 PRAGMA schema_version;
@@ -1755,7 +1908,7 @@ SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
 ROLLBACK;
 ```
 
-## LuiCatalog.Initialize
+## LuiCatalog.Initialize: nothing is due
 
 ```sql
 PRAGMA schema_version;

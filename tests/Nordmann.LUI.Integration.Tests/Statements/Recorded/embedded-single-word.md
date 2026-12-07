@@ -275,6 +275,56 @@ INSERT INTO lui_tags(key, text, weight, priority, payload) VALUES ($key, $text, 
 COMMIT;
 ```
 
+## Upsert, UpdateWeight, UpdatePriority and Remove: in a transaction of the application, on its connection
+
+```sql
+BEGIN IMMEDIATE;
+```
+
+```sql
+SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = $name;
+```
+
+```text
+SCAN sqlite_master
+```
+
+```sql
+PRAGMA schema_version;
+```
+
+```sql
+INSERT INTO lui_tags(key, text, weight, priority, payload) VALUES ($key, $text, $weight, $priority, $payload) ON CONFLICT(key) DO UPDATE SET text = excluded.text, weight = excluded.weight, priority = excluded.priority, payload = excluded.payload;
+```
+
+```sql
+UPDATE lui_tags SET weight = $weight WHERE key = $key;
+```
+
+```text
+SEARCH lui_tags USING INDEX sqlite_autoindex_lui_tags_1 (key=?)
+```
+
+```sql
+UPDATE lui_tags SET priority = $priority WHERE key = $key;
+```
+
+```text
+SEARCH lui_tags USING INDEX sqlite_autoindex_lui_tags_1 (key=?)
+```
+
+```sql
+DELETE FROM lui_tags WHERE key = $key;
+```
+
+```text
+SEARCH lui_tags USING INDEX sqlite_autoindex_lui_tags_1 (key=?)
+```
+
+```sql
+COMMIT;
+```
+
 ## Count
 
 ```sql
