@@ -847,14 +847,38 @@ public sealed class LinkedBatchSyncTests
         catalog.Database.MergePages = 4;
         var tags = catalog.Create(LinkedTags);
 
-        // a few pages a step, so that the positive steps after the first go on with its merge over many steps; twenty batches: FTS5's own measure of "nothing left" (fewer than four on a level) leaves two segments here,
-        // and every segment is one more look-up for every query of the index (issue #298)
+        // a few pages a step, so that the positive steps after the first go on with its merge over many steps; twenty batches, and
+        // every segment is one more look-up for every query of the index (issue #298). With usermerge 2 positive steps alone merge
+        // these down to one segment too: the negative first step is shown by the test of the two levels below
+        // (A_sync_that_writes_one_segment_beside_a_merged_index_merges_the_two_levels_into_one)
         tags.Sync(new LuiSyncOptions { BatchSize = 100 });
         Entries(database, "SELECT count(DISTINCT segid) FROM lui_tags_fts_idx").ShouldBe(1, "the first sync merged down to one segment");
 
         Run(database, "DELETE FROM tag WHERE id % 10 = 0;");
         tags.Sync(new LuiSyncOptions { BatchSize = 100 });
         Entries(database, "SELECT count(DISTINCT segid) FROM lui_tags_fts_idx").ShouldBe(1, "a sync over a full index, with a removal, too");
+    }
+
+    [Fact]
+    public void A_sync_that_writes_one_segment_beside_a_merged_index_merges_the_two_levels_into_one()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Fill(database, 2_000);
+        using var catalog = database.Open();
+        catalog.Database.MergePages = 4;
+        var tags = catalog.Create(LinkedTags);
+        tags.Sync(new LuiSyncOptions { BatchSize = 100 });
+        Entries(database, "SELECT count(DISTINCT segid) FROM lui_tags_fts_idx").ShouldBe(1, "the first sync merged down to one segment");
+
+        // a sync writes the changed rows only (ADR-0081): one changed row is one small segment on level 0 beside the merged index on a
+        // higher level — one segment on each of two levels, which positive steps leave as they are, even with usermerge 2: only the
+        // negative first step puts the two into one merge (issue #298, the test gap of the last review of #315)
+        Run(database, "UPDATE tag SET name = 'torte' WHERE id = 7;");
+        tags.Sync(new LuiSyncOptions { BatchSize = 100 });
+
+        Entries(database, "SELECT count(DISTINCT segid) FROM lui_tags_fts_idx").ShouldBe(1, "the second sync merged the two levels into one segment");
+        tags.Search("torte").Hits.Select(hit => hit.Key).ShouldBe([7L]);
     }
 
     [Fact]
