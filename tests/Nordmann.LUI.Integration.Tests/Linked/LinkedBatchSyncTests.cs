@@ -1373,7 +1373,7 @@ public sealed class LinkedBatchSyncTests
     {
         using var database = new TestDatabase();
         Run(database, Table);
-        Insert(database, (1, "kuchen", 5), (2, "kuchem", 5), (3, "torte", 5));
+        Insert(database, (1, "torte", 5), (2, "kuchem", 5), (3, "kuchen", 5));
         using var catalog = database.Open();
         var tags = catalog.Create(Corrected);
         tags.Sync();
