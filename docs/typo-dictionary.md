@@ -55,8 +55,9 @@ implementation of the dictionary would have to reproduce. The numbers are in
 
 ## 2. What every distance costs
 
-The numbers were **measured**, not estimated, on **two German word lists** of 685,739 words each, one index and one
-database per distance. The budgets of `budgets.json` are measured on the first, the contract test and the first records
+The numbers were **measured**, not estimated, on **two German word lists** of 685,739 words each — on the corpus with one
+index and one database per distance, on the list of `fetch-wordlist.sh` with `TypoDictionary` directly (the memory is the same
+either way). The budgets of `budgets.json` are measured on the first, the contract test and the first records
 (ADR-0012, ADR-0020, ADR-0054) on the second:
 
 - **the corpus** `tests/TestData/corpora/words.txt.gz` ([ADR-0059](../.agents/adr/0059-the-corpora-are-four-fixed-files-in-the-repository.md),
@@ -144,7 +145,7 @@ with `WarmUpTypoDictionary()`, or with `catalog.Initialize()` at the start of th
   correction on or off (`Query(text).TypoTolerance(…)`). The distance is part of
   the stored definition, so an index that is opened again forgives what it
   forgave before.
-- **`None` builds no dictionary.** 194 MB for a correction that is never made
+- **`None` builds no dictionary.** 194 MB (the corpus) for a correction that is never made
   is not a setting.
 
 The decision itself is ADR-0054.

@@ -130,8 +130,8 @@ and the corpus are in [`docs/benchmarks.md`](./docs/benchmarks.md).
 | allocation per query, p50 / p95 | 20 / 44 KB | ≤ 60 / ≤ 100 KB |
 | `Upsert` / `UpdateWeight` / `Remove`, p95 | 0.51–0.78 ms (2026-11-05) | ≤ 1 ms |
 | first load of 3 M entries (`Sync`) | 67.0 s for 1.9 M entries | ≤ 3 min (#32) |
-| typo dictionary of 685,739 words | 194 MB, 4.0–5.2 s | ≤ 200 MB, ≤ 10 s |
-| typo dictionary of two errors, 685,739 words | 388 MB | ≤ 420 MB |
+| typo dictionary of 685,739 words (corpus `words.txt`) | 194 MB, 4.0–5.2 s | ≤ 200 MB, ≤ 10 s |
+| typo dictionary of two errors, 685,739 words (corpus `words.txt`) | 388 MB | ≤ 420 MB |
 | file of 1 M titles | 243 MB | ≤ 500 MB |
 
 The **limits** live in one file — [`tests/Nordmann.LUI.Testing/Budgets/budgets.json`](./tests/Nordmann.LUI.Testing/Budgets/budgets.json)
@@ -316,8 +316,8 @@ towards the words of a name index.
 
 **The dictionary is built on request.** `WarmUpTypoDictionary()` reads the content table and builds it — at three million
 entries that is seconds and some hundred MB (194 MB for the 685,739 words of the corpus `words.txt`), which the
-application should not pay at the start. A query never builds it: it
-answers with what the input found, sets `CorrectionSkipped` and waits for the application to ask for the build.
+application should not pay at the start. A query never builds it: it answers with what the input found, sets
+`CorrectionSkipped` and waits for the application to ask for the build.
 
 ## Embedded or linked
 
