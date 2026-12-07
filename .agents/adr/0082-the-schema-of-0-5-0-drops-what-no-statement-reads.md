@@ -37,7 +37,7 @@ corpora of the repository; the ratios hold, the absolute numbers do not):
    - *How it was checked that nothing relies on the uniqueness:* no statement of the plan record has a conflict target on `s_rowid`,
      no `INSERT OR REPLACE` writes it (`grep` of `s_rowid` in `src/`, and the record of #330 before and after). The record changes in
      two places only — the DDL, and the plan of `Count()` of an embedded index, which read the index on `s_rowid` as a covering index and
-     reads the unique index on `key` now (measured at 200,000 rows: 0.49 ms against 0.71 ms, the index is smaller).
+     reads the unique index on `key` now (measured at 200,000 rows: 0.49 ms against 0.71 ms, the key index is smaller for short keys; with long text keys it is wider and `Count()` reads more pages).
    - *The risk:* a reader from outside that selects columns straight from `lui_<name>_fts` makes FTS5 look the row up by `s_rowid`; that
      is a scan now. LUI does it nowhere, and the tables `lui_*` are not to be touched by hand (AGENTS.md).
    - *The reserved suffix `_rowid`* of `Identifier.cs` **stays reserved.** Freeing it would allow an index name that a later layout
@@ -47,7 +47,7 @@ corpora of the repository; the ratios hold, the absolute numbers do not):
    is unchanged: SQLite refuses `contentless_delete=1` together with `columnsize=0`. A later feature that wants `bm25` needs a new format.
 3. **`s_norm` of a single-word index and `s_compact` of a multi-word index are `VIRTUAL`** (#333, a later pull request): the text is stored
    once, the content table is 24 % smaller. `s_p1`, `s_p2` and `s_rowid` stay `STORED` (indexes and the prefix path read them). The price:
-   the FTS5 integrity check computes the column per row, 0.43 s against 0.69 s at 200,000 entries; it is measured again by that pull request.
+   the FTS5 integrity check computes the column per row, 0.43 s today against 0.69 s with the column virtual, at 200,000 entries; it is measured again by that pull request.
 4. **The file format stays 3.** 0.5.0 is not released; a file of 0.4.0 is refused as before (ADR-0081).
 5. **Which pull request carries which part:** #331 the first and the ADR, #332 the second, #333 the third; one A/B run over the three
    together against `dev` at `40004e9`, after #333, by the A/B rule. Its numbers go into this record and into `docs/benchmarks.md`.
