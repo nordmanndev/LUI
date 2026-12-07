@@ -1274,3 +1274,57 @@ tools/fetch-wordlist.sh   # once: the full word list
 tools/benchmarks.sh       # runs everything, copies the reports, renders the tables, runs the guard
 ```
 
+
+## The A/B run of the 0.5.0 schema package (issue #333)
+
+The three schema changes of [ADR-0082](../.agents/adr/0082-the-schema-of-0-5-0-drops-what-no-statement-reads.md) — no unique index on the packed rowid (#331), no
+`_docsize` table (#332), the text stored once with VIRTUAL normalised columns (#333) — were measured together, by [the A/B rule](#the-ab-rule-for-the-rest-of-the-release):
+baseline `dev` at `40004e9`, head `dev` at `ac64662`, the same session, alternating baseline / head / baseline / head, two runs each, `TMPDIR` on a local disk,
+nothing else running. The reports are not committed.
+
+### Queries (`QueryBenchmarks`, 16 cases)
+
+Medians per case over the two runs, against the tolerance of the case (max(+3 %, 2 × spread), table 1 of [the budget of 0.4.0](#1-the-reference-queries-without-payload)).
+
+| Corpus | Input | Source | Baseline µs | Head µs | Change | Tolerance | Result |
+|---|---|---|---:|---:|---:|---:|---|
+| titles | `apfelkuc` | Embedded | 112.1 | 104.6 | −6.8 % | +32.2 % | met |
+| titles | `apfelkuc` | Linked | 104.9 | 104.7 | −0.2 % | +14.5 % | met |
+| titles | `b` | Embedded | 175.3 | 180.2 | +2.8 % | +10.1 % | met |
+| titles | `b` | Linked | 495.2 | 479.1 | −3.3 % | +35.3 % | met |
+| titles | `haus` | Embedded | 716.6 | 689.2 | −3.8 % | +9.0 % | met |
+| titles | `haus` | Linked | 780.3 | 763.1 | −2.2 % | +5.5 % | met |
+| titles | `ka` | Embedded | 173.7 | 175.0 | +0.7 % | +14.7 % | met |
+| titles | `ka` | Linked | 491.4 | 480.4 | −2.2 % | +21.9 % | met |
+| words | `apfelkuc` | Embedded | 161.8 | 145.9 | −9.8 % | +15.8 % | met |
+| words | `apfelkuc` | Linked | 152.0 | 155.2 | +2.2 % | +22.8 % | met |
+| words | `b` | Embedded | 177.1 | 176.2 | −0.5 % | +10.8 % | met |
+| words | `b` | Linked | 408.0 | 410.1 | +0.5 % | +19.0 % | met |
+| words | `haus` | Embedded | 787.2 | 779.8 | −0.9 % | +17.0 % | met |
+| words | `haus` | Linked | 712.2 | 743.4 | +4.4 % | +58.0 % | met |
+| words | `ka` | Embedded | 172.9 | 175.4 | +1.4 % | +26.2 % | met |
+| words | `ka` | Linked | 434.4 | 414.8 | −4.5 % | +29.3 % | met |
+
+All 16 cases are within their tolerance; none is a real change in either direction. The allocation per query is unchanged.
+
+### Single writes (`WriteBenchmarks`, 200,000 entries, means of the two runs)
+
+| Method | Baseline µs | Head µs | Change | Allocated |
+|---|---:|---:|---:|---:|
+| `UpdateWeight` | 535.2 | 404.2 | −24.5 % | 3.25 KB, unchanged |
+| `UpsertTheSame` | 188.8 | 180.0 | −4.7 % | 4.51 KB, unchanged |
+| `UpsertAnotherText` | 480.5 | 431.1 | −10.3 % | 4.51 KB, unchanged |
+
+The two runs of each side lie 4–7 % apart for `UpdateWeight` and `UpsertAnotherText`; the head's slower run (413.8 / 443.9 µs) is still faster than the
+baseline's faster run (518.5 / 476.1 µs). The saving is the fewer pages a write dirties (ADR-0082, decisions 1 and 2).
+
+### Linked sync of one million rows (probe, batch 10,000; seconds)
+
+| Sync | Baseline | Head | Longest lock, baseline | Longest lock, head |
+|---|---:|---:|---:|---:|
+| first | 22.6 / 24.3 | 22.3 / 24.3 | 0.46 / 0.46 | 0.41 / 0.52 |
+| second (nothing changed) | 6.9 / 7.2 | 7.0 / 7.9 | 0.10 / 0.10 | 0.11 / 0.12 |
+| third (100,000 removed) | 10.0 / 10.5 | 9.5 / 11.0 | 0.61 / 0.58 | 0.55 / 0.68 |
+
+The runs of one side differ by up to 12 % among themselves, which is more than any difference between the sides: the sync is neither slower nor faster.
+The longest lock stays far below the budget of the write lock ([the write lock of a linked sync](#the-write-lock-of-a-linked-sync-issue-31)).
