@@ -5,8 +5,9 @@ namespace Nordmann.LUI.Writing;
 
 /// <summary>
 /// The write statements of one index on one connection: those of a connection of the application are prepared once and
-/// used again and again; those of LUI's own writes are built per call on a connection from the pool (ADR-0070), and the
-/// provider keeps their plan per physical connection.
+/// used again and again; those of LUI's own writes are built per call on a connection from the pool (ADR-0070) and compiled
+/// again on every call — the provider finalizes the statements of a command when the connection goes back to the pool and
+/// keeps none by their text (dotnet/efcore#14044); a batch uses one set for all of its rows (#248, the note on ADR-0070).
 /// <para>
 /// Preparing the upsert costs more than running it: SQLite compiles the
 /// generated columns, the indexes and the three triggers into the statement

@@ -1,5 +1,11 @@
 # 0067 — The read path opens a read-only connection
 
+> **Note (issue #248, 2026-12-07):** §3 below, and the row *"the provider prepares the statements"* of the table in Context, are wrong
+> in one point — the provider does **not** prepare a statement once per
+> physical connection and reuse the plan: it keeps the compiled statements of a command only while the command lives and finalizes
+> them when the command is disposed or the connection is closed (back to the pool). A read compiles its statements on every
+> operation. The note on [ADR-0070](./0070-the-catalogue-holds-no-connection.md) has the sources and the measurement.
+
 - **Status:** Accepted (owner, 2026-11-18)
 - **Date:** 2026-11-14, revised 2026-11-15 (the catalogue takes a path; LUI builds the connection)
 - **Builds on:** [0033](./0033-the-read-path-opens-an-index-without-writing.md) (the read path opens an index without
