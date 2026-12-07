@@ -57,7 +57,7 @@ implementation of the dictionary would have to reproduce. The numbers are in
 
 The numbers were **measured**, not estimated, on **two German word lists** of 685,739 words each, one index and one
 database per distance. The budgets of `budgets.json` are measured on the first, the contract test and the first records
-(ADR-0021, ADR-0054) on the second:
+(ADR-0012, ADR-0020, ADR-0054) on the second:
 
 - **the corpus** `tests/TestData/corpora/words.txt.gz` ([ADR-0059](../.agents/adr/0059-the-corpora-are-four-fixed-files-in-the-repository.md),
   its first 685,739 entries; [kkrypt0nn/wordlists](https://github.com/kkrypt0nn/wordlists)), 14.5 letters a word on average;
@@ -69,7 +69,7 @@ database per distance. The budgets of `budgets.json` are measured on the first, 
 |---|---|---|---|---|
 | `None` | **not built** — the state stays `NotBuilt` | **0.0 s** | **0 MB** | **0 MB** |
 | `OneError` | built | **4.0–5.2 s** | **194 MB** | **138 MB** |
-| `TwoErrors` | built | **10.7–12.2 s** | **388 MB** | **241 MB** |
+| `TwoErrors` | built | **10.7–12.2 s** | **388 MB** | **241 MB** (240.7 MB; the record of 2026-11-12: 240 MB) |
 
 **The time belongs to the machine and to the run below** (ADR-0041): it is a
 measurement, not a promise, and it is not reproducible — a parallel job on the
@@ -80,8 +80,8 @@ on a hosted runner, and the code of `0.1.1`, `0.2.0` and `0.3.0` gives the same 
 head of ten letters, and every beginning has more delete variants. The 138 MB and 240 MB of the first records were measured on
 the list of `fetch-wordlist.sh`, the 194 MB and 388 MB since #242 on the corpus; each of them is reproduced on its own list.
 
-Two errors cost **2.0 times** the memory of one and about **2.5 times** the time — and
-**188 MB more than the budget of ADR-0020** allows (ADR-0020: *typo dictionary, 700,000
+On the corpus, two errors cost **2.0 times** the memory of one and about **2.5 times** the time — and
+**188 MB more than the budget of ADR-0020** allows (on the list of `fetch-wordlist.sh`: 1.7 times, 41 MB more) (ADR-0020: *typo dictionary, 700,000
 different words: ≤ 200 MB, build ≤ 10 s*). The build time of one error is inside the
 budget; the memory of two errors is not. (No build-time budget exists for two errors: 10.7–12.2 s are reported, not asserted.) The budget was written for one error, and it holds
 for one error. The two-error distance has a budget of its own in `budgets.json`
@@ -90,14 +90,18 @@ were set against the number of 2026-11-12, measured on the shorter list of `fetc
 (decision of the owner, 2026-11-19) **420 MB**, a reserve of 8 % over the 388 MB measured here. A test holds the
 size against the limit on every run of the lane.
 
-The column of `fetch-wordlist.sh` is the number of ADR-0021 — the same word list, the same 138 MB. A measurement is comparable
+The column of `fetch-wordlist.sh` is the number of ADR-0012 and ADR-0054 — the same word list, the same 138 MB. A measurement is comparable
 with an old one only on the same list.
 
 ### The machine, the corpus, the method
 
 *This section describes the **first** measurement (2026-11-12), on the list of `fetch-wordlist.sh` (138 MB, 240 MB). The
 corpus columns of section 2 are of 2026-11-19: run on a Linux container (4 cores, .NET 10.0.14), with
-`dotnet test tests/Nordmann.LUI.Performance.Tests --filter "FullyQualifiedName~BudgetPerformance"` at the full scenario.*
+`dotnet test tests/Nordmann.LUI.Performance.Tests --filter "FullyQualifiedName~BudgetPerformance"` at the full scenario.
+The command of the table below reads the corpus since #123 (2026-11-12), so it no longer gives the numbers of this record. The
+column of `fetch-wordlist.sh` of section 2 was measured again on 2026-12-07 (issue #246, Linux container, .NET 10.0.14):
+`TypoContractTests` for one error, and the same build with `LuiTypoDistance.TwoErrors` in a probe that is not committed —
+`TypoDictionary` over the words of three letters or more without a digit, `GC.GetTotalMemory(true)` before and after.*
 
 | What | Value |
 |---|---|

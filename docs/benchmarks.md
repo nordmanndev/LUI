@@ -46,13 +46,13 @@ against the measured corpora in the next round**. Nothing here is quietly lowere
 The dictionary of two errors is the one the **distance `TwoErrors`** builds (ADR-0054): the promise of 200 MB belongs to
 the dictionary of one error, and the two-error dictionary measures **388 MB** — 188 MB more than the target of ADR-0020 allows
 (≤ 200 MB). That is a **miss of the old promise** — it is written down as one, in the ADR of the typo distance and in
-[`docs/typo-dictionary.md`](typo-dictionary.md). The limit of the file was first set to the 240 MB that were believed to be measured, then to 260 MB
+[`docs/typo-dictionary.md`](typo-dictionary.md). The limit of the file was first set to the 240 MB measured on the list of `tools/fetch-wordlist.sh`, then to 260 MB
 (owner, 2026-11-14, issue #175). The first measurement against it (issue #242, 2026-11-19) gave **388 MB** — and the same
 code gives 194 MB for one error, not the 138 MB of the record. The owner set the limit to the measurement, **420 MB** (+ 8 %),
 and the record to 194 and 388 MB. **Issue #246 found why:** the budgets are measured on the corpus `words.txt` (since #122/#123),
 the records of 2026-11-12 on the list of `tools/fetch-wordlist.sh` — another German word list, with shorter words. On that list
-the same code gives 138 MB and 241 MB today, on the corpus 194 MB and 388 MB; the runtime, the GC and the machine do not change
-either ([the typo dictionary](typo-dictionary.md#2-what-every-distance-costs)). The older records below keep the numbers of their day.
+the same code gives 138 MB and 241 MB today, on the corpus 194 MB and 388 MB; neither the runtime, the GC nor the machine changes
+them ([the typo dictionary](typo-dictionary.md#2-what-every-distance-costs)). The older records below keep the numbers of their day.
 
 ## The targets
 
