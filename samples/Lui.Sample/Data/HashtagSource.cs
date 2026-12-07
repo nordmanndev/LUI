@@ -1,4 +1,5 @@
 using Bogus;
+using Nordmann.LUI.Sample.Indexes;
 
 namespace Nordmann.LUI.Sample.Data;
 
@@ -12,11 +13,7 @@ internal sealed class HashtagSource : IBulkSource
     /// <summary>The seed of the randomizer: the tags of the sample are the tags of every run.</summary>
     internal const int Seed = 20261105;
 
-    public string Name => "hashtags";
-
-    public LuiIndexKind Kind => LuiIndexKind.SingleWord;
-
-    public bool TypoTolerance => false;
+    public LuiIndexDefinition<long> Definition => SearchIndexes.Hashtags;
 
     public string Description =>
         "The tags of Bogus's German locale: a place and a surname, joined by a hyphen — “#Cedrikdorf-Gehrke”. " +

@@ -987,7 +987,7 @@ stand.
 |---|---|---|---|---|
 | 1. Reference queries without payload (`QueryBenchmarks`, 16 cases): median per case | medians of 124.1–912.0 µs per case (the table of section 1) | 15 of 16 cases within the tolerance; `titles` / `apfelkuc` / `Linked` +22.6 % | at most max(+3 %, 2 × spread of #274) per case | **missed** (one case of 16) |
 | 2. A query with payload (`PayloadQueryBenchmarks`): median over the same query without payload; allocation | no payload query measured on v0.3.0: the budget is a ratio on the same code | +0.5 % to +11.9 % per case; allocation p50 30.3 / 32.6 KB, p95 58.1 / 70.6 KB (words / titles) | at most +15 %; p50 ≤ 60 KB, p95 ≤ 100 KB | met |
-| 3. `catalog.Index(definition)` after the first call (`OpenBenchmarks`) | `catalog.Index(name)`: 13.86 µs, 19.87 KB per call | 8.5 ns, 0 B | 0 bytes after the first call | met |
+| 3. `catalog.Index(definition)` after the first call (`OpenBenchmarks`) | the open call of 0.3.0, by the name of the index: 13.86 µs, 19.87 KB per call | 8.5 ns, 0 B | 0 bytes after the first call | met |
 | 4. The linked sync of 1,000,000 rows: total | 26.75 s into an empty index, 26.75 s over rows the index holds, 22.70 s after 10 % of the rows were deleted | 29.05 s (+8.6 %), 45.35 s (+69.5 %), 42.75 s (+88.3 %); `LongestLock` 0.49–0.54 s, 0.79–0.89 s, 1.17–1.24 s | at most +15 % | **missed** (two of the three syncs) |
 
 **Decision (the owner, 2026-12-04):** `0.4.0` ships with the values as measured. No limit is lowered (`budgets.json` is unchanged). The optimization of the two missed budgets and the finding about the merge step is the follow-up issue [#298](https://github.com/nordmanndev/LUI/issues/298), in the milestone 0.5.0. The numbers here are of the code at `635211a`; a later change under `src/` needs a new A/B.
@@ -1001,7 +1001,7 @@ stand.
   journal `wal`, disk `ext4, local — /tmp` (the report of BenchmarkDotNet names it; `TMPDIR=/tmp`).
 - **The two trees:** the head is the clone of the repository on the branch of this issue; `v0.3.0` is `git worktree add ../lui-v0.3.0 v0.3.0` beside it, built in Release.
   Both were built in Release before the first run. The head's projects were built again from the same sources between the second and the third pair (the start of `tools/benchmarks.sh` that was stopped for the two extra pairs) and by the two runs of the reports at the end; the v0.3.0 ones never. Nothing under `src/` of the head differs from the commit `635211a` of #295, the head of `0.4.0` — this issue changes the benchmark project, the guard of the README and the documents. The worktree carries two additions that are measurements only and not in the repository:
-  an `OpenBenchmarks` in the benchmark project (the open call of 0.3.0 is `catalog.Index(name)`; the fixture hands out its catalog, as on the head), and a test
+  an `OpenBenchmarks` in the benchmark project (the open call of 0.3.0 takes the name of the index; the fixture hands out its catalog, as on the head), and a test
   `LinkedBudgetProbe` in the performance project (below). The head carries the same probe, uncommitted, and removed after the session.
 - **The runs, in the order they ran (UTC):** `QueryBenchmarks` v0.3.0 run 1 (17:07), head run 1 (17:28), v0.3.0 run 2 (18:05), head run 2 (18:25) — the two pairs of the rule —
   then the head-only classes and the linked sync (19:00–19:32), then two more alternating pairs, v0.3.0 run 3 (19:33), head run 3 (19:56), v0.3.0 run 4 (20:18), head run 4 (20:40,
@@ -1108,7 +1108,7 @@ count, gives +13.5 % for the same case. The payload costs about 15 KB (0.75 KB p
 `OpenBenchmarks` (restored from `33a3129`, adapted): the open call after the first call, a query through a handle that is taken per request, the same query through a handle that is held; a single-word index of 20,000 entries, input `ka`.
 BenchmarkDotNet's default job, one run per side (an allocation is exact; the time is not what this budget is about).
 
-| Case | v0.3.0 (`catalog.Index(name)`) | 0.4.0 (`catalog.Index(definition)`) |
+| Case | v0.3.0 (the open call by name) | 0.4.0 (`catalog.Index(definition)`) |
 |---|---|---|
 | The open call alone | 13.86 µs, 19.87 KB | 8.548 ns, **0 B** (`-` in the report) |
 | A query with a handle taken per request | 151.61 µs, 34.1 KB | 126.06 µs, 15,088 B |

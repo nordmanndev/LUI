@@ -7,12 +7,11 @@
 > **One namespace, one prefix, one way in.** Everything lives in `Nordmann.LUI`; every type begins with `Lui`. The
 > catalog is the entry point, the index is what it hands out, and the rest stays on the index.
 >
-> **This page describes version 0.4.0.** The freeze of 0.1.0 was lifted for 0.3.0 ([ADR-0069](../.agents/adr/0069-the-freeze-of-0-1-0-is-lifted-for-0-3-0.md)) and moves to 1.0.0 ([ADR-0071](../.agents/adr/0071-the-freeze-comes-with-1-0-0.md)): until then a minor version may break the API, with a migration note in the [changelog](../CHANGELOG.md). The tutorials and the rest of the documentation follow the new API in 0.5.0 (#263).
-
-> **0.4.0 declares an index once.** An index is declared **once**, as a definition object, and the catalog hands out typed handles for it —
-> see [the definition](#defining-an-index--the-definition) and [the typed handles](#the-typed-handles--what-a-definition-opens). The calls of
-> 0.3.0 that named an index by a string (`Create(name, …)`, `CreateLinked`, `Index(name)`, `LinkedIndex`) and the untyped handles are gone
-> ([ADR-0073](../.agents/adr/0073-the-index-definition-and-the-typed-handles.md); the migration note is in the [changelog](../CHANGELOG.md)).
+> **This page describes the version the [changelog](../CHANGELOG.md) lists as *Unreleased* (0.5.0); its API is the one of 0.4.0.** An
+> index is declared **once**, as a definition object, and the catalog hands out typed handles for it ([the definition](#defining-an-index--the-definition),
+> [the typed handles](#the-typed-handles--what-a-definition-opens), [ADR-0073](../.agents/adr/0073-the-index-definition-and-the-typed-handles.md)).
+> Until 1.0.0 the API may change in any part, whenever a break makes it clearer ([ADR-0071](../.agents/adr/0071-the-freeze-comes-with-1-0-0.md)): the
+> calls of 0.3.0 that are gone, and what to write instead, are in the migration notes of the changelog — and the before / after example below.
 
 The table at the end is the whole surface. The sections before it explain what the parts are for.
 
@@ -52,7 +51,7 @@ blocks the writes of the application). LUI never switches the mode of a file aga
 | `LuiLinkedIndex<TKey, TPayload> Create<TKey,TPayload>(LuiLinkedIndexDefinition<TKey, TPayload> definition)` | the same for a **linked definition with a payload**: the map of the definition builds the payload from the row. |
 | `void Create(params LuiIndexDefinitionBase[] definitions)` | creates or opens **several** definitions in **one transaction**: all or none. The exception names the definition that failed — a mismatch and a missing index by their `IndexName`, a broken table of a linked index as a `LuiLinkedTableException` whose message starts `Index 'name': …` and whose inner exception is the original, a refused write on a read-only catalog by the index whose write was refused; a name that occurs twice is an `ArgumentException` before anything is written. It **returns nothing**: a variable typed `LuiIndexDefinitionBase` binds here, and the handles come from `Index(definition)`. |
 | `LuiEmbeddedIndex<TKey> Index<TKey>(LuiIndexDefinition<TKey> definition)` | opens the index of an embedded definition that exists, and **writes nothing**. The stored definition is compared with the declared one: another one is a `LuiDefinitionMismatchException` naming the fields, a missing index a `LuiIndexNotFoundException`. **The catalog holds the stored definitions and the runtime of the index in memory** (read once, when it was opened): the call is a lookup — it returns **the same handle instance for the same definition object**, and after the first call it allocates nothing and executes no SQL, so a request can take its handle where it needs it. The comparison of the stored with the declared definition is done once, at the first call. |
-| `LuiLinkedIndex<TKey> Index<TKey>(LuiLinkedIndexDefinition<TKey> definition)` | the same for a linked definition. **One name for both sources** — there is no `LinkedIndex(definition)` and no `CreateLinked(definition)`. |
+| `LuiLinkedIndex<TKey> Index<TKey>(LuiLinkedIndexDefinition<TKey> definition)` | the same for a linked definition. **One name for both sources** — `Index(definition)` opens an embedded and a linked index alike, and infers the types. |
 | `LuiEmbeddedIndex<TKey, TPayload> Index<TKey,TPayload>(LuiIndexDefinition<TKey, TPayload> definition)` | opens the index of an embedded definition with a payload that exists, and **writes nothing**; compared like a definition without payload — the name of the payload type and the format of its serializer are two of the compared fields. The serializer of `TPayload` is looked up at the first call, once for the runtime of the index; an unregistered type is a `LuiConfigurationException` at that call. |
 | `LuiLinkedIndex<TKey, TPayload> Index<TKey,TPayload>(LuiLinkedIndexDefinition<TKey, TPayload> definition)` | the same for a linked definition with a payload: the stored payload columns are compared, the map of the definition is code and takes effect. |
 | `IReadOnlyList<LuiIndexInfo> Indexes()` | describes **every** index of the catalog by what is stored, in the order of the names — **one row that cannot be read (another LUI format, `null` or malformed JSON) makes the whole call throw a `LuiDefinitionMismatchException` that names the index; `DropIndex` is the way out** — without a definition and without a payload type ([maintenance by name](#maintenance-by-name--without-a-definition-or-a-payload-type), ADR-0076). The definition fields come from the memory of the catalog, with no statement that reads them; the typo dictionary state and `NeedsInitialization` are read when it is called (for a linked index that is one read of the file). |
@@ -169,7 +168,32 @@ that makes no sense does not exist.
 
 ## Defining an index — the definition
 
-An index is declared **once**, as a definition object — name, source, kind, key type, options and, for a linked index, the
+**Before and after (0.3.0 → 0.4.0).** The name was a string at every call site, the index had no types, and the payload was read in the type of the place that
+read it. Now the definition holds the name, the key type and the payload type, and every call site uses the definition:
+
+```text
+// before (0.3.0)
+using var catalog = LuiCatalog.OpenOrCreate("app.db", new LuiCatalogOptions { PayloadSerializer = LuiPayloadSerializer.Json(AppJson.Default) });
+var recipes = catalog.Create("recipes", index => index.MultiWord());
+recipes.Upsert(new LuiEntry(1, "Apfelkuchen") { Weight = 900, Payload = new Recipe("Kuchen", 90) });
+
+var hit = catalog.Index("recipes").Search("apfel").Hits[0];
+var minutes = hit.GetPayload<Recipe>()!.Minutes;
+```
+
+```csharp
+// after (0.4.0)
+public static readonly LuiIndexDefinition<long, Recipe> Recipes = new("recipes", index => index.MultiWord());
+
+using var catalog = LuiCatalog.OpenOrCreate("app.db", new LuiCatalogOptions { Payloads = new LuiPayloadRegistry().Use(AppJson.Default) });
+catalog.Create(Recipes);
+catalog.Index(Recipes).Upsert(1, "Apfelkuchen", new Recipe("Kuchen", 90), weight: 900);
+
+var hit = catalog.Index(Recipes).Search("apfel").Hits[0];
+var minutes = hit.Payload.Minutes;       // hit.Key is a long; the payload is a Recipe, loaded with the query
+```
+
+The rest of this section is the definition in full. An index is declared **once**, as a definition object — name, source, kind, key type, options and, for a linked index, the
 table — and every call site uses that object: nothing is repeated, and a call site cannot name the wrong type. The class
 that holds them is called `SearchIndexes` here (not `Indexes`, which collides with the namespace `Nordmann.LUI.Indexes`):
 
@@ -182,7 +206,7 @@ public static class SearchIndexes
     public static readonly LuiLinkedIndexDefinition<long> Articles =
         new("articles", index => index.MultiWord().LinkTo(table: "articles", key: "id", text: "title").TypoTolerance());
 
-    // the key type is the type argument: long, int, string or Guid (a linked index: long or int)
+    // the key type is the type argument: long, int, string or Guid (a linked index: long, int or string)
     public static readonly LuiIndexDefinition<Guid> Sessions =
         new("sessions", index => index.SingleWord());
 
@@ -389,8 +413,8 @@ belongs to the application.
 
 | Type | What it is |
 |---|---|
-| `LuiEntry<TKey>` | a sealed record: `LuiEntry(TKey key, string text)`, `Key` and `Text` (read-only), `Weight` (0 to 536,870,911) and `Priority` (both `init`) — value equality, no `Deconstruct`; it checks itself like `LuiEntry` |
-| `LuiQuery<TKey>` | a sealed class with the settings of `LuiQuery` — `Take`, `Candidates`, `Rank`, `PriorityMode`, `Similarity`, `TypoTolerance`, `TrackTimings` — and `Execute(ct)`, which returns a `LuiResult<TKey>` |
+| `LuiEntry<TKey>` | a sealed record: `LuiEntry<TKey>(TKey key, string text)`, `Key` and `Text` (read-only), `Weight` (0 to 536,870,911) and `Priority` (both `init`) — value equality, no `Deconstruct`; it checks its own arguments, and a key or a text that is not valid is an `ArgumentException` |
+| `LuiQuery<TKey>` | a sealed class with the settings of [a query](#reading--the-query-the-result-the-hit) — `Take`, `Candidates`, `Rank`, `PriorityMode`, `Similarity`, `TypoTolerance`, `TrackTimings` — and `Execute(ct)`, which returns a `LuiResult<TKey>` |
 | `LuiResult<TKey>` | a sealed class (reference equality — a result holds a list): `Query`, `Hits`, `CandidatesConsidered`, `Truncated`, `CorrectedQuery`, `CorrectionSkipped`, `Timings`, with `IReadOnlyList<LuiHit<TKey>> Hits` |
 | `LuiHit<TKey>` | a sealed record with named, initialised properties and no constructor with parameters: `Key` (a `TKey`), `Text`, `Weight`, `Priority`, `Similarity`, `AtWordStart` — value equality |
 
@@ -445,8 +469,8 @@ from the map of the definition.
 
 | Type | What it is |
 |---|---|
-| `LuiEntry<TKey, TPayload>` | a sealed record: `LuiEntry(TKey key, string text, TPayload payload)` — a `null` payload throws an `ArgumentNullException`; `Key`, `Text` and **`Payload` (read-only, no `init`: `entry with { … }` cannot set it to `null`)**, `Weight` and `Priority` (`init`) — value equality, the payload's included |
-| `LuiQuery<TKey, TPayload>` | a sealed class with the settings of `LuiQuery` and `Execute(ct)`, which returns a `LuiResult<TKey, TPayload>` |
+| `LuiEntry<TKey, TPayload>` | a sealed record: `LuiEntry<TKey, TPayload>(TKey key, string text, TPayload payload)` — a `null` payload throws an `ArgumentNullException`; `Key`, `Text` and **`Payload` (read-only, no `init`: `entry with { … }` cannot set it to `null`)**, `Weight` and `Priority` (`init`) — value equality, the payload's included |
+| `LuiQuery<TKey, TPayload>` | a sealed class with the settings of a query and `Execute(ct)`, which returns a `LuiResult<TKey, TPayload>` |
 | `LuiResult<TKey, TPayload>` | a sealed class (reference equality) as `LuiResult<TKey>`, with `IReadOnlyList<LuiHit<TKey, TPayload>> Hits` |
 | `LuiHit<TKey, TPayload>` | a sealed record as `LuiHit<TKey>` — named, initialised properties, no constructor with parameters — with **`TPayload Payload { get; init; }`**, the payload of the entry, set when the query returns. It does not derive from `LuiHit<TKey>`; a hit **without** a payload type has no payload. |
 | `LuiPayloadCheck<TKey>` | a sealed class (reference equality — it holds a list), what `CheckPayloads()` returns: `IReadOnlyList<LuiUnreadablePayload<TKey>> Unreadable` and `bool IsHealthy` |
@@ -472,12 +496,8 @@ never changes. **A query loads the payloads of its hits with the query**; there 
   shape; a tolerant serializer registered with `Use<T>(…)` may read the same bytes with default values, and then nothing fails. Every
   statement below about old payloads is about `LuiPayloadSerializer.Json`.
 
-| before | after |
-|---|---|
-| `hit.GetPayload()` of a typed hit | `hit.Payload` |
-| `hit.TryGetPayload(out var payload)` of a typed hit | `hit.Payload` — an unreadable payload now fails the query; find it with `CheckPayloads()` |
-| `hit.GetPayload<RecipePayload>()` of an untyped hit | declare the index as `LuiIndexDefinition<long, RecipePayload>`, open it with `catalog.Index(SearchIndexes.Recipes)` and read `hit.Payload` |
-| `hit.HasPayload` | nothing — `LuiHit<TKey, TPayload>` always has a payload, `LuiHit<TKey>` never has one |
+A hit of an index **without** a payload type has no payload, and a hit with one always has it: there is nothing to ask first. The payload calls of 0.3.0
+and their replacement are in the migration notes of the [changelog](../CHANGELOG.md).
 
 #### Finding the payloads that cannot be read
 
@@ -669,6 +689,34 @@ statements, its query runner — built once. **Content and state are never cache
 
 ---
 
+## The cost of the typo dictionaries
+
+A typo-tolerant index (`TypoTolerance()` in its definition) corrects a typo with a **dictionary** of the word beginnings of its entries. The dictionary is built from the
+content of the index, **lives in memory** and is not in the file — so the file does not grow, and the memory does:
+
+| `LuiTypoDistance` | The dictionary | Built in | Memory |
+|---|---|---|---|
+| `None` (the default) | none — the state stays `NotBuilt` | — | 0 MB |
+| `OneError` | built | 4.0–5.2 s | 194 MB |
+| `TwoErrors` | built | 10.7–12.2 s | 388 MB |
+
+The numbers are the ones of the 685,739 words of the corpus `words.txt` (its first 685,739 entries), measured on 2026-11-19 on a Linux container of four cores — a list of
+shorter words costs less ([both lists](./typo-dictionary.md#2-what-every-distance-costs)):
+a time belongs to its machine, and the memory grows with the number of different words — measure on your own data. The method and the numbers are in
+[`typo-dictionary.md`](./typo-dictionary.md).
+
+- **Per index and per process.** Every typo-tolerant index has a dictionary of its own — a query on one index never corrects towards the words of another —, and every process that
+  searches the file builds its own: two processes hold two dictionaries. A catalog opened with `OpenReadOnly` builds its own too.
+- **Nothing builds it on its own, and a query never does.** Without a dictionary a query answers with what the input found and sets `CorrectionSkipped`. The application asks for it:
+  `WarmUpTypoDictionary()` of a handle, `catalog.WarmUpTypoDictionaries(names)` for the indexes that need one, or `catalog.Initialize()` at the start — which builds them **one after the
+  other**, so that the peak is the largest dictionary and not the sum, and only for the indexes of its run (`LuiInitializeOptions.Indexes`, or `WarmUpTypoDictionaries = false`).
+- **The cost adds up.** Several typo-tolerant indexes cost their times and their memory together; give typo tolerance to the indexes whose users misspell
+  (names, titles) and not to the ones they pick from (tags, hashtags). Two errors cost 2.0 times the memory of one error and about 2.5 times the time.
+- **It only grows.** A word written after the build is learned at once by this process; a word that is removed stays until `RebuildTypoDictionary()`, and the writes of another process reach
+  this process only through `RebuildTypoDictionary()`.
+
+---
+
 ## Creating an index — the description
 
 The builder chain is the **parameter** of an index definition (`new LuiIndexDefinition<long>("tags", index => index.SingleWord())`), not the way in:
@@ -702,7 +750,7 @@ Everything of the embedded builder except `LinkTo` — a linked index takes the 
 ### `LuiLinkedIndexBuilder<TPayload>`
 
 What `WithPayload` returns. Sealed, `where TPayload : notnull`, and it does **not** derive from `LuiLinkedIndexBuilder`; it has the
-same option methods, so the order of `WithPayload` and the options is free. It describes and holds no catalog; it has no `Create()`.
+same option methods, so the order of `WithPayload` and the options is free. It describes and holds no catalog: the definition that takes it is what the catalog creates the index from.
 
 | Member | What it does |
 |---|---|
@@ -723,20 +771,23 @@ a type argument: `1` and `"1"` are different keys because they have different ty
 
 ## Reading — the query, the result, the hit
 
+A query, its result and its hits are typed by the key — and by the payload when the definition has one: `LuiQuery<TKey>`, `LuiResult<TKey>`, `LuiHit<TKey>`
+for a definition without a payload type, and the same names with `<TKey, TPayload>` for one with it. The settings and the members below are the same for both.
+
 ### `LuiQuery`
 
-The query that is configured step by step. Every method returns the query, and `Execute` runs it.
+`LuiQuery<TKey>` (and `LuiQuery<TKey, TPayload>`) is the query that is configured step by step: `index.Query(text)`. Every method returns the query, and `Execute` runs it.
 
 | Member | What it does |
 |---|---|
-| `LuiQuery Take(int maxResults)` | how many hits the query returns. 1 to 1000, the default 20. |
-| `LuiQuery Candidates(int candidates)` | how many candidates the query looks at. 1 to 100,000, the default 500. |
-| `LuiQuery Rank(LuiRankingOrder order)` | the order of the hits |
-| `LuiQuery PriorityMode(LuiPriorityMode mode)` | `First` (the default) puts the priority before everything; `CandidatesOnly` uses it while the candidates are collected |
-| `LuiQuery Similarity(ILuiSimilarity similarity)` | the measure of the ranking, for this query |
-| `LuiQuery TypoTolerance(bool enabled = true)` | forgives a typo in this query — but only within the distance of the index: a query cannot widen it, and a distance of `None` forgives nothing |
-| `LuiQuery TrackTimings(bool track = true)` | measures the phases of the query |
-| `LuiResult Execute(CancellationToken cancellationToken = default)` | runs the query |
+| `LuiQuery<TKey> Take(int maxResults)` | how many hits the query returns. 1 to 1000, the default 20. |
+| `LuiQuery<TKey> Candidates(int candidates)` | how many candidates the query looks at. 1 to 100,000, the default 500. |
+| `LuiQuery<TKey> Rank(LuiRankingOrder order)` | the order of the hits |
+| `LuiQuery<TKey> PriorityMode(LuiPriorityMode mode)` | `First` (the default) puts the priority before everything; `CandidatesOnly` uses it while the candidates are collected |
+| `LuiQuery<TKey> Similarity(ILuiSimilarity similarity)` | the measure of the ranking, for this query |
+| `LuiQuery<TKey> TypoTolerance(bool enabled = true)` | forgives a typo in this query — but only within the distance of the index: a query cannot widen it, and a distance of `None` forgives nothing |
+| `LuiQuery<TKey> TrackTimings(bool track = true)` | measures the phases of the query |
+| `LuiResult<TKey> Execute(CancellationToken cancellationToken = default)` | runs the query |
 
 ### `LuiQueryOptions`
 
@@ -774,10 +825,12 @@ its own column, with its own rule** — a rule that is not the fold of the libra
 
 ### `LuiResult`
 
+`LuiResult<TKey>` (and `LuiResult<TKey, TPayload>`) is a sealed class with reference equality — a result holds a list.
+
 | Member | What it is |
 |---|---|
-| `string Query { get; init; }` | the query that was run |
-| `IReadOnlyList<LuiHit> Hits { get; init; }` | the hits, in the order of the ranking |
+| `required string Query { get; init; }` | the query that was run |
+| `required IReadOnlyList<LuiHit<TKey>> Hits { get; init; }` | the hits, in the order of the ranking (`LuiHit<TKey, TPayload>` with a payload type) |
 | `int CandidatesConsidered { get; init; }` | how many candidates the query looked at |
 | `bool Truncated { get; init; }` | whether more candidates were found than the query took |
 | `string? CorrectedQuery { get; init; }` | the query after the correction of a typo — `null` when there was none |
@@ -786,19 +839,20 @@ its own column, with its own rule** — a rule that is not the fold of the libra
 
 ### `LuiHit`
 
-One hit. It is a `readonly record struct` — no allocation per hit.
+One hit: `LuiHit<TKey>` (and `LuiHit<TKey, TPayload>`), a sealed record with value equality — the payload of a hit with a payload type is part of the equality, by the
+payload's own equality.
 
 | Member | What it is |
 |---|---|
-| `TKey Key { get; init; }` | the key of the entry |
-| `string Text { get; init; }` | the text of the entry |
+| `required TKey Key { get; init; }` | the key of the entry, in the key type of the definition |
+| `required string Text { get; init; }` | the text of the entry |
 | `int Weight { get; init; }` | the weight of the entry |
 | `LuiPriority Priority { get; init; }` | the priority of the entry |
 | `double Similarity { get; init; }` | how near the text was to the query, 0 to 1 |
 | `bool AtWordStart { get; init; }` | whether the query matched at the beginning of a word |
 
 **The handle knows the types, the index layer does not** (ADR-0035, ADR-0073): the key and the payload type are the type arguments of the
-definition, and the file stores text and bytes. The payload of a hit is `hit.Payload`. A payload that cannot be read
+definition, and the file stores text and bytes. The payload of a hit is `hit.Payload` ([the payload of a hit](#the-payload-of-a-hit)). A payload that cannot be read
 in its type is a `LuiPayloadException`.
 
 ### `LuiTimings`
@@ -809,7 +863,7 @@ The phases of a query: `CandidateRead`, `Correction`, `Ranking`, `Payload` and `
 
 A handle with a payload type — `catalog.Index(definition)` of a `LuiIndexDefinition<TKey, TPayload>` — answers in the type of the
 application: `hit.Payload` is a plain value of `TPayload`, loaded with the query (ADR-0074). There is no view over an index and no
-`As<T>()` (they were removed in 0.4.0, ADR-0073): the definition names the type once, and the compiler knows it everywhere.
+way to ask a hit for another type than the one of the definition (ADR-0073): the definition names the type once, and the compiler knows it everywhere.
 
 ```csharp
 foreach (var hit in catalog.Index(Chips).Search("veg").Hits)
@@ -1111,7 +1165,7 @@ library.
 
 `Nordmann.LUI.Hosting` carries the dependency injection — and, only if the application asks for them, the **outbox loop**
 (`AddLuiOutbox`, ADR-0076). It is one service of the host and tells the logger of the host what it did and what failed (ADR-0045). The start of the search is
-`catalog.Initialize()` — the application's own call (ADR-0076); the warm-up service of `0.3.0` (`AddLuiWarmup`) is gone.
+`catalog.Initialize()` — the application's own call (ADR-0076); the package has no hosted service that calls it.
 
 ### `LuiServiceCollectionExtensions`
 
@@ -1245,6 +1299,7 @@ Sixty-one public type names in `Nordmann.LUI` (seventy-one types: a generic type
 | `LuiIndex` | class | [the typed handles](#the-typed-handles--what-a-definition-opens) |
 | `LuiEmbeddedIndex` | class | [the typed handles](#the-typed-handles--what-a-definition-opens) |
 | `LuiLinkedIndex` | class | [the typed handles](#the-typed-handles--what-a-definition-opens) |
+| `LuiEntry` | record | [the typed handles](#the-typed-handles--what-a-definition-opens) |
 | `LuiQuery` | class | [the typed handles](#the-typed-handles--what-a-definition-opens) |
 | `LuiResult` | class | [the typed handles](#the-typed-handles--what-a-definition-opens) |
 | `LuiHit` | record | [the typed handles](#the-typed-handles--what-a-definition-opens) |
@@ -1252,10 +1307,7 @@ Sixty-one public type names in `Nordmann.LUI` (seventy-one types: a generic type
 | `LuiEmbeddedIndexBuilder` | class | [creating an index](#creating-an-index--the-description) |
 | `LuiLinkedIndexBuilder` | class | [creating an index](#creating-an-index--the-description) |
 | `LuiKeyType` | enum | [the enumerations](#the-enumerations) |
-| `LuiQuery` | class | [reading](#reading--the-query-the-result-the-hit) |
 | `LuiQueryOptions` | record | [reading](#reading--the-query-the-result-the-hit) |
-| `LuiResult` | record | [reading](#reading--the-query-the-result-the-hit) |
-| `LuiHit` | struct | [reading](#reading--the-query-the-result-the-hit) |
 | `LuiTimings` | record | [reading](#reading--the-query-the-result-the-hit) |
 | `LuiSyncOptions` | record | [the bulk path](#the-bulk-path--loading-many-entries) |
 | `LuiSyncReport` | record | [the bulk path](#the-bulk-path--loading-many-entries) |

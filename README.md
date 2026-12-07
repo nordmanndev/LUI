@@ -102,7 +102,8 @@ Console.WriteLine($"{report.Read} read, {report.Added} added, {report.Batches} b
 - **`Sync`** is the bulk path: one transaction per batch of `BatchSize` entries, a report at the end, and a
   `IProgress<LuiSyncReport>` for the progress of the load.
 - **`UpsertMany`** is the same without the removal: it writes the entries it is given and leaves the rest alone.
-- **`Sync`** also takes a stream: `await index.Sync(entries.AsAsyncEnumerable(), …)`.
+- **`Sync`** also takes an asynchronous source, an `IAsyncEnumerable<LuiEntry<long>>`: the entries may arrive asynchronously, and the call
+  **blocks** until the sync is done — the API of LUI is synchronous, so run it on a thread that may block (the sample does, in `SessionEndpoints`).
 - **The cost** of a load of a million entries is measured — see [Performance](#performance).
 
 A `Linked` index is loaded differently: its content is the table of the application, so `Sync()` reads the table and
@@ -353,7 +354,8 @@ is never copied.
 ## Linked indexes and the sync
 
 A `Linked` index starts empty, and LUI does nothing on its own: **you** fill it, once, with `Sync()`, and keep it current with the
-triggers, `Refresh(id)` or the next `Sync()`. The order matters — **create the triggers first, then run the first sync**, so that a row
+triggers, `Refresh(id)` or the next `Sync()`. The key of your table is its `INTEGER PRIMARY KEY` (`long` or `int`) or its `TEXT PRIMARY KEY` (`string`, a ULID or a slug,
+ADR-0080); a `Guid` key of a linked index is not supported yet (#307) — store it as text. The order matters — **create the triggers first, then run the first sync**, so that a row
 written between the two calls is noted in the outbox and not lost:
 
 ```csharp
@@ -440,34 +442,53 @@ Console.WriteLine(ready);
 
 A hit can carry a payload of your own: a category, a colour, an id of yours. Its type is the second type argument of the definition,
 `LuiIndexDefinition<TKey, TPayload>`, and it is written by the serializer that the **registry of the catalog** holds for that type —
-source-generated, and so safe for trimming and AOT.
+source-generated, and so safe for trimming and AOT. 0.4.0 declares the types once, in the definition; here is the same code before and after:
+
+```text
+// before (0.3.0): the name is a string, the index has no types, the payload is read in the type of the place that reads it
+using var withChips = LuiCatalog.OpenOrCreate("chips.db", new LuiCatalogOptions
+{
+    PayloadSerializer = LuiPayloadSerializer.Json(TagJson.Default),
+});
+
+var chips = withChips.Create("chips", index => index.SingleWord());
+chips.Upsert(new LuiEntry(1, "vegan") { Weight = 120, Payload = new TagChip("#3a3", "System") });
+
+var chip = withChips.Index("chips").Search("veg").Hits[0].GetPayload<TagChip>();
+```
 
 ```csharp
+// after (0.4.0): the definition names the key type and the payload type once; every call site uses the definition
 using Nordmann.LUI;
 using var withChips = LuiCatalog.OpenOrCreate("chips.db", new LuiCatalogOptions
 {
     Payloads = new LuiPayloadRegistry().Use(TagJson.Default),   // one serializer per payload type
 });
 
-var chips = withChips.Create(new LuiIndexDefinition<long, TagChip>("chips", index => index.SingleWord()));
+var chipsIndex = new LuiIndexDefinition<long, TagChip>("chips", index => index.SingleWord());
+var chips = withChips.Create(chipsIndex);
 chips.Upsert(new LuiEntry<long, TagChip>(1, "vegan", new TagChip("#3a3", "System")) { Weight = 120 });
 
-var chip = chips.Search("veg").Hits[0].Payload;   // a plain value, loaded with the query
-Console.WriteLine(chip.Colour);                   // #3a3
+var chip = withChips.Index(chipsIndex).Search("veg").Hits[0].Payload;   // a plain value, loaded with the query
+Console.WriteLine(chip.Colour);                                         // #3a3
 ```
 
 ```csharp
-// The types of the application: a payload is any type of its JSON context
+// The types of the application: a payload is any type of its JSON context, and its name is declared
 using System.Text.Json.Serialization;
 
+[LuiPayloadName("chip")]
 public sealed record TagChip(string Colour, string Group);
 
 [JsonSerializable(typeof(TagChip))]
 public sealed partial class TagJson : JsonSerializerContext;
 ```
 
-The file stores the payload as bytes; the handle of the definition reads it in its type, and a payload that cannot be read fails the query with a
-`LuiPayloadException`.
+The file stores the payload as bytes, with the **name** of the payload type (`[LuiPayloadName]`: put it on every payload type, so that the class can be renamed or moved) and the
+format of its serializer; the handle of the definition reads the bytes in its type, and a payload that cannot be read fails the query with a
+`LuiPayloadException`. A payload type whose shape changes — a field removed or renamed — leaves the stored payloads unreadable, and the search of that index fails until the entries
+are written again; another name or another format of the serializer is a changed definition (drop the index, create it again, fill it again, or fill a new index next to it): see
+[Changing a payload type](./docs/api.md#changing-a-payload-type) and the [tutorial](./docs/tutorial/03-the-payload.md).
 
 ## In an ASP.NET Core application
 
@@ -568,7 +589,7 @@ the start — that is `Initialize()`. **A failing round never stops the host**: 
 backoff up to `MaxBackoff` (5 minutes by default), and the first round that works goes back to the interval. Every process with the registration runs its own loop; that is safe, because the
 outbox is applied by one writer at a time. On a catalog opened with `OpenReadOnly` the host does not start: a read-only catalog cannot apply the outbox.
 
-`AddLuiWarmup()` of `0.3.0` is gone: `Initialize()` with `AddLuiOutbox` replace it. The library starts no thread of its own: the host runs the services, stops them and disposes them. The rebuild of a dictionary stays with your application, because only you know when a
+`Initialize()` with `AddLuiOutbox` is the whole start; the migration note of the host of 0.3.0 is in the [CHANGELOG](./CHANGELOG.md). The library starts no thread of its own: the host runs the services, stops them and disposes them. The rebuild of a dictionary stays with your application, because only you know when a
 phase is quiet.
 
 ## Only read
@@ -594,7 +615,7 @@ decides what may happen.
 
 | Type | What it is |
 |---|---|
-| `LuiCatalog` | the entry point: `Open`, `Create`, `Index`, `DropIndex` |
+| `LuiCatalog` | the entry point: `Open`, `OpenOrCreate`, `OpenReadOnly`, `Create`, `Index`, `Initialize`, `Indexes`, `Count`, `Check`, `DropIndex` |
 | `LuiIndexDefinition<TKey>` | the declaration of an index: the name, the kind and the type of its keys — `LuiIndexDefinition<TKey, TPayload>` adds the payload type; the linked forms are `LuiLinkedIndexDefinition` |
 | `LuiEntry<TKey>` | what is written: a key, a text, a weight, a priority — `LuiEntry<TKey, TPayload>` adds the payload |
 | `LuiQuery<TKey>` | a query that is configured step by step: `Take`, `Candidates`, `Rank`, `PriorityMode`, `Similarity`, `TypoTolerance`, `TrackTimings` |
@@ -621,6 +642,12 @@ dotnet run --project samples/Lui.Sample      # http://localhost:5000
 a JSON payload, tags **linked** to your own table, names, the German word list and two bulk indexes. The bulk indexes
 are **created on demand** — the page fills them when you ask for it, and shows the progress while it does.
 
+It is also the reference of the typed API and of the host pattern: [`SearchIndexes.cs`](./samples/Lui.Sample/Indexes/SearchIndexes.cs) declares every index once,
+[`SampleApp.cs`](./samples/Lui.Sample/SampleApp.cs) opens the catalog, creates the indexes after `Build()` and registers the outbox,
+[`SearchInitializer.cs`](./samples/Lui.Sample/SearchInitializer.cs) is the background start of this README, and `/api/ready` is its readiness check.
+How an application tests its search — a real catalog on a temporary file, no mock — is
+[`SearchIndexesTests.cs`](./samples/Lui.Sample.Tests/SearchIndexesTests.cs).
+
 ![The sample application: the recipes with the correction of a typo, the tags over the table of the application, and the fill of a bulk index on demand — with its progress and the query on the index it just filled](./docs/images/sample.gif)
 
 ![The recipes autocomplete: "kartofel" is corrected, the page asks "Did you mean “kartoffel”?", the hits are grouped by the category of their payload](./docs/images/sample-recipes.png)
@@ -642,20 +669,19 @@ are **created on demand** — the page fills them when you ask for it, and shows
 
 ## Status
 
-LUI is at **`0.4.0`**. The freeze of the public API (`0.1.0`,
+LUI is at **`0.4.0`**; this page describes the version the [CHANGELOG](./CHANGELOG.md) lists as *Unreleased*. An index is
+declared once, as a definition, and its keys and payloads are typed. The freeze of the public API (`0.1.0`,
 [ADR-0026](.agents/adr/0026-the-public-api-from-0-1-0-on-grows-only-additively.md)) was lifted for `0.3.0`
 ([ADR-0069](.agents/adr/0069-the-freeze-of-0-1-0-is-lifted-for-0-3-0.md)) and **comes with `1.0.0`**
-([ADR-0071](.agents/adr/0071-the-freeze-comes-with-1-0-0.md)): until then a `0.x` minor may break the API, where the break
-makes it clearer. `0.4.0` does — the index definition and the typed handles, the payload registry, the host pattern; its
-breaks are named in the migration note of the [CHANGELOG](./CHANGELOG.md). The design is specified, and the
-implementation follows it; every decision of the repository is written down and dated.
+([ADR-0071](.agents/adr/0071-the-freeze-comes-with-1-0-0.md)): until then a `0.x` minor may break the API in any part,
+whenever a break makes it clearer. Each break has a reason, a minor version, a migration note in the CHANGELOG and a record
+of its own, and no member is marked `[Obsolete]` first; from `1.0.0` on the API grows and never shrinks. **A file is read
+only by the LUI format it was written in**: the *Unreleased* version (`0.5.0`) writes format 3 and rejects the files of `0.4.0` (format 2)
+when the catalog is opened, and the indexes are created again (the migration note is in the CHANGELOG). The design is
+specified, and the implementation follows it; every decision of the repository is written down and dated.
 
 Two packages, one version: `Nordmann.LUI` (the library) and `Nordmann.LUI.Hosting` (the dependency injection). The core
 takes `Microsoft.Data.Sqlite`, `symspell` and `System.IO.Hashing` and nothing else; the target framework is `net10.0`, the licence is MIT.
-Until `1.0.0` every break of the public API has a reason, a new minor version, a migration note in the
-[CHANGELOG](./CHANGELOG.md) and its own ADR, and no member is marked `[Obsolete]` before `1.0.0`; from `1.0.0` the API grows
-only additively again. The sample application was moved only as far as the new API needs (it compiles and its tests pass); its showcase of the
-typed API, the tutorial of the payload and the rest of the documentation follow in `0.5.0` (issue #263).
 
 ## Working on LUI
 

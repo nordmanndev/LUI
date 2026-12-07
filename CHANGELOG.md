@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The sample and the documentation show the typed API end to end** (#263): the sample declares its indexes once
+  (`SearchIndexes`), types its payloads (`[LuiPayloadName]`, the registry) and follows the host pattern — the factory of `AddLui`
+  only opens the catalog, `Create` after `Build()`, a background `Initialize()` and a readiness check; its tests show how an
+  application tests its search with a real catalog. The README and `docs/api.md` start the typed section with a before / after
+  example, step 3 of the tutorial is the payload in the application's type, and the migration notes of 0.4.0 name every removed
+  member row by row (in the section of 0.4.0, which promised them). A test keeps the removed members out of every page but this
+  changelog and the *before* halves of the examples.
 - **A linked index over a table with a text key** (#267, step 2): `LuiLinkedIndexDefinition<string>` links a table whose primary key is
   one text column — a ULID, a UUID written as text —, with or without a rowid. `Create`, `Sync`, `Refresh`, the triggers with
   `ApplyPending`, `Check` and the queries work as for a whole-number key, and the ranking is the same. The column must be the whole
@@ -284,11 +291,13 @@ and the rest of the documentation follow the new API in 0.5.0 (#263).
 
   **Migration:**
 
-  ```csharp
-  // before
+  ```text
+  // before (0.3.0)
   new LuiCatalogOptions { PayloadSerializer = LuiPayloadSerializer.Json(AppJsonContext.Default) }
+  ```
 
-  // after — and put [LuiPayloadName("recipe")] on every payload type
+  ```csharp
+  // after (0.4.0) — and put [LuiPayloadName("recipe")] on every payload type
   new LuiCatalogOptions { Payloads = new LuiPayloadRegistry().Use(AppJsonContext.Default) }
   ```
 
@@ -309,10 +318,10 @@ and the rest of the documentation follow the new API in 0.5.0 (#263).
   `LuiLinkedIndexBuilder` has to change its type.
 
 - **The builders describe, the catalog creates.** `LuiIndexKindBuilder`, `LuiEmbeddedIndexBuilder` and `LuiLinkedIndexBuilder`
-  hold no catalog and no name any more. Their public `Create()` — documented as "the catalog calls this; an application does
-  not" — now throws an `InvalidOperationException`; it never created anything on its own.
+  hold no catalog and no name any more, and their public `Create()` — documented as "the catalog calls this; an application does
+  not" — is gone: the catalog creates an index from a definition.
 
-- The message of a `LuiLinkedTableException` from the old `CreateLinked` path now starts with `Index '<name>': `, and the original
+- The message of a `LuiLinkedTableException` thrown while an index is created now starts with `Index '<name>': `, and the original
   exception is its inner exception (ADR-0073: every creation names the index that failed). The type is unchanged.
 
 - **The catalog holds the definitions and the runtime of each index; a handle is thin** ([ADR-0075](.agents/adr/0075-the-catalog-holds-the-definitions-and-the-runtime-of-an-index.md), #265).
@@ -338,11 +347,6 @@ and the rest of the documentation follow the new API in 0.5.0 (#263).
   Now it works in batches (see *Added*): other writers wait for one transaction at a time, a cancelled sync keeps its batches, and the index is partly old and partly new while it runs.
 
 ### Migration
-
-**The start of an application** (#266): replace the sequence you wrote yourself — `CreateTriggers()`, `if (NeedsInitialSync) Sync()`, `ApplyPending()`, `WarmUpTypoDictionary()` of every index, or `AddLuiWarmup()` of the host —
-with one call after `Create`: `catalog.Initialize();` (in the background in a container: see the host pattern in the README). A host that applied the outbox on an interval with `AddLuiWarmup()` adds
-`AddLuiOutbox(TimeSpan.FromSeconds(10))` for the loop. `AddLuiWarmup` and `LuiWarmupOptions` are removed (#268). A readiness check reads `catalog.Indexes()` — `NeedsInitialization == None` for every index —
-instead of asking each index.
 
 **A break the compiler does not see — read it first: files of 0.3.0 are not read.** A catalog file that holds an index written by 0.3.0
 (format 1) cannot be opened by 0.4.0: `LuiCatalog.Open`, `OpenReadOnly` and `OpenOrCreate` throw a `LuiFormatException` before any index is
@@ -373,15 +377,17 @@ typed handles replace.** There are no `[Obsolete]` bridges (ADR-0071): the compi
 | `hit.GetPayload<T>()`, `TryGetPayload<T>(…)`, `HasPayload`, the typed `GetPayload()` / `TryGetPayload(…)` | `hit.Payload` |
 | `AddLuiWarmup`, `LuiWarmupOptions` (hosting) | `catalog.Initialize()` and `AddLuiOutbox` |
 
-Before and after — the code compiles on both sides, with a `static readonly` definition and the registry of the catalog:
+The whole picture, before and after — a definition declared once, the registry of the catalog, a write, a read:
 
-```csharp
+```text
 // before (0.3.0)
 using var catalog = LuiCatalog.OpenOrCreate("app.db", new LuiCatalogOptions { PayloadSerializer = LuiPayloadSerializer.Json(AppJson.Default) });
 var recipes = catalog.Create("recipes", index => index.MultiWord());
 recipes.Upsert(new LuiEntry(1, "Apfelkuchen") { Weight = 900, Payload = new Recipe("Kuchen", 90) });
 var minutes = catalog.Index("recipes").Search("apfel").Hits[0].GetPayload<Recipe>()!.Minutes;
+```
 
+```csharp
 // after (0.4.0)
 public static readonly LuiIndexDefinition<long, Recipe> Recipes = new("recipes", index => index.MultiWord());
 
@@ -390,6 +396,199 @@ var recipes = catalog.Create(Recipes);
 recipes.Upsert(new LuiEntry<long, Recipe>(1, "Apfelkuchen", new Recipe("Kuchen", 90)) { Weight = 900 });
 var minutes = catalog.Index(Recipes).Search("apfel").Hits[0].Payload.Minutes;
 ```
+
+**Row by row** (#263). Every removed member of the table above, with what to write instead. The code of the *before* halves is 0.3.0 and does not compile
+against 0.4.0; the code of the *after* halves does. They share the definitions of the application:
+
+```csharp
+// the definitions of the examples below — declared once, the payload types named once
+public static class SearchIndexes
+{
+    public static readonly LuiIndexDefinition<long> Tags = new("tags", index => index.SingleWord());
+    public static readonly LuiIndexDefinition<long, Recipe> Recipes = new("recipes", index => index.MultiWord());
+    public static readonly LuiIndexDefinition<string> Slugs = new("slugs", index => index.SingleWord());
+
+    public static readonly LuiLinkedIndexDefinition<long, Chef> Chefs = new("chefs", index => index.SingleWord()
+        .LinkTo(table: "chef", key: "id", text: "name")
+        .WithPayload(["city"], row => new Chef(row.GetString("city"))));
+}
+
+[LuiPayloadName("recipe")]
+public sealed record Recipe(string Category, int Minutes);
+
+[LuiPayloadName("chef")]
+public sealed record Chef(string City);
+```
+
+1. **`ILuiIndex`, `ILuiEmbeddedIndex`, `ILuiLinkedIndex` (with their `Sync(IAsyncEnumerable<LuiEntry>)`)** — the concrete handles. `Sync` stays synchronous: it blocks until the sync is done (there is no `SyncAsync`).
+
+   ```text
+   // before (0.3.0)
+   void Reindex(ILuiEmbeddedIndex index, IAsyncEnumerable<LuiEntry> entries) => index.Sync(entries);
+   ILuiIndex reader = catalog.Index("tags");
+   ```
+
+   ```csharp
+   // after (0.4.0)
+   void Reindex(LuiEmbeddedIndex<long> index, IAsyncEnumerable<LuiEntry<long>> entries) => index.Sync(entries);
+   LuiIndex<long> reader = catalog.Index(SearchIndexes.Tags);   // where a method only reads
+   ```
+
+2. **The non-generic `LuiHit`, `LuiResult`, `LuiEntry`, `LuiQuery`** — the same names with the key type (and the payload type) as type arguments.
+
+   ```text
+   // before (0.3.0)
+   index.Upsert(new LuiEntry(1, "Apfelkuchen") { Weight = 900 });
+   LuiResult result = index.Search("apfel");
+   foreach (LuiHit hit in result.Hits) Console.WriteLine($"{hit.Key}: {hit.Text}");   // hit.Key was a LuiKey
+   LuiQuery query = index.Query("apfel").Take(5);
+   ```
+
+   ```csharp
+   // after (0.4.0)
+   var tags = catalog.Index(SearchIndexes.Tags);
+   tags.Upsert(new LuiEntry<long>(1, "Apfelkuchen") { Weight = 900 });
+   LuiResult<long> result = tags.Search("apfel");
+   foreach (LuiHit<long> hit in result.Hits) Console.WriteLine($"{hit.Key}: {hit.Text}");   // hit.Key is a long
+   LuiQuery<long> query = tags.Query("apfel").Take(5);
+   ```
+
+3. **`LuiTypedIndex<T>`, `LuiTypedResult<T>`, `LuiTypedHit<T>`, `index.As<T>()`, `LuiResult.As<T>()`** — a definition with a payload type, and the handle that `catalog.Index(definition)` gives for it.
+
+   ```text
+   // before (0.3.0)
+   LuiTypedIndex<Recipe> view = catalog.Index("recipes").As<Recipe>();
+   LuiTypedHit<Recipe> hit = view.Search("apfel").Hits[0];
+   var minutes = hit.GetPayload()!.Minutes;
+   ```
+
+   ```csharp
+   // after (0.4.0)
+   LuiHit<long, Recipe> hit = catalog.Index(SearchIndexes.Recipes).Search("apfel").Hits[0];
+   var minutes = hit.Payload.Minutes;
+   ```
+
+4. **`hit.GetPayload<T>()`, `TryGetPayload<T>(…)`, `HasPayload`, the typed `GetPayload()` / `TryGetPayload(…)`** — `hit.Payload`, a plain value that was loaded with the query. A payload that cannot be read fails the
+   query with a `LuiPayloadException`; `CheckPayloads()` lists such entries. A hit of an index without a payload type has no payload, and `HasPayload` has no counterpart.
+
+   ```text
+   // before (0.3.0)
+   var recipe = hit.GetPayload<Recipe>();
+   if (hit.TryGetPayload<Recipe>(out var found)) Console.WriteLine(found.Minutes);
+   if (hit.HasPayload) Console.WriteLine("has one");
+   ```
+
+   ```csharp
+   // after (0.4.0)
+   var recipe = catalog.Index(SearchIndexes.Recipes).Search("apfel").Hits[0].Payload;
+   Console.WriteLine(recipe.Minutes);
+   var check = catalog.Index(SearchIndexes.Recipes).CheckPayloads();   // maintenance: the entries whose payload cannot be read
+   ```
+
+5. **`catalog.Create(name, …)`, `CreateLinked(name, …)`, `CreateLinked<TPayload>(name, …)`, `Index(name)`, `LinkedIndex(name)`, `LinkedIndex<T>(name, map)`** — `catalog.Create(definition)` and `catalog.Index(definition)`, one name for both sources.
+   The map of a linked payload is part of the definition and is never passed when an index is opened. The maintenance by name (`Indexes()`, `Count(name)`, `Check(name)`, `Optimize(name)`, `Rebuild(name)`) needs no definition at all.
+
+   ```text
+   // before (0.3.0)
+   var chefs = catalog.CreateLinked("chefs", index => index.SingleWord().LinkTo("chef", "id", "name")
+       .WithPayload(["city"], row => new Chef(row.GetString("city"))));
+   var opened = catalog.LinkedIndex<Chef>("chefs", row => new Chef(row.GetString("city")));
+   var count = catalog.Index("recipes").Count();
+   ```
+
+   ```csharp
+   // after (0.4.0)
+   var chefs = catalog.Create(SearchIndexes.Chefs);                 // at the start of the application
+   var opened = catalog.Index(SearchIndexes.Chefs);                 // everywhere else — a lookup
+   var count = catalog.Count("recipes");                            // by name, no definition
+   ```
+
+6. **The builders' `Create()` and `WithKey(LuiKeyKind)`** — the key type is the type argument of the definition; the builder describes and the catalog creates.
+
+   ```text
+   // before (0.3.0)
+   var slugs = catalog.Create("slugs", index => index.SingleWord().WithKey(LuiKeyKind.Text));
+   slugs.Upsert("apfelkuchen", "Apfelkuchen");
+   ```
+
+   ```csharp
+   // after (0.4.0)
+   var slugs = catalog.Create(SearchIndexes.Slugs);                 // LuiIndexDefinition<string>
+   slugs.Upsert("apfelkuchen", "Apfelkuchen");
+   ```
+
+7. **`LuiKey`, `LuiKeyKind`** — the key is the `TKey` of the definition, stored exactly (`long`, `int`, `string`, `Guid`), and `LuiKeyType` names it in the report of `Indexes()`. There is no implicit conversion and no `Number` / `Text`.
+
+   ```text
+   // before (0.3.0)
+   LuiKey key = 42;
+   long number = hit.Key.ToInt64();       // threw for a text key
+   LuiKeyKind kind = index.KeyKind;
+   ```
+
+   ```csharp
+   // after (0.4.0)
+   long key = catalog.Index(SearchIndexes.Tags).Search("apfel").Hits[0].Key;                 // already a long
+   LuiKeyType keyType = catalog.Indexes().Single(info => info.Name == "tags").KeyType;       // LuiKeyType.Long
+   ```
+
+8. **`LuiCatalogOptions.PayloadSerializer`, the non-generic `ILuiPayloadSerializer`, `LuiPayloadSerializer.Json(context)`** — the registry of the catalog and one serializer per payload type. A serializer of your own implements
+   `ILuiPayloadSerializer<TPayload>` and **changes its `Format` when its wire format changes**. The example is the migration of the options (the one in *Changed* above shows the JSON case):
+
+   ```text
+   // before (0.3.0)
+   new LuiCatalogOptions { PayloadSerializer = new MessagePackSerializer() }     // one serializer for every payload of the catalog
+   ```
+
+   ```csharp
+   // after (0.4.0)
+   var options = new LuiCatalogOptions
+   {
+       Payloads = new LuiPayloadRegistry()
+           .Use(LuiPayloadSerializer.Json<Recipe>(AppJson.Default))      // strict JSON, the format "json-strict-v1"
+           .Use<Badge>(new BadgeSerializer()),                             // any other format, for exactly this (embedded) type
+   };
+
+   // the serializer of one type
+   public sealed class BadgeSerializer : ILuiPayloadSerializer<Badge>
+   {
+       public string Format => "badge-text-v1";
+
+       public byte[] Serialize(Badge payload) => System.Text.Encoding.UTF8.GetBytes(payload.Colour);
+
+       public Badge Deserialize(ReadOnlySpan<byte> bytes) => new(System.Text.Encoding.UTF8.GetString(bytes));
+   }
+
+   [LuiPayloadName("badge")]
+   public sealed record Badge(string Colour);   // the payload of an embedded index of the application
+
+   [System.Text.Json.Serialization.JsonSerializable(typeof(Recipe))]
+   public sealed partial class AppJson : System.Text.Json.Serialization.JsonSerializerContext;
+   ```
+
+9. **`AddLuiWarmup`, `LuiWarmupOptions` (hosting)** — `catalog.Initialize()` in the application's own background service, and `AddLuiOutbox` for the loop of the outbox (the host pattern is in the README).
+
+   ```text
+   // before (0.3.0)
+   builder.Services.AddLuiWarmup(options =>
+   {
+       options.TypoDictionaryIndexes.Add("recipes");
+       options.OutboxInterval = TimeSpan.FromSeconds(10);
+   });
+   ```
+
+   ```csharp
+   // after (0.4.0)
+   builder.Services.AddLuiOutbox(TimeSpan.FromSeconds(10));              // the one background loop
+   builder.Services.AddHostedService<SearchInitializer>();               // the application's own start: repeats catalog.Initialize() until Ready
+   // … after Build(): catalog.Create(SearchIndexes.Recipes, SearchIndexes.Chefs);
+   // a start that needs only some indexes: catalog.Initialize(new LuiInitializeOptions { Indexes = [SearchIndexes.Recipes] });
+   ```
+
+**The start of an application** (#266): replace the sequence you wrote yourself — `CreateTriggers()`, `if (NeedsInitialSync) Sync()`, `ApplyPending()`, `WarmUpTypoDictionary()` of every index, or `AddLuiWarmup()` of the host —
+with one call after `Create`: `catalog.Initialize();` (in the background in a container: see the host pattern in the README). A host that applied the outbox on an interval with `AddLuiWarmup()` adds
+`AddLuiOutbox(TimeSpan.FromSeconds(10))` for the loop. `AddLuiWarmup` and `LuiWarmupOptions` are removed (#268). A readiness check reads `catalog.Indexes()` — `NeedsInitialization == None` for every index —
+instead of asking each index.
 
 **Changed, not removed (#269):** `WithPayload<TPayload>(columns, map)` returns `LuiLinkedIndexBuilder<TPayload>` — a linked definition with a payload is a
 `LuiLinkedIndexDefinition<TKey, TPayload>`, and the map is part of the definition (no call takes a map when an index is opened). **The equality of a hit with
