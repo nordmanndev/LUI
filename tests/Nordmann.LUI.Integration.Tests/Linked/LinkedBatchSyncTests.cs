@@ -434,7 +434,7 @@ public sealed class LinkedBatchSyncTests
         var tags = catalog.Create(LinkedTags);
         tags.Sync();
 
-        tags.Sync(new LuiSyncOptions
+        var report = tags.Sync(new LuiSyncOptions
         {
             BatchSize = 10,
             Progress = Hear(report =>
@@ -448,6 +448,7 @@ public sealed class LinkedBatchSyncTests
             }),
         });
 
+        report.Removed.ShouldBe(2, "the two entries the refresh wrote beside the sync were removed by a batch, and the report counts them");
         tags.Count().ShouldBe(28, "neither the deleted row nor the one without a text is in the index: the batch of their range did not take them, and the entries a refresh wrote are not 'reached by the sync'");
         tags.Search("kuchen25").Hits.ShouldBeEmpty();
         tags.Search("kuchen26").Hits.ShouldBeEmpty();
@@ -1365,6 +1366,29 @@ public sealed class LinkedBatchSyncTests
 
         (first.Written, unchanged.Written, unchanged.Removed).ShouldBe((3, 0, 0));
         (changed.Written, changed.Removed).ShouldBe((1, 1));
+    }
+
+    [Fact]
+    public void The_mark_of_a_sync_that_ended_half_way_is_cleared_by_the_rebuild_after_it()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Insert(database, (1, "kuchen", 5), (2, "kuchem", 5), (3, "torte", 5));
+        using var catalog = database.Open();
+        var tags = catalog.Create(Corrected);
+        tags.Sync();
+        tags.WarmUpTypoDictionary();
+        Run(database, "UPDATE tag SET name = 'torten' WHERE id = 3;");
+        using var cancel = new CancellationTokenSource();
+        Should.Throw<OperationCanceledException>(() => tags.Sync(new LuiSyncOptions { BatchSize = 1, Progress = Hear(_ => cancel.Cancel()) }, cancel.Token));
+        tags.Sync(); // writes nothing, rebuilds because of the mark and clears it
+        Run(database, "DELETE FROM tag WHERE id = 2;");
+        tags.Refresh(2); // the entry goes, its word lingers
+
+        var third = tags.Sync();
+
+        (third.Written, third.Removed).ShouldBe((0, 0));
+        tags.Search("kuchem", new LuiQueryOptions { TypoTolerance = true }).Hits.ShouldBeEmpty("no rebuild ran: the mark was cleared by the one before");
     }
 
     // ---- helpers ----------------------------------------------------------------------------------------------------

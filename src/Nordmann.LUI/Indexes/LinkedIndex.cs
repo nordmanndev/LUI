@@ -326,8 +326,8 @@ internal sealed class LinkedIndex : IMaintainedIndex
 
     /// <summary>
     /// Takes the whole table into the index, in batches (ADR-0077): see <see cref="LinkedSync"/>. A built typo dictionary is rebuilt once, at
-    /// the end, from the table as it is then — when the sync wrote or removed a row (<see cref="LuiLinkedSyncReport.Written"/>), not after a sync
-    /// that changed nothing (ADR-0083).
+    /// the end, from the table as it is then — when the sync wrote or removed a row (<see cref="LuiLinkedSyncReport.Written"/>) or an earlier sync ended half way,
+    /// not after a sync that changed nothing (ADR-0083).
     /// </summary>
     /// <param name="options">The options of the sync; <see langword="null"/> for the defaults.</param>
     /// <param name="cancellationToken">Checked between the batches and the steps.</param>

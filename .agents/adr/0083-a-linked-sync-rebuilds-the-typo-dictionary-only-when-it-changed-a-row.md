@@ -37,14 +37,14 @@ a built dictionary of 685,739 words):
    not built stays not built, as before.
 3. **A sync that ended half way is not forgotten.** A sync that throws (cancelled, a lost lease, a failing table) has written rows before it ended, and
    the next sync finds them unchanged. The index remembers in memory that a sync ended without a rebuild; the next sync that ends rebuilds the built
-   dictionary whether it changed a row or not. The flag is cleared by a rebuild that is through, and a rebuild that is cancelled leaves it set. A restart
+   dictionary whether it changed a row or not. The mark belongs to the dictionary, which every handle of the index shares. The rebuild of a sync clears it before it builds and sets it again when the build or the check fails; `RebuildTypoDictionary()` leaves it (one rebuild more, never one less). A restart
    needs no flag: the dictionary is not built then.
 4. **What lingers** (the rule of ADR-0025, point 2, unchanged): a word of a row that `Refresh` removed — the entry goes at once, the word stays — stays
    until the next sync that writes or removes something, `RebuildTypoDictionary()` or a restart. A sync that changed nothing does not clean it.
    The dictionary is shared by every instance of the index of a catalog, and so is the mark. **Not covered:** rows that another catalog or
    another process wrote (its `Sync`, `Refresh`, `ApplyPending`) are unchanged when this catalog syncs; a dictionary that was built here learns
    them at the next `RebuildTypoDictionary()` or restart, as ADR-0025 point 2 says for every write beside this catalog. Before this record any
-   local `Sync()` did it; an application with a reader process and a writer process calls `RebuildTypoDictionary()` in a quiet phase.
+   local `Sync()` did it; the same holds for a row that the application changed and changed back between the build of the dictionary and the sync (the dictionary reads the table as it is at the build, the sync finds the row unchanged); an application with a reader process and a writer process calls `RebuildTypoDictionary()` in a quiet phase.
 5. **Not done here:** teaching the dictionary the changed words one by one instead of a rebuild. A sync that changes one row still rebuilds; that is a
    further step and gets an issue of its own if the numbers ask for it.
 

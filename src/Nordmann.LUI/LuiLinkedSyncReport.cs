@@ -33,7 +33,7 @@ public sealed record LuiLinkedSyncReport
     /// <summary>
     /// The rows whose search entry the sync wrote because it was missing or the text, the weight or the priority of the row had changed
     /// (ADR-0081, issue #335). A sync of an unchanged table writes none. A built typo dictionary is rebuilt after the sync only when this
-    /// or <see cref="Removed"/> is more than zero (ADR-0083). Not <see cref="Indexed"/>, which counts every entry of the index.
+    /// or <see cref="Removed"/> is more than zero, or an earlier sync ended half way (ADR-0083). Not <see cref="Indexed"/>, which counts every entry of the index.
     /// </summary>
     public long Written { get; init; }
 

@@ -619,6 +619,9 @@ internal sealed class LinkedSync
         command.ExecuteNonQuery();
     }
 
-    /// <summary>What a batch found: the key that ends it (none for the last one), the rows it read, and the rows it left out.</summary>
+    /// <summary>
+    /// What a batch found: the key that ends it (none for the last one), the rows it read, the rows it left out, the rows it wrote and the entries
+    /// it dropped because a refresh wrote them beside the sync and their row is gone.
+    /// </summary>
     private sealed record BatchResult(LinkedKey? Upper, long Read, long WithoutText, long OutOfRange, long Written, long Dropped);
 }

@@ -912,7 +912,7 @@ The report of a `Sync` of a linked index:
 | `long KeyOutOfRange` | the rows whose key cannot be the key of the index: outside `0 … 4,294,967,295`, and for an `int` index outside `0 … 2,147,483,647`; for a `string` index the rows whose key is `NULL`, the empty text or a blob |
 | `int Batches` | how many batches of rows of the table were written, each in a transaction of its own (an empty table has none) |
 | `long Removed` | how many entries were removed because their row is not in the table any more — at the end, and in a batch for an entry a `Refresh` wrote beside the sync whose row is gone now |
-| `long Written` | how many rows the sync wrote: a row without an entry, or with another text, weight or priority than its entry holds. A sync of an unchanged table writes none, and a built typo dictionary is rebuilt after a sync only when `Written` or `Removed` is more than 0 (not `Indexed`, which counts every entry of the index) |
+| `long Written` | how many rows the sync wrote: a row without an entry, or with another text, weight or priority than its entry holds. A sync of an unchanged table writes none, and a built typo dictionary is rebuilt after a sync only when `Written` or `Removed` is more than 0, or an earlier sync ended half way (not `Indexed`, which counts every entry of the index) |
 | `TimeSpan LongestLock` | the longest time the sync held the write lock of the file in one transaction — a batch, a step of the removal or of the merge, the lease — the checkpoint before it plus the time from its begin to its commit; the time the sync waited for the lock of the application to begin is not counted. Another writer waits for the lock at most this long per transaction — plus the batches that follow each other: a writer can starve (see below) |
 
 ### The sync of a linked index
@@ -934,7 +934,7 @@ The report of a `Sync` of a linked index:
 - **The merge, in steps.** FTS5's automatic merge is off while a batch loads and back on before its commit. At the end the search index is
   merged by FTS5's `merge` command in steps of 4,096 pages, each in a transaction of its own, until a step reports that nothing is left —
   not by one `optimize`, which over a large index is one long write transaction. The transaction of the last step clears
-  `NeedsInitialSync`. A built typo dictionary is rebuilt once, after it.
+  `NeedsInitialSync`. A built typo dictionary is rebuilt once, after it — when the sync wrote or removed a row, or an earlier sync ended half way (ADR-0083).
 - **One sync at a time.** A sync takes a **lease** on its index — the owner and the time it expires (60 seconds, in UTC, from the clock of
   the catalog) in `lui_meta` — and renews it in every transaction. A second `Sync()` of the same index — in this process or another —
   while the lease is valid throws a `LuiSyncInProgressException` that names the owner and the expiry; it does not wait for the lease. (A sync that cannot get the **write lock of the file** within the busy timeout — a writer of the application that holds it — fails like any write of LUI with the `SqliteException` `SQLITE_BUSY` of ADR-0046; run it again.) The lease of a
