@@ -14,16 +14,18 @@
 > once per batch of its run.
 >
 > Where a single write goes since 0.4.0 (an embedded index of 2,000 entries, the average over 2,000 writes after a warm-up,
-> `GC.GetAllocatedBytesForCurrentThread`): the connection from the pool about 170 B, `BEGIN IMMEDIATE` and `COMMIT` through the
-> provider about 1,480 B and the check of the schema counter (`PRAGMA schema_version`) about 760 B — both since
-> [ADR-0075](./0075-the-catalog-holds-the-definitions-and-the-runtime-of-an-index.md) —, the command of the write about 950 B: `UpdateWeight` about 3,400–3,700 B,
-> `Upsert` about 4,700–4,800 B (`WriteAllocationTests`). Of the time (the mean of 3,000 writes after a warm-up, two runs, a
-> 4-core container, 2026-12-07, `dev` after #317): an `Upsert` took 274 and 380 µs, the same upsert through one prepared command
-> in a transaction of its own 197 and 259 µs — compiling it again is about 80–120 µs, about 30 % of a single `Upsert`; the rest is
-> mostly the commit. A cache of statements per physical connection of LUI's own (through the raw SQLite handle), and the check of
+> `GC.GetAllocatedBytesForCurrentThread`, .NET 10.0.14, 2026-12-07, `dev` after #317): the connection from the pool about 170 B;
+> `BEGIN IMMEDIATE` and `COMMIT` through the provider about 1,480 B and the check of the schema counter (`PRAGMA schema_version`)
+> about 760 B, both since [ADR-0075](./0075-the-catalog-holds-the-definitions-and-the-runtime-of-an-index.md); the command of the
+> write about 950 B. Together about 3,360 B; `UpdateWeight` measured about 3,400 B (the rest is LUI's own small objects of the
+> call), `Upsert` about 4,700 B — `WriteAllocationTests` measured 3,600–3,700 B and 4,700–4,800 B on the tree of 0.4.0. Of the time
+> (the same index, the mean of 3,000 writes after a warm-up, two runs, a 4-core container, local disk): an `Upsert` took 274 and
+> 380 µs, the same upsert through one prepared command, each in a transaction of its own (`BEGIN IMMEDIATE`, the upsert,
+> `COMMIT`; without the check of the schema counter), 197 and 259 µs — compiling it again is about 80–120 µs, about 30 % of a
+> single `Upsert`; the rest is mostly the commit. A cache of statements per physical connection of LUI's own (through the raw SQLite handle), and the check of
 > the schema counter and the transaction through the raw handle, were measured as ways out and **rejected by the owner**: LUI works
 > with the pool of the provider as it is and builds nothing beside it. When the provider keeps statements across commands
-> (#14044), LUI's writes get it without a change.
+> (#14044), LUI's writes get it without a change. The decision — the catalogue holds no connection — stands as it was written.
 
 - **Status:** Accepted (owner, 2026-11-18)
 - **Date:** 2026-11-18
