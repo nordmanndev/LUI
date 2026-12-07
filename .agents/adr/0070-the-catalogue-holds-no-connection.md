@@ -13,6 +13,25 @@
   - `docs/api.md`, `CHANGELOG.md`
 - **Issue:** [#227](https://github.com/nordmanndev/LUI/issues/227)
 
+> **Note (#248, 2026-12-07, owner):** a single write of LUI's own compiles its statement again on every call, and that stays so.
+> The provider (`Microsoft.Data.Sqlite`) keeps the compiled statements of a command only while the command lives: disposing it,
+> and closing the connection — which disposes every command of it before the physical connection goes back to the pool —, finalizes
+> them (`SqliteCommand.DisposePreparedStatements`, `SqliteConnection.Close`). It has no cache by SQL text
+> ([dotnet/efcore#14044](https://github.com/dotnet/efcore/issues/14044), open). SQLite's C API has none either: a prepared statement
+> is an object its caller keeps and finalizes (`sqlite3.h`, "Prepared Statement Object"); the cache of SQLite's Tcl interface is a
+> layer above it, as a cache of the provider would be. Measured on a physical connection that came back out of the pool: no
+> statement of LUI is alive on it; what is alive is FTS5's own (`fts5_storage.c` keeps its statements per table and connection).
+> A batch (`UpsertMany`, a sync) compiles its statements once per batch and uses them for every row.
+>
+> Where a single write goes (an embedded index, 2,000 writes after a warm-up, `GC.GetAllocatedBytesForCurrentThread`): the connection
+> from the pool about 170 B, `BEGIN IMMEDIATE` and `COMMIT` through the provider about 1,480 B, the check of the schema counter
+> (`PRAGMA schema_version`, ADR-0075) about 760 B, the command of the write about 950 B — `UpdateWeight` about 3,400 B, `Upsert`
+> about 4,700 B. Of the time, the commit (the WAL write) is most; compiling the upsert again costs about 80–120 µs of an `Upsert` of
+> 270–380 µs. A cache of statements per physical connection of LUI's own (through the raw SQLite handle), the check of the schema
+> counter and the transaction through the raw handle were measured as ways out and **rejected by the owner**: LUI works with the
+> pool of the provider as it is and builds nothing beside it. When the provider keeps statements across commands (#14044), LUI's
+> writes get it without a change.
+
 ## Context
 
 **The catalogue held one connection for good.** [0009](./0009-writes-use-prepared-statements.md) gave it a long-lived writer
