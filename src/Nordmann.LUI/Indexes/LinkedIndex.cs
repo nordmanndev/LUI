@@ -326,7 +326,8 @@ internal sealed class LinkedIndex : IMaintainedIndex
 
     /// <summary>
     /// Takes the whole table into the index, in batches (ADR-0077): see <see cref="LinkedSync"/>. A built typo dictionary is rebuilt once, at
-    /// the end, from the table as it is then.
+    /// the end, from the table as it is then — when the sync wrote or removed a row (<see cref="LuiLinkedSyncReport.Written"/>), not after a sync
+    /// that changed nothing (ADR-0083).
     /// </summary>
     /// <param name="options">The options of the sync; <see langword="null"/> for the defaults.</param>
     /// <param name="cancellationToken">Checked between the batches and the steps.</param>
@@ -345,23 +346,38 @@ internal sealed class LinkedIndex : IMaintainedIndex
     internal LuiLinkedSyncReport? SyncWhenNeeded(LuiSyncOptions? options, CancellationToken cancellationToken) =>
         SyncCore(options, onlyWhenNeeded: true, cancellationToken);
 
+    // a sync ended half way, or its rebuild of the dictionary did: the next one rebuilds whatever it changed
+    private volatile bool _typosBehind;
+
     private LuiLinkedSyncReport? SyncCore(LuiSyncOptions? options, bool onlyWhenNeeded, CancellationToken cancellationToken)
     {
         using var scope = _database.Begin();
         LuiLinkedSyncReport? result = null;
-        Guarded(() => result = new LinkedSync(_database, _source, _guard).Run(options ?? new LuiSyncOptions(), onlyWhenNeeded, cancellationToken));
+        try
+        {
+            Guarded(() => result = new LinkedSync(_database, _source, _guard).Run(options ?? new LuiSyncOptions(), onlyWhenNeeded, cancellationToken));
+        }
+        catch
+        {
+            // a sync that ends half way has written rows the dictionary does not know: the next sync that ends rebuilds it, changed or not
+            _typosBehind = true;
+            throw;
+        }
+
         if (result is null)
         {
             return null;
         }
 
-        // the words of the table as they are now: a built dictionary is built anew
-        if (_typos.IsBuilt)
+        // a built dictionary is built anew from the table — when the sync wrote or removed a row, or an earlier one ended half way (ADR-0083)
+        if (_typos.IsBuilt && (result.Written > 0 || result.Removed > 0 || _typosBehind))
         {
             _guard?.Check();
             try
             {
+                _typosBehind = true; // until the rebuild is through: a cancelled one leaves the work to the next sync
                 _typos.Rebuild(cancellationToken);
+                _typosBehind = false;
                 CheckAfterTheWork();
             }
             catch (SqliteException exception) when (_guard is not null)

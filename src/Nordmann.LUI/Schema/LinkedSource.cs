@@ -249,6 +249,15 @@ internal class LinkedSource : ContentSource
     /// </summary>
     internal string BatchClearChangedSql => $"DELETE FROM {ChangedRows};";
 
+    /// <summary>
+    /// After <see cref="BatchChangedSql"/>: how many rows the batch writes (issue #335). The report counts them, and a sync that wrote and
+    /// removed none leaves a built typo dictionary as it is.
+    /// </summary>
+    internal string BatchChangedCountSql => $"SELECT count(*) FROM {ChangedRows};";
+
+    /// <summary>The rows the last <c>INSERT</c>, <c>UPDATE</c> or <c>DELETE</c> of the connection changed.</summary>
+    internal const string ChangesSql = "SELECT changes();";
+
     /// <summary>The search index, in the order of the rowid, for the entries of the changed rows.</summary>
     internal virtual string BatchSearchSql =>
         $"INSERT INTO {FtsTable}(rowid, {Rules.IndexedColumn}) "

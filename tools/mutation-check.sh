@@ -1597,6 +1597,26 @@ expect_caught "a-multi-word-index-stores-the-compact-text-a-second-time" "${INTE
   "FullyQualifiedName~EmbeddedIndexTests" \
   "sed -i 's|SqlNormalizer.Compact(\"s_norm\")}) VIRTUAL\";|SqlNormalizer.Compact(\"s_norm\")}) STORED\";|' src/Nordmann.LUI/Schema/MultiWordRules.cs"
 
+# 43a. A sync rebuilds a built typo dictionary after every run again (issue #335, ADR-0083): 5.4 s that change nothing after an unchanged sync.
+expect_caught "a-sync-that-changed-nothing-rebuilds-the-typo-dictionary" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedBatchSyncTests" \
+  "sed -i 's#(result.Written > 0 || result.Removed > 0 || _typosBehind)#(true || _typosBehind)#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
+
+# 43b. The rows a sync removed do not count for the rebuild: their words stay in the dictionary.
+expect_caught "a-sync-that-removed-a-row-leaves-its-words-in-the-typo-dictionary" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedBatchSyncTests" \
+  "sed -i 's# || result.Removed > 0##' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
+
+# 43c. A sync that ended half way is forgotten: the next one writes nothing and leaves the words of the first out of the dictionary.
+expect_caught "a-sync-after-one-that-ended-half-way-leaves-the-typo-dictionary-behind" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedBatchSyncTests" \
+  "sed -i 's# || _typosBehind)# || (_typosBehind \&\& false))#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
+
+# 43d. The batches count no written row: the report says 0 and no changed text reaches the dictionary.
+expect_caught "a-sync-reports-no-written-row" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedBatchSyncTests" \
+  "sed -i 's#written = Count(connection, transaction, _source.BatchChangedCountSql);#written = 0;#' src/Nordmann.LUI/Indexes/LinkedSync.cs"
+
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then
     echo "FAIL  no mutation is called ${only}"

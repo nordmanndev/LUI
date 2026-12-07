@@ -1213,6 +1213,120 @@ public sealed class LinkedBatchSyncTests
         tags.Search("zimtsten", new LuiQueryOptions { TypoTolerance = true }).Hits.Select(hit => hit.Text).Contains("zimtstern", StringComparer.Ordinal).ShouldBeTrue("the new word is in the dictionary again");
     }
 
+    [Fact]
+    public void The_report_counts_the_rows_the_sync_wrote_and_the_rows_it_removed()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Insert(database, (1, "kuchen", 5), (2, "torte", 5), (3, "keks", 5), (4, "brot", 5));
+        using var catalog = database.Open();
+        var tags = catalog.Create(LinkedTags);
+
+        var first = tags.Sync();
+        var unchanged = tags.Sync();
+        Run(database, "UPDATE tag SET name = 'zimtstern' WHERE id = 1; UPDATE tag SET usage_count = 9 WHERE id = 2; DELETE FROM tag WHERE id = 4;");
+        var changed = tags.Sync();
+
+        first.Written.ShouldBe(4, "every row of a new index is written");
+        (unchanged.Written, unchanged.Removed).ShouldBe((0, 0), "a sync of an unchanged table writes and removes nothing");
+        unchanged.Indexed.ShouldBe(4, "Indexed counts the entries of the index, not what the sync wrote");
+        (changed.Written, changed.Removed, changed.Indexed).ShouldBe((2, 1, 3), "a new text and a new weight are written, the row that is gone is removed");
+    }
+
+    [Fact]
+    public void A_sync_that_changed_nothing_leaves_the_typo_dictionary_as_it_is()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Insert(database, (1, "kuchen", 5), (2, "kuchem", 5));
+        using var catalog = database.Open();
+        var tags = catalog.Create(Corrected);
+        tags.Sync();
+        tags.WarmUpTypoDictionary();
+        Run(database, "DELETE FROM tag WHERE id = 2;");
+        tags.Refresh(2); // the entry goes, its word lingers in the dictionary (ADR-0025, point 2)
+
+        var report = tags.Sync();
+
+        (report.Written, report.Removed).ShouldBe((0, 0));
+        tags.Search("kuchem", new LuiQueryOptions { TypoTolerance = true }).Hits.ShouldBeEmpty("the word that lingers is still known: a rebuild would have corrected the query to 'kuchen'");
+    }
+
+    [Fact]
+    public void A_sync_that_wrote_a_row_rebuilds_the_typo_dictionary_and_the_word_of_a_row_that_is_gone_leaves_it()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Insert(database, (1, "kuchen", 5), (2, "kuchem", 5));
+        using var catalog = database.Open();
+        var tags = catalog.Create(Corrected);
+        tags.Sync();
+        tags.WarmUpTypoDictionary();
+        Run(database, "DELETE FROM tag WHERE id = 2; UPDATE tag SET name = 'zimtstern' WHERE id = 1;");
+        tags.Refresh(2);
+
+        var report = tags.Sync();
+
+        report.Written.ShouldBe(1);
+        tags.Search("zimtsten", new LuiQueryOptions { TypoTolerance = true }).Hits.Select(hit => hit.Text).Contains("zimtstern", StringComparer.Ordinal).ShouldBeTrue("the new word is in the dictionary");
+        tags.Search("kuchem", new LuiQueryOptions { TypoTolerance = true }).Hits.ShouldBeEmpty("the dictionary was rebuilt: 'kuchem' is not known any more and 'kuchen' is not in the table either");
+    }
+
+    [Fact]
+    public void A_sync_that_removed_a_row_rebuilds_the_typo_dictionary()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Insert(database, (1, "kuchen", 5), (2, "kuchem", 5));
+        using var catalog = database.Open();
+        var tags = catalog.Create(Corrected);
+        tags.Sync();
+        tags.WarmUpTypoDictionary();
+        Run(database, "DELETE FROM tag WHERE id = 2;");
+
+        var report = tags.Sync();
+
+        (report.Written, report.Removed).ShouldBe((0, 1));
+        tags.Search("kuchem", new LuiQueryOptions { TypoTolerance = true }).Hits.Select(hit => hit.Text).Contains("kuchen", StringComparer.Ordinal).ShouldBeTrue("'kuchem' left the dictionary: the query is corrected");
+    }
+
+    [Fact]
+    public void A_typo_dictionary_that_is_not_built_stays_not_built_after_a_sync()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Insert(database, (1, "kuchen", 5));
+        using var catalog = database.Open();
+        var tags = catalog.Create(Corrected);
+
+        tags.Sync();
+        Run(database, "UPDATE tag SET name = 'zimtstern' WHERE id = 1;");
+        tags.Sync();
+
+        tags.TypoDictionaryState.ShouldBe(LuiTypoDictionaryState.NotBuilt);
+    }
+
+    [Fact]
+    public void A_sync_after_one_that_ended_half_way_rebuilds_the_typo_dictionary_although_it_changes_nothing_itself()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Insert(database, (1, "kuchen", 5), (2, "torte", 5));
+        using var catalog = database.Open();
+        var tags = catalog.Create(Corrected);
+        tags.Sync();
+        tags.WarmUpTypoDictionary();
+        Run(database, "UPDATE tag SET name = 'zimtstern' WHERE id = 1;");
+        using var cancel = new CancellationTokenSource();
+        var options = new LuiSyncOptions { BatchSize = 1, Progress = Hear(_ => cancel.Cancel()) };
+
+        Should.Throw<OperationCanceledException>(() => tags.Sync(options, cancel.Token));
+        var second = tags.Sync();
+
+        second.Written.ShouldBe(0, "the first sync wrote the row before it was cancelled");
+        tags.Search("zimtsten", new LuiQueryOptions { TypoTolerance = true }).Hits.Select(hit => hit.Text).Contains("zimtstern", StringComparer.Ordinal).ShouldBeTrue("the words of the half sync are in the dictionary now");
+    }
+
     // ---- helpers ----------------------------------------------------------------------------------------------------
 
     /// <summary>The first call of the progress after the first batch: another catalog drops the index and creates it again — a swap, between two batches.</summary>

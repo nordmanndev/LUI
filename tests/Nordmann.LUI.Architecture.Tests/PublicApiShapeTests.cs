@@ -220,9 +220,9 @@ public sealed class PublicApiShapeTests
             .ShouldBe(
                 [
                     "TimeSpan LongestLock { get; }", "int Batches { get; }", "long Indexed { get; }", "long KeyOutOfRange { get; }",
-                    "long Removed { get; }", "long WithoutText { get; }",
+                    "long Removed { get; }", "long WithoutText { get; }", "long Written { get; }",
                 ],
-                "what was indexed, what was left out and why, and how the sync worked: the batches, the removal and the longest lock");
+                "what was indexed, what was left out and why, and how the sync worked: the rows it wrote, the batches, the removal and the longest lock");
     }
 
     [Fact]

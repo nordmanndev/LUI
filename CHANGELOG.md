@@ -32,6 +32,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **A linked sync rebuilds a built typo dictionary only when it changed something** (ADR-0083, #335, amends ADR-0025 point 8): a `Sync()` that
+  wrote or removed no row leaves the dictionary as it is — an unchanged second sync of a million rows no longer pays 5.4 s and a 575 MB peak for a
+  rebuild that changes nothing. `LuiLinkedSyncReport` has a new property `Written` (the rows whose search entry the sync wrote), and `Removed` counts
+  the entries a batch removed for a row that is gone, too. A sync that ended half way makes the next one rebuild. A word of a row that `Refresh`
+  removed lingers until a sync that changes something, `RebuildTypoDictionary()` or a restart.
+
 - **The file is smaller: the text is stored once** (ADR-0082, #333): `s_norm` of a single-word index and `s_compact` of a multi-word index are `VIRTUAL` generated columns,
   computed by the triggers, by FTS5 `rebuild` and by the integrity check instead of being stored a second time (−7 % of the file at 200,000 entries, both kinds; the load and the
   queries are unchanged). The price is maintenance: at 200,000 entries `Check()` takes 0.6 s instead of 0.3 s (single-word) and 2.5 s instead of 0.4 s (multi-word), `Rebuild()` 6.8 s instead of 4.2 s
