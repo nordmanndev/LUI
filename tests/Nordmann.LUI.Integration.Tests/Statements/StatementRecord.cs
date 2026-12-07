@@ -59,7 +59,7 @@ internal sealed partial class StatementRecord
     {
         lock (_gate)
         {
-            return [.. Split(commandText).Select(Stable).Where(sql => !_operations.Exists(operation => operation.Seen.Contains(sql)))];
+            return [.. Split(commandText).Select(Stable).Where(sql => !_operations.Exists(operation => operation.Seen.ContainsKey(sql)))];
         }
     }
 
@@ -111,6 +111,11 @@ internal sealed partial class StatementRecord
                 foreach (var statement in operation.Statements)
                 {
                     text.Append("\n```sql\n").Append(statement.Sql).Append("\n```\n");
+                    if (statement.Runs > 1)
+                    {
+                        text.Append(CultureInfo.InvariantCulture, $"\nRuns {statement.Runs} times.\n");
+                    }
+
                     var plan = statement.Plan ?? [$"(not explained: {statement.Refusal})"];
                     if (plan.Count > 0)
                     {
@@ -167,12 +172,14 @@ internal sealed partial class StatementRecord
             foreach (var text in Split(command.CommandText))
             {
                 var sql = Stable(text);
-                if (!operation.Seen.Add(sql))
+                if (operation.Seen.TryGetValue(sql, out var seen))
                 {
+                    seen.Runs++;
                     continue;
                 }
 
                 var statement = new Statement(sql, text, connection, parameters);
+                operation.Seen.Add(sql, statement);
                 operation.Statements.Add(statement);
                 if (!statement.Explain())
                 {
@@ -222,10 +229,20 @@ internal sealed partial class StatementRecord
         }
     }
 
-    /// <summary>The statement as it stands in the file: one line ending, no trailing blanks, no name that counts up.</summary>
+    /// <summary>
+    /// The statement as it stands in the file: one line ending, no trailing blanks, no name that counts up. Only the line ending of a
+    /// checkout (CR LF) becomes a line feed; every other character that breaks a line — LUI has them inside its literals, as the
+    /// separators of words — is written as its code, so that one of them that becomes another one is a difference.
+    /// </summary>
     private static string Stable(string statement)
     {
-        var lines = statement.ReplaceLineEndings("\n").Split('\n').Select(line => line.TrimEnd());
+        var text = new StringBuilder(statement.Replace("\r\n", "\n", StringComparison.Ordinal));
+        foreach (var breaking in (ReadOnlySpan<char>)['\r', '\f', '\v', '\u0085', '\u2028', '\u2029'])
+        {
+            text.Replace(breaking.ToString(), string.Create(CultureInfo.InvariantCulture, $"\\u{(int)breaking:X4}"));
+        }
+
+        var lines = text.ToString().Split('\n').Select(line => line.TrimEnd(' ', '\t'));
         return CountedName().Replace(string.Join('\n', lines), "lui_${kind}_N");
     }
 
@@ -235,6 +252,9 @@ internal sealed partial class StatementRecord
         internal string Sql { get; } = sql;
 
         internal SqliteConnection Connection { get; } = connection;
+
+        /// <summary>How often the operation ran the statement: one per row where one per batch was meant shows here.</summary>
+        internal int Runs { get; set; } = 1;
 
         /// <summary>The plan as a tree — a step below another one is indented; empty for a statement that has none.</summary>
         internal IReadOnlyList<string>? Plan { get; private set; }
@@ -294,7 +314,7 @@ internal sealed partial class StatementRecord
 
         internal List<Statement> Statements { get; } = [];
 
-        internal HashSet<string> Seen { get; } = new(StringComparer.Ordinal);
+        internal Dictionary<string, Statement> Seen { get; } = new(StringComparer.Ordinal);
     }
 
     /// <summary>The first line in which two records differ, with the operation it stands in — what a failing comparison shows.</summary>

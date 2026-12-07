@@ -271,6 +271,8 @@ PRAGMA schema_version;
 INSERT INTO lui_tags(key, text, weight, priority, payload) VALUES ($key, $text, $weight, $priority, $payload) ON CONFLICT(key) DO UPDATE SET text = excluded.text, weight = excluded.weight, priority = excluded.priority, payload = excluded.payload;
 ```
 
+Runs 30 times.
+
 ```sql
 COMMIT;
 ```
@@ -292,6 +294,8 @@ SCAN sqlite_master
 ```sql
 PRAGMA schema_version;
 ```
+
+Runs 4 times.
 
 ```sql
 INSERT INTO lui_tags(key, text, weight, priority, payload) VALUES ($key, $text, $weight, $priority, $payload) ON CONFLICT(key) DO UPDATE SET text = excluded.text, weight = excluded.weight, priority = excluded.priority, payload = excluded.payload;
@@ -467,13 +471,19 @@ ROLLBACK;
 BEGIN;
 ```
 
+Runs 2 times.
+
 ```sql
 PRAGMA schema_version;
 ```
 
+Runs 2 times.
+
 ```sql
 ROLLBACK;
 ```
+
+Runs 2 times.
 
 ```sql
 SELECT text, weight FROM lui_tags;
@@ -496,6 +506,8 @@ PRAGMA schema_version;
 ```sql
 SELECT f.rowid, c.text FROM lui_tags_fts f JOIN lui_tags c ON c.doc_id = (f.rowid & 4294967295) WHERE lui_tags_fts MATCH $expr ORDER BY f.rowid LIMIT $n;
 ```
+
+Runs 3 times.
 
 ```text
 SCAN f VIRTUAL TABLE INDEX 64:M1
@@ -520,13 +532,19 @@ ROLLBACK;
 BEGIN;
 ```
 
+Runs 2 times.
+
 ```sql
 PRAGMA schema_version;
 ```
 
+Runs 2 times.
+
 ```sql
 ROLLBACK;
 ```
+
+Runs 2 times.
 
 ```sql
 SELECT text, weight FROM lui_tags;
@@ -542,9 +560,13 @@ SCAN lui_tags
 BEGIN IMMEDIATE;
 ```
 
+Runs 3 times.
+
 ```sql
 PRAGMA schema_version;
 ```
+
+Runs 3 times.
 
 ```sql
 CREATE TEMP TABLE lui_sync_N (key TEXT PRIMARY KEY);
@@ -562,6 +584,8 @@ SCAN lui_tags USING COVERING INDEX sqlite_autoindex_lui_tags_1
 COMMIT;
 ```
 
+Runs 3 times.
+
 ```sql
 INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('automerge', 0);
 ```
@@ -570,6 +594,8 @@ INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('automerge', 0);
 SELECT doc_id, text IS $text AND weight IS $weight AND priority IS $priority AND payload IS $payload FROM lui_tags WHERE key = $key;
 ```
 
+Runs 30 times.
+
 ```text
 SEARCH lui_tags USING INDEX sqlite_autoindex_lui_tags_1 (key=?)
 ```
@@ -577,6 +603,8 @@ SEARCH lui_tags USING INDEX sqlite_autoindex_lui_tags_1 (key=?)
 ```sql
 DELETE FROM lui_sync_N WHERE key = $key;
 ```
+
+Runs 30 times.
 
 ```text
 SEARCH lui_sync_N USING INDEX sqlite_autoindex_lui_sync_N_1 (key=?)
@@ -604,9 +632,13 @@ DROP TABLE IF EXISTS temp.lui_sync_N;
 BEGIN IMMEDIATE;
 ```
 
+Runs 4 times.
+
 ```sql
 PRAGMA schema_version;
 ```
+
+Runs 4 times.
 
 ```sql
 CREATE TEMP TABLE lui_sync_N (key TEXT PRIMARY KEY);
@@ -624,6 +656,8 @@ SCAN lui_tags USING COVERING INDEX sqlite_autoindex_lui_tags_1
 COMMIT;
 ```
 
+Runs 4 times.
+
 ```sql
 INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('automerge', 0);
 ```
@@ -631,6 +665,8 @@ INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('automerge', 0);
 ```sql
 SELECT doc_id, text IS $text AND weight IS $weight AND priority IS $priority AND payload IS $payload FROM lui_tags WHERE key = $key;
 ```
+
+Runs 30 times.
 
 ```text
 SEARCH lui_tags USING INDEX sqlite_autoindex_lui_tags_1 (key=?)
@@ -640,6 +676,8 @@ SEARCH lui_tags USING INDEX sqlite_autoindex_lui_tags_1 (key=?)
 DELETE FROM lui_sync_N WHERE key = $key;
 ```
 
+Runs 30 times.
+
 ```text
 SEARCH lui_sync_N USING INDEX sqlite_autoindex_lui_sync_N_1 (key=?)
 ```
@@ -647,6 +685,8 @@ SEARCH lui_sync_N USING INDEX sqlite_autoindex_lui_sync_N_1 (key=?)
 ```sql
 INSERT INTO lui_tags(key, text, weight, priority, payload) VALUES ($key, $text, $weight, $priority, $payload) ON CONFLICT(key) DO UPDATE SET text = excluded.text, weight = excluded.weight, priority = excluded.priority, payload = excluded.payload;
 ```
+
+Runs 2 times.
 
 ```sql
 INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('automerge', 4);
@@ -728,6 +768,8 @@ PRAGMA schema_version;
 SELECT doc_id, text IS $text AND weight IS $weight AND priority IS $priority AND payload IS $payload FROM lui_tags WHERE key = $key;
 ```
 
+Runs 30 times.
+
 ```text
 SEARCH lui_tags USING INDEX sqlite_autoindex_lui_tags_1 (key=?)
 ```
@@ -735,6 +777,8 @@ SEARCH lui_tags USING INDEX sqlite_autoindex_lui_tags_1 (key=?)
 ```sql
 INSERT OR REPLACE INTO lui_check_N(key, state) VALUES ($key, $state);
 ```
+
+Runs 30 times.
 
 ```sql
 SELECT key, count(*) OVER () FROM lui_check_N WHERE state = 0 ORDER BY key LIMIT $n;
@@ -892,6 +936,8 @@ COMMIT;
 ```sql
 PRAGMA schema_version;
 ```
+
+Runs 2 times.
 
 ```sql
 BEGIN;

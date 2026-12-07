@@ -222,13 +222,19 @@ The files of the linked index share one table of the application ([`LinkedTable`
 
 | Test file | Layer | Proves | The rule |
 |---|---|---|---|
-| [`StatementRecordTests`](../tests/Nordmann.LUI.Integration.Tests/Statements/StatementRecordTests.cs) | Integration | every statement LUI runs against an index, with its query plan, is the one of the record: a file per shape of an index — embedded single-word and multi-word, linked with whole-number and with text keys — under [`Statements/Recorded`](../tests/Nordmann.LUI.Integration.Tests/Statements/Recorded). The test runs every operation of the handles once against a real file, takes down what LUI ran and holds it against the file: a statement that changes, a plan that changes and a schema that changes are a difference in a pull request. The writes inside a transaction of the application, which run on its connection, are in it too. Every statement a content source offers as a property, and every one the library holds as a constant, is run by an operation — one that is added for an operation the test does not run fails it | issue #330, ADR-0006, ADR-0008 |
+| [`StatementRecordTests`](../tests/Nordmann.LUI.Integration.Tests/Statements/StatementRecordTests.cs) | Integration | every statement LUI runs against an index, with its query plan, is the one of the record: a file per shape of an index — embedded single-word and multi-word, linked single-word with whole-number keys and linked multi-word with text keys — under [`Statements/Recorded`](../tests/Nordmann.LUI.Integration.Tests/Statements/Recorded). The test runs every operation of the handles once against a real file, takes down what LUI ran and holds it against the file: a statement that changes, a plan that changes and a schema that changes are a difference in a pull request. The writes inside a transaction of the application, which run on its connection, are in it too. Every statement a content source offers as a property, and every one the library holds as a constant, is run by an operation — one that is added for an operation the test does not run fails it | issue #330, ADR-0006, ADR-0008 |
 
 The record is the place to **read** the SQL of LUI: the statements of an operation, complete, in the order LUI runs them, each with
 the plan SQLite gives for it. It is recorded anew on purpose only — `LUI_RECORD_STATEMENTS=1` (below) — and the difference of the
 files is read before it is committed. The wording of a plan belongs to the SQLite that the provider brings: an update of
-`Microsoft.Data.Sqlite` may change the files. The statements that open a catalog (the pragmas of a connection, `lui_meta`) are not
-in it: the record watches the catalog that is open.
+`Microsoft.Data.Sqlite` may change the files. A statement an operation runs more than once says how often.
+
+What the record does not hold: the statements that open a catalog (`lui_meta`, the pragmas of its first connections) — the record
+watches the catalog that is open, and the pragmas of a connection the pool opens later stand under the operation that needed it.
+An operation that only passes on to a recorded one has no part of its own (`LuiCatalog.Count`, `Check`, `Optimize` and `Rebuild`
+by name, `LuiCatalog.Index`, `WarmUpTypoDictionaries`, `UpsertMany` and `RefreshMany` in a transaction of the application, `Sync`
+of an asynchronous sequence, `LuiQuery`). And a definition has more variants than four records: an index without a payload, without
+German transliteration, a linked index without a weight or a priority column leave parts out of the statements that are here.
 
 ### Typos
 

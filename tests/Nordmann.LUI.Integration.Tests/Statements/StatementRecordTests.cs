@@ -8,7 +8,7 @@ namespace Nordmann.LUI.Integration.Tests.Statements;
 
 /// <summary>
 /// Every statement LUI runs against an index, with its query plan, is a file in the repository (issue #330): one per shape of an index —
-/// embedded single-word and multi-word, linked with whole-number and with text keys. A test runs every operation of the public API once
+/// embedded single-word and multi-word, linked single-word with whole-number keys and linked multi-word with text keys. A test runs every operation of the public API once
 /// against a real file, takes down what LUI ran, and holds it against the file. A statement that changes, a plan that changes and a
 /// statement that is new all show as a difference in a pull request — in the file, where a reviewer reads it, and not in a benchmark
 /// weeks later.
@@ -25,7 +25,10 @@ public sealed class StatementRecordTests
 
     private static readonly LuiSyncOptions SmallBatches = new() { BatchSize = 10 };
 
-    /// <summary>The four shapes of an index, each run once: every test of this class reads the same four records.</summary>
+    /// <summary>
+    /// The four shapes of an index, each run once: every test of this class reads the same four records. The key type and the kind of
+    /// a linked index change its statements independently of each other, so the two linked records take one of each.
+    /// </summary>
     private static readonly Lazy<Recorded> EmbeddedSingleWord = new(() => Embedded(
         multiWord: false,
         "The statements of an embedded single-word index",
@@ -38,15 +41,17 @@ public sealed class StatementRecordTests
 
     private static readonly Lazy<Recorded> LinkedWholeNumberKeys = new(() => Linked(
         "INTEGER",
+        multiWord: false,
         row => (long)row,
         "The statements of a linked index with whole-number keys",
-        "An index `tags` over the table `tag` of the application (`id INTEGER PRIMARY KEY`), with a weight, a priority and one payload column."));
+        "A single-word index `tags` over the table `tag` of the application (`id INTEGER PRIMARY KEY`), with a weight, a priority and one payload column."));
 
     private static readonly Lazy<Recorded> LinkedTextKeys = new(() => Linked(
         "TEXT",
+        multiWord: true,
         row => $"k{row:D4}",
         "The statements of a linked index with text keys",
-        "An index `tags` over the table `tag` of the application (`id TEXT PRIMARY KEY`), with a weight, a priority and one payload column."));
+        "A multi-word index `tags` over the table `tag` of the application (`id TEXT PRIMARY KEY`), with a weight, a priority and one payload column."));
 
     /// <summary>
     /// The statements that are constants of the library and that no operation of the four records runs, each with the reason.
@@ -86,7 +91,7 @@ public sealed class StatementRecordTests
         var statements = new SortedDictionary<string, string>(StringComparer.Ordinal);
         foreach (var type in typeof(LuiCatalog).Assembly.GetTypes())
         {
-            foreach (var field in type.GetFields(Static).Where(field => field.FieldType == typeof(string) && Named(field.Name)))
+            foreach (var field in type.GetFields(Static).Where(field => field.FieldType == typeof(string) && Named(field.Name) && !type.ContainsGenericParameters))
             {
                 statements[$"{type.Name}.{field.Name}"] = (string)field.GetValue(null)!;
             }
@@ -165,7 +170,7 @@ public sealed class StatementRecordTests
             entry.Key == 7 ? new LuiEntry<long, Chip>(7, "Birnenkuchen", entry.Payload) { Weight = entry.Weight } : entry;
     }
 
-    private static Recorded Linked<TKey>(string keyType, Func<int, TKey> key, string heading, string about)
+    private static Recorded Linked<TKey>(string keyType, bool multiWord, Func<int, TKey> key, string heading, string about)
         where TKey : notnull
     {
         using var database = new TestDatabase();
@@ -185,7 +190,7 @@ public sealed class StatementRecordTests
         catalog.Database.CommandCounter = record.Counter;
         var definition = new LuiLinkedIndexDefinition<TKey, string>(
             "tags",
-            index => index.SingleWord().LinkTo("tag", "id", "name", weight: "usage_count", priority: "priority").WithPayload(["slug"], row => row.GetString("slug")).TypoTolerance());
+            index => (multiWord ? index.MultiWord() : index.SingleWord()).LinkTo("tag", "id", "name", weight: "usage_count", priority: "priority").WithPayload(["slug"], row => row.GetString("slug")).TypoTolerance());
 
         var tags = record.Run("Create the index", () => catalog.Create(definition));
         record.Run("Create the index again: it is there", () => catalog.Create(definition));
