@@ -15,7 +15,7 @@ internal sealed class HitReader(ContentSource source, PayloadReader payload)
     private readonly string?[] _hitsSql = new string?[LuiQueryOptions.MaxResultsLimit + 1];
     private readonly string?[] _hitsWithTextSql = new string?[LuiQueryOptions.MaxResultsLimit + 1];
 
-    internal List<RawHit> Read(
+    internal void Read(
         SqliteConnection connection,
         SqliteTransaction snapshot,
         Scored[] ranked,
@@ -24,12 +24,14 @@ internal sealed class HitReader(ContentSource source, PayloadReader payload)
         LuiRankingOrder order,
         bool textFromHits,
         bool wordStartFromHits,
-        string compactQuery)
+        string compactQuery,
+        HitSink hits)
     {
-        var hits = new List<RawHit>(ranked.Length);
+        // the hits go to the sink of the handle as they are read (issue #280): no list of the query's own hits to convert again
+        hits.Start(ranked.Length);
         if (ranked.Length == 0)
         {
-            return hits;
+            return;
         }
 
         using var command = HitsCommand(connection, snapshot, ranked, textFromHits, out var slot);
@@ -68,15 +70,14 @@ internal sealed class HitReader(ContentSource source, PayloadReader payload)
                         ? Ranker.Measure(entry, queries, similarity, _normalization, ref buffer)
                         : entry.Similarity;
 
-                hits.Add(Hit(entry, key, payloads[i], measured));
+                var hit = Hit(entry, key, payloads[i], measured);
+                hits.Add(in hit);
             }
         }
         finally
         {
             ArrayPool<char>.Shared.Return(buffer);
         }
-
-        return hits;
     }
 
     /// <summary>

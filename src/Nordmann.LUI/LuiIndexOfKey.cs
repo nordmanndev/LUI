@@ -71,7 +71,9 @@ public abstract class LuiIndex<TKey>
     {
         try
         {
-            return LuiResult<TKey>.From(_inner.Search(text, options, cancellationToken), Name);
+            var hits = new HitCollector<LuiHit<TKey>>(LuiHit<TKey>.Make, Name);
+            var result = _inner.Search(text, options, hits, cancellationToken);
+            return LuiResult<TKey>.From(result, hits.Hits);
         }
         catch (Exception exception) when (IsDropped(exception))
         {

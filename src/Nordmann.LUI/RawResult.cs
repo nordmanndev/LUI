@@ -1,13 +1,13 @@
 namespace Nordmann.LUI;
 
-/// <summary>The answer of a query as the handle receives it (ADR-0073): the hits are <see cref="RawHit"/>s, the rest is what <see cref="LuiResult{TKey}"/> carries.</summary>
-internal sealed record RawResult
+/// <summary>
+/// The answer of a query as the handle receives it (ADR-0073): what <see cref="LuiResult{TKey}"/> carries besides the hits; the hits
+/// went to the <see cref="HitSink"/> of the handle while the query read them (issue #280).
+/// </summary>
+internal readonly record struct RawResult
 {
     /// <summary>The input that was searched.</summary>
     internal required string Query { get; init; }
-
-    /// <summary>The hits, best first.</summary>
-    internal required IReadOnlyList<RawHit> Hits { get; init; }
 
     /// <summary>How many candidates were ranked.</summary>
     internal int CandidatesConsidered { get; init; }
