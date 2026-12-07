@@ -361,7 +361,7 @@ internal class LinkedSource : ContentSource
         $"""
         CREATE TABLE {EntryTable} (
             doc_id  INTEGER PRIMARY KEY CHECK (doc_id BETWEEN 0 AND {RowId.MaxDocId}),
-            s_rowid INTEGER NOT NULL UNIQUE,
+            s_rowid INTEGER NOT NULL,
             s_p1    TEXT    NOT NULL,
             s_p2    TEXT    NOT NULL,
             gen     INTEGER NOT NULL,

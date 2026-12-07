@@ -53,7 +53,7 @@ SCAN pragma_index_list VIRTUAL TABLE INDEX 0:
 ```sql
 CREATE TABLE lui_tags (
     doc_id  INTEGER PRIMARY KEY CHECK (doc_id BETWEEN 0 AND 4294967295),
-    s_rowid INTEGER NOT NULL UNIQUE,
+    s_rowid INTEGER NOT NULL,
     s_p1    TEXT    NOT NULL,
     s_p2    TEXT    NOT NULL,
     gen     INTEGER NOT NULL,

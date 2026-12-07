@@ -1,5 +1,7 @@
 # 0006 — The single-word index: one rowid, three indexes, one external-content FTS5 table
 
+> **Note (ADR-0082, 2026-12-07, issue #331):** the unique index on `s_rowid` named below is not created since 0.5.0; the join runs over `doc_id`.
+
 > **Name note (ADR-0023, 2026-11-04):** since this record was written, `Owned` is called `Embedded`: `ILuiOwnedIndex` is
 > `ILuiEmbeddedIndex`, `LuiIndexBuilder` is `LuiEmbeddedIndexBuilder`, and `OwnedIndex`, `OwnedSource`, `OwnedSync` and
 > `OwnedCheck` are `Embedded…`. The text below is history and stays as it was written.

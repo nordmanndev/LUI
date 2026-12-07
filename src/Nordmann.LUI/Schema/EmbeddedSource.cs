@@ -167,7 +167,6 @@ internal sealed class EmbeddedSource : ContentSource
         return
         [
             ContentTableStatement(),
-            $"CREATE UNIQUE INDEX {content}_rowid ON {content}(s_rowid);",
             $"CREATE INDEX {content}_p1 ON {content}(s_p1, s_rowid);",
             $"CREATE INDEX {content}_p2 ON {content}(s_p2, s_rowid);",
             $"""

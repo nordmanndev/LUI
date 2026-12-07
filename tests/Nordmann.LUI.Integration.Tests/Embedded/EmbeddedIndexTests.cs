@@ -20,8 +20,26 @@ public sealed class EmbeddedIndexTests
         tables.Contains("lui_recipes", StringComparer.Ordinal).ShouldBeTrue();
         tables.Contains("lui_recipes_fts", StringComparer.Ordinal).ShouldBeTrue();
         Names(database, "type = 'index' AND tbl_name = 'lui_recipes' AND name NOT LIKE 'sqlite_%'")
-            .ShouldBe(["lui_recipes_p1", "lui_recipes_p2", "lui_recipes_rowid"]);
+            .ShouldBe(["lui_recipes_p1", "lui_recipes_p2"]);
         Names(database, "type = 'trigger'").ShouldBe(["lui_recipes_ad", "lui_recipes_ai", "lui_recipes_au"]);
+    }
+
+    [Fact]
+    public void No_index_orders_the_table_by_the_packed_rowid_and_the_maintenance_works_without_one()
+    {
+        using var database = new TestDatabase();
+        using var catalog = database.Open();
+        var recipes = catalog.Create(new LuiIndexDefinition<long>("recipes", index => index.SingleWord()));
+        recipes.UpsertMany([new LuiEntry<long>(1, "Apfelkuchen") { Weight = 5 }, new LuiEntry<long>(2, "Apfelstrudel") { Weight = 9 }]).ShouldBe(2);
+
+        // the join from the search index runs over doc_id, the primary key: nothing reads or keeps s_rowid in an index of its own
+        database.Scalar<long>("SELECT count(*) FROM pragma_index_list('lui_recipes') WHERE \"unique\" = 1 AND origin <> 'pk' AND name <> 'sqlite_autoindex_lui_recipes_1';").ShouldBe(0);
+        recipes.Count().ShouldBe(2);
+        recipes.Check().IsHealthy.ShouldBeTrue();
+        recipes.Optimize();
+        recipes.Rebuild();
+        recipes.Check().IsHealthy.ShouldBeTrue();
+        recipes.Search("apfel").Hits.Select(hit => hit.Key).Order().ShouldBe([1L, 2L]);
     }
 
     [Fact]

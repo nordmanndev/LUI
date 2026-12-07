@@ -32,6 +32,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The file is smaller: no unique index on `s_rowid`** (ADR-0082, #331): an embedded index is created without `lui_<name>_rowid` (3.7 MB of 46 MB at
+  200,000 entries), a linked index with whole-number keys without `UNIQUE` on `s_rowid`. The join from the search index runs over `doc_id` since ADR-0006,
+  so no query, write or sync changes; `Count()` of an embedded index reads the index on its key. The file format stays 3.
+
 - **The LUI format is 3: a file of 0.4.0 is refused** (#298): a linked index keeps the fingerprint of its texts in its table (below), and
   `Open`, `OpenReadOnly` and `OpenOrCreate` of a file whose indexes 0.4.0 wrote throw a `LuiFormatException`: "The file 'app.db' was written
   by LUI 0.4.0 (format 2); this version reads format 3. Recreate the indexes." There is no migration — a file that 0.4.0 could still write
