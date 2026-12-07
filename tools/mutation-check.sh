@@ -1587,6 +1587,16 @@ expect_caught "an-embedded-search-index-keeps-the-sizes-of-its-entries" "${INTEG
   "FullyQualifiedName~EmbeddedIndexTests" \
   "sed -i \"s|content_rowid = 's_rowid', columnsize = 0,|content_rowid = 's_rowid',|\" src/Nordmann.LUI/Schema/EmbeddedSource.cs"
 
+# 42a. The normalised text is stored again beside the text (issue #333, ADR-0082): a copy of every title that the triggers can compute.
+expect_caught "an-embedded-index-stores-the-normalised-text-a-second-time" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~EmbeddedIndexTests" \
+  "sed -i 's|) VIRTUAL{CompactColumn(Rules)},|) STORED{CompactColumn(Rules)},|' src/Nordmann.LUI/Schema/EmbeddedSource.cs"
+
+# 42b. The same for the compact text of a multi-word index.
+expect_caught "a-multi-word-index-stores-the-compact-text-a-second-time" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~EmbeddedIndexTests" \
+  "sed -i 's|SqlNormalizer.Compact(\"s_norm\")}) VIRTUAL\";|SqlNormalizer.Compact(\"s_norm\")}) STORED\";|' src/Nordmann.LUI/Schema/MultiWordRules.cs"
+
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then
     echo "FAIL  no mutation is called ${only}"

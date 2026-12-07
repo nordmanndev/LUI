@@ -45,9 +45,6 @@ internal abstract class IndexKindRules
     /// <summary>The text the prefix columns take their first letters from, as an SQL expression over the search form.</summary>
     internal abstract string PrefixValue(string searchForm);
 
-    /// <summary>How <c>s_norm</c> is kept: <c>STORED</c> when the search index reads it, <c>VIRTUAL</c> otherwise.</summary>
-    internal abstract string NormStorage { get; }
-
     // ---- the query (ADR-0008) ------------------------------------------------------------------------
 
     /// <summary>The words of the input that the expression is made of; empty when the input is searched whole.</summary>

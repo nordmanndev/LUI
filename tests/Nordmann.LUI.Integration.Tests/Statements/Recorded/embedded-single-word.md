@@ -34,7 +34,7 @@ CREATE TABLE lui_tags (
     weight   INTEGER NOT NULL CHECK (weight BETWEEN 0 AND 536870911),
     priority INTEGER NOT NULL DEFAULT 3 CHECK (priority BETWEEN 0 AND 3),
     payload  BLOB,
-    s_norm   TEXT GENERATED ALWAYS AS (replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(text, 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss')) STORED,
+    s_norm   TEXT GENERATED ALWAYS AS (replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(text, 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss')) VIRTUAL,
     s_p1     TEXT GENERATED ALWAYS AS (substr(lower(replace(s_norm, '#', '')), 1, 1)) STORED,
     s_p2     TEXT GENERATED ALWAYS AS (substr(lower(replace(s_norm, '#', '')), 1, 2)) STORED,
     s_rowid  INTEGER GENERATED ALWAYS AS ((priority << 61) | ((536870911 - weight) << 32) | doc_id) STORED
