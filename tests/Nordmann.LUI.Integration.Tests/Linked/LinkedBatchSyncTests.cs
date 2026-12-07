@@ -1378,10 +1378,10 @@ public sealed class LinkedBatchSyncTests
         var tags = catalog.Create(Corrected);
         tags.Sync();
         tags.WarmUpTypoDictionary();
-        Run(database, "UPDATE tag SET name = 'torten' WHERE id = 3;");
+        Run(database, "UPDATE tag SET name = 'torten' WHERE id = 1;");
         using var cancel = new CancellationTokenSource();
         Should.Throw<OperationCanceledException>(() => tags.Sync(new LuiSyncOptions { BatchSize = 1, Progress = Hear(_ => cancel.Cancel()) }, cancel.Token));
-        tags.Sync(); // writes nothing, rebuilds because of the mark and clears it
+        tags.Sync().Written.ShouldBe(0, "the cancelled sync wrote the row"); // rebuilds because of the mark and clears it
         Run(database, "DELETE FROM tag WHERE id = 2;");
         tags.Refresh(2); // the entry goes, its word lingers
 
@@ -1389,6 +1389,39 @@ public sealed class LinkedBatchSyncTests
 
         (third.Written, third.Removed).ShouldBe((0, 0));
         tags.Search("kuchem", new LuiQueryOptions { TypoTolerance = true }).Hits.ShouldBeEmpty("no rebuild ran: the mark was cleared by the one before");
+    }
+
+    [Fact]
+    public async Task A_sync_that_ends_while_the_dictionary_is_being_built_makes_the_next_sync_rebuild_it()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Insert(database, (1, "kuchen", 5));
+        using var catalog = database.Open();
+        var tags = catalog.Create(Corrected);
+        tags.Sync();
+        Run(database, "INSERT INTO tag(id, name) VALUES (2, 'zimtstern');");
+        using var read = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        catalog.Database.TypoTextsReading = began =>
+        {
+            if (!began)
+            {
+                read.Set(); // the build has read the entries: the new row is not among them
+                release.Wait(Deadline);
+            }
+        };
+        var warming = Task.Run(() => tags.WarmUpTypoDictionary());
+        read.Wait(Deadline).ShouldBeTrue();
+
+        var during = tags.Sync();
+        release.Set();
+        await warming.WaitAsync(Deadline);
+        var after = tags.Sync();
+
+        during.Written.ShouldBe(1);
+        after.Written.ShouldBe(0, "the row is in the index since the first sync");
+        tags.Search("zimtsten", new LuiQueryOptions { TypoTolerance = true }).Hits.Select(hit => hit.Text).Contains("zimtstern", StringComparer.Ordinal).ShouldBeTrue("the sync after the build rebuilt it with the row of the sync before");
     }
 
     // ---- helpers ----------------------------------------------------------------------------------------------------

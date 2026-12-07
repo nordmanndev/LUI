@@ -366,6 +366,13 @@ internal sealed class LinkedIndex : IMaintainedIndex
             return null;
         }
 
+        // a build that is still running has read the table before this sync ended, maybe: it publishes a dictionary without the words of the sync,
+        // and the next sync finds those rows unchanged — so the next one rebuilds (ADR-0083)
+        if ((result.Written > 0 || result.Removed > 0) && _typos.State == LuiTypoDictionaryState.Building)
+        {
+            _typos.Behind = true;
+        }
+
         // a built dictionary is built anew from the table — when the sync wrote or removed a row, or an earlier one ended half way (ADR-0083)
         if (_typos.IsBuilt && (result.Written > 0 || result.Removed > 0 || _typos.Behind))
         {

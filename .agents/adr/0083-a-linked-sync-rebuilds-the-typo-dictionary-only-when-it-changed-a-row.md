@@ -37,7 +37,7 @@ a built dictionary of 685,739 words):
    not built stays not built, as before.
 3. **A sync that ended half way is not forgotten.** A sync that throws (cancelled, a lost lease, a failing table) has written rows before it ended, and
    the next sync finds them unchanged. The index remembers in memory that a sync ended without a rebuild; the next sync that ends rebuilds the built
-   dictionary whether it changed a row or not. The mark belongs to the dictionary, which every handle of the index shares. The rebuild of a sync clears it before it builds and sets it again when the build or the check fails; `RebuildTypoDictionary()` leaves it (one rebuild more, never one less). A restart
+   dictionary whether it changed a row or not. A sync that wrote or removed a row while a build of the dictionary was running sets the mark too: the build may have read the table before the sync ended. The mark belongs to the dictionary, which every handle of the index shares. The rebuild of a sync clears it before it builds and sets it again when the build or the check fails; `RebuildTypoDictionary()` leaves it (one rebuild more, never one less). A restart
    needs no flag: the dictionary is not built then.
 4. **What lingers** (the rule of ADR-0025, point 2, unchanged): a word of a row that `Refresh` removed — the entry goes at once, the word stays — stays
    until the next sync that writes or removes something, `RebuildTypoDictionary()` or a restart. A sync that changed nothing does not clean it.
@@ -56,5 +56,5 @@ a built dictionary of 685,739 words):
 - The report grows by one property; code that reads the record keeps working.
 - `Removed` is not only the removal at the end any more; its documentation says both.
 - Tests: the report counts written and removed rows; an unchanged sync leaves a lingering word; a changed row and a removed row rebuild; a dictionary that is
-  not built stays so; a sync after one that ended half way rebuilds although it writes nothing. Mutations 43a–43d of `tools/mutation-check.sh` each break one
-  of the four rules.
+  not built stays so; a sync after one that ended half way rebuilds although it writes nothing. Mutations 43a–43g of `tools/mutation-check.sh` each break one
+  of the rules.

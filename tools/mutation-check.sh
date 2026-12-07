@@ -1627,6 +1627,11 @@ expect_caught "a-sync-never-clears-the-mark-of-a-sync-that-ended-half-way" "${IN
   "FullyQualifiedName~LinkedBatchSyncTests" \
   "sed -i 's#            _typos.Behind = false;#            _typos.Behind = _typos.Behind;#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
+# 43g. A sync that ends while the dictionary is being built forgets that the build may have missed its rows.
+expect_caught "a-sync-during-the-build-of-the-typo-dictionary-is-forgotten" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedBatchSyncTests" \
+  "sed -i 's#_typos.State == LuiTypoDictionaryState.Building#false#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
+
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then
     echo "FAIL  no mutation is called ${only}"
