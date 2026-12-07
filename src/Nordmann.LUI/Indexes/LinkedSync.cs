@@ -19,8 +19,8 @@ namespace Nordmann.LUI.Indexes;
 /// </para>
 /// <para>
 /// A run that is cancelled or fails keeps the batches it committed, removes nothing that was not removed yet, does not finish the merge,
-/// and leaves <c>NeedsInitialSync</c> as it was. Running it again is always correct: it takes the next generation and writes every row
-/// again.
+/// and leaves <c>NeedsInitialSync</c> as it was. Running it again is always correct: it takes the next generation, writes the rows that
+/// changed and gives every other indexable row that generation (ADR-0081).
 /// </para>
 /// </summary>
 internal sealed class LinkedSync

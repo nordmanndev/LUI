@@ -58,7 +58,8 @@ created again.
    - *keep:* every other entry of the range whose row is indexable takes the generation of the sync — the batch reached it, and the
      removal at the end leaves it; its search entry is not touched;
    - *search:* the search entries of the changed rows are inserted, in the order of the rowid;
-   - *forget pending:* as before — every key of the range whose entry carries the generation, kept or written, leaves the outbox.
+   - *forget pending:* as before — every key of the range whose entry carries the generation, kept or written, leaves the outbox;
+   - *clear:* the temporary table is emptied, so it holds no rows between two batches.
    The prefix keys are not compared: they follow from the text.
 5. **The sync compares in SQL; a refresh computes in .NET.** The sync registers the function `lui_text_hash` on its own connection
    (`TextHash.Register`) — not on every connection of the catalog: a write of an embedded index does not pay for it, and the bound of
