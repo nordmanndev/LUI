@@ -232,7 +232,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
         List<(string Text, int Weight)> learned,
         CancellationToken cancellationToken)
     {
-        using var refresher = new Refresher(connection, inTransaction, _source);
+        using var refresher = new Refresher(connection, inTransaction, _source, FileEncoding(connection, inTransaction));
         foreach (var key in keys)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -304,7 +304,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
             forget.ExecuteNonQuery();
         }
 
-        using var refresher = new Refresher(connection, transaction, _source);
+        using var refresher = new Refresher(connection, transaction, _source, FileEncoding(connection, transaction));
         foreach (var key in keys)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -401,6 +401,32 @@ internal sealed class LinkedIndex : IMaintainedIndex
         }
 
         return result;
+    }
+
+    // the encoding of the file never changes once it has tables: read once per index, not per refresh (issue #336)
+    private Encoding? _fileEncoding;
+
+    /// <summary>
+    /// The encoding the file stores its texts in (<c>PRAGMA encoding</c>): <c>CAST(text AS BLOB)</c> gives the bytes as the file holds them, UTF-8
+    /// for every file LUI creates — an application's file can hold UTF-16. The fingerprint is taken from the bytes in either case, as a sync does;
+    /// the string for the dictionary is decoded from them. Ill-formed UTF-16 (a lone surrogate, an odd byte) decodes a little differently than
+    /// SQLite's own conversion: the dictionary learns a word that differs in that character.
+    /// </summary>
+    private Encoding FileEncoding(SqliteConnection connection, SqliteTransaction transaction)
+    {
+        if (_fileEncoding is { } known)
+        {
+            return known;
+        }
+
+        using var command = Command(connection, transaction, "PRAGMA encoding;");
+        _fileEncoding = ((string)command.ExecuteScalar()!).ToUpperInvariant() switch
+        {
+            "UTF-16LE" => Encoding.Unicode,
+            "UTF-16BE" => Encoding.BigEndianUnicode,
+            _ => Encoding.UTF8,
+        };
+        return _fileEncoding;
     }
 
     public void Optimize()
@@ -672,9 +698,9 @@ internal sealed class LinkedIndex : IMaintainedIndex
         private readonly SqliteParameter _forgetKey;
         private readonly Encoding _encoding;
 
-        internal Refresher(SqliteConnection connection, SqliteTransaction transaction, LinkedSource source)
+        internal Refresher(SqliteConnection connection, SqliteTransaction transaction, LinkedSource source, Encoding encoding)
         {
-            _encoding = EncodingOf(connection, transaction);
+            _encoding = encoding;
             _read = Command(connection, transaction, source.ReadRowSql);
             _refresh = Command(connection, transaction, source.RefreshSql("$id"));
             _forget = Command(connection, transaction, source.ForgetPendingSql);
@@ -704,21 +730,6 @@ internal sealed class LinkedIndex : IMaintainedIndex
             _refreshHash.Value = hash;
             _refresh.ExecuteNonQuery();
             Forget(key);
-        }
-
-        /// <summary>
-        /// The encoding the file stores its texts in (<c>PRAGMA encoding</c>): <c>CAST(text AS BLOB)</c> gives the bytes as the file holds them, UTF-8
-        /// for every file LUI creates — an application's file can hold UTF-16. The fingerprint is taken from the bytes in either case, as a sync does.
-        /// </summary>
-        private static Encoding EncodingOf(SqliteConnection connection, SqliteTransaction transaction)
-        {
-            using var command = Command(connection, transaction, "PRAGMA encoding;");
-            return ((string)command.ExecuteScalar()!).ToUpperInvariant() switch
-            {
-                "UTF-16LE" => Encoding.Unicode,
-                "UTF-16BE" => Encoding.BigEndianUnicode,
-                _ => Encoding.UTF8,
-            };
         }
 
         internal void Forget(LinkedKey key)

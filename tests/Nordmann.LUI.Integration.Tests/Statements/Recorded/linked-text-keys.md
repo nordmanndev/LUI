@@ -1275,10 +1275,6 @@ PRAGMA schema_version;
 ```
 
 ```sql
-PRAGMA encoding;
-```
-
-```sql
 SELECT CAST(h."name" AS BLOB), min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911) FROM "tag" h WHERE h."id" COLLATE BINARY = $id AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '';
 ```
 
@@ -1348,10 +1344,6 @@ BEGIN IMMEDIATE;
 
 ```sql
 PRAGMA schema_version;
-```
-
-```sql
-PRAGMA encoding;
 ```
 
 ```sql
@@ -1444,10 +1436,6 @@ SCAN sqlite_master
 
 ```sql
 PRAGMA schema_version;
-```
-
-```sql
-PRAGMA encoding;
 ```
 
 ```sql
@@ -1676,10 +1664,6 @@ DELETE FROM lui_tags_pending WHERE key IN (SELECT key FROM lui_tags_pending ORDE
 SEARCH lui_tags_pending USING PRIMARY KEY (key=?)
 LIST SUBQUERY 1
   SCAN lui_tags_pending
-```
-
-```sql
-PRAGMA encoding;
 ```
 
 ```sql
