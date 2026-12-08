@@ -79,7 +79,7 @@ internal sealed class TypoDictionary
     private volatile bool _behind;
 
     /// <summary>
-    /// A linked sync ended half way, or its rebuild did, so the table has rows the dictionary may not know (ADR-0083): the next sync that ends
+    /// A linked sync ended half way, or ended while the dictionary was being built, or its rebuild did, so the table has rows the dictionary may not know (ADR-0083): the next sync that ends
     /// rebuilds it, changed or not. It belongs to the dictionary, which every instance of the index shares.
     /// </summary>
     internal bool Behind

@@ -35,7 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A linked sync rebuilds a built typo dictionary only when it changed something** (ADR-0083, #335, amends ADR-0025 point 8): a `Sync()` that
   wrote or removed no row leaves the dictionary as it is — an unchanged second sync of a million rows no longer pays 5.4 s and a 575 MB peak for a
   rebuild that changes nothing. `LuiLinkedSyncReport` has a new property `Written` (the rows whose search entry the sync wrote), and `Removed` counts
-  the entries a batch removed for a row that is gone, too. A sync that ended half way makes the next one rebuild. A word of a row that `Refresh`
+  the entries a batch removed for a row that is gone, too. A sync that ended half way, or while the dictionary was being built, makes the next one rebuild. A word of a row that `Refresh`
   removed lingers until a sync that changes something, `RebuildTypoDictionary()` or a restart, and so do the rows another catalog or process wrote: a reader process
   calls `RebuildTypoDictionary()` in a quiet phase.
 

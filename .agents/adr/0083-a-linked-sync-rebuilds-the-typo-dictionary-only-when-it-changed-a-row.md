@@ -56,5 +56,5 @@ a built dictionary of 685,739 words):
 - The report grows by one property; code that reads the record keeps working.
 - `Removed` is not only the removal at the end any more; its documentation says both.
 - Tests: the report counts written and removed rows; an unchanged sync leaves a lingering word; a changed row and a removed row rebuild; a dictionary that is
-  not built stays so; a sync after one that ended half way rebuilds although it writes nothing. Mutations 43a–43g of `tools/mutation-check.sh` each break one
+  not built stays so; a sync after one that ended half way (also on another handle) rebuilds although it writes nothing, the rebuild clears the mark, and a sync that ends while the dictionary is being built makes the next one rebuild. Mutations 43a–43g of `tools/mutation-check.sh` each break one
   of the rules.

@@ -1258,7 +1258,7 @@ public sealed class LinkedBatchSyncTests
     {
         using var database = new TestDatabase();
         Run(database, Table);
-        Insert(database, (1, "kuchen", 5), (2, "kuchem", 5));
+        Insert(database, (1, "torte", 5), (2, "kuchem", 5), (3, "kuchen", 5));
         using var catalog = database.Open();
         var tags = catalog.Create(Corrected);
         tags.Sync();
@@ -1270,7 +1270,7 @@ public sealed class LinkedBatchSyncTests
 
         report.Written.ShouldBe(1);
         tags.Search("zimtsten", new LuiQueryOptions { TypoTolerance = true }).Hits.Select(hit => hit.Text).Contains("zimtstern", StringComparer.Ordinal).ShouldBeTrue("the new word is in the dictionary");
-        tags.Search("kuchem", new LuiQueryOptions { TypoTolerance = true }).Hits.ShouldBeEmpty("the dictionary was rebuilt: 'kuchem' is not known any more and 'kuchen' is not in the table either");
+        tags.Search("kuchem", new LuiQueryOptions { TypoTolerance = true }).Hits.Select(hit => hit.Text).Contains("kuchen", StringComparer.Ordinal).ShouldBeTrue("the dictionary was rebuilt: 'kuchem' is not known any more, the query is corrected to 'kuchen'");
     }
 
     [Fact]

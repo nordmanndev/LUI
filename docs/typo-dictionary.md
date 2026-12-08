@@ -131,7 +131,7 @@ with `WarmUpTypoDictionary()`, or with `catalog.Initialize()` at the start of th
   a word that is written after the build is learned at once, a word that is
   removed stays until the dictionary is built anew.
 - **A linked sync rebuilds it only when it changed something** (ADR-0083): after a `Sync()` that wrote or removed at least one row
-  (`LuiLinkedSyncReport.Written`, `Removed`) a built dictionary is built anew from the table; after a sync that changed nothing it is left as it is,
+  (`LuiLinkedSyncReport.Written`, `Removed`), or after one that follows a sync that ended half way or ended while the dictionary was being built, a built dictionary is built anew from the table; after a sync that changed nothing it is left as it is,
   and a word of a row that `Refresh` removed lingers until the next sync that changes something, `RebuildTypoDictionary()` or a restart. Rows that another catalog or process wrote are not seen by a sync
   that finds them unchanged: a process that only reads calls `RebuildTypoDictionary()` in a quiet phase.
 - **The dictionary belongs to the index of the catalog**, not to an instance of
