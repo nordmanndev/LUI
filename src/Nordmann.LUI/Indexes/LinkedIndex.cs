@@ -670,9 +670,11 @@ internal sealed class LinkedIndex : IMaintainedIndex
         private readonly SqliteParameter _refreshKey;
         private readonly SqliteParameter _refreshHash;
         private readonly SqliteParameter _forgetKey;
+        private readonly Encoding _encoding;
 
         internal Refresher(SqliteConnection connection, SqliteTransaction transaction, LinkedSource source)
         {
+            _encoding = EncodingOf(connection, transaction);
             _read = Command(connection, transaction, source.ReadRowSql);
             _refresh = Command(connection, transaction, source.RefreshSql("$id"));
             _forget = Command(connection, transaction, source.ForgetPendingSql);
@@ -693,7 +695,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
                     // the bytes of the text, read once (issue #336): the fingerprint of the bytes the file holds (ADR-0081), as the batches of a
                     // sync take it, and the string for the typo dictionary from the same bytes — a row without them is not indexed
                     var bytes = reader.GetFieldValue<byte[]>(0);
-                    learned.Add((Encoding.UTF8.GetString(bytes), reader.GetInt32(1)));
+                    learned.Add((_encoding.GetString(bytes), reader.GetInt32(1)));
                     hash = TextHash.Compute(bytes)!;
                 }
             }
@@ -702,6 +704,21 @@ internal sealed class LinkedIndex : IMaintainedIndex
             _refreshHash.Value = hash;
             _refresh.ExecuteNonQuery();
             Forget(key);
+        }
+
+        /// <summary>
+        /// The encoding the file stores its texts in (<c>PRAGMA encoding</c>): <c>CAST(text AS BLOB)</c> gives the bytes as the file holds them, UTF-8
+        /// for every file LUI creates — an application's file can hold UTF-16. The fingerprint is taken from the bytes in either case, as a sync does.
+        /// </summary>
+        private static Encoding EncodingOf(SqliteConnection connection, SqliteTransaction transaction)
+        {
+            using var command = Command(connection, transaction, "PRAGMA encoding;");
+            return ((string)command.ExecuteScalar()!).ToUpperInvariant() switch
+            {
+                "UTF-16LE" => Encoding.Unicode,
+                "UTF-16BE" => Encoding.BigEndianUnicode,
+                _ => Encoding.UTF8,
+            };
         }
 
         internal void Forget(LinkedKey key)

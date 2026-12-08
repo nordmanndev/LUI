@@ -1464,6 +1464,29 @@ public sealed class LinkedBatchSyncTests
         tags.Search("Käsekuchn", new LuiQueryOptions { TypoTolerance = true }).Hits.Select(hit => hit.Text).Contains("Käsekuchen", StringComparer.Ordinal).ShouldBeTrue("the string of the text is the one the file holds");
     }
 
+    [Theory]
+    [InlineData("UTF-16le")]
+    [InlineData("UTF-16be")]
+    public void A_refresh_in_a_file_that_stores_its_texts_as_utf_16_teaches_the_dictionary_the_real_words_and_a_sync_writes_nothing_after_it(string encoding)
+    {
+        // the file of the application can hold its texts in another encoding than the files LUI creates (issue #336, review of #363)
+        using var database = new TestDatabase();
+        Run(database, $"PRAGMA encoding = '{encoding}';");
+        Run(database, Table);
+        Insert(database, (1, "kuchen", 5));
+        using var catalog = database.Open();
+        var tags = catalog.Create(Corrected);
+        tags.Sync();
+        tags.WarmUpTypoDictionary();
+        Run(database, "UPDATE tag SET name = 'Käsekuchen' WHERE id = 1;");
+
+        tags.Refresh(1).ShouldBeTrue();
+        var report = tags.Sync();
+
+        report.Written.ShouldBe(0, "the fingerprint of a refresh is the one of a sync, in any encoding");
+        tags.Search("Käsekuchn", new LuiQueryOptions { TypoTolerance = true }).Hits.Select(hit => hit.Text).Contains("Käsekuchen", StringComparer.Ordinal).ShouldBeTrue("the dictionary learned the word as the application wrote it");
+    }
+
     // ---- helpers ----------------------------------------------------------------------------------------------------
 
     /// <summary>The first call of the progress after the first batch: another catalog drops the index and creates it again — a swap, between two batches.</summary>

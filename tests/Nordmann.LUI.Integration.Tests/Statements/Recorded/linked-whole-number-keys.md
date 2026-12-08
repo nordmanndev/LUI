@@ -1160,6 +1160,10 @@ PRAGMA schema_version;
 ```
 
 ```sql
+PRAGMA encoding;
+```
+
+```sql
 SELECT CAST(h."name" AS BLOB), min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911) FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
 ```
 
@@ -1227,6 +1231,10 @@ PRAGMA schema_version;
 ```
 
 ```sql
+PRAGMA encoding;
+```
+
+```sql
 SELECT CAST(h."name" AS BLOB), min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911) FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
 ```
 
@@ -1291,6 +1299,10 @@ BEGIN IMMEDIATE;
 
 ```sql
 PRAGMA schema_version;
+```
+
+```sql
+PRAGMA encoding;
 ```
 
 ```sql
@@ -1378,6 +1390,10 @@ SCAN sqlite_master
 
 ```sql
 PRAGMA schema_version;
+```
+
+```sql
+PRAGMA encoding;
 ```
 
 ```sql
@@ -1594,6 +1610,10 @@ SCAN lui_tags_pending
 ```
 
 ```sql
+PRAGMA encoding;
+```
+
+```sql
 SELECT CAST(h."name" AS BLOB), min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911) FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
 ```
 
@@ -1690,6 +1710,10 @@ SELECT doc_id FROM lui_tags_pending ORDER BY doc_id LIMIT $n;
 
 ```text
 SCAN lui_tags_pending
+```
+
+```sql
+PRAGMA encoding;
 ```
 
 ```sql

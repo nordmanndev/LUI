@@ -1647,6 +1647,11 @@ expect_caught "a-refresh-decodes-the-text-wrongly-for-the-dictionary" "${INTEGRA
   "FullyQualifiedName~LinkedBatchSyncTests" \
   "sed -i 's#learned.Add((Encoding.UTF8.GetString(bytes)#learned.Add((Encoding.Latin1.GetString(bytes)#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
+# 44d. A refresh decodes the bytes of the text as UTF-8 whatever the file stores (a UTF-16 file of the application): the dictionary learns garbage.
+expect_caught "a-refresh-decodes-a-utf-16-file-as-utf-8" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedBatchSyncTests" \
+  "sed -i 's#_encoding = EncodingOf(connection, transaction);#_encoding = Encoding.UTF8;#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
+
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then
     echo "FAIL  no mutation is called ${only}"

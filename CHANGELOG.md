@@ -34,7 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A query creates no string for the names of its parameters, and `Refresh` of a linked row reads the text once** (#336): the names `$d0` …
   of the hits statement are made once and shared (one `Search` with 20 hits allocates 0.6 KB less), and `Refresh` reads the bytes of the text and
-  takes the fingerprint and the string from them, where it read the text twice. The fingerprint is the one a `Sync` takes for the same row, and
+  takes the fingerprint and the string from them (decoded as the file stores its texts: UTF-8, or UTF-16 in a file of the application), where it read the text twice. The fingerprint is the one a `Sync` takes for the same row, and
   the hits and the result of a `Refresh` are unchanged.
 
 - **A linked sync rebuilds a built typo dictionary only when it changed something** (ADR-0083, #335, amends ADR-0025 point 8): a `Sync()` that
