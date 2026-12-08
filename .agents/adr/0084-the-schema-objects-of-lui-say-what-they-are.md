@@ -5,7 +5,7 @@
 - **Builds on:** [0082](./0082-the-schema-of-0-5-0-drops-what-no-statement-reads.md) (the schema of 0.5.0 changes once, format 3, 0.4.0 files are refused anyway)
 - **Affects:** `src/Nordmann.LUI/Schema/EmbeddedSource.cs`, `src/Nordmann.LUI/Schema/LinkedSource.cs`, `src/Nordmann.LUI/Schema/LinkedTextSource.cs`,
   `src/Nordmann.LUI/Schema/SingleWordRules.cs`, `src/Nordmann.LUI/Schema/MultiWordRules.cs`, `src/Nordmann.LUI/Schema/Identifier.cs`,
-  `src/Nordmann.LUI/Indexes/IndexStore.cs`, `tests/TestData/golden/embedded-schema.txt`, `CHANGELOG.md`, `docs/testing.md`
+  `src/Nordmann.LUI/Indexes/IndexStore.cs`, `src/Nordmann.LUI/LuiCatalog.cs`, `tests/TestData/golden/embedded-schema.txt`, `CHANGELOG.md`, `docs/api.md`, `README.md`, `docs/tutorial/02-your-own-data.md`, `tools/mutation-check.sh`
 - **Issues:** [#316](https://github.com/nordmanndev/LUI/issues/316)
 
 ## Context
@@ -43,4 +43,8 @@ premise (the test now shows that the embedded drop leaves the triggers of a link
 - Same statements, same query plans: the plan records (#330) were recorded again and compared, line by line, with the old ones; only the names
   differ (and the one `SCAN sqlite_master` of the removed refusal is gone).
 - The golden schema `tests/TestData/golden/embedded-schema.txt` is the new one.
+- A drop that follows a wrong `source` column of a damaged `lui_meta` row (ADR-0076) removes the objects of the kind the row names. Before, both
+  kinds called their main table `lui_<name>`, so the drop of one kind also took the main table of the other; now the lists are disjoint apart from
+  `lui_<name>_fts`. A row that lies about its source leaves the objects of the other kind behind, and a new `Create` of the name then fails on the
+  existing table. Accepted: the row is damaged by hand, `DropIndex` never claimed to repair that, and the way out is to drop the leftovers by hand.
 - ADRs written before this one keep the names they were written with.
