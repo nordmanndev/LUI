@@ -1160,7 +1160,11 @@ PRAGMA schema_version;
 ```
 
 ```sql
-SELECT h."name", min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911), CAST(h."name" AS BLOB) FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
+PRAGMA encoding;
+```
+
+```sql
+SELECT CAST(h."name" AS BLOB), min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911) FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
 ```
 
 ```text
@@ -1227,7 +1231,7 @@ PRAGMA schema_version;
 ```
 
 ```sql
-SELECT h."name", min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911), CAST(h."name" AS BLOB) FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
+SELECT CAST(h."name" AS BLOB), min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911) FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
 ```
 
 ```text
@@ -1294,7 +1298,7 @@ PRAGMA schema_version;
 ```
 
 ```sql
-SELECT h."name", min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911), CAST(h."name" AS BLOB) FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
+SELECT CAST(h."name" AS BLOB), min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911) FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
 ```
 
 Runs 3 times.
@@ -1381,7 +1385,7 @@ PRAGMA schema_version;
 ```
 
 ```sql
-SELECT h."name", min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911), CAST(h."name" AS BLOB) FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
+SELECT CAST(h."name" AS BLOB), min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911) FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
 ```
 
 ```text
@@ -1594,7 +1598,7 @@ SCAN lui_tags_pending
 ```
 
 ```sql
-SELECT h."name", min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911), CAST(h."name" AS BLOB) FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
+SELECT CAST(h."name" AS BLOB), min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911) FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
 ```
 
 Runs 2 times.
@@ -1693,7 +1697,11 @@ SCAN lui_tags_pending
 ```
 
 ```sql
-SELECT h."name", min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911), CAST(h."name" AS BLOB) FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
+PRAGMA encoding;
+```
+
+```sql
+SELECT CAST(h."name" AS BLOB), min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911) FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
 ```
 
 ```text

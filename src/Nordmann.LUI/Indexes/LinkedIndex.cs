@@ -1,3 +1,4 @@
+using System.Text;
 using Microsoft.Data.Sqlite;
 using Nordmann.LUI.Querying;
 using Nordmann.LUI.Schema;
@@ -231,7 +232,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
         List<(string Text, int Weight)> learned,
         CancellationToken cancellationToken)
     {
-        using var refresher = new Refresher(connection, inTransaction, _source);
+        using var refresher = new Refresher(connection, inTransaction, _source, FileEncoding(connection, inTransaction));
         foreach (var key in keys)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -303,7 +304,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
             forget.ExecuteNonQuery();
         }
 
-        using var refresher = new Refresher(connection, transaction, _source);
+        using var refresher = new Refresher(connection, transaction, _source, FileEncoding(connection, transaction));
         foreach (var key in keys)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -400,6 +401,32 @@ internal sealed class LinkedIndex : IMaintainedIndex
         }
 
         return result;
+    }
+
+    // the encoding of the file never changes once it has tables: read once per index, not per refresh (issue #336)
+    private Encoding? _fileEncoding;
+
+    /// <summary>
+    /// The encoding the file stores its texts in (<c>PRAGMA encoding</c>): <c>CAST(text AS BLOB)</c> gives the bytes as the file holds them, UTF-8
+    /// for every file LUI creates — an application's file can hold UTF-16. The fingerprint is taken from the bytes in either case, as a sync does;
+    /// the string for the dictionary is decoded from them. Ill-formed UTF-16 (a lone surrogate, an odd byte) decodes a little differently than
+    /// SQLite's own conversion: the dictionary learns a word that differs in that character.
+    /// </summary>
+    private Encoding FileEncoding(SqliteConnection connection, SqliteTransaction transaction)
+    {
+        if (_fileEncoding is { } known)
+        {
+            return known;
+        }
+
+        using var command = Command(connection, transaction, "PRAGMA encoding;");
+        _fileEncoding = ((string)command.ExecuteScalar()!).ToUpperInvariant() switch
+        {
+            "UTF-16LE" => Encoding.Unicode,
+            "UTF-16BE" => Encoding.BigEndianUnicode,
+            _ => Encoding.UTF8,
+        };
+        return _fileEncoding;
     }
 
     public void Optimize()
@@ -669,9 +696,11 @@ internal sealed class LinkedIndex : IMaintainedIndex
         private readonly SqliteParameter _refreshKey;
         private readonly SqliteParameter _refreshHash;
         private readonly SqliteParameter _forgetKey;
+        private readonly Encoding _encoding;
 
-        internal Refresher(SqliteConnection connection, SqliteTransaction transaction, LinkedSource source)
+        internal Refresher(SqliteConnection connection, SqliteTransaction transaction, LinkedSource source, Encoding encoding)
         {
+            _encoding = encoding;
             _read = Command(connection, transaction, source.ReadRowSql);
             _refresh = Command(connection, transaction, source.RefreshSql("$id"));
             _forget = Command(connection, transaction, source.ForgetPendingSql);
@@ -689,10 +718,11 @@ internal sealed class LinkedIndex : IMaintainedIndex
             {
                 if (reader.Read())
                 {
-                    learned.Add((reader.GetString(0), reader.GetInt32(1)));
-
-                    // the fingerprint of the bytes the file holds (ADR-0081), as the batches of a sync take it — a row without one is not indexed
-                    hash = TextHash.Compute(reader.GetFieldValue<byte[]>(2))!;
+                    // the bytes of the text, read once (issue #336): the fingerprint of the bytes the file holds (ADR-0081), as the batches of a
+                    // sync take it, and the string for the typo dictionary from the same bytes — a row without them is not indexed
+                    var bytes = reader.GetFieldValue<byte[]>(0);
+                    learned.Add((_encoding.GetString(bytes), reader.GetInt32(1)));
+                    hash = TextHash.Compute(bytes)!;
                 }
             }
 

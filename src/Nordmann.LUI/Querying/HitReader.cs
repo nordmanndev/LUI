@@ -132,7 +132,16 @@ internal sealed class HitReader(ContentSource source, PayloadReader payload)
         return command;
     }
 
-    private static string ParameterName(int index) => $"$d{index}";
+    /// <summary>
+    /// The names of the parameters of the hits statement, made once for every limit of a query (ADR-0032): a query takes a name from here
+    /// and creates no string for it. Static, shared by all indexes, at most <see cref="LuiQueryOptions.MaxResultsLimit"/> long.
+    /// </summary>
+    private static readonly string[] ParameterNames = [.. Enumerable.Range(0, LuiQueryOptions.MaxResultsLimit).Select(index => $"$d{index}")];
+
+    /// <summary>The name of the parameter <paramref name="index"/> of the hits statement, from the table of names.</summary>
+    /// <param name="index">The place of the document id, 0 … <see cref="LuiQueryOptions.MaxResultsLimit"/> − 1.</param>
+    /// <returns>The name, <c>$d0</c> …; always the same instance.</returns>
+    internal static string ParameterName(int index) => ParameterNames[index];
 
     private void ReadKeysAndPayloads(
         SqliteCommand command,

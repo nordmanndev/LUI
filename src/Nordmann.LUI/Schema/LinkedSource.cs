@@ -165,10 +165,10 @@ internal class LinkedSource : ContentSource
     internal override string TextsSql { get; }
 
     /// <summary>
-    /// The text and the weight of one row, if it would be indexed, and the bytes of the text its fingerprint is taken from:
-    /// <c>(text, weight, bytes)</c> for <c>$id</c>.
+    /// The bytes of the text of one row, if it would be indexed, and its weight: <c>(bytes, weight)</c> for <c>$id</c>. The text is read once
+    /// (issue #336): the fingerprint is taken from the bytes, the string for the typo dictionary is decoded from them.
     /// </summary>
-    internal virtual string ReadRowSql => $"SELECT {_text}, {_weight}, CAST({_text} AS BLOB) FROM {ContentTable} h WHERE {_key} = $id AND {Indexable};";
+    internal virtual string ReadRowSql => $"SELECT CAST({_text} AS BLOB), {_weight} FROM {ContentTable} h WHERE {_key} = $id AND {Indexable};";
 
     // ---- the sync in batches (ADR-0077) ----------------------------------------------------------------------------------------
 

@@ -1538,7 +1538,7 @@ expect_caught "a-batch-does-not-keep-its-unchanged-rows" "${INTEGRATION_PROJECT}
 #      fingerprint is not the one the sync takes from the bytes, and the next sync writes the row again.
 expect_caught "a-refresh-takes-the-fingerprint-of-the-text-as-dotnet-reads-it" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedUnchangedRowsTests.A_refresh_writes_the_fingerprint_that_the_next_sync_takes" \
-  "sed -i 's|reader.GetFieldValue<byte\\[\\]>(2)|System.Text.Encoding.UTF8.GetBytes(reader.GetString(0))|' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
+  "sed -i 's|hash = TextHash.Compute(bytes)!;|hash = TextHash.Compute(System.Text.Encoding.UTF8.GetBytes(_encoding.GetString(bytes)))!;|' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
 # 38i. The statements of the changed rows start from the whole table (issue #298, ADR-0081): without the fixed order of CROSS JOIN, SQLite walked every
 #      entry of the index and looked each one up among the changed rows — 2.4 s per sync of a million rows for each of two statements, with no row changed.
@@ -1631,6 +1631,26 @@ expect_caught "a-sync-never-clears-the-mark-of-a-sync-that-ended-half-way" "${IN
 expect_caught "a-sync-during-the-build-of-the-typo-dictionary-is-forgotten" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedBatchSyncTests" \
   "sed -i 's#_typos.State == LuiTypoDictionaryState.Building#false#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
+
+# 44a. The names of the parameters of the hits statement are made anew for every query (issue #336): 20 strings, up to 1,000.
+expect_caught "a-query-makes-the-names-of-the-hit-parameters-anew" "${UNIT_PROJECT}" \
+  "FullyQualifiedName~HitParameterNameTests" \
+  "sed -i 's#internal static string ParameterName(int index) => ParameterNames\[index\];#internal static string ParameterName(int index) => \$\"\$d{index}\";#' src/Nordmann.LUI/Querying/HitReader.cs"
+
+# 44b. A refresh takes the fingerprint of other bytes than a sync does: the next sync writes the row again.
+expect_caught "a-refresh-takes-another-fingerprint-than-a-sync" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedBatchSyncTests" \
+  "sed -i 's#hash = TextHash.Compute(bytes)!;#hash = TextHash.Compute(Encoding.Unicode.GetBytes(Encoding.UTF8.GetString(bytes)))!;#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
+
+# 44c. A refresh decodes the bytes of the text as another encoding: the dictionary learns garbled words.
+expect_caught "a-refresh-decodes-the-text-wrongly-for-the-dictionary" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedBatchSyncTests" \
+  "sed -i 's#learned.Add((_encoding.GetString(bytes)#learned.Add((Encoding.Latin1.GetString(bytes)#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
+
+# 44d. A refresh decodes the bytes of the text as UTF-8 whatever the file stores (a UTF-16 file of the application): the dictionary learns garbage.
+expect_caught "a-refresh-decodes-a-utf-16-file-as-utf-8" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedBatchSyncTests" \
+  "sed -i 's#\"UTF-16LE\" => Encoding.Unicode,#\"UTF-16LE\" => Encoding.UTF8,#; s#\"UTF-16BE\" => Encoding.BigEndianUnicode,#\"UTF-16BE\" => Encoding.UTF8,#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then
