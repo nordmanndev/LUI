@@ -812,9 +812,9 @@ spellings — "vegan" and "Vegan" — are two hits: the library does not hide th
 which of them the application means. Where the uniqueness is stated depends on the kind of the index (ADR-0055):
 
 - **`Embedded`** — the entries live in the table of the library, and that table holds the **transliterated** text in
-  the generated column `s_norm` — case and diacritics untouched. The **folded** text, the one the tokenizer compares,
+  the generated column `search_text` — case and diacritics untouched. The **folded** text, the one the tokenizer compares,
   lives inside the search index, and the **search form** of the C# side is computed by an internal helper: the fold is
-  not part of the public API. A constraint over `s_norm` does not catch "vegan" and "Vegan", and `lower(s_norm)` is an
+  not part of the public API. A constraint over `search_text` does not catch "vegan" and "Vegan", and `lower(search_text)` is an
   ASCII approximation of the fold, not the fold — see [the normalisation](normalization.md).
 - **`Linked`** — the table is the application's own, and so is the constraint: over the application's own column, with
   the application's own rule. The same caveat holds, because the library builds its search index over the raw column
@@ -927,7 +927,7 @@ The report of a `Sync` of a linked index:
   a search during the sync sees the old state plus the batches committed so far, never an empty index (except on the very first sync).
   **A linked sync is not atomic**: while it runs, the index is partly old and partly new.
 - **Removal by generation.** Every sync takes the next generation number (`lui_meta.sync_generation`), and every row a batch writes or keeps carries
-  it (`gen` of LUI's table of the index). When every batch is written, the entries that still carry an older generation — the rows that are
+  it (`sync_generation` of LUI's table of the index). When every batch is written, the entries that still carry an older generation — the rows that are
   in the index and not in the table any more — are removed, in batches of `BatchSize`, each in a transaction of its own. Until then nothing
   of the previous state goes. A row that the application deletes *during* the sync, in a range that is done, is removed by the triggers'
   outbox (`ApplyPending()`) or by the next sync: **create the triggers before the first sync** — what `Initialize()` does by its order.

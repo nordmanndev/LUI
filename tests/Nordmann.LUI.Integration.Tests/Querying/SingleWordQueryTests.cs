@@ -103,7 +103,7 @@ public sealed class SingleWordQueryTests
     [Fact]
     public void Known_limitation_the_prefix_path_folds_ascii_only()
     {
-        // ADR-0006: s_p1 and s_p2 use SQLite's lower(), which knows ASCII. German needs nothing
+        // ADR-0006: prefix_1 and prefix_2 use SQLite's lower(), which knows ASCII. German needs nothing
         // more (Ä is transliterated first); another accented capital is found from three characters on.
         using var database = new TestDatabase();
         using var catalog = database.Open();
@@ -152,8 +152,8 @@ public sealed class SingleWordQueryTests
     [InlineData("\"apfel\" OR \"birne\"")]
     [InlineData("apfel*")]
     [InlineData("NEAR(apfel kuchen)")]
-    [InlineData("s_norm : apfel")]
-    [InlineData("apfel; DROP TABLE lui_tags; --")]
+    [InlineData("search_text : apfel")]
+    [InlineData("apfel; DROP TABLE lui_tags_content; --")]
     [InlineData("a\0pfel")]
     [InlineData("(((")]
     public void The_input_is_never_copied_into_the_expression_raw(string input)

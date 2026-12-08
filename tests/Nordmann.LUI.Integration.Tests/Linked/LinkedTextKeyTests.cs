@@ -615,7 +615,7 @@ public sealed class LinkedTextKeyTests
     {
         using var connection = database.Connect();
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT key, doc_id FROM lui_articles;";
+        command.CommandText = "SELECT key, doc_id FROM lui_articles_entries;";
         using var reader = command.ExecuteReader();
         var ids = new Dictionary<string, long>(StringComparer.Ordinal);
         while (reader.Read())

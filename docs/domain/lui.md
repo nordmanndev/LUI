@@ -68,12 +68,12 @@ These never break. Each of them has a test.
 ```text
 lui_meta          one row per index: kind, source, definition (JSON), schema version
 lui_<index>       the content table (Embedded) — doc_id, key, text, weight, priority, payload
-                  plus the generated columns s_norm, s_compact, s_p1, s_p2, s_rowid
+                  plus the generated columns search_text, search_text_compact, prefix_1, prefix_2, fts_rowid
 lui_<index>_fts   the FTS5 virtual table (external content, trigram tokenizer)
                   plus three triggers: insert, update, delete
 ```
 
-The generated column `s_rowid` packs priority, weight and document id into
+The generated column `fts_rowid` packs priority, weight and document id into
 one 64-bit number, so that "highest priority first, then most popular first"
 is the *order of the row ids* — no sort step, no temporary B-tree.
 

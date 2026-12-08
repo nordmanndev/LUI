@@ -32,6 +32,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The tables, columns, indexes and triggers of LUI say what they are** (ADR-0084, #316; names only, the file format stays 3, every statement keeps its
+  query plan — the plan records show it): the columns `s_norm`, `s_compact`, `s_p1`, `s_p2`, `s_rowid`, `s_rank`, `gen` are `search_text`,
+  `search_text_compact`, `prefix_1`, `prefix_2`, `fts_rowid`, `sort_rank`, `sync_generation`; the table of an embedded index `lui_<name>` is
+  `lui_<name>_content`, the table of LUI of a linked index `lui_<name>` is `lui_<name>_entries`; their indexes end in `_prefix_1`, `_prefix_2` and (linked)
+  `_sync_generation`; the triggers `_ai`, `_au`, `_ad` are `_after_insert`, `_after_update`, `_after_delete` (`lui_<name>_content_…` for an embedded
+  index, `lui_<name>_…` on the application's table for a linked one). Since an embedded and a linked index no longer name their triggers alike, the
+  refusal of `DropIndex` for triggers "named like its own on a table that is not its own" is gone. Release 0.5.0 is the first that has these names; no file
+  of 0.4.0 is read (see the migration note).
 - **A query creates no string for the names of its parameters, and `Refresh` of a linked row reads the text once** (#336): the names `$d0` …
   of the hits statement are made once and shared (one `Search` with 20 hits allocates 0.6 KB less), and `Refresh` reads the bytes of the text and
   takes the fingerprint and the string from them (decoded as the file stores its texts: UTF-8, or UTF-16 in a file of the application), where it read the text twice. The fingerprint is the one a `Sync` takes for the same row, and
@@ -44,7 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   removed lingers until a sync that changes something, `RebuildTypoDictionary()` or a restart, and so do the rows another catalog or process wrote: a reader process
   calls `RebuildTypoDictionary()` in a quiet phase.
 
-- **The file is smaller: the text is stored once** (ADR-0082, #333): `s_norm` of a single-word index and `s_compact` of a multi-word index are `VIRTUAL` generated columns,
+- **The file is smaller: the text is stored once** (ADR-0082, #333): `search_text` of a single-word index and `search_text_compact` of a multi-word index are `VIRTUAL` generated columns,
   computed by the triggers, by FTS5 `rebuild` and by the integrity check instead of being stored a second time (−7 % of the file at 200,000 entries, both kinds; the load and the
   queries are unchanged). The price is maintenance: at 200,000 entries `Check()` takes 0.6 s instead of 0.3 s (single-word) and 2.5 s instead of 0.4 s (multi-word), `Rebuild()` 6.8 s instead of 4.2 s
   (multi-word). The file format stays 3.
@@ -53,8 +61,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `columnsize = 0`, so FTS5 keeps no length of its entries (3.1 MB of 46 MB at 200,000 entries). Only `bm25` reads them, and LUI never calls it. A linked index is
   unchanged — SQLite refuses `columnsize = 0` together with `contentless_delete = 1`. Hits and their order are the same. The file format stays 3.
 
-- **The file is smaller: no unique index on `s_rowid`** (ADR-0082, #331): an embedded index is created without `lui_<name>_rowid` (3.7 MB of 46 MB at
-  200,000 entries), a linked index with whole-number keys without `UNIQUE` on `s_rowid`. The join from the search index runs over `doc_id` since ADR-0006,
+- **The file is smaller: no unique index on `fts_rowid`** (ADR-0082, #331): an embedded index is created without `lui_<name>_rowid` (3.7 MB of 46 MB at
+  200,000 entries), a linked index with whole-number keys without `UNIQUE` on `fts_rowid`. The join from the search index runs over `doc_id` since ADR-0006,
   so no query, write or sync changes; `Count()` of an embedded index reads the index on its key. The file format stays 3.
 
 - **The LUI format is 3: a file of 0.4.0 is refused** (#298): a linked index keeps the fingerprint of its texts in its table (below), and
@@ -128,7 +136,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   every index, and the triggers of a linked index on the application's table (`lui_<name>_ai`, `lui_<name>_au`, `lui_<name>_ad`) — they
   write into the outbox and would fail until it is there again. The application's own tables stay. Then `Create` the indexes again and
   fill them: `Sync()` for a linked one, `UpsertMany` or `Sync` for an embedded one
-  ([ADR-0081](.agents/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md)).
+  ([ADR-0081](.agents/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md)). The triggers carry new names in 0.5.0
+  (`lui_<name>_after_insert`, `_after_update`, `_after_delete`, below): if your own migration emits `TriggerScript()`, emit the script of 0.5.0 again, and
+  drop the triggers of 0.4.0 (`_ai`, `_au`, `_ad`) there — `Check()` and `CreateTriggers()` find a trigger of 0.4.0 as stale, `CreateTriggers()` replaces it.
 - **Pass the file, not the connection string** (#233): `LuiCatalog.OpenOrCreate("Data Source=app.db")` → `LuiCatalog.OpenOrCreate("app.db")`. A call
   that still passes a connection string fails at start with an `ArgumentException` that says so. If an earlier version created a file named
   `Data Source=app.db` next to the application, it is an empty catalog of its own — delete it (with its `-wal` and `-shm`).

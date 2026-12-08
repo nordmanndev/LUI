@@ -188,8 +188,8 @@ public sealed class LinkedTextKeyBesideSyncTests
 
         Should.Throw<OperationCanceledException>(() => articles.Sync(InBatches(afterTheFirst: cancellation.Cancel), cancellation.Token));
 
-        Scalar(database, "SELECT count(*) FROM lui_articles").ShouldBe(Rows, "the entries whose rows are gone are removed at the end of a complete sync — not before");
-        Scalar(database, "SELECT count(*) FROM lui_articles WHERE gen = 2").ShouldBe(10, "the first batch is k05 … k14: they carry the new generation");
+        Scalar(database, "SELECT count(*) FROM lui_articles_entries").ShouldBe(Rows, "the entries whose rows are gone are removed at the end of a complete sync — not before");
+        Scalar(database, "SELECT count(*) FROM lui_articles_entries WHERE sync_generation = 2").ShouldBe(10, "the first batch is k05 … k14: they carry the new generation");
         Scalar(database, "SELECT count(*) FROM lui_articles_fts_docsize").ShouldBe(Rows, "and the search index loses no entry either");
         articles.Search("kuchen07").Hits.ShouldHaveSingleItem().Weight.ShouldBe(500, "the batch that was committed stays");
         articles.Search("kuchen27").Hits.ShouldHaveSingleItem().Weight.ShouldBe(27, "the batch of k27 did not run");
@@ -197,8 +197,8 @@ public sealed class LinkedTextKeyBesideSyncTests
 
         articles.Sync();
 
-        Scalar(database, "SELECT count(*) FROM lui_articles").ShouldBe(Rows - 5);
-        Scalar(database, "SELECT count(DISTINCT gen) FROM lui_articles").ShouldBe(1);
+        Scalar(database, "SELECT count(*) FROM lui_articles_entries").ShouldBe(Rows - 5);
+        Scalar(database, "SELECT count(DISTINCT sync_generation) FROM lui_articles_entries").ShouldBe(1);
         articles.Search("kuchen27").Hits.ShouldHaveSingleItem().Weight.ShouldBe(500);
         DocIds(database).ShouldAllBe(entry => before[entry.Key] == entry.Value, "a sync updates in place: no key that stayed got a new document id");
         articles.Check().Problems.ShouldBeEmpty();
@@ -255,7 +255,7 @@ public sealed class LinkedTextKeyBesideSyncTests
     {
         using var connection = database.Connect();
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT key, doc_id FROM lui_articles;";
+        command.CommandText = "SELECT key, doc_id FROM lui_articles_entries;";
         using var reader = command.ExecuteReader();
         var ids = new Dictionary<string, long>(StringComparer.Ordinal);
         while (reader.Read())

@@ -369,7 +369,7 @@ public sealed class PayloadFingerprintTests
         using (var connection = database.Connect())
         using (var command = connection.CreateCommand())
         {
-            command.CommandText = "UPDATE lui_chips SET payload = x'00ff00';";
+            command.CommandText = "UPDATE lui_chips_content SET payload = x'00ff00';";
             command.ExecuteNonQuery();
         }
 
@@ -388,7 +388,7 @@ public sealed class PayloadFingerprintTests
         using (var connection = database.Connect())
         using (var command = connection.CreateCommand())
         {
-            command.CommandText = "UPDATE lui_chips SET payload = x'00ff00';";
+            command.CommandText = "UPDATE lui_chips_content SET payload = x'00ff00';";
             command.ExecuteNonQuery();
         }
 
@@ -502,7 +502,7 @@ public sealed class PayloadFingerprintTests
     {
         using var connection = database.Connect();
         using var command = connection.CreateCommand();
-        command.CommandText = $"SELECT payload FROM lui_{index};";
+        command.CommandText = $"SELECT payload FROM lui_{index}_content;";
         return (byte[])command.ExecuteScalar()!;
     }
 

@@ -6,7 +6,7 @@ namespace Nordmann.LUI.Schema;
 /// <summary>
 /// The rules of a multi-word index (ADR-0014): names and titles. A multi-word index is read
 /// compactly everywhere — the words are the runs between separators, the search index holds
-/// <c>s_compact</c> alone (ADR-0011), and the prefix columns hold the first letters of the compact text:
+/// <c>search_text_compact</c> alone (ADR-0011), and the prefix columns hold the first letters of the compact text:
 /// spaces and punctuation do not count (review of pull request 8).
 /// </summary>
 internal sealed class MultiWordRules : IndexKindRules
@@ -28,16 +28,16 @@ internal sealed class MultiWordRules : IndexKindRules
 
     internal override ILuiSimilarity DefaultSimilarity => LuiSimilarity.NgramDice;
 
-    // s_compact alone: it holds everything a multi-word query asks, and s_norm would only store every
+    // search_text_compact alone: it holds everything a multi-word query asks, and search_text would only store every
     // title a second time (ADR-0011)
-    internal override string IndexedColumn => "s_compact";
+    internal override string IndexedColumn => "search_text_compact";
 
     // no spaces, no punctuation, no '#' (ADR-0014: „spaces do not matter")
-    internal override string PrefixSource => "s_compact";
+    internal override string PrefixSource => "search_text_compact";
 
-    // the separators stripped from the transliterated text (ADR-0005); the tokenizer folds it, as it folds s_norm
+    // the separators stripped from the transliterated text (ADR-0005); the tokenizer folds it, as it folds search_text
     internal override string? CompactColumnDefinition =>
-        $"s_compact TEXT GENERATED ALWAYS AS ({SqlNormalizer.Compact("s_norm")}) VIRTUAL";
+        $"search_text_compact TEXT GENERATED ALWAYS AS ({SqlNormalizer.Compact("search_text")}) VIRTUAL";
 
     internal override string IndexedValue(string searchForm) => SqlNormalizer.Compact(searchForm);
 
@@ -78,12 +78,12 @@ internal sealed class MultiWordRules : IndexKindRules
     internal override bool IsPrefixPath(int searchLength, int compactLength) => compactLength < MinimumTrigramLength;
 
     /// <summary>
-    /// The words of three or more characters, each a phrase, ANDed in <c>s_compact</c> — the only column of
+    /// The words of three or more characters, each a phrase, ANDed in <c>search_text_compact</c> — the only column of
     /// the search index (ADR-0011). Shorter words stay out of the expression, they count in the ranking
     /// (ADR-0008). With no word of three characters the whole input is one compact phrase.
     /// <para>
-    /// ADR-0008 asked for <c>(s_norm : (w1 AND w2)) OR (s_compact : "w1w2")</c>. A title that holds a word in
-    /// <c>s_norm</c> holds it in <c>s_compact</c> too (the separators are taken out between the letters,
+    /// ADR-0008 asked for <c>(search_text : (w1 AND w2)) OR (search_text_compact : "w1w2")</c>. A title that holds a word in
+    /// <c>search_text</c> holds it in <c>search_text_compact</c> too (the separators are taken out between the letters,
     /// never inside a word), and a title that holds <c>w1w2</c> holds both words — so the one phrase
     /// per word finds all of it. The only titles it adds are those whose words run across a boundary of
     /// the title, which the ranking puts behind every word start.
@@ -94,15 +94,15 @@ internal sealed class MultiWordRules : IndexKindRules
         var chosen = ExpressionWords(words);
         if (chosen.Length == 0)
         {
-            return $"s_compact : {Quote(compact)}";
+            return $"search_text_compact : {Quote(compact)}";
         }
 
         if (chosen.Length == 1)
         {
-            return $"s_compact : {Quote(chosen[0])}";
+            return $"search_text_compact : {Quote(chosen[0])}";
         }
 
-        var anded = new StringBuilder("s_compact : (");
+        var anded = new StringBuilder("search_text_compact : (");
         anded.AppendJoin(" AND ", chosen.Select(Quote));
         anded.Append(')');
         return anded.ToString();

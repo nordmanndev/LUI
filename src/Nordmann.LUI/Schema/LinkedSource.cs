@@ -6,7 +6,7 @@ namespace Nordmann.LUI.Schema;
 /// <summary>
 /// The content source <c>Linked</c> (ADR-0014, ADR-0015, ADR-0015, ADR-0015): the content lives in a table of the
 /// application, and LUI never changes that table on its own — no column, no index, no trigger unless the
-/// application asks for one. LUI keeps two tables of its own: <c>lui_&lt;name&gt;</c> without text (the document
+/// application asks for one. LUI keeps two tables of its own: <c>lui_&lt;name&gt;_entries</c> without text (the document
 /// id, the packed rowid, the two prefix keys, the generation of the sync that wrote the row and the fingerprint of its text,
 /// <see cref="TextHash"/>) and a <b>contentless</b> FTS5 table over the search form. The text
 /// and the payload are read from the application's table by its primary key, so the text is not stored twice.
@@ -129,7 +129,7 @@ internal class LinkedSource : ContentSource
     internal sealed override string FtsTable { get; }
 
     /// <summary>
-    /// The table of LUI: <c>(doc_id, s_rowid, s_p1, s_p2, gen, text_hash)</c>, no text. <c>gen</c> is the generation of the sync that wrote
+    /// The table of LUI: <c>(doc_id, fts_rowid, prefix_1, prefix_2, sync_generation, text_hash)</c>, no text. <c>sync_generation</c> is the generation of the sync that wrote
     /// or kept the row (ADR-0077): a sync takes the next number, every batch writes it, and what still carries an older one when the batches
     /// are done is not in the table of the application any more. <c>text_hash</c> is the fingerprint of the text the search entry was
     /// written from (<see cref="TextHash"/>, ADR-0081): a batch writes the search entry of a row again only when it or the packed rowid changed.
@@ -190,17 +190,17 @@ internal class LinkedSource : ContentSource
 
     /// <summary>
     /// A statement of a batch, before the others: the search entries of the keys of <c>($from, $to]</c> that a refresh wrote beside this sync
-    /// (<c>gen = -$gen</c>) and whose row is gone, or has no text, or a key out of range now. The batch would not take such a row, and the
+    /// (<c>sync_generation = -$gen</c>) and whose row is gone, or has no text, or a key out of range now. The batch would not take such a row, and the
     /// removal at the end leaves the entry — so the batch removes it, as the refresh would have, had it run now. Entries that exist from
     /// the previous state are the removal's, not the batch's.
     /// </summary>
     internal virtual string BatchDropUnreachedFtsSql =>
-        $"DELETE FROM {FtsTable} WHERE rowid IN (SELECT s.s_rowid FROM {EntryTable} s WHERE s.doc_id > $from AND s.doc_id <= $to AND s.gen = -$gen "
+        $"DELETE FROM {FtsTable} WHERE rowid IN (SELECT s.fts_rowid FROM {EntryTable} s WHERE s.doc_id > $from AND s.doc_id <= $to AND s.sync_generation = -$gen "
         + $"AND NOT EXISTS (SELECT 1 FROM {ContentTable} h WHERE {_key} = s.doc_id AND {Indexable}));";
 
     /// <summary>The entries themselves, after <see cref="BatchDropUnreachedFtsSql"/>.</summary>
     internal virtual string BatchDropUnreachedEntriesSql =>
-        $"DELETE FROM {EntryTable} WHERE doc_id > $from AND doc_id <= $to AND gen = -$gen "
+        $"DELETE FROM {EntryTable} WHERE doc_id > $from AND doc_id <= $to AND sync_generation = -$gen "
         + $"AND NOT EXISTS (SELECT 1 FROM {ContentTable} h WHERE {_key} = {EntryTable}.doc_id AND {Indexable});";
 
     /// <summary>
@@ -213,7 +213,7 @@ internal class LinkedSource : ContentSource
         $"CREATE TEMP TABLE IF NOT EXISTS {ChangedRows} (doc_id INTEGER PRIMARY KEY, text_hash INTEGER NOT NULL); DELETE FROM {ChangedRows}; "
         + $"INSERT INTO {ChangedRows}(doc_id, text_hash) SELECT {_key}, {TextHash.Of(_text)} FROM {ContentTable} h "
         + $"LEFT JOIN {EntryTable} s ON s.doc_id = {_key} WHERE {_key} > $from AND {_key} <= $to AND {Indexable} "
-        + $"AND (s.doc_id IS NULL OR s.s_rowid IS NOT {RowIdValue} OR s.text_hash IS NOT {TextHash.Of(_text)});";
+        + $"AND (s.doc_id IS NULL OR s.fts_rowid IS NOT {RowIdValue} OR s.text_hash IS NOT {TextHash.Of(_text)});";
 
     /// <summary>
     /// The search entries of the rows that <see cref="BatchChangedSql"/> found changed and that have an entry leave the search index. An
@@ -221,17 +221,17 @@ internal class LinkedSource : ContentSource
     /// one is complete.
     /// </summary>
     internal virtual string BatchDropReplacedSql =>
-        $"DELETE FROM {FtsTable} WHERE rowid IN (SELECT s.s_rowid FROM {ChangedRows} c CROSS JOIN {EntryTable} s ON s.doc_id = c.doc_id);";
+        $"DELETE FROM {FtsTable} WHERE rowid IN (SELECT s.fts_rowid FROM {ChangedRows} c CROSS JOIN {EntryTable} s ON s.doc_id = c.doc_id);";
 
     /// <summary>
     /// The entries of the changed rows, added or replaced by key, with the generation <c>$gen</c> of the sync and the fingerprint of their
     /// text.
     /// </summary>
     internal virtual string BatchEntriesSql =>
-        $"INSERT INTO {EntryTable}(doc_id, s_rowid, s_p1, s_p2, gen, text_hash) "
+        $"INSERT INTO {EntryTable}(doc_id, fts_rowid, prefix_1, prefix_2, sync_generation, text_hash) "
         + $"SELECT {_key}, {RowIdValue}, substr({Prefix}, 1, 1), substr({Prefix}, 1, 2), $gen, c.text_hash "
         + $"FROM {ChangedRows} c CROSS JOIN {ContentTable} h ON {_key} = c.doc_id WHERE true "
-        + "ON CONFLICT(doc_id) DO UPDATE SET s_rowid = excluded.s_rowid, s_p1 = excluded.s_p1, s_p2 = excluded.s_p2, gen = excluded.gen, "
+        + "ON CONFLICT(doc_id) DO UPDATE SET fts_rowid = excluded.fts_rowid, prefix_1 = excluded.prefix_1, prefix_2 = excluded.prefix_2, sync_generation = excluded.sync_generation, "
         + "text_hash = excluded.text_hash;";
 
     /// <summary>
@@ -239,7 +239,7 @@ internal class LinkedSource : ContentSource
     /// generation <c>$gen</c> of the sync: the batch reached them, and the removal at the end leaves them. Their search entries stay.
     /// </summary>
     internal virtual string BatchKeepSql =>
-        $"UPDATE {EntryTable} SET gen = $gen WHERE doc_id > $from AND doc_id <= $to AND gen <> $gen "
+        $"UPDATE {EntryTable} SET sync_generation = $gen WHERE doc_id > $from AND doc_id <= $to AND sync_generation <> $gen "
         + $"AND doc_id NOT IN (SELECT doc_id FROM {ChangedRows}) "
         + $"AND EXISTS (SELECT 1 FROM {ContentTable} h WHERE {_key} = {EntryTable}.doc_id AND {Indexable});";
 
@@ -261,8 +261,8 @@ internal class LinkedSource : ContentSource
     /// <summary>The search index, in the order of the rowid, for the entries of the changed rows.</summary>
     internal virtual string BatchSearchSql =>
         $"INSERT INTO {FtsTable}(rowid, {Rules.IndexedColumn}) "
-        + $"SELECT s.s_rowid, {Rules.IndexedValue(_norm)} FROM {ChangedRows} c CROSS JOIN {EntryTable} s ON s.doc_id = c.doc_id "
-        + $"CROSS JOIN {ContentTable} h ON {_key} = c.doc_id ORDER BY s.s_rowid;";
+        + $"SELECT s.fts_rowid, {Rules.IndexedValue(_norm)} FROM {ChangedRows} c CROSS JOIN {EntryTable} s ON s.doc_id = c.doc_id "
+        + $"CROSS JOIN {ContentTable} h ON {_key} = c.doc_id ORDER BY s.fts_rowid;";
 
     /// <summary>
     /// Last statement of a batch: the keys of the outbox that the batch brought in step leave it — their rows are current now. A key whose
@@ -270,17 +270,17 @@ internal class LinkedSource : ContentSource
     /// </summary>
     internal virtual string BatchForgetPendingSql =>
         $"DELETE FROM {PendingTable} WHERE doc_id > $from AND doc_id <= $to "
-        + $"AND doc_id IN (SELECT doc_id FROM {EntryTable} WHERE doc_id > $from AND doc_id <= $to AND gen = $gen);";
+        + $"AND doc_id IN (SELECT doc_id FROM {EntryTable} WHERE doc_id > $from AND doc_id <= $to AND sync_generation = $gen);";
 
     /// <summary>
     /// The entries of an earlier generation, the oldest first, at most <c>$n</c>, <b>except those that a refresh wrote beside this sync</b>
-    /// (<c>-$gen</c>, see <see cref="CurrentGeneration"/>): <c>(doc_id, s_rowid)</c>. The range is <c>(-$gen, $gen)</c> — nothing lies below
-    /// <c>-$gen</c> — so the index on <c>gen</c> starts above those entries and a step of the removal does not read them again and again. Generations only grow, and the
+    /// (<c>-$gen</c>, see <see cref="CurrentGeneration"/>): <c>(doc_id, fts_rowid)</c>. The range is <c>(-$gen, $gen)</c> — nothing lies below
+    /// <c>-$gen</c> — so the index on <c>sync_generation</c> starts above those entries and a step of the removal does not read them again and again. Generations only grow, and the
     /// lease holds that no other sync runs, so "another generation than the current one" is "an older one" — which the index on
-    /// <c>gen</c> reads as a range, where <c>&lt;&gt;</c> would read the whole table for every batch of the removal.
+    /// <c>sync_generation</c> reads as a range, where <c>&lt;&gt;</c> would read the whole table for every batch of the removal.
     /// </summary>
     internal string StaleEntriesSql =>
-        $"SELECT doc_id, s_rowid FROM {EntryTable} WHERE gen > -$gen AND gen < $gen ORDER BY gen, doc_id LIMIT $n;";
+        $"SELECT doc_id, fts_rowid FROM {EntryTable} WHERE sync_generation > -$gen AND sync_generation < $gen ORDER BY sync_generation, doc_id LIMIT $n;";
 
     /// <summary>Removes the entry of <c>$id</c> and its search entry — one entry of the previous generation.</summary>
     internal string RemoveStaleSql => RemoveSql("$id");
@@ -347,13 +347,13 @@ internal class LinkedSource : ContentSource
         var prefix = $"lower({Rules.PrefixValue(_norm)})";
         return
             $"SELECT {(count ? "count(*)" : "s.doc_id")} FROM {EntryTable} s JOIN {ContentTable} h ON {_key} = s.doc_id "
-            + $"WHERE {Indexable} AND (s.s_rowid IS NOT {RowIdValue} OR s.s_p1 IS NOT substr({prefix}, 1, 1) "
-            + $"OR s.s_p2 IS NOT substr({prefix}, 1, 2)){(count ? ";" : " ORDER BY s.doc_id LIMIT $n;")}";
+            + $"WHERE {Indexable} AND (s.fts_rowid IS NOT {RowIdValue} OR s.prefix_1 IS NOT substr({prefix}, 1, 1) "
+            + $"OR s.prefix_2 IS NOT substr({prefix}, 1, 2)){(count ? ";" : " ORDER BY s.doc_id LIMIT $n;")}";
     }
 
     internal override string PrefixSql(int length) =>
-        $"SELECT s.s_rowid, {_text} FROM {EntryTable} s JOIN {ContentTable} h ON {_key} = s.doc_id "
-        + $"WHERE s.s_p{length} = $q ORDER BY s.s_rowid LIMIT $n;";
+        $"SELECT s.fts_rowid, {_text} FROM {EntryTable} s JOIN {ContentTable} h ON {_key} = s.doc_id "
+        + $"WHERE s.prefix_{length} = $q ORDER BY s.fts_rowid LIMIT $n;";
 
     internal override string HitsSql(string parameters, IReadOnlyList<string> payloadColumns) =>
         $"SELECT {_key}, {_key}{string.Concat(payloadColumns.Select(column => $", h.{Identifier.Quote(column)}"))} "
@@ -369,17 +369,17 @@ internal class LinkedSource : ContentSource
     [
         $"""
         CREATE TABLE {EntryTable} (
-            doc_id  INTEGER PRIMARY KEY CHECK (doc_id BETWEEN 0 AND {RowId.MaxDocId}),
-            s_rowid INTEGER NOT NULL,
-            s_p1    TEXT    NOT NULL,
-            s_p2    TEXT    NOT NULL,
-            gen     INTEGER NOT NULL,
-            text_hash INTEGER NOT NULL
+            doc_id          INTEGER PRIMARY KEY CHECK (doc_id BETWEEN 0 AND {RowId.MaxDocId}),
+            fts_rowid       INTEGER NOT NULL,
+            prefix_1        TEXT    NOT NULL,
+            prefix_2        TEXT    NOT NULL,
+            sync_generation INTEGER NOT NULL,
+            text_hash       INTEGER NOT NULL
         );
         """,
-        $"CREATE INDEX {EntryTable}_p1 ON {EntryTable}(s_p1, s_rowid);",
-        $"CREATE INDEX {EntryTable}_p2 ON {EntryTable}(s_p2, s_rowid);",
-        $"CREATE INDEX {EntryTable}_gen ON {EntryTable}(gen);",
+        $"CREATE INDEX {EntryTable}_prefix_1 ON {EntryTable}(prefix_1, fts_rowid);",
+        $"CREATE INDEX {EntryTable}_prefix_2 ON {EntryTable}(prefix_2, fts_rowid);",
+        $"CREATE INDEX {EntryTable}_sync_generation ON {EntryTable}(sync_generation);",
         $"CREATE TABLE {PendingTable} (doc_id INTEGER PRIMARY KEY);",
         $"""
         CREATE VIRTUAL TABLE {FtsTable} USING fts5(
@@ -391,7 +391,7 @@ internal class LinkedSource : ContentSource
 
     /// <summary>Removes the entry of <paramref name="id"/> (an SQL expression) from the index, if it is there.</summary>
     internal string RemoveSql(string id) =>
-        $"DELETE FROM {FtsTable} WHERE rowid = (SELECT s_rowid FROM {EntryTable} WHERE doc_id = {id}); "
+        $"DELETE FROM {FtsTable} WHERE rowid = (SELECT fts_rowid FROM {EntryTable} WHERE doc_id = {id}); "
         + $"DELETE FROM {EntryTable} WHERE doc_id = {id};";
 
     /// <summary>
@@ -417,9 +417,9 @@ internal class LinkedSource : ContentSource
         var key = Identifier.Quote(Link.Key);
         string[] watched = [Link.Key, Link.Text, .. new[] { Link.Weight, Link.Priority }.OfType<string>()];
         var columns = string.Join(", ", watched.Distinct(StringComparer.OrdinalIgnoreCase).Select(Identifier.Quote));
-        var inserted = Trigger(IndexName, "ai");
-        var updated = Trigger(IndexName, "au");
-        var deleted = Trigger(IndexName, "ad");
+        var inserted = Trigger(IndexName, "after_insert");
+        var updated = Trigger(IndexName, "after_update");
+        var deleted = Trigger(IndexName, "after_delete");
 
         return
         [
@@ -439,12 +439,12 @@ internal class LinkedSource : ContentSource
     /// <summary>How many of the three triggers of an index are on its table.</summary>
     internal static string TriggerCountSql(string indexName) =>
         $"SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND name IN "
-        + $"('{Trigger(indexName, "ai")}', '{Trigger(indexName, "au")}', '{Trigger(indexName, "ad")}');";
+        + $"('{Trigger(indexName, "after_insert")}', '{Trigger(indexName, "after_update")}', '{Trigger(indexName, "after_delete")}');";
 
     /// <summary>Removes the triggers of <see cref="TriggerScript"/>, if they are there.</summary>
     internal static string DropTriggersSql(string indexName) =>
-        $"DROP TRIGGER IF EXISTS {Trigger(indexName, "ai")}; DROP TRIGGER IF EXISTS {Trigger(indexName, "au")}; "
-        + $"DROP TRIGGER IF EXISTS {Trigger(indexName, "ad")};";
+        $"DROP TRIGGER IF EXISTS {Trigger(indexName, "after_insert")}; DROP TRIGGER IF EXISTS {Trigger(indexName, "after_update")}; "
+        + $"DROP TRIGGER IF EXISTS {Trigger(indexName, "after_delete")};";
 
     /// <summary>
     /// The statements that remove a <c>Linked</c> index: its tables, and the triggers, if the application had LUI create
@@ -458,7 +458,10 @@ internal class LinkedSource : ContentSource
         $"DROP TABLE IF EXISTS {Entries(indexName)};",
     ];
 
-    private static string Entries(string indexName) => $"lui_{indexName}";
+    /// <summary>The name of the entry table of a linked index.</summary>
+    internal static string EntryTableName(string indexName) => Entries(indexName);
+
+    private static string Entries(string indexName) => $"lui_{indexName}_entries";
 
     private static string Pending(string indexName) => $"lui_{indexName}_pending";
 
@@ -504,12 +507,12 @@ internal class LinkedSource : ContentSource
     private string Insert(string rows, string entries)
     {
         return
-            $"INSERT INTO {EntryTable}(doc_id, s_rowid, s_p1, s_p2, gen, text_hash) "
+            $"INSERT INTO {EntryTable}(doc_id, fts_rowid, prefix_1, prefix_2, sync_generation, text_hash) "
             + $"SELECT {_key}, {RowIdValue}, "
             + $"substr({Prefix}, 1, 1), substr({Prefix}, 1, 2), {CurrentGeneration}, $hash "
             + $"FROM {ContentTable} h WHERE {rows} AND {Indexable}; "
             + $"INSERT INTO {FtsTable}(rowid, {Rules.IndexedColumn}) "
-            + $"SELECT s.s_rowid, {Rules.IndexedValue(_norm)} FROM {EntryTable} s JOIN {ContentTable} h ON {_key} = s.doc_id "
-            + $"WHERE {entries} ORDER BY s.s_rowid;";
+            + $"SELECT s.fts_rowid, {Rules.IndexedValue(_norm)} FROM {EntryTable} s JOIN {ContentTable} h ON {_key} = s.doc_id "
+            + $"WHERE {entries} ORDER BY s.fts_rowid;";
     }
 }

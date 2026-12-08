@@ -1114,7 +1114,7 @@ expect_caught "the-old-generation-is-removed-before-the-batches-are-done" "${INT
 # 35zn. The removal takes the current generation with the old ones (issue #271, ADR-0077): everything the batches wrote is removed again.
 expect_caught "the-removal-takes-the-current-generation-too" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedBatchSyncTests.After_the_sync_the_index_holds_exactly_the_rows_of_the_table" \
-  "sed -i 's/WHERE gen > -\$gen AND gen < \$gen ORDER BY/WHERE gen > -\$gen AND gen <= \$gen ORDER BY/' src/Nordmann.LUI/Schema/LinkedSource.cs"
+  "sed -i 's/WHERE sync_generation > -\$gen AND sync_generation < \$gen ORDER BY/WHERE sync_generation > -\$gen AND sync_generation <= \$gen ORDER BY/' src/Nordmann.LUI/Schema/LinkedSource.cs"
 
 # 35zo. A batch does not set FTS5's automerge back (issue #271, ADR-0077, ADR-0016): the index would not merge on its own after the sync.
 expect_caught "a-batch-leaves-the-automerge-off" "${INTEGRATION_PROJECT}" \
@@ -1154,7 +1154,7 @@ expect_caught "a-batch-leaves-its-keys-in-the-outbox" "${INTEGRATION_PROJECT}" \
 # 35zv. The generation column has no index (issue #271, ADR-0077): every step of the removal would read the whole table of the index.
 expect_caught "the-generation-column-has-no-index" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedBatchSyncTests.The_table_of_LUI_has_a_generation_column_that_cannot_be_null_and_an_index_on_it" \
-  "sed -i '/CREATE INDEX {EntryTable}_gen ON {EntryTable}(gen);/d' src/Nordmann.LUI/Schema/LinkedSource.cs"
+  "sed -i '/CREATE INDEX {EntryTable}_sync_generation ON {EntryTable}(sync_generation);/d' src/Nordmann.LUI/Schema/LinkedSource.cs"
 
 # 35zw. The open check forgets a column of the sync (issue #271, ADR-0077): a file of the build of #272 would fail later, with a SQLite error, at the first sync.
 expect_caught "an-early-file-without-the-lease-column-is-opened" "${INTEGRATION_PROJECT}" \
@@ -1175,7 +1175,7 @@ expect_caught "a-batch-keeps-the-entry-of-a-row-that-is-gone" "${INTEGRATION_PRO
 # 35zz. The removal takes the entries that a refresh wrote beside the sync (issue #271, ADR-0077): a row refreshed in a range that is done would go with the old generation.
 expect_caught "the-removal-takes-the-entries-a-refresh-wrote" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedBatchSyncTests.A_row_that_a_refresh_wrote_beside_the_sync_stays_when_the_old_generation_is_removed" \
-  "sed -i 's/WHERE gen > -\$gen AND gen < \$gen ORDER BY/WHERE gen < \$gen ORDER BY/' src/Nordmann.LUI/Schema/LinkedSource.cs"
+  "sed -i 's/WHERE sync_generation > -\$gen AND sync_generation < \$gen ORDER BY/WHERE sync_generation < \$gen ORDER BY/' src/Nordmann.LUI/Schema/LinkedSource.cs"
 
 # 35zza. The sync does not give the write-ahead log back before a transaction (issue #271, review of pull request 291, B2): with another writer committing between the batches the log
 #        is not started over and grows to the size of the whole index.
@@ -1282,11 +1282,6 @@ expect_caught "a-damaged-linked-row-loses-its-triggers-without-the-flag" "${INTE
 expect_caught "a-row-of-an-unknown-source-is-dropped-by-a-guess" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~MaintenanceByNameTests.A_row_whose_source_cannot_be_read_is_refused_and_nothing_is_dropped" \
   "sed -i 's|        if (existed \&\& stored is null \&\& source is not (|        if (false \&\& existed \&\& stored is null \&\& source is not (|' src/Nordmann.LUI/Indexes/IndexStore.cs"
-
-# 35zzt. The drop of an embedded index takes triggers of its names on another table without dropTriggers (issue #273, review of pull request 292, round 3).
-expect_caught "an-embedded-drop-takes-triggers-of-another-table" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~MaintenanceByNameTests.An_embedded_drop_does_not_take_triggers_that_sit_on_another_table_without_the_flag" \
-  "sed -i 's|        if (!dropTriggers \&\& string.Equals(source, EmbeddedSource.SourceName, StringComparison.Ordinal) \&\& HasTriggersOnAnotherTable|        if (false \&\& string.Equals(source, EmbeddedSource.SourceName, StringComparison.Ordinal) \&\& HasTriggersOnAnotherTable|' src/Nordmann.LUI/Indexes/IndexStore.cs"
 
 # 35zzu. A step runs although the state of the index does not need it (issue #266, ADR-0076): the triggers are created and announced again by every call, and a second Initialize() is not a call that does nothing.
 expect_caught "initialize-runs-a-step-the-state-does-not-need" "${INTEGRATION_PROJECT}" \
@@ -1471,7 +1466,7 @@ expect_caught "a-batch-of-text-keys-keeps-what-a-refresh-wrote-ahead-of-it" "${I
 # 37k. A batch of text keys forgets every note of its range (issue #267, step 3): the note of a row the batch did not write — deleted beside the sync — is lost.
 expect_caught "a-batch-of-text-keys-forgets-every-note-of-its-range" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedTextKeyBesideSyncTests.A_row_that_ApplyPending_wrote_in_a_range_still_to_come_and_that_is_deleted_before_its_batch_keeps_the_note_of_its_delete" \
-  "sed -i 's/AND key IN (SELECT key FROM {EntryTable} WHERE {EntriesOfTheBatch(\"key\")} AND gen = \$gen)/AND 1/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+  "sed -i 's/AND key IN (SELECT key FROM {EntryTable} WHERE {EntriesOfTheBatch(\"key\")} AND sync_generation = \$gen)/AND 1/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
 
 # 37l. Create reads the table before the stored definition (review of pull request 309): another key type under the same name is a complaint about the table.
 expect_caught "create-checks-the-table-before-the-stored-definition" "${INTEGRATION_PROJECT}" \
@@ -1512,11 +1507,11 @@ expect_caught "a-sync-of-text-keys-takes-a-changed-text-for-an-unchanged-one" "$
 #      and the ranking with it.
 expect_caught "a-sync-takes-a-new-weight-for-an-unchanged-row" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedUnchangedRowsTests.A_row_whose_weight_alone_changed_is_written_again" \
-  "sed -i 's| OR s.s_rowid IS NOT {RowIdValue} OR | OR |' src/Nordmann.LUI/Schema/LinkedSource.cs"
+  "sed -i 's| OR s.fts_rowid IS NOT {RowIdValue} OR | OR |' src/Nordmann.LUI/Schema/LinkedSource.cs"
 
 expect_caught "a-sync-of-text-keys-takes-a-new-weight-for-an-unchanged-row" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedUnchangedRowsTests.A_row_whose_weight_alone_changed_is_written_again" \
-  "sed -i 's| OR s.s_rank IS NOT {RankValue} OR | OR |' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+  "sed -i 's| OR s.sort_rank IS NOT {RankValue} OR | OR |' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
 
 # 38f. A sync writes every row again (issue #298, ADR-0081): the second sync of an unchanged table of a million rows took 31 s instead of 5.5 s — a delete and
 #      an insert in the search index for every row.
@@ -1572,20 +1567,20 @@ expect_caught "a-constant-statement-that-no-operation-of-the-records-runs" "${IN
   "FullyQualifiedName~StatementRecordTests.Every_statement_the_library_holds_as_a_constant_is_in_a_record" \
   "sed -i 's|    internal const string GenerationSql = |    internal const string NobodyRunsThisSql = \"SELECT max(sync_generation) FROM lui_meta;\";\n\n    internal const string GenerationSql = |' src/Nordmann.LUI/Indexes/SyncLease.cs"
 
-# 40a. The unique index on s_rowid comes back in an embedded index (issue #331, ADR-0082): 3.7 MB of 46 that no statement reads.
+# 40a. The unique index on fts_rowid comes back in an embedded index (issue #331, ADR-0082): 3.7 MB of 46 that no statement reads.
 expect_caught "an-embedded-index-keeps-a-unique-index-on-the-packed-rowid" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~EmbeddedIndexTests" \
-  "sed -i 's|            \$\"CREATE INDEX {content}_p1 ON|            \$\"CREATE UNIQUE INDEX {content}_rowid ON {content}(s_rowid);\",\n            \$\"CREATE INDEX {content}_p1 ON|' src/Nordmann.LUI/Schema/EmbeddedSource.cs"
+  "sed -i 's|            \$\"CREATE INDEX {content}_prefix_1 ON|            \$\"CREATE UNIQUE INDEX {content}_rowid ON {content}(fts_rowid);\",\n            \$\"CREATE INDEX {content}_prefix_1 ON|' src/Nordmann.LUI/Schema/EmbeddedSource.cs"
 
-# 40b. The same for a linked index with whole-number keys: UNIQUE on s_rowid.
+# 40b. The same for a linked index with whole-number keys: UNIQUE on fts_rowid.
 expect_caught "a-linked-index-keeps-a-unique-constraint-on-the-packed-rowid" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedIndexTests" \
-  "sed -i 's|            s_rowid INTEGER NOT NULL,|            s_rowid INTEGER NOT NULL UNIQUE,|' src/Nordmann.LUI/Schema/LinkedSource.cs"
+  "sed -i 's|            fts_rowid       INTEGER NOT NULL,|            fts_rowid       INTEGER NOT NULL UNIQUE,|' src/Nordmann.LUI/Schema/LinkedSource.cs"
 
 # 41. FTS5 keeps the length of every entry again in an embedded index (issue #332, ADR-0082): 3.1 MB of 46 that no statement reads.
 expect_caught "an-embedded-search-index-keeps-the-sizes-of-its-entries" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~EmbeddedIndexTests" \
-  "sed -i \"s|content_rowid = 's_rowid', columnsize = 0,|content_rowid = 's_rowid',|\" src/Nordmann.LUI/Schema/EmbeddedSource.cs"
+  "sed -i \"s|content_rowid = 'fts_rowid', columnsize = 0,|content_rowid = 'fts_rowid',|\" src/Nordmann.LUI/Schema/EmbeddedSource.cs"
 
 # 42a. The normalised text is stored again beside the text (issue #333, ADR-0082): a copy of every title that the triggers can compute.
 expect_caught "an-embedded-index-stores-the-normalised-text-a-second-time" "${INTEGRATION_PROJECT}" \
@@ -1595,7 +1590,7 @@ expect_caught "an-embedded-index-stores-the-normalised-text-a-second-time" "${IN
 # 42b. The same for the compact text of a multi-word index.
 expect_caught "a-multi-word-index-stores-the-compact-text-a-second-time" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~EmbeddedIndexTests" \
-  "sed -i 's|SqlNormalizer.Compact(\"s_norm\")}) VIRTUAL\";|SqlNormalizer.Compact(\"s_norm\")}) STORED\";|' src/Nordmann.LUI/Schema/MultiWordRules.cs"
+  "sed -i 's|SqlNormalizer.Compact(\"search_text\")}) VIRTUAL\";|SqlNormalizer.Compact(\"search_text\")}) STORED\";|' src/Nordmann.LUI/Schema/MultiWordRules.cs"
 
 # 43a. A sync rebuilds a built typo dictionary after every run again (issue #335, ADR-0083): 5.4 s that change nothing after an unchanged sync.
 expect_caught "a-sync-that-changed-nothing-rebuilds-the-typo-dictionary" "${INTEGRATION_PROJECT}" \

@@ -4,7 +4,7 @@ namespace Nordmann.LUI.Schema;
 
 /// <summary>
 /// The content source <c>Embedded</c> (ADR-0014, ADR-0015, ADR-0006, ADR-0011): the content lives in a table of the
-/// library, <c>lui_&lt;name&gt;</c>, with its generated columns, three indexes, an FTS5 table and three
+/// library, <c>lui_&lt;name&gt;_content</c>, with its generated columns, three indexes, an FTS5 table and three
 /// triggers; the application writes through the index.
 /// </summary>
 internal sealed class EmbeddedSource : ContentSource
@@ -30,7 +30,7 @@ internal sealed class EmbeddedSource : ContentSource
 
     /// <summary>
     /// The text is fetched by <c>doc_id</c>, the low 32 bits of the rowid: one seek in the table itself, where
-    /// a join on <c>s_rowid</c> would first seek in an index (ADR-0006).
+    /// a join on <c>fts_rowid</c> would first seek in an index (ADR-0006).
     /// </summary>
     internal override string CandidateSql { get; }
 
@@ -141,14 +141,14 @@ internal sealed class EmbeddedSource : ContentSource
     /// <summary>The statements that read the triggers as SQLite stores them: <c>(name, sql)</c>.</summary>
     internal string StoredTriggersSql =>
         $"SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = '{ContentTable}' "
-        + $"AND name IN ('{ContentTable}_ai', '{ContentTable}_ad', '{ContentTable}_au');";
+        + $"AND name IN ('{ContentTable}_after_insert', '{ContentTable}_after_delete', '{ContentTable}_after_update');";
 
     /// <summary>Removes the three triggers, if they are there.</summary>
     internal string DropTriggersSql =>
-        $"DROP TRIGGER IF EXISTS {ContentTable}_ai; DROP TRIGGER IF EXISTS {ContentTable}_ad; DROP TRIGGER IF EXISTS {ContentTable}_au;";
+        $"DROP TRIGGER IF EXISTS {ContentTable}_after_insert; DROP TRIGGER IF EXISTS {ContentTable}_after_delete; DROP TRIGGER IF EXISTS {ContentTable}_after_update;";
 
     internal override string PrefixSql(int length) =>
-        $"SELECT s_rowid FROM {ContentTable} WHERE s_p{length} = $q ORDER BY s_rowid LIMIT $n;";
+        $"SELECT fts_rowid FROM {ContentTable} WHERE prefix_{length} = $q ORDER BY fts_rowid LIMIT $n;";
 
     internal override bool PrefixReadsText => false;
 
@@ -167,12 +167,12 @@ internal sealed class EmbeddedSource : ContentSource
         return
         [
             ContentTableStatement(),
-            $"CREATE INDEX {content}_p1 ON {content}(s_p1, s_rowid);",
-            $"CREATE INDEX {content}_p2 ON {content}(s_p2, s_rowid);",
+            $"CREATE INDEX {content}_prefix_1 ON {content}(prefix_1, fts_rowid);",
+            $"CREATE INDEX {content}_prefix_2 ON {content}(prefix_2, fts_rowid);",
             $"""
             CREATE VIRTUAL TABLE {fts} USING fts5(
                 {column},
-                content = '{content}', content_rowid = 's_rowid', columnsize = 0,
+                content = '{content}', content_rowid = 'fts_rowid', columnsize = 0,
                 tokenize = 'trigram remove_diacritics 1');
             """,
             .. Triggers(content, fts, column),
@@ -186,15 +186,15 @@ internal sealed class EmbeddedSource : ContentSource
 
         return
         [
-            $"DROP TRIGGER IF EXISTS {content}_ai;",
-            $"DROP TRIGGER IF EXISTS {content}_ad;",
-            $"DROP TRIGGER IF EXISTS {content}_au;",
+            $"DROP TRIGGER IF EXISTS {content}_after_insert;",
+            $"DROP TRIGGER IF EXISTS {content}_after_delete;",
+            $"DROP TRIGGER IF EXISTS {content}_after_update;",
             $"DROP TABLE IF EXISTS {Fts(indexName)};",
             $"DROP TABLE IF EXISTS {content};",
         ];
     }
 
-    private static string Content(string indexName) => $"lui_{indexName}";
+    private static string Content(string indexName) => $"lui_{indexName}_content";
 
     private static string Fts(string indexName) => $"lui_{indexName}_fts";
 
@@ -205,20 +205,20 @@ internal sealed class EmbeddedSource : ContentSource
     private string ContentTableStatement() =>
         $"""
         CREATE TABLE {ContentTable} (
-            doc_id   INTEGER PRIMARY KEY CHECK (doc_id BETWEEN 0 AND {RowId.MaxDocId}),
-            key      TEXT    NOT NULL UNIQUE,
-            text     TEXT    NOT NULL,
-            weight   INTEGER NOT NULL CHECK (weight BETWEEN 0 AND {RowId.MaxWeight}),
-            priority INTEGER NOT NULL DEFAULT 3 CHECK (priority BETWEEN 0 AND 3),
-            payload  BLOB,
-            s_norm   TEXT GENERATED ALWAYS AS ({SqlNormalizer.Transliteration("text", Definition.GermanTransliteration)}) VIRTUAL{CompactColumn(Rules)},
-            s_p1     TEXT GENERATED ALWAYS AS (substr(lower({Rules.PrefixSource}), 1, 1)) STORED,
-            s_p2     TEXT GENERATED ALWAYS AS (substr(lower({Rules.PrefixSource}), 1, 2)) STORED,
-            s_rowid  INTEGER GENERATED ALWAYS AS ((priority << 61) | (({RowId.MaxWeight} - weight) << 32) | doc_id) STORED
+            doc_id      INTEGER PRIMARY KEY CHECK (doc_id BETWEEN 0 AND {RowId.MaxDocId}),
+            key         TEXT    NOT NULL UNIQUE,
+            text        TEXT    NOT NULL,
+            weight      INTEGER NOT NULL CHECK (weight BETWEEN 0 AND {RowId.MaxWeight}),
+            priority    INTEGER NOT NULL DEFAULT 3 CHECK (priority BETWEEN 0 AND 3),
+            payload     BLOB,
+            search_text TEXT GENERATED ALWAYS AS ({SqlNormalizer.Transliteration("text", Definition.GermanTransliteration)}) VIRTUAL{CompactColumn(Rules)},
+            prefix_1    TEXT GENERATED ALWAYS AS (substr(lower({Rules.PrefixSource}), 1, 1)) STORED,
+            prefix_2    TEXT GENERATED ALWAYS AS (substr(lower({Rules.PrefixSource}), 1, 2)) STORED,
+            fts_rowid   INTEGER GENERATED ALWAYS AS ((priority << 61) | (({RowId.MaxWeight} - weight) << 32) | doc_id) STORED
         );
         """;
 
-    /// <summary>The compact column of the kind after <c>s_norm</c>, in the layout of the content table.</summary>
+    /// <summary>The compact column of the kind after <c>search_text</c>, in the layout of the content table.</summary>
     private static string CompactColumn(IndexKindRules rules) =>
         rules.CompactColumnDefinition is { } definition ? $",\n    {definition}" : string.Empty;
 
@@ -231,13 +231,13 @@ internal sealed class EmbeddedSource : ContentSource
         return
         [
             $"""
-            CREATE TRIGGER {content}_ai AFTER INSERT ON {content} BEGIN
-                INSERT INTO {fts}(rowid, {column}) VALUES (new.s_rowid, {added});
+            CREATE TRIGGER {content}_after_insert AFTER INSERT ON {content} BEGIN
+                INSERT INTO {fts}(rowid, {column}) VALUES (new.fts_rowid, {added});
             END;
             """,
             $"""
-            CREATE TRIGGER {content}_ad AFTER DELETE ON {content} BEGIN
-                INSERT INTO {fts}({fts}, rowid, {column}) VALUES ('delete', old.s_rowid, {removed});
+            CREATE TRIGGER {content}_after_delete AFTER DELETE ON {content} BEGIN
+                INSERT INTO {fts}({fts}, rowid, {column}) VALUES ('delete', old.fts_rowid, {removed});
             END;
             """,
 
@@ -246,11 +246,11 @@ internal sealed class EmbeddedSource : ContentSource
             // delete and an insert, and a new small segment. For a multi-word index only a change of the
             // compact text counts: „Apfel Kuchen" to „Apfel-Kuchen" is none.
             $"""
-            CREATE TRIGGER {content}_au AFTER UPDATE OF text, weight, priority ON {content}
-            WHEN old.s_rowid IS NOT new.s_rowid OR old.{column} IS NOT new.{column}
+            CREATE TRIGGER {content}_after_update AFTER UPDATE OF text, weight, priority ON {content}
+            WHEN old.fts_rowid IS NOT new.fts_rowid OR old.{column} IS NOT new.{column}
             BEGIN
-                INSERT INTO {fts}({fts}, rowid, {column}) VALUES ('delete', old.s_rowid, {removed});
-                INSERT INTO {fts}(rowid, {column}) VALUES (new.s_rowid, {added});
+                INSERT INTO {fts}({fts}, rowid, {column}) VALUES ('delete', old.fts_rowid, {removed});
+                INSERT INTO {fts}(rowid, {column}) VALUES (new.fts_rowid, {added});
             END;
             """,
         ];

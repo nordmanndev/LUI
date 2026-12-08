@@ -135,11 +135,11 @@ public sealed class LinkedUnchangedRowsTests
         items.Run($"UPDATE item SET name = 'veganer' WHERE id = {items.Id(2)};");
         items.Refresh(2);
 
-        database.Scalar<long>("SELECT text_hash FROM lui_items WHERE doc_id = (SELECT min(doc_id) FROM lui_items);")
+        database.Scalar<long>("SELECT text_hash FROM lui_items_entries WHERE doc_id = (SELECT min(doc_id) FROM lui_items_entries);")
             .ShouldBe(Hash("käsekuchen"), "written by the sync");
-        database.Scalar<long>("SELECT text_hash FROM lui_items WHERE doc_id = (SELECT max(doc_id) FROM lui_items);")
+        database.Scalar<long>("SELECT text_hash FROM lui_items_entries WHERE doc_id = (SELECT max(doc_id) FROM lui_items_entries);")
             .ShouldBe(Hash("veganer"), "written by the refresh");
-        LinkedTable.Schema(database, "lui_items").ShouldContain("text_hash INTEGER NOT NULL");
+        database.Scalar<string>("SELECT type || ' ' || \"notnull\" FROM pragma_table_info('lui_items_entries') WHERE name = 'text_hash'").ShouldBe("INTEGER 1");
     }
 
     [Theory]

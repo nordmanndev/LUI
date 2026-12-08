@@ -17,11 +17,11 @@ public sealed class EmbeddedIndexTests
         catalog.Create(new LuiIndexDefinition<long>("recipes", index => index.SingleWord()));
 
         var tables = Names(database, "type = 'table'");
-        tables.Contains("lui_recipes", StringComparer.Ordinal).ShouldBeTrue();
+        tables.Contains("lui_recipes_content", StringComparer.Ordinal).ShouldBeTrue();
         tables.Contains("lui_recipes_fts", StringComparer.Ordinal).ShouldBeTrue();
-        Names(database, "type = 'index' AND tbl_name = 'lui_recipes' AND name NOT LIKE 'sqlite_%'")
-            .ShouldBe(["lui_recipes_p1", "lui_recipes_p2"]);
-        Names(database, "type = 'trigger'").ShouldBe(["lui_recipes_ad", "lui_recipes_ai", "lui_recipes_au"]);
+        Names(database, "type = 'index' AND tbl_name = 'lui_recipes_content' AND name NOT LIKE 'sqlite_%'")
+            .ShouldBe(["lui_recipes_content_prefix_1", "lui_recipes_content_prefix_2"]);
+        Names(database, "type = 'trigger'").ShouldBe(["lui_recipes_content_after_delete", "lui_recipes_content_after_insert", "lui_recipes_content_after_update"]);
     }
 
     [Fact]
@@ -32,8 +32,8 @@ public sealed class EmbeddedIndexTests
         var recipes = catalog.Create(new LuiIndexDefinition<long>("recipes", index => index.SingleWord()));
         recipes.UpsertMany([new LuiEntry<long>(1, "Apfelkuchen") { Weight = 5 }, new LuiEntry<long>(2, "Apfelstrudel") { Weight = 9 }]).ShouldBe(2);
 
-        // the join from the search index runs over doc_id, the primary key: nothing reads or keeps s_rowid in an index of its own
-        database.Scalar<long>("SELECT count(*) FROM pragma_index_list('lui_recipes') WHERE \"unique\" = 1 AND origin <> 'pk' AND name <> 'sqlite_autoindex_lui_recipes_1';").ShouldBe(0);
+        // the join from the search index runs over doc_id, the primary key: nothing reads or keeps fts_rowid in an index of its own
+        database.Scalar<long>("SELECT count(*) FROM pragma_index_list('lui_recipes_content') WHERE \"unique\" = 1 AND origin <> 'pk' AND name <> 'sqlite_autoindex_lui_recipes_content_1';").ShouldBe(0);
         recipes.Count().ShouldBe(2);
         recipes.Check().IsHealthy.ShouldBeTrue();
         recipes.Optimize();
@@ -43,8 +43,8 @@ public sealed class EmbeddedIndexTests
     }
 
     [Theory]
-    [InlineData(false, "s_norm")]
-    [InlineData(true, "s_compact")]
+    [InlineData(false, "search_text")]
+    [InlineData(true, "search_text_compact")]
     public void The_text_is_stored_once_and_the_column_the_search_index_reads_is_computed(bool multiWord, string column)
     {
         using var database = new TestDatabase();
@@ -53,11 +53,11 @@ public sealed class EmbeddedIndexTests
         recipes.UpsertMany([new LuiEntry<long>(1, "Apfelkuchen mit Sahne") { Weight = 5 }, new LuiEntry<long>(2, "Äpfel & Birnen") { Weight = 9 }]).ShouldBe(2);
 
         // hidden = 2: a VIRTUAL generated column, computed when it is read; hidden = 3: a STORED one (ADR-0082)
-        Hidden(database, "s_norm").ShouldBe(2);
+        Hidden(database, "search_text").ShouldBe(2);
         Hidden(database, column).ShouldBe(2);
-        Hidden(database, "s_p1").ShouldBe(3);
-        Hidden(database, "s_p2").ShouldBe(3);
-        Hidden(database, "s_rowid").ShouldBe(3);
+        Hidden(database, "prefix_1").ShouldBe(3);
+        Hidden(database, "prefix_2").ShouldBe(3);
+        Hidden(database, "fts_rowid").ShouldBe(3);
 
         // the search index is written by the triggers from the computed column, and rebuilt and checked from it
         recipes.Search("apfelkuchen").Hits.Select(hit => hit.Key).ShouldBe([1L]);
@@ -233,7 +233,7 @@ public sealed class EmbeddedIndexTests
     }
 
     private static long Hidden(TestDatabase database, string column) =>
-        database.Scalar<long>($"SELECT hidden FROM pragma_table_xinfo('lui_recipes') WHERE name = '{column}';");
+        database.Scalar<long>($"SELECT hidden FROM pragma_table_xinfo('lui_recipes_content') WHERE name = '{column}';");
 
     private static List<string> Names(TestDatabase database, string condition)
     {

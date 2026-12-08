@@ -174,7 +174,7 @@ public sealed class LinkedTriggerTests
         Run(database, tags.TriggerScript().Replace(" ", "  ", StringComparison.Ordinal));
         tags.Triggers().ShouldBe(LuiTriggerState.Current, "white space does not make a trigger another one");
 
-        Run(database, "DROP TRIGGER lui_tags_ad;");
+        Run(database, "DROP TRIGGER lui_tags_after_delete;");
         tags.Triggers().ShouldBe(LuiTriggerState.Stale);
 
         tags.CreateTriggers();
@@ -240,7 +240,7 @@ public sealed class LinkedTriggerTests
         tags.CreateTriggers();
 
         tags.Triggers().ShouldBe(LuiTriggerState.Current);
-        StoredTriggers(database).Select(trigger => trigger.Name).ShouldBe(["lui_tags_ad", "lui_tags_ai", "lui_tags_au"]);
+        StoredTriggers(database).Select(trigger => trigger.Name).ShouldBe(["lui_tags_after_delete", "lui_tags_after_insert", "lui_tags_after_update"]);
     }
 
     [Fact]
@@ -253,17 +253,17 @@ public sealed class LinkedTriggerTests
         tags.CreateTriggers();
 
         // two ways to be stale: one trigger missing, and one trigger with a body the index no longer writes
-        Run(database, "DROP TRIGGER lui_tags_ad;");
+        Run(database, "DROP TRIGGER lui_tags_after_delete;");
         tags.Triggers().ShouldBe(LuiTriggerState.Stale);
         tags.CreateTriggers();
         tags.Triggers().ShouldBe(LuiTriggerState.Current);
         StoredTriggers(database).Count.ShouldBe(3);
 
-        Run(database, "DROP TRIGGER lui_tags_ai; CREATE TRIGGER lui_tags_ai AFTER INSERT ON tag BEGIN SELECT 1; END;");
+        Run(database, "DROP TRIGGER lui_tags_after_insert; CREATE TRIGGER lui_tags_after_insert AFTER INSERT ON tag BEGIN SELECT 1; END;");
         tags.Triggers().ShouldBe(LuiTriggerState.Stale);
         tags.CreateTriggers();
         tags.Triggers().ShouldBe(LuiTriggerState.Current);
-        StoredTriggers(database).Single(trigger => string.Equals(trigger.Name, "lui_tags_ai", StringComparison.Ordinal)).Sql.ShouldContain("lui_tags_pending");
+        StoredTriggers(database).Single(trigger => string.Equals(trigger.Name, "lui_tags_after_insert", StringComparison.Ordinal)).Sql.ShouldContain("lui_tags_pending");
     }
 
     [Fact]
@@ -334,7 +334,7 @@ public sealed class LinkedTriggerTests
         exception.Message.ShouldContain("'tags'");
         exception.Message.ShouldContain("tag");
         database.Scalar<long>("SELECT count(*) FROM lui_meta").ShouldBe(0);
-        database.Scalar<long>("SELECT count(*) FROM sqlite_master WHERE name = 'lui_tags'").ShouldBe(0);
+        database.Scalar<long>("SELECT count(*) FROM sqlite_master WHERE name = 'lui_tags_entries'").ShouldBe(0);
     }
 
     [Fact]
@@ -384,7 +384,7 @@ public sealed class LinkedTriggerTests
         tags.Triggers().ShouldBe(LuiTriggerState.Current);
         Should.NotThrow(() => tags.CreateTriggers());   // there is nothing to write
 
-        Run(database, "DROP TRIGGER lui_tags_ad;");
+        Run(database, "DROP TRIGGER lui_tags_after_delete;");
         tags.Triggers().ShouldBe(LuiTriggerState.Stale);
         Should.Throw<LuiReadOnlyException>(() => tags.CreateTriggers()).Message.ShouldContain("'tags'");
     }

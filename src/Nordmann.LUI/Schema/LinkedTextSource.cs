@@ -5,7 +5,7 @@ namespace Nordmann.LUI.Schema;
 /// <summary>
 /// The content source <c>Linked</c> over a table whose primary key is a <b>text</b> — a ULID, a UUID as text — (issue #267, ADR-0080).
 /// The key of the application cannot be the document id, so LUI's table of the index maps one to the other, as the table of an embedded
-/// index does: <c>lui_&lt;name&gt;(doc_id, key, s_rank, s_rowid, s_p1, s_p2, gen, text_hash)</c>. <c>doc_id</c> is LUI's own number, given by SQLite
+/// index does: <c>lui_&lt;name&gt;_entries(doc_id, key, sort_rank, fts_rowid, prefix_1, prefix_2, sync_generation, text_hash)</c>. <c>doc_id</c> is LUI's own number, given by SQLite
 /// when the entry is first written and <b>kept as long as the entry lives</b> — a sync and a refresh update an entry in place, so a row
 /// that changes does not use up a new one. The packed rowid is generated from the rank (priority and weight) and the document id.
 /// <para>
@@ -69,8 +69,8 @@ internal sealed class LinkedTextSource : LinkedSource
     internal override string TextsSql { get; }
 
     internal override string PrefixSql(int length) =>
-        $"SELECT s.s_rowid, {_text} FROM {EntryTable} s JOIN {ContentTable} h ON {Key} = s.key "
-        + $"WHERE s.s_p{length} = $q ORDER BY s.s_rowid LIMIT $n;";
+        $"SELECT s.fts_rowid, {_text} FROM {EntryTable} s JOIN {ContentTable} h ON {Key} = s.key "
+        + $"WHERE s.prefix_{length} = $q ORDER BY s.fts_rowid LIMIT $n;";
 
     internal override string HitsSql(string parameters, IReadOnlyList<string> payloadColumns) =>
         $"SELECT s.doc_id, {Key}{string.Concat(payloadColumns.Select(column => $", h.{Identifier.Quote(column)}"))} "
@@ -108,11 +108,11 @@ internal sealed class LinkedTextSource : LinkedSource
         + $"WHERE {RowsOfTheBatch("$from")} AND {Key} <= $to;";
 
     internal override string BatchDropUnreachedFtsSql =>
-        $"DELETE FROM {FtsTable} WHERE rowid IN (SELECT s.s_rowid FROM {EntryTable} s WHERE {EntriesOfTheBatch("s.key")} AND s.gen = -$gen "
+        $"DELETE FROM {FtsTable} WHERE rowid IN (SELECT s.fts_rowid FROM {EntryTable} s WHERE {EntriesOfTheBatch("s.key")} AND s.sync_generation = -$gen "
         + $"AND NOT EXISTS (SELECT 1 FROM {ContentTable} h WHERE {Key} = s.key AND {Indexable}));";
 
     internal override string BatchDropUnreachedEntriesSql =>
-        $"DELETE FROM {EntryTable} WHERE {EntriesOfTheBatch("key")} AND gen = -$gen "
+        $"DELETE FROM {EntryTable} WHERE {EntriesOfTheBatch("key")} AND sync_generation = -$gen "
         + $"AND NOT EXISTS (SELECT 1 FROM {ContentTable} h WHERE {Key} = {EntryTable}.key AND {Indexable});";
 
     /// <summary>The changed rows of the batch by their key: <c>(key, text_hash)</c> (<see cref="LinkedSource.BatchChangedSql"/>).</summary>
@@ -120,34 +120,34 @@ internal sealed class LinkedTextSource : LinkedSource
         $"CREATE TEMP TABLE IF NOT EXISTS {ChangedRows} (key TEXT PRIMARY KEY, text_hash INTEGER NOT NULL) WITHOUT ROWID; DELETE FROM {ChangedRows}; "
         + $"INSERT INTO {ChangedRows}(key, text_hash) SELECT {Key}, {TextHash.Of(_text)} FROM {ContentTable} h "
         + $"LEFT JOIN {EntryTable} s ON s.key = {Key} WHERE {RowsOfTheBatch("$from")} AND {Key} <= $to AND {Indexable} "
-        + $"AND (s.key IS NULL OR s.s_rank IS NOT {RankValue} OR s.text_hash IS NOT {TextHash.Of(_text)});";
+        + $"AND (s.key IS NULL OR s.sort_rank IS NOT {RankValue} OR s.text_hash IS NOT {TextHash.Of(_text)});";
 
     internal override string BatchDropReplacedSql =>
-        $"DELETE FROM {FtsTable} WHERE rowid IN (SELECT s.s_rowid FROM {ChangedRows} c CROSS JOIN {EntryTable} s ON s.key = c.key);";
+        $"DELETE FROM {FtsTable} WHERE rowid IN (SELECT s.fts_rowid FROM {ChangedRows} c CROSS JOIN {EntryTable} s ON s.key = c.key);";
 
     /// <summary>
     /// The entries of the changed rows of the batch, added or updated <b>by key</b>: an entry that exists keeps its document id, and its
     /// packed rowid follows its new rank.
     /// </summary>
     internal override string BatchEntriesSql =>
-        $"INSERT INTO {EntryTable}(key, s_rank, s_p1, s_p2, gen, text_hash) "
+        $"INSERT INTO {EntryTable}(key, sort_rank, prefix_1, prefix_2, sync_generation, text_hash) "
         + $"SELECT {Key}, {RankValue}, substr({Prefix}, 1, 1), substr({Prefix}, 1, 2), $gen, c.text_hash "
         + $"FROM {ChangedRows} c CROSS JOIN {ContentTable} h ON {Key} = c.key WHERE true ORDER BY c.key "
-        + "ON CONFLICT(key) DO UPDATE SET s_rank = excluded.s_rank, s_p1 = excluded.s_p1, s_p2 = excluded.s_p2, gen = excluded.gen, "
+        + "ON CONFLICT(key) DO UPDATE SET sort_rank = excluded.sort_rank, prefix_1 = excluded.prefix_1, prefix_2 = excluded.prefix_2, sync_generation = excluded.sync_generation, "
         + "text_hash = excluded.text_hash;";
 
     internal override string BatchKeepSql =>
-        $"UPDATE {EntryTable} SET gen = $gen WHERE {EntriesOfTheBatch("key")} AND gen <> $gen AND key NOT IN (SELECT key FROM {ChangedRows}) "
+        $"UPDATE {EntryTable} SET sync_generation = $gen WHERE {EntriesOfTheBatch("key")} AND sync_generation <> $gen AND key NOT IN (SELECT key FROM {ChangedRows}) "
         + $"AND EXISTS (SELECT 1 FROM {ContentTable} h WHERE {Key} = {EntryTable}.key AND {Indexable});";
 
     internal override string BatchSearchSql =>
         $"INSERT INTO {FtsTable}(rowid, {Rules.IndexedColumn}) "
-        + $"SELECT s.s_rowid, {Rules.IndexedValue(_norm)} FROM {ChangedRows} c CROSS JOIN {EntryTable} s ON s.key = c.key "
-        + $"CROSS JOIN {ContentTable} h ON {Key} = c.key ORDER BY s.s_rowid;";
+        + $"SELECT s.fts_rowid, {Rules.IndexedValue(_norm)} FROM {ChangedRows} c CROSS JOIN {EntryTable} s ON s.key = c.key "
+        + $"CROSS JOIN {ContentTable} h ON {Key} = c.key ORDER BY s.fts_rowid;";
 
     internal override string BatchForgetPendingSql =>
         $"DELETE FROM {PendingTable} WHERE {EntriesOfTheBatch("key")} "
-        + $"AND key IN (SELECT key FROM {EntryTable} WHERE {EntriesOfTheBatch("key")} AND gen = $gen);";
+        + $"AND key IN (SELECT key FROM {EntryTable} WHERE {EntriesOfTheBatch("key")} AND sync_generation = $gen);";
 
     // ---- the check -----------------------------------------------------------------------------------------------------------------
 
@@ -161,8 +161,8 @@ internal sealed class LinkedTextSource : LinkedSource
 
     internal override string DifferentSql(bool count) =>
         $"SELECT {(count ? "count(*)" : "s.key")} FROM {EntryTable} s JOIN {ContentTable} h ON {Key} = s.key "
-        + $"WHERE {Indexable} AND (s.s_rank IS NOT {RankValue} OR s.s_p1 IS NOT substr({Prefix}, 1, 1) "
-        + $"OR s.s_p2 IS NOT substr({Prefix}, 1, 2)){(count ? ";" : " ORDER BY s.key LIMIT $n;")}";
+        + $"WHERE {Indexable} AND (s.sort_rank IS NOT {RankValue} OR s.prefix_1 IS NOT substr({Prefix}, 1, 1) "
+        + $"OR s.prefix_2 IS NOT substr({Prefix}, 1, 2)){(count ? ";" : " ORDER BY s.key LIMIT $n;")}";
 
     // ---- the tables ----------------------------------------------------------------------------------------------------------------
 
@@ -170,19 +170,19 @@ internal sealed class LinkedTextSource : LinkedSource
     [
         $"""
         CREATE TABLE {EntryTable} (
-            doc_id  INTEGER PRIMARY KEY CHECK (doc_id BETWEEN 0 AND {RowId.MaxDocId}),
-            key     TEXT    NOT NULL UNIQUE CHECK (typeof(key) = 'text' AND key <> ''),
-            s_rank  INTEGER NOT NULL,
-            s_rowid INTEGER GENERATED ALWAYS AS (s_rank | doc_id) STORED,
-            s_p1    TEXT    NOT NULL,
-            s_p2    TEXT    NOT NULL,
-            gen     INTEGER NOT NULL,
-            text_hash INTEGER NOT NULL
+            doc_id          INTEGER PRIMARY KEY CHECK (doc_id BETWEEN 0 AND {RowId.MaxDocId}),
+            key             TEXT    NOT NULL UNIQUE CHECK (typeof(key) = 'text' AND key <> ''),
+            sort_rank       INTEGER NOT NULL,
+            fts_rowid       INTEGER GENERATED ALWAYS AS (sort_rank | doc_id) STORED,
+            prefix_1        TEXT    NOT NULL,
+            prefix_2        TEXT    NOT NULL,
+            sync_generation INTEGER NOT NULL,
+            text_hash       INTEGER NOT NULL
         );
         """,
-        $"CREATE INDEX {EntryTable}_p1 ON {EntryTable}(s_p1, s_rowid);",
-        $"CREATE INDEX {EntryTable}_p2 ON {EntryTable}(s_p2, s_rowid);",
-        $"CREATE INDEX {EntryTable}_gen ON {EntryTable}(gen);",
+        $"CREATE INDEX {EntryTable}_prefix_1 ON {EntryTable}(prefix_1, fts_rowid);",
+        $"CREATE INDEX {EntryTable}_prefix_2 ON {EntryTable}(prefix_2, fts_rowid);",
+        $"CREATE INDEX {EntryTable}_sync_generation ON {EntryTable}(sync_generation);",
         $"CREATE TABLE {PendingTable} (key TEXT PRIMARY KEY) WITHOUT ROWID;",
         $"""
         CREATE VIRTUAL TABLE {FtsTable} USING fts5(
@@ -200,16 +200,16 @@ internal sealed class LinkedTextSource : LinkedSource
     /// would take the next free one with every refresh, and the ids of an index are 2³²).
     /// </summary>
     internal override string RefreshSql(string id) =>
-        $"DELETE FROM {FtsTable} WHERE rowid = (SELECT s_rowid FROM {EntryTable} WHERE key = {id}); "
+        $"DELETE FROM {FtsTable} WHERE rowid = (SELECT fts_rowid FROM {EntryTable} WHERE key = {id}); "
         + $"DELETE FROM {EntryTable} WHERE key = {id} AND NOT EXISTS (SELECT 1 FROM {ContentTable} h WHERE {Key} = {id} AND {Indexable}); "
-        + $"INSERT INTO {EntryTable}(key, s_rank, s_p1, s_p2, gen, text_hash) "
+        + $"INSERT INTO {EntryTable}(key, sort_rank, prefix_1, prefix_2, sync_generation, text_hash) "
         + $"SELECT {Key}, {RankValue}, substr({Prefix}, 1, 1), substr({Prefix}, 1, 2), {CurrentGeneration}, $hash "
         + $"FROM {ContentTable} h WHERE {Key} = {id} AND {Indexable} "
-        + "ON CONFLICT(key) DO UPDATE SET s_rank = excluded.s_rank, s_p1 = excluded.s_p1, s_p2 = excluded.s_p2, gen = excluded.gen, "
+        + "ON CONFLICT(key) DO UPDATE SET sort_rank = excluded.sort_rank, prefix_1 = excluded.prefix_1, prefix_2 = excluded.prefix_2, sync_generation = excluded.sync_generation, "
         + "text_hash = excluded.text_hash; "
         + $"INSERT INTO {FtsTable}(rowid, {Rules.IndexedColumn}) "
-        + $"SELECT s.s_rowid, {Rules.IndexedValue(_norm)} FROM {EntryTable} s JOIN {ContentTable} h ON {Key} = s.key "
-        + $"WHERE s.key = {id} ORDER BY s.s_rowid;";
+        + $"SELECT s.fts_rowid, {Rules.IndexedValue(_norm)} FROM {EntryTable} s JOIN {ContentTable} h ON {Key} = s.key "
+        + $"WHERE s.key = {id} ORDER BY s.fts_rowid;";
 
     /// <summary>
     /// The key column, compared <b>binary</b> whatever collation the column declares: a table may give the column one collation and its

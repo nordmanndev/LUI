@@ -19,9 +19,9 @@ public sealed class MultiWordIndexTests
 
         catalog.Create(new LuiIndexDefinition<long>("recipes", index => index.MultiWord()));
 
-        Columns(database, "lui_recipes").Contains("s_compact", StringComparer.Ordinal).ShouldBeTrue();
-        Columns(database, "lui_recipes").Contains("s_norm", StringComparer.Ordinal).ShouldBeTrue("s_norm stays a column of the table");
-        Columns(database, "lui_recipes_fts").ShouldBe(["s_compact"], "ADR-0011: the search index holds the compact column only");
+        Columns(database, "lui_recipes_content").Contains("search_text_compact", StringComparer.Ordinal).ShouldBeTrue();
+        Columns(database, "lui_recipes_content").Contains("search_text", StringComparer.Ordinal).ShouldBeTrue("search_text stays a column of the table");
+        Columns(database, "lui_recipes_fts").ShouldBe(["search_text_compact"], "ADR-0011: the search index holds the compact column only");
         database.Scalar<string>("SELECT kind FROM lui_meta WHERE index_name = 'recipes'").ShouldBe("MultiWord");
     }
 
@@ -33,8 +33,8 @@ public sealed class MultiWordIndexTests
 
         catalog.Create(new LuiIndexDefinition<long>("tags", index => index.SingleWord()));
 
-        Columns(database, "lui_tags").Contains("s_compact", StringComparer.Ordinal).ShouldBeFalse();
-        Columns(database, "lui_tags_fts").ShouldBe(["s_norm"]);
+        Columns(database, "lui_tags_content").Contains("search_text_compact", StringComparer.Ordinal).ShouldBeFalse();
+        Columns(database, "lui_tags_fts").ShouldBe(["search_text"]);
     }
 
     [Theory]
@@ -52,7 +52,7 @@ public sealed class MultiWordIndexTests
         recipes.Upsert(1, text, 1);
 
         // the column is not folded (the tokenizer folds it); once folded it is the compact form
-        var column = database.Scalar<string>("SELECT s_compact FROM lui_recipes");
+        var column = database.Scalar<string>("SELECT search_text_compact FROM lui_recipes_content");
         Normalizer.ToSearchForm(column).ShouldBe(Normalizer.ToCompactForm(text));
     }
 
@@ -327,7 +327,7 @@ public sealed class MultiWordIndexTests
     [Fact]
     public void The_compact_column_finds_everything_the_two_columns_of_the_specification_found_and_little_more()
     {
-        // ADR-0008 as written: (s_norm : (w1 AND w2)) OR (s_compact : "w1w2"). The search index holds s_compact only
+        // ADR-0008 as written: (search_text : (w1 AND w2)) OR (search_text_compact : "w1w2"). The search index holds search_text_compact only
         // (ADR-0011); its answer must contain that set, and the rest must be titles whose words run across a
         // boundary of the title — checked here without FTS5, on the folded texts.
         using var database = new TestDatabase();
@@ -463,7 +463,7 @@ public sealed class MultiWordIndexTests
         var rowIds = new long[count];
         using var connection = database.Connect();
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT CAST(key AS INTEGER), s_rowid FROM lui_recipes;";
+        command.CommandText = "SELECT CAST(key AS INTEGER), fts_rowid FROM lui_recipes_content;";
         using var reader = command.ExecuteReader();
         while (reader.Read())
         {

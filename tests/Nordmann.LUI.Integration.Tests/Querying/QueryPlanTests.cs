@@ -17,7 +17,7 @@ public sealed class QueryPlanTests
         using var catalog = database.Open();
         catalog.Create(new LuiIndexDefinition<long>("tags", index => index.SingleWord()));
 
-        var plan = Plan(database, Tags(LuiIndexKind.SingleWord).CandidateSql, "$expr", "s_norm : \"gan\"");
+        var plan = Plan(database, Tags(LuiIndexKind.SingleWord).CandidateSql, "$expr", "search_text : \"gan\"");
 
         plan.ShouldContain(line => line.Contains("VIRTUAL TABLE INDEX 64", StringComparison.Ordinal), customMessage: Describe(plan));
         plan.ShouldContain(line => line.Contains("USING INTEGER PRIMARY KEY", StringComparison.Ordinal), customMessage: Describe(plan));
@@ -25,9 +25,9 @@ public sealed class QueryPlanTests
     }
 
     [Theory]
-    [InlineData("s_compact : (\"apfel\" AND \"kuch\")")]
-    [InlineData("s_compact : \"apfelkuch\"")]
-    [InlineData("s_compact : \"abcd\"")]
+    [InlineData("search_text_compact : (\"apfel\" AND \"kuch\")")]
+    [InlineData("search_text_compact : \"apfelkuch\"")]
+    [InlineData("search_text_compact : \"abcd\"")]
     public void The_candidate_query_of_a_multi_word_index_has_the_same_plan(string expression)
     {
         using var database = new TestDatabase();
@@ -42,8 +42,8 @@ public sealed class QueryPlanTests
     }
 
     [Theory]
-    [InlineData(1, "lui_tags_p1")]
-    [InlineData(2, "lui_tags_p2")]
+    [InlineData(1, "lui_tags_content_prefix_1")]
+    [InlineData(2, "lui_tags_content_prefix_2")]
     public void The_prefix_path_reads_its_index_in_rowid_order_without_a_sorter(int length, string expectedIndex)
     {
         using var database = new TestDatabase();
@@ -63,7 +63,7 @@ public sealed class QueryPlanTests
         using var catalog = database.Open();
         catalog.Create(new LuiIndexDefinition<long>("tags", index => index.SingleWord()));
 
-        var plan = Plan(database, "SELECT doc_id, key, payload FROM lui_tags WHERE doc_id IN (1, 2, 3);", "$none", "0");
+        var plan = Plan(database, "SELECT doc_id, key, payload FROM lui_tags_content WHERE doc_id IN (1, 2, 3);", "$none", "0");
 
         plan.ShouldNotContain(line => line.StartsWith("SCAN", StringComparison.Ordinal), Describe(plan));
     }
