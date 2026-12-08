@@ -458,9 +458,6 @@ internal class LinkedSource : ContentSource
         $"DROP TABLE IF EXISTS {Entries(indexName)};",
     ];
 
-    /// <summary>The name of the entry table of a linked index.</summary>
-    internal static string EntryTableName(string indexName) => Entries(indexName);
-
     private static string Entries(string indexName) => $"lui_{indexName}_entries";
 
     private static string Pending(string indexName) => $"lui_{indexName}_pending";

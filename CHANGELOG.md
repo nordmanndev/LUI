@@ -38,8 +38,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `lui_<name>_content`, the table of LUI of a linked index `lui_<name>` is `lui_<name>_entries`; their indexes end in `_prefix_1`, `_prefix_2` and (linked)
   `_sync_generation`; the triggers `_ai`, `_au`, `_ad` are `_after_insert`, `_after_update`, `_after_delete` (`lui_<name>_content_…` for an embedded
   index, `lui_<name>_…` on the application's table for a linked one). Since an embedded and a linked index no longer name their triggers alike, the
-  refusal of `DropIndex` for triggers "named like its own on a table that is not its own" is gone. Release 0.5.0 is the first that has these names; no file
-  of 0.4.0 is read (see the migration note).
+  refusal of `DropIndex` for triggers "named like its own on a table that is not its own" is gone. The names of an index may no longer end in `_content` or `_entries`
+  (reserved, like `_fts` and `_pending`: the triggers of an embedded `x` and of a linked `x_content` would carry the same names). Release 0.5.0 is the
+  first that has these names; no file of 0.4.0 is read (see the migration note).
 - **A query creates no string for the names of its parameters, and `Refresh` of a linked row reads the text once** (#336): the names `$d0` …
   of the hits statement are made once and shared (one `Search` with 20 hits allocates 0.6 KB less), and `Refresh` reads the bytes of the text and
   takes the fingerprint and the string from them (decoded as the file stores its texts: UTF-8, or UTF-16 in a file of the application), where it read the text twice. The fingerprint is the one a `Sync` takes for the same row, and
@@ -138,7 +139,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fill them: `Sync()` for a linked one, `UpsertMany` or `Sync` for an embedded one
   ([ADR-0081](.agents/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md)). The triggers carry new names in 0.5.0
   (`lui_<name>_after_insert`, `_after_update`, `_after_delete`, below): if your own migration emits `TriggerScript()`, emit the script of 0.5.0 again, and
-  drop the triggers of 0.4.0 (`_ai`, `_au`, `_ad`) there — `Check()` and `CreateTriggers()` find a trigger of 0.4.0 as stale, `CreateTriggers()` replaces it.
+  drop the triggers of 0.4.0 (`_ai`, `_au`, `_ad`) there — LUI does not look for them, and a trigger of 0.4.0 left on the table would write into an outbox that is gone.
 - **Pass the file, not the connection string** (#233): `LuiCatalog.OpenOrCreate("Data Source=app.db")` → `LuiCatalog.OpenOrCreate("app.db")`. A call
   that still passes a connection string fails at start with an `ArgumentException` that says so. If an earlier version created a file named
   `Data Source=app.db` next to the application, it is an empty catalog of its own — delete it (with its `-wal` and `-shm`).

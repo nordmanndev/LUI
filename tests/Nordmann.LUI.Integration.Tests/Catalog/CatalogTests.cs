@@ -70,6 +70,8 @@ public sealed class CatalogTests
     [InlineData("tags_rowid")]
     [InlineData("tags_p1")]
     [InlineData("tags_p2")]
+    [InlineData("tags_content")]
+    [InlineData("tags_entries")]
     public void A_name_that_could_collide_with_the_objects_of_another_index_is_refused(string name)
     {
         using var database = new TestDatabase();

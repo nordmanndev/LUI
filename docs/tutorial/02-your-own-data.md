@@ -185,9 +185,9 @@ Console.WriteLine(articles.Search("vanillesauce").Hits[0].Text);
 ```
 
 ```text
-CREATE TRIGGER lui_articles_ai AFTER INSERT ON "article" BEGIN INSERT OR IGNORE INTO lui_articles_pending(doc_id) VALUES (new."id"); END;
-CREATE TRIGGER lui_articles_au AFTER UPDATE OF "id", "title", "views" ON "article" BEGIN INSERT OR IGNORE INTO lui_articles_pending(doc_id) VALUES (old."id"); INSERT OR IGNORE INTO lui_articles_pending(doc_id) VALUES (new."id"); END;
-CREATE TRIGGER lui_articles_ad AFTER DELETE ON "article" BEGIN INSERT OR IGNORE INTO lui_articles_pending(doc_id) VALUES (old."id"); END;
+CREATE TRIGGER lui_articles_after_insert AFTER INSERT ON "article" BEGIN INSERT OR IGNORE INTO lui_articles_pending(doc_id) VALUES (new."id"); END;
+CREATE TRIGGER lui_articles_after_update AFTER UPDATE OF "id", "title", "views" ON "article" BEGIN INSERT OR IGNORE INTO lui_articles_pending(doc_id) VALUES (old."id"); INSERT OR IGNORE INTO lui_articles_pending(doc_id) VALUES (new."id"); END;
+CREATE TRIGGER lui_articles_after_delete AFTER DELETE ON "article" BEGIN INSERT OR IGNORE INTO lui_articles_pending(doc_id) VALUES (old."id"); END;
 Current
 1 row(s) noted
 0 row(s) noted

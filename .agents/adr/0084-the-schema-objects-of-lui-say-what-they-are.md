@@ -28,12 +28,14 @@ the code to read it. 0.5.0 changes the schema anyway (ADR-0082) and refuses ever
 
 `text_hash`, `lui_<name>_fts`, `lui_<name>_pending` and `lui_meta` keep their names. The format stays 3 (`Meta.SchemaVersion`).
 
-The triggers of a linked index sit on the application's table and live in the application's migrations (`TriggerScript()`). A trigger of 0.4.0 is
-found as stale by `Check()` and `CreateTriggers()` and replaced; the changelog tells an application that emits the script itself to emit it again.
+The triggers of a linked index sit on the application's table and live in the application's migrations (`TriggerScript()`). LUI does not look for the
+triggers of 0.4.0 (`_ai`, `_au`, `_ad`): the migration note of the changelog already has the application drop them with the rest of 0.4.0 (a file of 0.4.0
+is refused), and emit the script of 0.5.0 again.
 
-Every object name now ends in what it is (`_content`, `_entries`, `_fts`, `_pending`, `_prefix_n`, `_sync_generation`, `_after_…`), so the names of
-two indexes cannot meet; the reserved endings of `Identifier.ValidateIndexName` stay as they were. The embedded and the linked trigger names differ
-now, which makes the refusal of `DropIndex` for "triggers named like its own on another table" (ADR-0076) unnecessary; it is removed with its test
+Every object name now ends in what it is (`_content`, `_entries`, `_fts`, `_pending`, `_prefix_n`, `_sync_generation`, `_after_…`). The triggers are
+the one place where two indexes could still meet — embedded `x` has `lui_x_content_after_insert`, a linked `x_content` would have the same name, and the
+trigger statements match by name — so `Identifier.ValidateIndexName` reserves the endings `_content` and `_entries` besides the old ones (review of
+#364). The embedded and the linked trigger names of one index differ now, which makes the refusal of `DropIndex` for "triggers named like its own on another table" (ADR-0076) unnecessary; it is removed with its test
 premise (the test now shows that the embedded drop leaves the triggers of a linked index alone).
 
 ## Consequences

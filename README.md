@@ -327,7 +327,7 @@ decide it.
 
 1. **Do the rows already live in a table of your application?**
    **Yes** → take **Linked**: the library indexes your table and keeps no copy of the text.
-   **No** → take **Embedded**: the library keeps the text in its own table `lui_<index>`.
+   **No** → take **Embedded**: the library keeps the text in its own table `lui_<index>_content`.
 2. **Who writes those rows?**
    **You, with SQL or with your ORM** → with **Embedded** you write the text twice: once into your table, once into
    the index. With **Linked** you write it once and tell the index afterwards.
@@ -338,7 +338,7 @@ decide it.
 
 | | **`Embedded`** (the default) | **`Linked`** |
 |---|---|---|
-| **The text lives in** | the table of the library, `lui_<index>` | your own table |
+| **The text lives in** | the table of the library, `lui_<index>_content` | your own table |
 | **You write it with** | `Upsert`, `UpsertMany`, `Remove` | ordinary SQL — then `Refresh(id)`, `Sync()` or the triggers you ask for |
 | **A copy of the text** | yes | **no** |
 | **Your schema** | untouched | untouched — no column, no index, no trigger unless you ask for one |
@@ -347,7 +347,7 @@ decide it.
 
 The two are independent of the kind of the index: every combination of them exists. **One catalogue is one file**: an
 `Embedded` and a `Linked` index live side by side in it (mixing them is defined), and what separates them is **who owns
-the content table** — the library (`lui_<index>`) or your application. A `Linked` index keeps the
+the content table** — the library (`lui_<index>_content`) or your application. A `Linked` index keeps the
 normalised text in the search index and the weight and the priority in the order of the candidates — your row itself
 is never copied.
 

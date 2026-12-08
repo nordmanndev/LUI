@@ -67,7 +67,7 @@ These never break. Each of them has a test.
 
 ```text
 lui_meta          one row per index: kind, source, definition (JSON), schema version
-lui_<index>       the content table (Embedded) — doc_id, key, text, weight, priority, payload
+lui_<index>_content  the content table (Embedded) — doc_id, key, text, weight, priority, payload
                   plus the generated columns search_text, search_text_compact, prefix_1, prefix_2, fts_rowid
 lui_<index>_fts   the FTS5 virtual table (external content, trigram tokenizer)
                   plus three triggers: insert, update, delete
