@@ -138,7 +138,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   write into the outbox and would fail until it is there again. The application's own tables stay. Then `Create` the indexes again and
   fill them: `Sync()` for a linked one, `UpsertMany` or `Sync` for an embedded one
   ([ADR-0081](.agents/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md)). The triggers carry new names in 0.5.0
-  (`lui_<name>_after_insert`, `_after_update`, `_after_delete`, below): if your own migration emits `TriggerScript()`, emit the script of 0.5.0 again, and
+  (`lui_<name>_after_insert`, `_after_update`, `_after_delete`, above): if your own migration emits `TriggerScript()`, emit the script of 0.5.0 again, and
   drop the triggers of 0.4.0 (`_ai`, `_au`, `_ad`) there — LUI does not look for them, and a trigger of 0.4.0 left on the table would write into an outbox that is gone.
 - **Pass the file, not the connection string** (#233): `LuiCatalog.OpenOrCreate("Data Source=app.db")` → `LuiCatalog.OpenOrCreate("app.db")`. A call
   that still passes a connection string fails at start with an `ArgumentException` that says so. If an earlier version created a file named
