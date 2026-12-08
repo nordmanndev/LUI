@@ -1199,7 +1199,7 @@ PRAGMA schema_version;
 ```
 
 ```sql
-SELECT h."name", min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911), CAST(h."name" AS BLOB) FROM "tag" h WHERE h."id" COLLATE BINARY = $id AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '';
+SELECT CAST(h."name" AS BLOB), min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911) FROM "tag" h WHERE h."id" COLLATE BINARY = $id AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '';
 ```
 
 ```text
@@ -1271,7 +1271,7 @@ PRAGMA schema_version;
 ```
 
 ```sql
-SELECT h."name", min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911), CAST(h."name" AS BLOB) FROM "tag" h WHERE h."id" COLLATE BINARY = $id AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '';
+SELECT CAST(h."name" AS BLOB), min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911) FROM "tag" h WHERE h."id" COLLATE BINARY = $id AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '';
 ```
 
 ```text
@@ -1343,7 +1343,7 @@ PRAGMA schema_version;
 ```
 
 ```sql
-SELECT h."name", min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911), CAST(h."name" AS BLOB) FROM "tag" h WHERE h."id" COLLATE BINARY = $id AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '';
+SELECT CAST(h."name" AS BLOB), min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911) FROM "tag" h WHERE h."id" COLLATE BINARY = $id AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '';
 ```
 
 Runs 3 times.
@@ -1435,7 +1435,7 @@ PRAGMA schema_version;
 ```
 
 ```sql
-SELECT h."name", min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911), CAST(h."name" AS BLOB) FROM "tag" h WHERE h."id" COLLATE BINARY = $id AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '';
+SELECT CAST(h."name" AS BLOB), min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911) FROM "tag" h WHERE h."id" COLLATE BINARY = $id AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '';
 ```
 
 ```text
@@ -1663,7 +1663,7 @@ LIST SUBQUERY 1
 ```
 
 ```sql
-SELECT h."name", min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911), CAST(h."name" AS BLOB) FROM "tag" h WHERE h."id" COLLATE BINARY = $id AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '';
+SELECT CAST(h."name" AS BLOB), min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911) FROM "tag" h WHERE h."id" COLLATE BINARY = $id AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '';
 ```
 
 Runs 2 times.
@@ -1777,7 +1777,7 @@ LIST SUBQUERY 1
 ```
 
 ```sql
-SELECT h."name", min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911), CAST(h."name" AS BLOB) FROM "tag" h WHERE h."id" COLLATE BINARY = $id AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '';
+SELECT CAST(h."name" AS BLOB), min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911) FROM "tag" h WHERE h."id" COLLATE BINARY = $id AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '';
 ```
 
 ```text

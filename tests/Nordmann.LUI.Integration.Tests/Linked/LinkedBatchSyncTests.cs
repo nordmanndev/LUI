@@ -1424,6 +1424,46 @@ public sealed class LinkedBatchSyncTests
         tags.Search("zimtsten", new LuiQueryOptions { TypoTolerance = true }).Hits.Select(hit => hit.Text).Contains("zimtstern", StringComparer.Ordinal).ShouldBeTrue("the sync after the build rebuilt it with the row of the sync before");
     }
 
+    [Fact]
+    public void A_sync_after_a_refresh_writes_nothing_also_for_texts_with_characters_that_are_more_than_one_byte()
+    {
+        // issue #336: a refresh reads the bytes of the text once and takes the fingerprint and the string from them — the fingerprint a sync takes
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Insert(database, (1, "Äpfel & Öl", 5), (2, "Straße", 5), (3, "Schneemann ☃", 5), (4, "Pferd 🐎 und Käse", 5), (5, "plain", 5));
+        using var catalog = database.Open();
+        var tags = catalog.Create(LinkedTags);
+        tags.Sync();
+        Run(database, "UPDATE tag SET name = name || ' neu' WHERE id IN (1, 2, 3, 4);");
+        for (var id = 1; id <= 4; id++)
+        {
+            tags.Refresh(id).ShouldBeTrue();
+        }
+
+        var report = tags.Sync();
+
+        report.Written.ShouldBe(0, "the fingerprint of a refresh is the one a sync takes for the same row");
+        tags.Search("Straße neu").Hits.ShouldHaveSingleItem().Key.ShouldBe(2);
+        tags.Search("Käse neu").Hits.ShouldHaveSingleItem().Key.ShouldBe(4);
+    }
+
+    [Fact]
+    public void A_refresh_teaches_a_built_dictionary_the_words_of_a_text_with_characters_that_are_more_than_one_byte()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Insert(database, (1, "kuchen", 5));
+        using var catalog = database.Open();
+        var tags = catalog.Create(Corrected);
+        tags.Sync();
+        tags.WarmUpTypoDictionary();
+        Run(database, "UPDATE tag SET name = 'Käsekuchen' WHERE id = 1;");
+
+        tags.Refresh(1).ShouldBeTrue();
+
+        tags.Search("Käsekuchn", new LuiQueryOptions { TypoTolerance = true }).Hits.Select(hit => hit.Text).Contains("Käsekuchen", StringComparer.Ordinal).ShouldBeTrue("the string of the text is the one the file holds");
+    }
+
     // ---- helpers ----------------------------------------------------------------------------------------------------
 
     /// <summary>The first call of the progress after the first batch: another catalog drops the index and creates it again — a swap, between two batches.</summary>

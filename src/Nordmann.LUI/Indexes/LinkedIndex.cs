@@ -1,3 +1,4 @@
+using System.Text;
 using Microsoft.Data.Sqlite;
 using Nordmann.LUI.Querying;
 using Nordmann.LUI.Schema;
@@ -689,10 +690,11 @@ internal sealed class LinkedIndex : IMaintainedIndex
             {
                 if (reader.Read())
                 {
-                    learned.Add((reader.GetString(0), reader.GetInt32(1)));
-
-                    // the fingerprint of the bytes the file holds (ADR-0081), as the batches of a sync take it — a row without one is not indexed
-                    hash = TextHash.Compute(reader.GetFieldValue<byte[]>(2))!;
+                    // the bytes of the text, read once (issue #336): the fingerprint of the bytes the file holds (ADR-0081), as the batches of a
+                    // sync take it, and the string for the typo dictionary from the same bytes — a row without them is not indexed
+                    var bytes = reader.GetFieldValue<byte[]>(0);
+                    learned.Add((Encoding.UTF8.GetString(bytes), reader.GetInt32(1)));
+                    hash = TextHash.Compute(bytes)!;
                 }
             }
 

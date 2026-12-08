@@ -1632,6 +1632,21 @@ expect_caught "a-sync-during-the-build-of-the-typo-dictionary-is-forgotten" "${I
   "FullyQualifiedName~LinkedBatchSyncTests" \
   "sed -i 's#_typos.State == LuiTypoDictionaryState.Building#false#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
+# 44a. The names of the parameters of the hits statement are made anew for every query (issue #336): 20 strings, up to 1,000.
+expect_caught "a-query-makes-the-names-of-the-hit-parameters-anew" "${UNIT_PROJECT}" \
+  "FullyQualifiedName~HitParameterNameTests" \
+  "sed -i 's#internal static string ParameterName(int index) => ParameterNames\[index\];#internal static string ParameterName(int index) => \$\"\$d{index}\";#' src/Nordmann.LUI/Querying/HitReader.cs"
+
+# 44b. A refresh takes the fingerprint of other bytes than a sync does: the next sync writes the row again.
+expect_caught "a-refresh-takes-another-fingerprint-than-a-sync" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedBatchSyncTests" \
+  "sed -i 's#hash = TextHash.Compute(bytes)!;#hash = TextHash.Compute(Encoding.Unicode.GetBytes(Encoding.UTF8.GetString(bytes)))!;#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
+
+# 44c. A refresh decodes the bytes of the text as another encoding: the dictionary learns garbled words.
+expect_caught "a-refresh-decodes-the-text-wrongly-for-the-dictionary" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedBatchSyncTests" \
+  "sed -i 's#learned.Add((Encoding.UTF8.GetString(bytes)#learned.Add((Encoding.Latin1.GetString(bytes)#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
+
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then
     echo "FAIL  no mutation is called ${only}"

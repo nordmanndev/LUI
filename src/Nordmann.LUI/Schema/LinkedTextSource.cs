@@ -218,7 +218,7 @@ internal sealed class LinkedTextSource : LinkedSource
     /// </summary>
     private string Key => $"{_key} COLLATE BINARY";
 
-    internal override string ReadRowSql => $"SELECT {_text}, {_weight}, CAST({_text} AS BLOB) FROM {ContentTable} h WHERE {Key} = $id AND {Indexable};";
+    internal override string ReadRowSql => $"SELECT CAST({_text} AS BLOB), {_weight} FROM {ContentTable} h WHERE {Key} = $id AND {Indexable};";
 
     /// <summary>A row is indexed when it has a text and a key: a text that is not empty.</summary>
     private protected override string Indexable => $"{HasText} AND typeof({Key}) = 'text' AND {Key} <> ''";
