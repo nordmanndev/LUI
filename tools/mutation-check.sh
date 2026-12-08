@@ -1538,7 +1538,7 @@ expect_caught "a-batch-does-not-keep-its-unchanged-rows" "${INTEGRATION_PROJECT}
 #      fingerprint is not the one the sync takes from the bytes, and the next sync writes the row again.
 expect_caught "a-refresh-takes-the-fingerprint-of-the-text-as-dotnet-reads-it" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedUnchangedRowsTests.A_refresh_writes_the_fingerprint_that_the_next_sync_takes" \
-  "sed -i 's|reader.GetFieldValue<byte\\[\\]>(2)|System.Text.Encoding.UTF8.GetBytes(reader.GetString(0))|' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
+  "sed -i 's|hash = TextHash.Compute(bytes)!;|hash = TextHash.Compute(System.Text.Encoding.UTF8.GetBytes(_encoding.GetString(bytes)))!;|' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
 # 38i. The statements of the changed rows start from the whole table (issue #298, ADR-0081): without the fixed order of CROSS JOIN, SQLite walked every
 #      entry of the index and looked each one up among the changed rows — 2.4 s per sync of a million rows for each of two statements, with no row changed.
