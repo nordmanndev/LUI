@@ -326,7 +326,8 @@ internal sealed class LinkedIndex : IMaintainedIndex
 
     /// <summary>
     /// Takes the whole table into the index, in batches (ADR-0077): see <see cref="LinkedSync"/>. A built typo dictionary is rebuilt once, at
-    /// the end, from the table as it is then.
+    /// the end, from the table as it is then — when the sync wrote or removed a row (<see cref="LuiLinkedSyncReport.Written"/>) or an earlier sync ended half way or ended while the dictionary was being built,
+    /// not after a sync that changed nothing (ADR-0083).
     /// </summary>
     /// <param name="options">The options of the sync; <see langword="null"/> for the defaults.</param>
     /// <param name="cancellationToken">Checked between the batches and the steps.</param>
@@ -349,25 +350,51 @@ internal sealed class LinkedIndex : IMaintainedIndex
     {
         using var scope = _database.Begin();
         LuiLinkedSyncReport? result = null;
-        Guarded(() => result = new LinkedSync(_database, _source, _guard).Run(options ?? new LuiSyncOptions(), onlyWhenNeeded, cancellationToken));
+        try
+        {
+            Guarded(() => result = new LinkedSync(_database, _source, _guard).Run(options ?? new LuiSyncOptions(), onlyWhenNeeded, cancellationToken));
+        }
+        catch
+        {
+            // a sync that ends half way has written rows the dictionary does not know: the next sync that ends rebuilds it, changed or not
+            _typos.Behind = true;
+            throw;
+        }
+
         if (result is null)
         {
             return null;
         }
 
-        // the words of the table as they are now: a built dictionary is built anew
-        if (_typos.IsBuilt)
+        // a build that is still running has read the table before this sync ended, maybe: it publishes a dictionary without the words of the sync,
+        // and the next sync finds those rows unchanged — so the next one rebuilds (ADR-0083)
+        if ((result.Written > 0 || result.Removed > 0) && _typos.State == LuiTypoDictionaryState.Building)
         {
-            _guard?.Check();
+            _typos.Behind = true;
+        }
+
+        // a built dictionary is built anew from the table — when the sync wrote or removed a row, or an earlier one ended half way (ADR-0083)
+        if (_typos.IsBuilt && (result.Written > 0 || result.Removed > 0 || _typos.Behind))
+        {
+            // the mark goes before the build and comes back when the build or the check fails: a sync of another thread that ends half way
+            // meanwhile sets it too, and nothing clears what it set
+            _typos.Behind = false;
             try
             {
+                _guard?.Check();
                 _typos.Rebuild(cancellationToken);
                 CheckAfterTheWork();
             }
             catch (SqliteException exception) when (_guard is not null)
             {
                 // the texts are read on a connection of their own: a table that is missing under the check is the check's answer
+                _typos.Behind = true;
                 _guard.Explain(exception);
+                throw;
+            }
+            catch
+            {
+                _typos.Behind = true;
                 throw;
             }
         }

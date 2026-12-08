@@ -76,6 +76,18 @@ internal sealed class TypoDictionary
         _distance = distance;
     }
 
+    private volatile bool _behind;
+
+    /// <summary>
+    /// A linked sync ended half way, or ended while the dictionary was being built, or its rebuild did, so the table has rows the dictionary may not know (ADR-0083): the next sync that ends
+    /// rebuilds it, changed or not. It belongs to the dictionary, which every instance of the index shares.
+    /// </summary>
+    internal bool Behind
+    {
+        get => _behind;
+        set => _behind = value;
+    }
+
     /// <summary>Whether the dictionary has been built.</summary>
     internal bool IsBuilt => Volatile.Read(ref _symSpell) is not null;
 

@@ -401,6 +401,16 @@ CORRELATED SCALAR SUBQUERY 1
 ```
 
 ```sql
+SELECT changes();
+```
+
+Runs 4 times.
+
+```text
+SCAN CONSTANT ROW
+```
+
+```sql
 CREATE TEMP TABLE IF NOT EXISTS temp.lui_changed_rows (doc_id INTEGER PRIMARY KEY, text_hash INTEGER NOT NULL);
 ```
 
@@ -421,6 +431,16 @@ Runs 4 times.
 ```text
 SEARCH h USING INTEGER PRIMARY KEY (rowid>? AND rowid<?)
 SEARCH s USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN
+```
+
+```sql
+SELECT count(*) FROM temp.lui_changed_rows;
+```
+
+Runs 4 times.
+
+```text
+SCAN lui_changed_rows
 ```
 
 ```sql
@@ -670,6 +690,16 @@ CORRELATED SCALAR SUBQUERY 1
 ```
 
 ```sql
+SELECT changes();
+```
+
+Runs 4 times.
+
+```text
+SCAN CONSTANT ROW
+```
+
+```sql
 CREATE TEMP TABLE IF NOT EXISTS temp.lui_changed_rows (doc_id INTEGER PRIMARY KEY, text_hash INTEGER NOT NULL);
 ```
 
@@ -690,6 +720,16 @@ Runs 4 times.
 ```text
 SEARCH h USING INTEGER PRIMARY KEY (rowid>? AND rowid<?)
 SEARCH s USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN
+```
+
+```sql
+SELECT count(*) FROM temp.lui_changed_rows;
+```
+
+Runs 4 times.
+
+```text
+SCAN lui_changed_rows
 ```
 
 ```sql
@@ -927,6 +967,16 @@ CORRELATED SCALAR SUBQUERY 1
 ```
 
 ```sql
+SELECT changes();
+```
+
+Runs 4 times.
+
+```text
+SCAN CONSTANT ROW
+```
+
+```sql
 CREATE TEMP TABLE IF NOT EXISTS temp.lui_changed_rows (doc_id INTEGER PRIMARY KEY, text_hash INTEGER NOT NULL);
 ```
 
@@ -947,6 +997,16 @@ Runs 4 times.
 ```text
 SEARCH h USING INTEGER PRIMARY KEY (rowid>? AND rowid<?)
 SEARCH s USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN
+```
+
+```sql
+SELECT count(*) FROM temp.lui_changed_rows;
+```
+
+Runs 4 times.
+
+```text
+SCAN lui_changed_rows
 ```
 
 ```sql

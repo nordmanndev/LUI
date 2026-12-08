@@ -58,6 +58,7 @@ internal sealed class LinkedSync
     private long _withoutText;
     private long _outOfRange;
     private long _removed;
+    private long _written;
     private long _indexed;
 
     internal LinkedSync(Database database, LinkedSource source, IndexGuard? guard)
@@ -340,6 +341,9 @@ internal sealed class LinkedSync
             BatchResult batch = null!;
             InTransaction(writer, "batch", ownsTheLease: true, (connection, transaction) => batch = WriteBatch(connection, transaction, last, options.BatchSize, cancellationToken));
 
+            // a batch that read no row can still drop the entry a refresh wrote for a row that is gone
+            _written += batch.Written;
+            _removed += batch.Dropped;
             if (batch.Read > 0)
             {
                 _batches++;
@@ -406,22 +410,35 @@ internal sealed class LinkedSync
         // a batch that read no row still runs: the range can hold the entry that a refresh wrote for a row that is gone now
         // FTS5 does not merge while the batch loads — one merge at the end, in steps — and the setting is back before the commit
         Execute(connection, transaction, _source.AutomergeSql(0));
+        long dropped = 0, written = 0;
         foreach (var sql in new[] { _source.BatchDropUnreachedFtsSql, _source.BatchDropUnreachedEntriesSql, _source.BatchChangedSql, _source.BatchDropReplacedSql, _source.BatchEntriesSql, _source.BatchKeepSql, _source.BatchSearchSql, _source.BatchForgetPendingSql, _source.BatchClearChangedSql })
         {
             cancellationToken.ThrowIfCancellationRequested();
-            using var statement = Command(connection, transaction, sql);
-            statement.Parameters.AddWithValue("$from", from.Value);
-            statement.Parameters.AddWithValue("$to", to);
-            if (sql.Contains("$gen", StringComparison.Ordinal))
+            using (var statement = Command(connection, transaction, sql))
             {
-                statement.Parameters.AddWithValue("$gen", _generation);
+                statement.Parameters.AddWithValue("$from", from.Value);
+                statement.Parameters.AddWithValue("$to", to);
+                if (sql.Contains("$gen", StringComparison.Ordinal))
+                {
+                    statement.Parameters.AddWithValue("$gen", _generation);
+                }
+
+                statement.ExecuteNonQuery();
             }
 
-            statement.ExecuteNonQuery();
+            // what the batch removed and what it writes, for the report (issue #335): the dictionary is rebuilt only when it was more than nothing
+            if (string.Equals(sql, _source.BatchDropUnreachedEntriesSql, StringComparison.Ordinal))
+            {
+                dropped = Count(connection, transaction, LinkedSource.ChangesSql);
+            }
+            else if (string.Equals(sql, _source.BatchChangedSql, StringComparison.Ordinal))
+            {
+                written = Count(connection, transaction, _source.BatchChangedCountSql);
+            }
         }
 
         Execute(connection, transaction, _source.AutomergeSql(DefaultAutomerge));
-        return new BatchResult(upper, read, withoutText, outOfRange);
+        return new BatchResult(upper, read, withoutText, outOfRange, written, dropped);
     }
 
     // ---- the removal ------------------------------------------------------------------------------------------------
@@ -558,10 +575,13 @@ internal sealed class LinkedSync
         ReleaseIn(connection, transaction);
     }
 
-    private static long Total(SqliteConnection connection, SqliteTransaction transaction)
+    private static long Total(SqliteConnection connection, SqliteTransaction transaction) =>
+        Count(connection, transaction, LinkedSource.TotalChangesSql);
+
+    private static long Count(SqliteConnection connection, SqliteTransaction transaction, string sql)
     {
-        using var total = Command(connection, transaction, LinkedSource.TotalChangesSql);
-        return (long)total.ExecuteScalar()!;
+        using var command = Command(connection, transaction, sql);
+        return (long)command.ExecuteScalar()!;
     }
 
     // ---- what it did ------------------------------------------------------------------------------------------------
@@ -581,6 +601,7 @@ internal sealed class LinkedSync
         KeyOutOfRange = _outOfRange,
         Batches = _batches,
         Removed = _removed,
+        Written = _written,
         LongestLock = _longestLock,
     };
 
@@ -598,6 +619,9 @@ internal sealed class LinkedSync
         command.ExecuteNonQuery();
     }
 
-    /// <summary>What a batch found: the key that ends it (none for the last one), the rows it read, and the rows it left out.</summary>
-    private sealed record BatchResult(LinkedKey? Upper, long Read, long WithoutText, long OutOfRange);
+    /// <summary>
+    /// What a batch found: the key that ends it (none for the last one), the rows it read, the rows it left out, the rows it wrote and the entries
+    /// it dropped because a refresh wrote them beside the sync and their row is gone.
+    /// </summary>
+    private sealed record BatchResult(LinkedKey? Upper, long Read, long WithoutText, long OutOfRange, long Written, long Dropped);
 }

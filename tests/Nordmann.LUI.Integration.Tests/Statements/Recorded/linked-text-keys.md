@@ -389,6 +389,16 @@ CORRELATED SCALAR SUBQUERY 1
 ```
 
 ```sql
+SELECT changes();
+```
+
+Runs 4 times.
+
+```text
+SCAN CONSTANT ROW
+```
+
+```sql
 CREATE TEMP TABLE IF NOT EXISTS temp.lui_changed_keys (key TEXT PRIMARY KEY, text_hash INTEGER NOT NULL) WITHOUT ROWID;
 ```
 
@@ -409,6 +419,16 @@ Runs 4 times.
 ```text
 SEARCH h USING INDEX sqlite_autoindex_tag_1 (id>? AND id<?)
 SEARCH s USING INDEX sqlite_autoindex_lui_tags_1 (key=?) LEFT-JOIN
+```
+
+```sql
+SELECT count(*) FROM temp.lui_changed_keys;
+```
+
+Runs 4 times.
+
+```text
+SCAN lui_changed_keys
 ```
 
 ```sql
@@ -675,6 +695,16 @@ CORRELATED SCALAR SUBQUERY 1
 ```
 
 ```sql
+SELECT changes();
+```
+
+Runs 4 times.
+
+```text
+SCAN CONSTANT ROW
+```
+
+```sql
 CREATE TEMP TABLE IF NOT EXISTS temp.lui_changed_keys (key TEXT PRIMARY KEY, text_hash INTEGER NOT NULL) WITHOUT ROWID;
 ```
 
@@ -695,6 +725,16 @@ Runs 4 times.
 ```text
 SEARCH h USING INDEX sqlite_autoindex_tag_1 (id>? AND id<?)
 SEARCH s USING INDEX sqlite_autoindex_lui_tags_1 (key=?) LEFT-JOIN
+```
+
+```sql
+SELECT count(*) FROM temp.lui_changed_keys;
+```
+
+Runs 4 times.
+
+```text
+SCAN lui_changed_keys
 ```
 
 ```sql
@@ -949,6 +989,16 @@ CORRELATED SCALAR SUBQUERY 1
 ```
 
 ```sql
+SELECT changes();
+```
+
+Runs 4 times.
+
+```text
+SCAN CONSTANT ROW
+```
+
+```sql
 CREATE TEMP TABLE IF NOT EXISTS temp.lui_changed_keys (key TEXT PRIMARY KEY, text_hash INTEGER NOT NULL) WITHOUT ROWID;
 ```
 
@@ -969,6 +1019,16 @@ Runs 4 times.
 ```text
 SEARCH h USING INDEX sqlite_autoindex_tag_1 (id>? AND id<?)
 SEARCH s USING INDEX sqlite_autoindex_lui_tags_1 (key=?) LEFT-JOIN
+```
+
+```sql
+SELECT count(*) FROM temp.lui_changed_keys;
+```
+
+Runs 4 times.
+
+```text
+SCAN lui_changed_keys
 ```
 
 ```sql
