@@ -51,26 +51,26 @@ SCAN pragma_index_list VIRTUAL TABLE INDEX 0:
 ```
 
 ```sql
-CREATE TABLE lui_tags (
-    doc_id  INTEGER PRIMARY KEY CHECK (doc_id BETWEEN 0 AND 4294967295),
-    s_rowid INTEGER NOT NULL,
-    s_p1    TEXT    NOT NULL,
-    s_p2    TEXT    NOT NULL,
-    gen     INTEGER NOT NULL,
-    text_hash INTEGER NOT NULL
+CREATE TABLE lui_tags_entries (
+    doc_id          INTEGER PRIMARY KEY CHECK (doc_id BETWEEN 0 AND 4294967295),
+    fts_rowid       INTEGER NOT NULL,
+    prefix_1        TEXT    NOT NULL,
+    prefix_2        TEXT    NOT NULL,
+    sync_generation INTEGER NOT NULL,
+    text_hash       INTEGER NOT NULL
 );
 ```
 
 ```sql
-CREATE INDEX lui_tags_p1 ON lui_tags(s_p1, s_rowid);
+CREATE INDEX lui_tags_entries_prefix_1 ON lui_tags_entries(prefix_1, fts_rowid);
 ```
 
 ```sql
-CREATE INDEX lui_tags_p2 ON lui_tags(s_p2, s_rowid);
+CREATE INDEX lui_tags_entries_prefix_2 ON lui_tags_entries(prefix_2, fts_rowid);
 ```
 
 ```sql
-CREATE INDEX lui_tags_gen ON lui_tags(gen);
+CREATE INDEX lui_tags_entries_sync_generation ON lui_tags_entries(sync_generation);
 ```
 
 ```sql
@@ -79,7 +79,7 @@ CREATE TABLE lui_tags_pending (doc_id INTEGER PRIMARY KEY);
 
 ```sql
 CREATE VIRTUAL TABLE lui_tags_fts USING fts5(
-    s_norm,
+    search_text,
     content = '', contentless_delete = 1,
     tokenize = 'trigram remove_diacritics 1');
 ```
@@ -217,7 +217,7 @@ BEGIN;
 ```
 
 ```sql
-SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name IN ('lui_tags_ai', 'lui_tags_au', 'lui_tags_ad');
+SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name IN ('lui_tags_after_insert', 'lui_tags_after_update', 'lui_tags_after_delete');
 ```
 
 ```text
@@ -259,7 +259,7 @@ BEGIN;
 Runs 4 times.
 
 ```sql
-SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name IN ('lui_tags_ai', 'lui_tags_au', 'lui_tags_ad');
+SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name IN ('lui_tags_after_insert', 'lui_tags_after_update', 'lui_tags_after_delete');
 ```
 
 Runs 3 times.
@@ -375,7 +375,7 @@ INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('automerge', 0);
 Runs 5 times.
 
 ```sql
-DELETE FROM lui_tags_fts WHERE rowid IN (SELECT s.s_rowid FROM lui_tags s WHERE s.doc_id > $from AND s.doc_id <= $to AND s.gen = -$gen AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" = s.doc_id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295));
+DELETE FROM lui_tags_fts WHERE rowid IN (SELECT s.fts_rowid FROM lui_tags_entries s WHERE s.doc_id > $from AND s.doc_id <= $to AND s.sync_generation = -$gen AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" = s.doc_id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295));
 ```
 
 Runs 4 times.
@@ -383,19 +383,19 @@ Runs 4 times.
 ```text
 SCAN lui_tags_fts VIRTUAL TABLE INDEX 0:=
 LIST SUBQUERY 2
-  SEARCH s USING INDEX lui_tags_gen (gen=? AND rowid>? AND rowid<?)
+  SEARCH s USING INDEX lui_tags_entries_sync_generation (sync_generation=? AND rowid>? AND rowid<?)
   CORRELATED SCALAR SUBQUERY 1
     SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-DELETE FROM lui_tags WHERE doc_id > $from AND doc_id <= $to AND gen = -$gen AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" = lui_tags.doc_id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295);
+DELETE FROM lui_tags_entries WHERE doc_id > $from AND doc_id <= $to AND sync_generation = -$gen AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" = lui_tags_entries.doc_id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295);
 ```
 
 Runs 4 times.
 
 ```text
-SEARCH lui_tags USING COVERING INDEX lui_tags_gen (gen=? AND rowid>? AND rowid<?)
+SEARCH lui_tags_entries USING COVERING INDEX lui_tags_entries_sync_generation (sync_generation=? AND rowid>? AND rowid<?)
 CORRELATED SCALAR SUBQUERY 1
   SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
 ```
@@ -423,7 +423,7 @@ DELETE FROM temp.lui_changed_rows;
 Runs 8 times.
 
 ```sql
-INSERT INTO temp.lui_changed_rows(doc_id, text_hash) SELECT h."id", lui_text_hash(CAST(h."name" AS BLOB)) FROM "tag" h LEFT JOIN lui_tags s ON s.doc_id = h."id" WHERE h."id" > $from AND h."id" <= $to AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295 AND (s.doc_id IS NULL OR s.s_rowid IS NOT (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id" OR s.text_hash IS NOT lui_text_hash(CAST(h."name" AS BLOB)));
+INSERT INTO temp.lui_changed_rows(doc_id, text_hash) SELECT h."id", lui_text_hash(CAST(h."name" AS BLOB)) FROM "tag" h LEFT JOIN lui_tags_entries s ON s.doc_id = h."id" WHERE h."id" > $from AND h."id" <= $to AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295 AND (s.doc_id IS NULL OR s.fts_rowid IS NOT (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id" OR s.text_hash IS NOT lui_text_hash(CAST(h."name" AS BLOB)));
 ```
 
 Runs 4 times.
@@ -444,7 +444,7 @@ SCAN lui_changed_rows
 ```
 
 ```sql
-DELETE FROM lui_tags_fts WHERE rowid IN (SELECT s.s_rowid FROM temp.lui_changed_rows c CROSS JOIN lui_tags s ON s.doc_id = c.doc_id);
+DELETE FROM lui_tags_fts WHERE rowid IN (SELECT s.fts_rowid FROM temp.lui_changed_rows c CROSS JOIN lui_tags_entries s ON s.doc_id = c.doc_id);
 ```
 
 Runs 4 times.
@@ -457,7 +457,7 @@ LIST SUBQUERY 1
 ```
 
 ```sql
-INSERT INTO lui_tags(doc_id, s_rowid, s_p1, s_p2, gen, text_hash) SELECT h."id", (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id", substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 1), substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 2), $gen, c.text_hash FROM temp.lui_changed_rows c CROSS JOIN "tag" h ON h."id" = c.doc_id WHERE true ON CONFLICT(doc_id) DO UPDATE SET s_rowid = excluded.s_rowid, s_p1 = excluded.s_p1, s_p2 = excluded.s_p2, gen = excluded.gen, text_hash = excluded.text_hash;
+INSERT INTO lui_tags_entries(doc_id, fts_rowid, prefix_1, prefix_2, sync_generation, text_hash) SELECT h."id", (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id", substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 1), substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 2), $gen, c.text_hash FROM temp.lui_changed_rows c CROSS JOIN "tag" h ON h."id" = c.doc_id WHERE true ON CONFLICT(doc_id) DO UPDATE SET fts_rowid = excluded.fts_rowid, prefix_1 = excluded.prefix_1, prefix_2 = excluded.prefix_2, sync_generation = excluded.sync_generation, text_hash = excluded.text_hash;
 ```
 
 Runs 4 times.
@@ -468,20 +468,20 @@ SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-UPDATE lui_tags SET gen = $gen WHERE doc_id > $from AND doc_id <= $to AND gen <> $gen AND doc_id NOT IN (SELECT doc_id FROM temp.lui_changed_rows) AND EXISTS (SELECT 1 FROM "tag" h WHERE h."id" = lui_tags.doc_id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295);
+UPDATE lui_tags_entries SET sync_generation = $gen WHERE doc_id > $from AND doc_id <= $to AND sync_generation <> $gen AND doc_id NOT IN (SELECT doc_id FROM temp.lui_changed_rows) AND EXISTS (SELECT 1 FROM "tag" h WHERE h."id" = lui_tags_entries.doc_id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295);
 ```
 
 Runs 4 times.
 
 ```text
-SEARCH lui_tags USING INTEGER PRIMARY KEY (rowid>? AND rowid<?)
+SEARCH lui_tags_entries USING INTEGER PRIMARY KEY (rowid>? AND rowid<?)
 USING ROWID SEARCH ON TABLE lui_changed_rows FOR IN-OPERATOR
 CORRELATED SCALAR SUBQUERY 2
   SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-INSERT INTO lui_tags_fts(rowid, s_norm) SELECT s.s_rowid, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss') FROM temp.lui_changed_rows c CROSS JOIN lui_tags s ON s.doc_id = c.doc_id CROSS JOIN "tag" h ON h."id" = c.doc_id ORDER BY s.s_rowid;
+INSERT INTO lui_tags_fts(rowid, search_text) SELECT s.fts_rowid, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss') FROM temp.lui_changed_rows c CROSS JOIN lui_tags_entries s ON s.doc_id = c.doc_id CROSS JOIN "tag" h ON h."id" = c.doc_id ORDER BY s.fts_rowid;
 ```
 
 Runs 4 times.
@@ -494,7 +494,7 @@ USE TEMP B-TREE FOR ORDER BY
 ```
 
 ```sql
-DELETE FROM lui_tags_pending WHERE doc_id > $from AND doc_id <= $to AND doc_id IN (SELECT doc_id FROM lui_tags WHERE doc_id > $from AND doc_id <= $to AND gen = $gen);
+DELETE FROM lui_tags_pending WHERE doc_id > $from AND doc_id <= $to AND doc_id IN (SELECT doc_id FROM lui_tags_entries WHERE doc_id > $from AND doc_id <= $to AND sync_generation = $gen);
 ```
 
 Runs 4 times.
@@ -502,7 +502,7 @@ Runs 4 times.
 ```text
 SEARCH lui_tags_pending USING INTEGER PRIMARY KEY (rowid=?)
 LIST SUBQUERY 1
-  SEARCH lui_tags USING COVERING INDEX lui_tags_gen (gen=? AND rowid>? AND rowid<?)
+  SEARCH lui_tags_entries USING COVERING INDEX lui_tags_entries_sync_generation (sync_generation=? AND rowid>? AND rowid<?)
 ```
 
 ```sql
@@ -512,11 +512,11 @@ INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('automerge', 4);
 Runs 5 times.
 
 ```sql
-SELECT doc_id, s_rowid FROM lui_tags WHERE gen > -$gen AND gen < $gen ORDER BY gen, doc_id LIMIT $n;
+SELECT doc_id, fts_rowid FROM lui_tags_entries WHERE sync_generation > -$gen AND sync_generation < $gen ORDER BY sync_generation, doc_id LIMIT $n;
 ```
 
 ```text
-SEARCH lui_tags USING INDEX lui_tags_gen (gen>? AND gen<?)
+SEARCH lui_tags_entries USING INDEX lui_tags_entries_sync_generation (sync_generation>? AND sync_generation<?)
 ```
 
 ```sql
@@ -550,11 +550,11 @@ SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
 ```
 
 ```sql
-SELECT count(*) FROM lui_tags;
+SELECT count(*) FROM lui_tags_entries;
 ```
 
 ```text
-SCAN lui_tags USING COVERING INDEX lui_tags_gen
+SCAN lui_tags_entries USING COVERING INDEX lui_tags_entries_sync_generation
 ```
 
 ```sql
@@ -664,7 +664,7 @@ INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('automerge', 0);
 Runs 5 times.
 
 ```sql
-DELETE FROM lui_tags_fts WHERE rowid IN (SELECT s.s_rowid FROM lui_tags s WHERE s.doc_id > $from AND s.doc_id <= $to AND s.gen = -$gen AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" = s.doc_id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295));
+DELETE FROM lui_tags_fts WHERE rowid IN (SELECT s.fts_rowid FROM lui_tags_entries s WHERE s.doc_id > $from AND s.doc_id <= $to AND s.sync_generation = -$gen AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" = s.doc_id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295));
 ```
 
 Runs 4 times.
@@ -672,19 +672,19 @@ Runs 4 times.
 ```text
 SCAN lui_tags_fts VIRTUAL TABLE INDEX 0:=
 LIST SUBQUERY 2
-  SEARCH s USING INDEX lui_tags_gen (gen=? AND rowid>? AND rowid<?)
+  SEARCH s USING INDEX lui_tags_entries_sync_generation (sync_generation=? AND rowid>? AND rowid<?)
   CORRELATED SCALAR SUBQUERY 1
     SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-DELETE FROM lui_tags WHERE doc_id > $from AND doc_id <= $to AND gen = -$gen AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" = lui_tags.doc_id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295);
+DELETE FROM lui_tags_entries WHERE doc_id > $from AND doc_id <= $to AND sync_generation = -$gen AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" = lui_tags_entries.doc_id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295);
 ```
 
 Runs 4 times.
 
 ```text
-SEARCH lui_tags USING COVERING INDEX lui_tags_gen (gen=? AND rowid>? AND rowid<?)
+SEARCH lui_tags_entries USING COVERING INDEX lui_tags_entries_sync_generation (sync_generation=? AND rowid>? AND rowid<?)
 CORRELATED SCALAR SUBQUERY 1
   SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
 ```
@@ -712,7 +712,7 @@ DELETE FROM temp.lui_changed_rows;
 Runs 8 times.
 
 ```sql
-INSERT INTO temp.lui_changed_rows(doc_id, text_hash) SELECT h."id", lui_text_hash(CAST(h."name" AS BLOB)) FROM "tag" h LEFT JOIN lui_tags s ON s.doc_id = h."id" WHERE h."id" > $from AND h."id" <= $to AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295 AND (s.doc_id IS NULL OR s.s_rowid IS NOT (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id" OR s.text_hash IS NOT lui_text_hash(CAST(h."name" AS BLOB)));
+INSERT INTO temp.lui_changed_rows(doc_id, text_hash) SELECT h."id", lui_text_hash(CAST(h."name" AS BLOB)) FROM "tag" h LEFT JOIN lui_tags_entries s ON s.doc_id = h."id" WHERE h."id" > $from AND h."id" <= $to AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295 AND (s.doc_id IS NULL OR s.fts_rowid IS NOT (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id" OR s.text_hash IS NOT lui_text_hash(CAST(h."name" AS BLOB)));
 ```
 
 Runs 4 times.
@@ -733,7 +733,7 @@ SCAN lui_changed_rows
 ```
 
 ```sql
-DELETE FROM lui_tags_fts WHERE rowid IN (SELECT s.s_rowid FROM temp.lui_changed_rows c CROSS JOIN lui_tags s ON s.doc_id = c.doc_id);
+DELETE FROM lui_tags_fts WHERE rowid IN (SELECT s.fts_rowid FROM temp.lui_changed_rows c CROSS JOIN lui_tags_entries s ON s.doc_id = c.doc_id);
 ```
 
 Runs 4 times.
@@ -746,7 +746,7 @@ LIST SUBQUERY 1
 ```
 
 ```sql
-INSERT INTO lui_tags(doc_id, s_rowid, s_p1, s_p2, gen, text_hash) SELECT h."id", (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id", substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 1), substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 2), $gen, c.text_hash FROM temp.lui_changed_rows c CROSS JOIN "tag" h ON h."id" = c.doc_id WHERE true ON CONFLICT(doc_id) DO UPDATE SET s_rowid = excluded.s_rowid, s_p1 = excluded.s_p1, s_p2 = excluded.s_p2, gen = excluded.gen, text_hash = excluded.text_hash;
+INSERT INTO lui_tags_entries(doc_id, fts_rowid, prefix_1, prefix_2, sync_generation, text_hash) SELECT h."id", (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id", substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 1), substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 2), $gen, c.text_hash FROM temp.lui_changed_rows c CROSS JOIN "tag" h ON h."id" = c.doc_id WHERE true ON CONFLICT(doc_id) DO UPDATE SET fts_rowid = excluded.fts_rowid, prefix_1 = excluded.prefix_1, prefix_2 = excluded.prefix_2, sync_generation = excluded.sync_generation, text_hash = excluded.text_hash;
 ```
 
 Runs 4 times.
@@ -757,20 +757,20 @@ SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-UPDATE lui_tags SET gen = $gen WHERE doc_id > $from AND doc_id <= $to AND gen <> $gen AND doc_id NOT IN (SELECT doc_id FROM temp.lui_changed_rows) AND EXISTS (SELECT 1 FROM "tag" h WHERE h."id" = lui_tags.doc_id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295);
+UPDATE lui_tags_entries SET sync_generation = $gen WHERE doc_id > $from AND doc_id <= $to AND sync_generation <> $gen AND doc_id NOT IN (SELECT doc_id FROM temp.lui_changed_rows) AND EXISTS (SELECT 1 FROM "tag" h WHERE h."id" = lui_tags_entries.doc_id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295);
 ```
 
 Runs 4 times.
 
 ```text
-SEARCH lui_tags USING INTEGER PRIMARY KEY (rowid>? AND rowid<?)
+SEARCH lui_tags_entries USING INTEGER PRIMARY KEY (rowid>? AND rowid<?)
 USING ROWID SEARCH ON TABLE lui_changed_rows FOR IN-OPERATOR
 CORRELATED SCALAR SUBQUERY 2
   SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-INSERT INTO lui_tags_fts(rowid, s_norm) SELECT s.s_rowid, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss') FROM temp.lui_changed_rows c CROSS JOIN lui_tags s ON s.doc_id = c.doc_id CROSS JOIN "tag" h ON h."id" = c.doc_id ORDER BY s.s_rowid;
+INSERT INTO lui_tags_fts(rowid, search_text) SELECT s.fts_rowid, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss') FROM temp.lui_changed_rows c CROSS JOIN lui_tags_entries s ON s.doc_id = c.doc_id CROSS JOIN "tag" h ON h."id" = c.doc_id ORDER BY s.fts_rowid;
 ```
 
 Runs 4 times.
@@ -783,7 +783,7 @@ USE TEMP B-TREE FOR ORDER BY
 ```
 
 ```sql
-DELETE FROM lui_tags_pending WHERE doc_id > $from AND doc_id <= $to AND doc_id IN (SELECT doc_id FROM lui_tags WHERE doc_id > $from AND doc_id <= $to AND gen = $gen);
+DELETE FROM lui_tags_pending WHERE doc_id > $from AND doc_id <= $to AND doc_id IN (SELECT doc_id FROM lui_tags_entries WHERE doc_id > $from AND doc_id <= $to AND sync_generation = $gen);
 ```
 
 Runs 4 times.
@@ -791,7 +791,7 @@ Runs 4 times.
 ```text
 SEARCH lui_tags_pending USING INTEGER PRIMARY KEY (rowid=?)
 LIST SUBQUERY 1
-  SEARCH lui_tags USING COVERING INDEX lui_tags_gen (gen=? AND rowid>? AND rowid<?)
+  SEARCH lui_tags_entries USING COVERING INDEX lui_tags_entries_sync_generation (sync_generation=? AND rowid>? AND rowid<?)
 ```
 
 ```sql
@@ -801,11 +801,11 @@ INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('automerge', 4);
 Runs 5 times.
 
 ```sql
-SELECT doc_id, s_rowid FROM lui_tags WHERE gen > -$gen AND gen < $gen ORDER BY gen, doc_id LIMIT $n;
+SELECT doc_id, fts_rowid FROM lui_tags_entries WHERE sync_generation > -$gen AND sync_generation < $gen ORDER BY sync_generation, doc_id LIMIT $n;
 ```
 
 ```text
-SEARCH lui_tags USING INDEX lui_tags_gen (gen>? AND gen<?)
+SEARCH lui_tags_entries USING INDEX lui_tags_entries_sync_generation (sync_generation>? AND sync_generation<?)
 ```
 
 ```sql
@@ -835,11 +835,11 @@ SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
 ```
 
 ```sql
-SELECT count(*) FROM lui_tags;
+SELECT count(*) FROM lui_tags_entries;
 ```
 
 ```text
-SCAN lui_tags USING COVERING INDEX lui_tags_gen
+SCAN lui_tags_entries USING COVERING INDEX lui_tags_entries_sync_generation
 ```
 
 ```sql
@@ -941,7 +941,7 @@ INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('automerge', 0);
 Runs 5 times.
 
 ```sql
-DELETE FROM lui_tags_fts WHERE rowid IN (SELECT s.s_rowid FROM lui_tags s WHERE s.doc_id > $from AND s.doc_id <= $to AND s.gen = -$gen AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" = s.doc_id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295));
+DELETE FROM lui_tags_fts WHERE rowid IN (SELECT s.fts_rowid FROM lui_tags_entries s WHERE s.doc_id > $from AND s.doc_id <= $to AND s.sync_generation = -$gen AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" = s.doc_id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295));
 ```
 
 Runs 4 times.
@@ -949,19 +949,19 @@ Runs 4 times.
 ```text
 SCAN lui_tags_fts VIRTUAL TABLE INDEX 0:=
 LIST SUBQUERY 2
-  SEARCH s USING INDEX lui_tags_gen (gen=? AND rowid>? AND rowid<?)
+  SEARCH s USING INDEX lui_tags_entries_sync_generation (sync_generation=? AND rowid>? AND rowid<?)
   CORRELATED SCALAR SUBQUERY 1
     SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-DELETE FROM lui_tags WHERE doc_id > $from AND doc_id <= $to AND gen = -$gen AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" = lui_tags.doc_id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295);
+DELETE FROM lui_tags_entries WHERE doc_id > $from AND doc_id <= $to AND sync_generation = -$gen AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" = lui_tags_entries.doc_id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295);
 ```
 
 Runs 4 times.
 
 ```text
-SEARCH lui_tags USING COVERING INDEX lui_tags_gen (gen=? AND rowid>? AND rowid<?)
+SEARCH lui_tags_entries USING COVERING INDEX lui_tags_entries_sync_generation (sync_generation=? AND rowid>? AND rowid<?)
 CORRELATED SCALAR SUBQUERY 1
   SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
 ```
@@ -989,7 +989,7 @@ DELETE FROM temp.lui_changed_rows;
 Runs 8 times.
 
 ```sql
-INSERT INTO temp.lui_changed_rows(doc_id, text_hash) SELECT h."id", lui_text_hash(CAST(h."name" AS BLOB)) FROM "tag" h LEFT JOIN lui_tags s ON s.doc_id = h."id" WHERE h."id" > $from AND h."id" <= $to AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295 AND (s.doc_id IS NULL OR s.s_rowid IS NOT (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id" OR s.text_hash IS NOT lui_text_hash(CAST(h."name" AS BLOB)));
+INSERT INTO temp.lui_changed_rows(doc_id, text_hash) SELECT h."id", lui_text_hash(CAST(h."name" AS BLOB)) FROM "tag" h LEFT JOIN lui_tags_entries s ON s.doc_id = h."id" WHERE h."id" > $from AND h."id" <= $to AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295 AND (s.doc_id IS NULL OR s.fts_rowid IS NOT (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id" OR s.text_hash IS NOT lui_text_hash(CAST(h."name" AS BLOB)));
 ```
 
 Runs 4 times.
@@ -1010,7 +1010,7 @@ SCAN lui_changed_rows
 ```
 
 ```sql
-DELETE FROM lui_tags_fts WHERE rowid IN (SELECT s.s_rowid FROM temp.lui_changed_rows c CROSS JOIN lui_tags s ON s.doc_id = c.doc_id);
+DELETE FROM lui_tags_fts WHERE rowid IN (SELECT s.fts_rowid FROM temp.lui_changed_rows c CROSS JOIN lui_tags_entries s ON s.doc_id = c.doc_id);
 ```
 
 Runs 4 times.
@@ -1023,7 +1023,7 @@ LIST SUBQUERY 1
 ```
 
 ```sql
-INSERT INTO lui_tags(doc_id, s_rowid, s_p1, s_p2, gen, text_hash) SELECT h."id", (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id", substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 1), substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 2), $gen, c.text_hash FROM temp.lui_changed_rows c CROSS JOIN "tag" h ON h."id" = c.doc_id WHERE true ON CONFLICT(doc_id) DO UPDATE SET s_rowid = excluded.s_rowid, s_p1 = excluded.s_p1, s_p2 = excluded.s_p2, gen = excluded.gen, text_hash = excluded.text_hash;
+INSERT INTO lui_tags_entries(doc_id, fts_rowid, prefix_1, prefix_2, sync_generation, text_hash) SELECT h."id", (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id", substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 1), substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 2), $gen, c.text_hash FROM temp.lui_changed_rows c CROSS JOIN "tag" h ON h."id" = c.doc_id WHERE true ON CONFLICT(doc_id) DO UPDATE SET fts_rowid = excluded.fts_rowid, prefix_1 = excluded.prefix_1, prefix_2 = excluded.prefix_2, sync_generation = excluded.sync_generation, text_hash = excluded.text_hash;
 ```
 
 Runs 4 times.
@@ -1034,20 +1034,20 @@ SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-UPDATE lui_tags SET gen = $gen WHERE doc_id > $from AND doc_id <= $to AND gen <> $gen AND doc_id NOT IN (SELECT doc_id FROM temp.lui_changed_rows) AND EXISTS (SELECT 1 FROM "tag" h WHERE h."id" = lui_tags.doc_id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295);
+UPDATE lui_tags_entries SET sync_generation = $gen WHERE doc_id > $from AND doc_id <= $to AND sync_generation <> $gen AND doc_id NOT IN (SELECT doc_id FROM temp.lui_changed_rows) AND EXISTS (SELECT 1 FROM "tag" h WHERE h."id" = lui_tags_entries.doc_id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295);
 ```
 
 Runs 4 times.
 
 ```text
-SEARCH lui_tags USING INTEGER PRIMARY KEY (rowid>? AND rowid<?)
+SEARCH lui_tags_entries USING INTEGER PRIMARY KEY (rowid>? AND rowid<?)
 USING ROWID SEARCH ON TABLE lui_changed_rows FOR IN-OPERATOR
 CORRELATED SCALAR SUBQUERY 2
   SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-INSERT INTO lui_tags_fts(rowid, s_norm) SELECT s.s_rowid, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss') FROM temp.lui_changed_rows c CROSS JOIN lui_tags s ON s.doc_id = c.doc_id CROSS JOIN "tag" h ON h."id" = c.doc_id ORDER BY s.s_rowid;
+INSERT INTO lui_tags_fts(rowid, search_text) SELECT s.fts_rowid, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss') FROM temp.lui_changed_rows c CROSS JOIN lui_tags_entries s ON s.doc_id = c.doc_id CROSS JOIN "tag" h ON h."id" = c.doc_id ORDER BY s.fts_rowid;
 ```
 
 Runs 4 times.
@@ -1060,7 +1060,7 @@ USE TEMP B-TREE FOR ORDER BY
 ```
 
 ```sql
-DELETE FROM lui_tags_pending WHERE doc_id > $from AND doc_id <= $to AND doc_id IN (SELECT doc_id FROM lui_tags WHERE doc_id > $from AND doc_id <= $to AND gen = $gen);
+DELETE FROM lui_tags_pending WHERE doc_id > $from AND doc_id <= $to AND doc_id IN (SELECT doc_id FROM lui_tags_entries WHERE doc_id > $from AND doc_id <= $to AND sync_generation = $gen);
 ```
 
 Runs 4 times.
@@ -1068,7 +1068,7 @@ Runs 4 times.
 ```text
 SEARCH lui_tags_pending USING INTEGER PRIMARY KEY (rowid=?)
 LIST SUBQUERY 1
-  SEARCH lui_tags USING COVERING INDEX lui_tags_gen (gen=? AND rowid>? AND rowid<?)
+  SEARCH lui_tags_entries USING COVERING INDEX lui_tags_entries_sync_generation (sync_generation=? AND rowid>? AND rowid<?)
 ```
 
 ```sql
@@ -1078,29 +1078,29 @@ INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('automerge', 4);
 Runs 5 times.
 
 ```sql
-SELECT doc_id, s_rowid FROM lui_tags WHERE gen > -$gen AND gen < $gen ORDER BY gen, doc_id LIMIT $n;
+SELECT doc_id, fts_rowid FROM lui_tags_entries WHERE sync_generation > -$gen AND sync_generation < $gen ORDER BY sync_generation, doc_id LIMIT $n;
 ```
 
 ```text
-SEARCH lui_tags USING INDEX lui_tags_gen (gen>? AND gen<?)
+SEARCH lui_tags_entries USING INDEX lui_tags_entries_sync_generation (sync_generation>? AND sync_generation<?)
 ```
 
 ```sql
-DELETE FROM lui_tags_fts WHERE rowid = (SELECT s_rowid FROM lui_tags WHERE doc_id = $id);
+DELETE FROM lui_tags_fts WHERE rowid = (SELECT fts_rowid FROM lui_tags_entries WHERE doc_id = $id);
 ```
 
 ```text
 SCAN lui_tags_fts VIRTUAL TABLE INDEX 0:=
 SCALAR SUBQUERY 1
-  SEARCH lui_tags USING INTEGER PRIMARY KEY (rowid=?)
+  SEARCH lui_tags_entries USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-DELETE FROM lui_tags WHERE doc_id = $id;
+DELETE FROM lui_tags_entries WHERE doc_id = $id;
 ```
 
 ```text
-SEARCH lui_tags USING INTEGER PRIMARY KEY (rowid=?)
+SEARCH lui_tags_entries USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
@@ -1134,11 +1134,11 @@ SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
 ```
 
 ```sql
-SELECT count(*) FROM lui_tags;
+SELECT count(*) FROM lui_tags_entries;
 ```
 
 ```text
-SCAN lui_tags USING COVERING INDEX lui_tags_gen
+SCAN lui_tags_entries USING COVERING INDEX lui_tags_entries_sync_generation
 ```
 
 ```sql
@@ -1172,25 +1172,25 @@ SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-DELETE FROM lui_tags_fts WHERE rowid = (SELECT s_rowid FROM lui_tags WHERE doc_id = $id);
+DELETE FROM lui_tags_fts WHERE rowid = (SELECT fts_rowid FROM lui_tags_entries WHERE doc_id = $id);
 ```
 
 ```text
 SCAN lui_tags_fts VIRTUAL TABLE INDEX 0:=
 SCALAR SUBQUERY 1
-  SEARCH lui_tags USING INTEGER PRIMARY KEY (rowid=?)
+  SEARCH lui_tags_entries USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-DELETE FROM lui_tags WHERE doc_id = $id;
+DELETE FROM lui_tags_entries WHERE doc_id = $id;
 ```
 
 ```text
-SEARCH lui_tags USING INTEGER PRIMARY KEY (rowid=?)
+SEARCH lui_tags_entries USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-INSERT INTO lui_tags(doc_id, s_rowid, s_p1, s_p2, gen, text_hash) SELECT h."id", (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id", substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 1), substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 2), -(SELECT sync_generation FROM lui_meta WHERE index_name = 'tags'), $hash FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
+INSERT INTO lui_tags_entries(doc_id, fts_rowid, prefix_1, prefix_2, sync_generation, text_hash) SELECT h."id", (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id", substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 1), substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 2), -(SELECT sync_generation FROM lui_meta WHERE index_name = 'tags'), $hash FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
 ```
 
 ```text
@@ -1200,7 +1200,7 @@ SCALAR SUBQUERY 1
 ```
 
 ```sql
-INSERT INTO lui_tags_fts(rowid, s_norm) SELECT s.s_rowid, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss') FROM lui_tags s JOIN "tag" h ON h."id" = s.doc_id WHERE s.doc_id = $id ORDER BY s.s_rowid;
+INSERT INTO lui_tags_fts(rowid, search_text) SELECT s.fts_rowid, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss') FROM lui_tags_entries s JOIN "tag" h ON h."id" = s.doc_id WHERE s.doc_id = $id ORDER BY s.fts_rowid;
 ```
 
 ```text
@@ -1239,25 +1239,25 @@ SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-DELETE FROM lui_tags_fts WHERE rowid = (SELECT s_rowid FROM lui_tags WHERE doc_id = $id);
+DELETE FROM lui_tags_fts WHERE rowid = (SELECT fts_rowid FROM lui_tags_entries WHERE doc_id = $id);
 ```
 
 ```text
 SCAN lui_tags_fts VIRTUAL TABLE INDEX 0:=
 SCALAR SUBQUERY 1
-  SEARCH lui_tags USING INTEGER PRIMARY KEY (rowid=?)
+  SEARCH lui_tags_entries USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-DELETE FROM lui_tags WHERE doc_id = $id;
+DELETE FROM lui_tags_entries WHERE doc_id = $id;
 ```
 
 ```text
-SEARCH lui_tags USING INTEGER PRIMARY KEY (rowid=?)
+SEARCH lui_tags_entries USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-INSERT INTO lui_tags(doc_id, s_rowid, s_p1, s_p2, gen, text_hash) SELECT h."id", (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id", substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 1), substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 2), -(SELECT sync_generation FROM lui_meta WHERE index_name = 'tags'), $hash FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
+INSERT INTO lui_tags_entries(doc_id, fts_rowid, prefix_1, prefix_2, sync_generation, text_hash) SELECT h."id", (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id", substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 1), substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 2), -(SELECT sync_generation FROM lui_meta WHERE index_name = 'tags'), $hash FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
 ```
 
 ```text
@@ -1267,7 +1267,7 @@ SCALAR SUBQUERY 1
 ```
 
 ```sql
-INSERT INTO lui_tags_fts(rowid, s_norm) SELECT s.s_rowid, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss') FROM lui_tags s JOIN "tag" h ON h."id" = s.doc_id WHERE s.doc_id = $id ORDER BY s.s_rowid;
+INSERT INTO lui_tags_fts(rowid, search_text) SELECT s.fts_rowid, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss') FROM lui_tags_entries s JOIN "tag" h ON h."id" = s.doc_id WHERE s.doc_id = $id ORDER BY s.fts_rowid;
 ```
 
 ```text
@@ -1308,7 +1308,7 @@ SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-DELETE FROM lui_tags_fts WHERE rowid = (SELECT s_rowid FROM lui_tags WHERE doc_id = $id);
+DELETE FROM lui_tags_fts WHERE rowid = (SELECT fts_rowid FROM lui_tags_entries WHERE doc_id = $id);
 ```
 
 Runs 3 times.
@@ -1316,21 +1316,21 @@ Runs 3 times.
 ```text
 SCAN lui_tags_fts VIRTUAL TABLE INDEX 0:=
 SCALAR SUBQUERY 1
-  SEARCH lui_tags USING INTEGER PRIMARY KEY (rowid=?)
+  SEARCH lui_tags_entries USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-DELETE FROM lui_tags WHERE doc_id = $id;
+DELETE FROM lui_tags_entries WHERE doc_id = $id;
 ```
 
 Runs 3 times.
 
 ```text
-SEARCH lui_tags USING INTEGER PRIMARY KEY (rowid=?)
+SEARCH lui_tags_entries USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-INSERT INTO lui_tags(doc_id, s_rowid, s_p1, s_p2, gen, text_hash) SELECT h."id", (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id", substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 1), substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 2), -(SELECT sync_generation FROM lui_meta WHERE index_name = 'tags'), $hash FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
+INSERT INTO lui_tags_entries(doc_id, fts_rowid, prefix_1, prefix_2, sync_generation, text_hash) SELECT h."id", (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id", substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 1), substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 2), -(SELECT sync_generation FROM lui_meta WHERE index_name = 'tags'), $hash FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
 ```
 
 Runs 3 times.
@@ -1342,7 +1342,7 @@ SCALAR SUBQUERY 1
 ```
 
 ```sql
-INSERT INTO lui_tags_fts(rowid, s_norm) SELECT s.s_rowid, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss') FROM lui_tags s JOIN "tag" h ON h."id" = s.doc_id WHERE s.doc_id = $id ORDER BY s.s_rowid;
+INSERT INTO lui_tags_fts(rowid, search_text) SELECT s.fts_rowid, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss') FROM lui_tags_entries s JOIN "tag" h ON h."id" = s.doc_id WHERE s.doc_id = $id ORDER BY s.fts_rowid;
 ```
 
 Runs 3 times.
@@ -1393,25 +1393,25 @@ SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-DELETE FROM lui_tags_fts WHERE rowid = (SELECT s_rowid FROM lui_tags WHERE doc_id = $id);
+DELETE FROM lui_tags_fts WHERE rowid = (SELECT fts_rowid FROM lui_tags_entries WHERE doc_id = $id);
 ```
 
 ```text
 SCAN lui_tags_fts VIRTUAL TABLE INDEX 0:=
 SCALAR SUBQUERY 1
-  SEARCH lui_tags USING INTEGER PRIMARY KEY (rowid=?)
+  SEARCH lui_tags_entries USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-DELETE FROM lui_tags WHERE doc_id = $id;
+DELETE FROM lui_tags_entries WHERE doc_id = $id;
 ```
 
 ```text
-SEARCH lui_tags USING INTEGER PRIMARY KEY (rowid=?)
+SEARCH lui_tags_entries USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-INSERT INTO lui_tags(doc_id, s_rowid, s_p1, s_p2, gen, text_hash) SELECT h."id", (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id", substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 1), substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 2), -(SELECT sync_generation FROM lui_meta WHERE index_name = 'tags'), $hash FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
+INSERT INTO lui_tags_entries(doc_id, fts_rowid, prefix_1, prefix_2, sync_generation, text_hash) SELECT h."id", (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id", substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 1), substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 2), -(SELECT sync_generation FROM lui_meta WHERE index_name = 'tags'), $hash FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
 ```
 
 ```text
@@ -1421,7 +1421,7 @@ SCALAR SUBQUERY 1
 ```
 
 ```sql
-INSERT INTO lui_tags_fts(rowid, s_norm) SELECT s.s_rowid, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss') FROM lui_tags s JOIN "tag" h ON h."id" = s.doc_id WHERE s.doc_id = $id ORDER BY s.s_rowid;
+INSERT INTO lui_tags_fts(rowid, search_text) SELECT s.fts_rowid, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss') FROM lui_tags_entries s JOIN "tag" h ON h."id" = s.doc_id WHERE s.doc_id = $id ORDER BY s.fts_rowid;
 ```
 
 ```text
@@ -1452,7 +1452,7 @@ PRAGMA schema_version;
 ```
 
 ```sql
-SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name IN ('lui_tags_ai', 'lui_tags_au', 'lui_tags_ad');
+SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name IN ('lui_tags_after_insert', 'lui_tags_after_update', 'lui_tags_after_delete');
 ```
 
 ```text
@@ -1482,7 +1482,7 @@ PRAGMA schema_version;
 ```
 
 ```sql
-SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name IN ('lui_tags_ai', 'lui_tags_au', 'lui_tags_ad');
+SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name IN ('lui_tags_after_insert', 'lui_tags_after_update', 'lui_tags_after_delete');
 ```
 
 ```text
@@ -1490,15 +1490,15 @@ SCAN sqlite_master
 ```
 
 ```sql
-CREATE TRIGGER lui_tags_ai AFTER INSERT ON "tag" BEGIN INSERT OR IGNORE INTO lui_tags_pending(doc_id) VALUES (new."id"); END;
+CREATE TRIGGER lui_tags_after_insert AFTER INSERT ON "tag" BEGIN INSERT OR IGNORE INTO lui_tags_pending(doc_id) VALUES (new."id"); END;
 ```
 
 ```sql
-CREATE TRIGGER lui_tags_au AFTER UPDATE OF "id", "name", "usage_count", "priority" ON "tag" BEGIN INSERT OR IGNORE INTO lui_tags_pending(doc_id) VALUES (old."id"); INSERT OR IGNORE INTO lui_tags_pending(doc_id) VALUES (new."id"); END;
+CREATE TRIGGER lui_tags_after_update AFTER UPDATE OF "id", "name", "usage_count", "priority" ON "tag" BEGIN INSERT OR IGNORE INTO lui_tags_pending(doc_id) VALUES (old."id"); INSERT OR IGNORE INTO lui_tags_pending(doc_id) VALUES (new."id"); END;
 ```
 
 ```sql
-CREATE TRIGGER lui_tags_ad AFTER DELETE ON "tag" BEGIN INSERT OR IGNORE INTO lui_tags_pending(doc_id) VALUES (old."id"); END;
+CREATE TRIGGER lui_tags_after_delete AFTER DELETE ON "tag" BEGIN INSERT OR IGNORE INTO lui_tags_pending(doc_id) VALUES (old."id"); END;
 ```
 
 ```sql
@@ -1550,7 +1550,7 @@ SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
 ```
 
 ```sql
-SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name IN ('lui_tags_ai', 'lui_tags_au', 'lui_tags_ad');
+SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name IN ('lui_tags_after_insert', 'lui_tags_after_update', 'lui_tags_after_delete');
 ```
 
 ```text
@@ -1608,7 +1608,7 @@ SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-DELETE FROM lui_tags_fts WHERE rowid = (SELECT s_rowid FROM lui_tags WHERE doc_id = $id);
+DELETE FROM lui_tags_fts WHERE rowid = (SELECT fts_rowid FROM lui_tags_entries WHERE doc_id = $id);
 ```
 
 Runs 2 times.
@@ -1616,21 +1616,21 @@ Runs 2 times.
 ```text
 SCAN lui_tags_fts VIRTUAL TABLE INDEX 0:=
 SCALAR SUBQUERY 1
-  SEARCH lui_tags USING INTEGER PRIMARY KEY (rowid=?)
+  SEARCH lui_tags_entries USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-DELETE FROM lui_tags WHERE doc_id = $id;
+DELETE FROM lui_tags_entries WHERE doc_id = $id;
 ```
 
 Runs 2 times.
 
 ```text
-SEARCH lui_tags USING INTEGER PRIMARY KEY (rowid=?)
+SEARCH lui_tags_entries USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-INSERT INTO lui_tags(doc_id, s_rowid, s_p1, s_p2, gen, text_hash) SELECT h."id", (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id", substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 1), substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 2), -(SELECT sync_generation FROM lui_meta WHERE index_name = 'tags'), $hash FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
+INSERT INTO lui_tags_entries(doc_id, fts_rowid, prefix_1, prefix_2, sync_generation, text_hash) SELECT h."id", (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id", substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 1), substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 2), -(SELECT sync_generation FROM lui_meta WHERE index_name = 'tags'), $hash FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
 ```
 
 Runs 2 times.
@@ -1642,7 +1642,7 @@ SCALAR SUBQUERY 1
 ```
 
 ```sql
-INSERT INTO lui_tags_fts(rowid, s_norm) SELECT s.s_rowid, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss') FROM lui_tags s JOIN "tag" h ON h."id" = s.doc_id WHERE s.doc_id = $id ORDER BY s.s_rowid;
+INSERT INTO lui_tags_fts(rowid, search_text) SELECT s.fts_rowid, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss') FROM lui_tags_entries s JOIN "tag" h ON h."id" = s.doc_id WHERE s.doc_id = $id ORDER BY s.fts_rowid;
 ```
 
 Runs 2 times.
@@ -1709,25 +1709,25 @@ SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-DELETE FROM lui_tags_fts WHERE rowid = (SELECT s_rowid FROM lui_tags WHERE doc_id = $id);
+DELETE FROM lui_tags_fts WHERE rowid = (SELECT fts_rowid FROM lui_tags_entries WHERE doc_id = $id);
 ```
 
 ```text
 SCAN lui_tags_fts VIRTUAL TABLE INDEX 0:=
 SCALAR SUBQUERY 1
-  SEARCH lui_tags USING INTEGER PRIMARY KEY (rowid=?)
+  SEARCH lui_tags_entries USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-DELETE FROM lui_tags WHERE doc_id = $id;
+DELETE FROM lui_tags_entries WHERE doc_id = $id;
 ```
 
 ```text
-SEARCH lui_tags USING INTEGER PRIMARY KEY (rowid=?)
+SEARCH lui_tags_entries USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-INSERT INTO lui_tags(doc_id, s_rowid, s_p1, s_p2, gen, text_hash) SELECT h."id", (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id", substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 1), substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 2), -(SELECT sync_generation FROM lui_meta WHERE index_name = 'tags'), $hash FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
+INSERT INTO lui_tags_entries(doc_id, fts_rowid, prefix_1, prefix_2, sync_generation, text_hash) SELECT h."id", (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id", substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 1), substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 2), -(SELECT sync_generation FROM lui_meta WHERE index_name = 'tags'), $hash FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
 ```
 
 ```text
@@ -1737,7 +1737,7 @@ SCALAR SUBQUERY 1
 ```
 
 ```sql
-INSERT INTO lui_tags_fts(rowid, s_norm) SELECT s.s_rowid, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss') FROM lui_tags s JOIN "tag" h ON h."id" = s.doc_id WHERE s.doc_id = $id ORDER BY s.s_rowid;
+INSERT INTO lui_tags_fts(rowid, search_text) SELECT s.fts_rowid, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss') FROM lui_tags_entries s JOIN "tag" h ON h."id" = s.doc_id WHERE s.doc_id = $id ORDER BY s.fts_rowid;
 ```
 
 ```text
@@ -1768,11 +1768,11 @@ PRAGMA schema_version;
 ```
 
 ```sql
-SELECT count(*) FROM lui_tags;
+SELECT count(*) FROM lui_tags_entries;
 ```
 
 ```text
-SCAN lui_tags USING COVERING INDEX lui_tags_gen
+SCAN lui_tags_entries USING COVERING INDEX lui_tags_entries_sync_generation
 ```
 
 ```sql
@@ -1790,11 +1790,11 @@ PRAGMA schema_version;
 ```
 
 ```sql
-SELECT s.s_rowid, h."name" FROM lui_tags s JOIN "tag" h ON h."id" = s.doc_id WHERE s.s_p1 = $q ORDER BY s.s_rowid LIMIT $n;
+SELECT s.fts_rowid, h."name" FROM lui_tags_entries s JOIN "tag" h ON h."id" = s.doc_id WHERE s.prefix_1 = $q ORDER BY s.fts_rowid LIMIT $n;
 ```
 
 ```text
-SEARCH s USING COVERING INDEX lui_tags_p1 (s_p1=?)
+SEARCH s USING COVERING INDEX lui_tags_entries_prefix_1 (prefix_1=?)
 SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
@@ -1821,11 +1821,11 @@ PRAGMA schema_version;
 ```
 
 ```sql
-SELECT s.s_rowid, h."name" FROM lui_tags s JOIN "tag" h ON h."id" = s.doc_id WHERE s.s_p2 = $q ORDER BY s.s_rowid LIMIT $n;
+SELECT s.fts_rowid, h."name" FROM lui_tags_entries s JOIN "tag" h ON h."id" = s.doc_id WHERE s.prefix_2 = $q ORDER BY s.fts_rowid LIMIT $n;
 ```
 
 ```text
-SEARCH s USING COVERING INDEX lui_tags_p2 (s_p2=?)
+SEARCH s USING COVERING INDEX lui_tags_entries_prefix_2 (prefix_2=?)
 SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
@@ -1916,11 +1916,11 @@ ROLLBACK;
 Runs 2 times.
 
 ```sql
-SELECT h."name", min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911) FROM lui_tags s JOIN "tag" h ON h."id" = s.doc_id;
+SELECT h."name", min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911) FROM lui_tags_entries s JOIN "tag" h ON h."id" = s.doc_id;
 ```
 
 ```text
-SCAN s USING COVERING INDEX lui_tags_gen
+SCAN s USING COVERING INDEX lui_tags_entries_sync_generation
 SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
@@ -1978,11 +1978,11 @@ ROLLBACK;
 Runs 2 times.
 
 ```sql
-SELECT h."name", min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911) FROM lui_tags s JOIN "tag" h ON h."id" = s.doc_id;
+SELECT h."name", min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911) FROM lui_tags_entries s JOIN "tag" h ON h."id" = s.doc_id;
 ```
 
 ```text
-SCAN s USING COVERING INDEX lui_tags_gen
+SCAN s USING COVERING INDEX lui_tags_entries_sync_generation
 SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
@@ -2031,7 +2031,7 @@ SCAN pragma_index_list VIRTUAL TABLE INDEX 0:
 ```
 
 ```sql
-SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name IN ('lui_tags_ai', 'lui_tags_au', 'lui_tags_ad');
+SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name IN ('lui_tags_after_insert', 'lui_tags_after_update', 'lui_tags_after_delete');
 ```
 
 ```text
@@ -2053,7 +2053,7 @@ BEGIN;
 ```
 
 ```sql
-SELECT count(*) FROM "tag" h WHERE h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295 AND NOT EXISTS (SELECT 1 FROM lui_tags s WHERE s.doc_id = h."id");
+SELECT count(*) FROM "tag" h WHERE h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295 AND NOT EXISTS (SELECT 1 FROM lui_tags_entries s WHERE s.doc_id = h."id");
 ```
 
 ```text
@@ -2063,7 +2063,7 @@ CORRELATED SCALAR SUBQUERY 1
 ```
 
 ```sql
-SELECT h."id" FROM "tag" h WHERE h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295 AND NOT EXISTS (SELECT 1 FROM lui_tags s WHERE s.doc_id = h."id") ORDER BY h."id" LIMIT $n;
+SELECT h."id" FROM "tag" h WHERE h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295 AND NOT EXISTS (SELECT 1 FROM lui_tags_entries s WHERE s.doc_id = h."id") ORDER BY h."id" LIMIT $n;
 ```
 
 ```text
@@ -2073,17 +2073,17 @@ CORRELATED SCALAR SUBQUERY 1
 ```
 
 ```sql
-SELECT count(*) FROM lui_tags s WHERE NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" = s.doc_id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295);
+SELECT count(*) FROM lui_tags_entries s WHERE NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" = s.doc_id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295);
 ```
 
 ```text
-SCAN s USING COVERING INDEX lui_tags_gen
+SCAN s USING COVERING INDEX lui_tags_entries_sync_generation
 CORRELATED SCALAR SUBQUERY 1
   SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-SELECT s.doc_id FROM lui_tags s WHERE NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" = s.doc_id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295) ORDER BY s.doc_id LIMIT $n;
+SELECT s.doc_id FROM lui_tags_entries s WHERE NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" = s.doc_id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295) ORDER BY s.doc_id LIMIT $n;
 ```
 
 ```text
@@ -2093,7 +2093,7 @@ CORRELATED SCALAR SUBQUERY 1
 ```
 
 ```sql
-SELECT count(*) FROM lui_tags s JOIN "tag" h ON h."id" = s.doc_id WHERE h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295 AND (s.s_rowid IS NOT (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id" OR s.s_p1 IS NOT substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 1) OR s.s_p2 IS NOT substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 2));
+SELECT count(*) FROM lui_tags_entries s JOIN "tag" h ON h."id" = s.doc_id WHERE h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295 AND (s.fts_rowid IS NOT (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id" OR s.prefix_1 IS NOT substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 1) OR s.prefix_2 IS NOT substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 2));
 ```
 
 ```text
@@ -2102,7 +2102,7 @@ SEARCH s USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-SELECT s.doc_id FROM lui_tags s JOIN "tag" h ON h."id" = s.doc_id WHERE h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295 AND (s.s_rowid IS NOT (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id" OR s.s_p1 IS NOT substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 1) OR s.s_p2 IS NOT substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 2)) ORDER BY s.doc_id LIMIT $n;
+SELECT s.doc_id FROM lui_tags_entries s JOIN "tag" h ON h."id" = s.doc_id WHERE h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295 AND (s.fts_rowid IS NOT (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id" OR s.prefix_1 IS NOT substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 1) OR s.prefix_2 IS NOT substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), '#', '')), 1, 2)) ORDER BY s.doc_id LIMIT $n;
 ```
 
 ```text
@@ -2149,7 +2149,7 @@ BEGIN;
 ```
 
 ```sql
-SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name IN ('lui_tags_ai', 'lui_tags_au', 'lui_tags_ad');
+SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name IN ('lui_tags_after_insert', 'lui_tags_after_update', 'lui_tags_after_delete');
 ```
 
 ```text
@@ -2183,7 +2183,7 @@ BEGIN;
 Runs 3 times.
 
 ```sql
-SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name IN ('lui_tags_ai', 'lui_tags_au', 'lui_tags_ad');
+SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name IN ('lui_tags_after_insert', 'lui_tags_after_update', 'lui_tags_after_delete');
 ```
 
 Runs 2 times.
@@ -2227,15 +2227,15 @@ PRAGMA schema_version;
 ```
 
 ```sql
-DROP TRIGGER IF EXISTS lui_tags_ai;
+DROP TRIGGER IF EXISTS lui_tags_after_insert;
 ```
 
 ```sql
-DROP TRIGGER IF EXISTS lui_tags_au;
+DROP TRIGGER IF EXISTS lui_tags_after_update;
 ```
 
 ```sql
-DROP TRIGGER IF EXISTS lui_tags_ad;
+DROP TRIGGER IF EXISTS lui_tags_after_delete;
 ```
 
 ```sql
@@ -2257,15 +2257,15 @@ SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
 ```
 
 ```sql
-DROP TRIGGER IF EXISTS lui_tags_ai;
+DROP TRIGGER IF EXISTS lui_tags_after_insert;
 ```
 
 ```sql
-DROP TRIGGER IF EXISTS lui_tags_au;
+DROP TRIGGER IF EXISTS lui_tags_after_update;
 ```
 
 ```sql
-DROP TRIGGER IF EXISTS lui_tags_ad;
+DROP TRIGGER IF EXISTS lui_tags_after_delete;
 ```
 
 ```sql
@@ -2277,7 +2277,7 @@ DROP TABLE IF EXISTS lui_tags_fts;
 ```
 
 ```sql
-DROP TABLE IF EXISTS lui_tags;
+DROP TABLE IF EXISTS lui_tags_entries;
 ```
 
 ```sql

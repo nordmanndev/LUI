@@ -109,7 +109,7 @@ public sealed class GoldenQueryTests
         var wide = tags.Query("gan").Execute();
         wide.Truncated.ShouldBeTrue();
         wide.CandidatesConsidered.ShouldBe(500);
-        database.Scalar<long>("SELECT count(*) FROM lui_tags WHERE s_norm LIKE '%gan%'").ShouldBeGreaterThan(30_000);
+        database.Scalar<long>("SELECT count(*) FROM lui_tags_content WHERE search_text LIKE '%gan%'").ShouldBeGreaterThan(30_000);
 
         // the same entry as an ordinary tag is not among the five hundred candidates — that is why the priority sits in the rowid (ADR-0013)
         tags.UpdatePriority(1, LuiPriority.Normal);

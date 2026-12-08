@@ -247,7 +247,7 @@ public sealed class MaintenanceByNameTests
         var chips = catalog.Create(Chips);
         chips.Upsert("alpha", "vegan", new Chip("one"));
         chips.Upsert("beta", "veganer", new Chip("two"));
-        Run(database, $"UPDATE lui_chips SET payload = {Corrupt} WHERE key = 'beta';");
+        Run(database, $"UPDATE lui_chips_content SET payload = {Corrupt} WHERE key = 'beta';");
         var calls = 0;
         var linked = catalog.Create(
             new LuiLinkedIndexDefinition<long, Chip>(
@@ -569,7 +569,7 @@ public sealed class MaintenanceByNameTests
     }
 
     [Fact]
-    public void An_embedded_drop_does_not_take_triggers_that_sit_on_another_table_without_the_flag()
+    public void An_embedded_drop_leaves_the_triggers_of_a_linked_index_alone_whatever_the_row_says()
     {
         using var database = new TestDatabase();
         Run(database, Table);
@@ -581,15 +581,13 @@ public sealed class MaintenanceByNameTests
             _ = tags.Sync();
         }
 
-        // the row says Embedded, and the triggers of the application's table carry the names of an embedded index's triggers
+        // the row says Embedded, and the triggers of the application's table are those of a linked index: their names
+        // ("..._after_insert") are not those of an embedded index ("..._content_after_insert"), so the drop does not touch them
         Run(database, "UPDATE lui_meta SET definition = '{bad', source = 'Embedded' WHERE index_name = 'tags_x';");
         using var tool = LuiCatalog.Open(database.FilePath);
 
-        Should.Throw<InvalidOperationException>(() => tool.DropIndex("tags_x")).Message.ShouldContain("dropTriggers: true");
+        tool.DropIndex("tags_x").ShouldBeTrue();
         database.Scalar<long>("SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'tag';").ShouldBe(3);
-
-        tool.DropIndex("tags_x", dropTriggers: true).ShouldBeTrue();
-        database.Scalar<long>("SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'tag';").ShouldBe(0);
     }
 
     [Theory]
@@ -696,7 +694,7 @@ public sealed class MaintenanceByNameTests
         WriteAllKinds(database);
 
         // a trigger that is gone and a row it did not carry: the search index and the content table differ
-        Run(database, $"DROP TRIGGER lui_{name}_ai;");
+        Run(database, $"DROP TRIGGER lui_{name}_content_after_insert;");
         using (var writer = database.Open(Lines(new LinesChipSerializer())))
         {
             if (string.Equals(name, "recipes", StringComparison.Ordinal))
@@ -712,7 +710,7 @@ public sealed class MaintenanceByNameTests
         using var tool = LuiCatalog.Open(database.FilePath);
         var broken = tool.Check(name);
         broken.IsHealthy.ShouldBeFalse();
-        broken.Problems.ShouldContain(problem => problem.Contains($"lui_{name}_ai", StringComparison.Ordinal) && problem.Contains("Rebuild()", StringComparison.Ordinal));
+        broken.Problems.ShouldContain(problem => problem.Contains($"lui_{name}_content_after_insert", StringComparison.Ordinal) && problem.Contains("Rebuild()", StringComparison.Ordinal));
         var count = tool.Count(name);
 
         tool.Rebuild(name);

@@ -27,55 +27,55 @@ SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
 ```
 
 ```sql
-CREATE TABLE lui_tags (
-    doc_id   INTEGER PRIMARY KEY CHECK (doc_id BETWEEN 0 AND 4294967295),
-    key      TEXT    NOT NULL UNIQUE,
-    text     TEXT    NOT NULL,
-    weight   INTEGER NOT NULL CHECK (weight BETWEEN 0 AND 536870911),
-    priority INTEGER NOT NULL DEFAULT 3 CHECK (priority BETWEEN 0 AND 3),
-    payload  BLOB,
-    s_norm   TEXT GENERATED ALWAYS AS (replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(text, 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss')) VIRTUAL,
-    s_compact TEXT GENERATED ALWAYS AS (replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(s_norm, ' ', ''), '!', ''), '"', ''), '#', ''), '$', ''), '%', ''), '&', ''), '''', ''), '(', ''), ')', ''), '*', ''), '+', ''), ',', ''), '-', ''), '.', ''), '/', ''), ':', ''), ';', ''), '<', ''), '=', ''), '>', ''), '?', ''), '@', ''), '[', ''), '\', ''), ']', ''), '^', ''), '_', ''), '`', ''), '{', ''), '|', ''), '}', ''), '~', ''), '	', ''), '
+CREATE TABLE lui_tags_content (
+    doc_id      INTEGER PRIMARY KEY CHECK (doc_id BETWEEN 0 AND 4294967295),
+    key         TEXT    NOT NULL UNIQUE,
+    text        TEXT    NOT NULL,
+    weight      INTEGER NOT NULL CHECK (weight BETWEEN 0 AND 536870911),
+    priority    INTEGER NOT NULL DEFAULT 3 CHECK (priority BETWEEN 0 AND 3),
+    payload     BLOB,
+    search_text TEXT GENERATED ALWAYS AS (replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(text, 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss')) VIRTUAL,
+    search_text_compact TEXT GENERATED ALWAYS AS (replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(search_text, ' ', ''), '!', ''), '"', ''), '#', ''), '$', ''), '%', ''), '&', ''), '''', ''), '(', ''), ')', ''), '*', ''), '+', ''), ',', ''), '-', ''), '.', ''), '/', ''), ':', ''), ';', ''), '<', ''), '=', ''), '>', ''), '?', ''), '@', ''), '[', ''), '\', ''), ']', ''), '^', ''), '_', ''), '`', ''), '{', ''), '|', ''), '}', ''), '~', ''), '	', ''), '
 ', ''), '\u000D', ''), ' ', ''), '«', ''), '·', ''), '»', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), '​', ''), '‌', ''), '‍', ''), '‐', ''), '‑', ''), '‒', ''), '–', ''), '—', ''), '―', ''), '‘', ''), '’', ''), '‚', ''), '‛', ''), '“', ''), '”', ''), '„', ''), '•', ''), '…', ''), '‧', ''), '\u2028', ''), '\u2029', ''), ' ', ''), ' ', ''), '　', '')) VIRTUAL,
-    s_p1     TEXT GENERATED ALWAYS AS (substr(lower(s_compact), 1, 1)) STORED,
-    s_p2     TEXT GENERATED ALWAYS AS (substr(lower(s_compact), 1, 2)) STORED,
-    s_rowid  INTEGER GENERATED ALWAYS AS ((priority << 61) | ((536870911 - weight) << 32) | doc_id) STORED
+    prefix_1    TEXT GENERATED ALWAYS AS (substr(lower(search_text_compact), 1, 1)) STORED,
+    prefix_2    TEXT GENERATED ALWAYS AS (substr(lower(search_text_compact), 1, 2)) STORED,
+    fts_rowid   INTEGER GENERATED ALWAYS AS ((priority << 61) | ((536870911 - weight) << 32) | doc_id) STORED
 );
 ```
 
 ```sql
-CREATE INDEX lui_tags_p1 ON lui_tags(s_p1, s_rowid);
+CREATE INDEX lui_tags_content_prefix_1 ON lui_tags_content(prefix_1, fts_rowid);
 ```
 
 ```sql
-CREATE INDEX lui_tags_p2 ON lui_tags(s_p2, s_rowid);
+CREATE INDEX lui_tags_content_prefix_2 ON lui_tags_content(prefix_2, fts_rowid);
 ```
 
 ```sql
 CREATE VIRTUAL TABLE lui_tags_fts USING fts5(
-    s_compact,
-    content = 'lui_tags', content_rowid = 's_rowid', columnsize = 0,
+    search_text_compact,
+    content = 'lui_tags_content', content_rowid = 'fts_rowid', columnsize = 0,
     tokenize = 'trigram remove_diacritics 1');
 ```
 
 ```sql
-CREATE TRIGGER lui_tags_ai AFTER INSERT ON lui_tags BEGIN
-    INSERT INTO lui_tags_fts(rowid, s_compact) VALUES (new.s_rowid, new.s_compact);
+CREATE TRIGGER lui_tags_content_after_insert AFTER INSERT ON lui_tags_content BEGIN
+    INSERT INTO lui_tags_fts(rowid, search_text_compact) VALUES (new.fts_rowid, new.search_text_compact);
 END;
 ```
 
 ```sql
-CREATE TRIGGER lui_tags_ad AFTER DELETE ON lui_tags BEGIN
-    INSERT INTO lui_tags_fts(lui_tags_fts, rowid, s_compact) VALUES ('delete', old.s_rowid, old.s_compact);
+CREATE TRIGGER lui_tags_content_after_delete AFTER DELETE ON lui_tags_content BEGIN
+    INSERT INTO lui_tags_fts(lui_tags_fts, rowid, search_text_compact) VALUES ('delete', old.fts_rowid, old.search_text_compact);
 END;
 ```
 
 ```sql
-CREATE TRIGGER lui_tags_au AFTER UPDATE OF text, weight, priority ON lui_tags
-WHEN old.s_rowid IS NOT new.s_rowid OR old.s_compact IS NOT new.s_compact
+CREATE TRIGGER lui_tags_content_after_update AFTER UPDATE OF text, weight, priority ON lui_tags_content
+WHEN old.fts_rowid IS NOT new.fts_rowid OR old.search_text_compact IS NOT new.search_text_compact
 BEGIN
-    INSERT INTO lui_tags_fts(lui_tags_fts, rowid, s_compact) VALUES ('delete', old.s_rowid, old.s_compact);
-    INSERT INTO lui_tags_fts(rowid, s_compact) VALUES (new.s_rowid, new.s_compact);
+    INSERT INTO lui_tags_fts(lui_tags_fts, rowid, search_text_compact) VALUES ('delete', old.fts_rowid, old.search_text_compact);
+    INSERT INTO lui_tags_fts(rowid, search_text_compact) VALUES (new.fts_rowid, new.search_text_compact);
 END;
 ```
 
@@ -164,7 +164,7 @@ PRAGMA schema_version;
 ```
 
 ```sql
-INSERT INTO lui_tags(key, text, weight, priority, payload) VALUES ($key, $text, $weight, $priority, $payload) ON CONFLICT(key) DO UPDATE SET text = excluded.text, weight = excluded.weight, priority = excluded.priority, payload = excluded.payload;
+INSERT INTO lui_tags_content(key, text, weight, priority, payload) VALUES ($key, $text, $weight, $priority, $payload) ON CONFLICT(key) DO UPDATE SET text = excluded.text, weight = excluded.weight, priority = excluded.priority, payload = excluded.payload;
 ```
 
 ```sql
@@ -182,7 +182,7 @@ PRAGMA schema_version;
 ```
 
 ```sql
-INSERT INTO lui_tags(key, text, weight, priority, payload) VALUES ($key, $text, $weight, $priority, $payload) ON CONFLICT(key) DO UPDATE SET text = excluded.text, weight = excluded.weight, priority = excluded.priority, payload = excluded.payload;
+INSERT INTO lui_tags_content(key, text, weight, priority, payload) VALUES ($key, $text, $weight, $priority, $payload) ON CONFLICT(key) DO UPDATE SET text = excluded.text, weight = excluded.weight, priority = excluded.priority, payload = excluded.payload;
 ```
 
 ```sql
@@ -200,11 +200,11 @@ PRAGMA schema_version;
 ```
 
 ```sql
-UPDATE lui_tags SET weight = $weight WHERE key = $key;
+UPDATE lui_tags_content SET weight = $weight WHERE key = $key;
 ```
 
 ```text
-SEARCH lui_tags USING INDEX sqlite_autoindex_lui_tags_1 (key=?)
+SEARCH lui_tags_content USING INDEX sqlite_autoindex_lui_tags_content_1 (key=?)
 ```
 
 ```sql
@@ -222,11 +222,11 @@ PRAGMA schema_version;
 ```
 
 ```sql
-UPDATE lui_tags SET priority = $priority WHERE key = $key;
+UPDATE lui_tags_content SET priority = $priority WHERE key = $key;
 ```
 
 ```text
-SEARCH lui_tags USING INDEX sqlite_autoindex_lui_tags_1 (key=?)
+SEARCH lui_tags_content USING INDEX sqlite_autoindex_lui_tags_content_1 (key=?)
 ```
 
 ```sql
@@ -244,11 +244,11 @@ PRAGMA schema_version;
 ```
 
 ```sql
-DELETE FROM lui_tags WHERE key = $key;
+DELETE FROM lui_tags_content WHERE key = $key;
 ```
 
 ```text
-SEARCH lui_tags USING INDEX sqlite_autoindex_lui_tags_1 (key=?)
+SEARCH lui_tags_content USING INDEX sqlite_autoindex_lui_tags_content_1 (key=?)
 ```
 
 ```sql
@@ -266,7 +266,7 @@ PRAGMA schema_version;
 ```
 
 ```sql
-INSERT INTO lui_tags(key, text, weight, priority, payload) VALUES ($key, $text, $weight, $priority, $payload) ON CONFLICT(key) DO UPDATE SET text = excluded.text, weight = excluded.weight, priority = excluded.priority, payload = excluded.payload;
+INSERT INTO lui_tags_content(key, text, weight, priority, payload) VALUES ($key, $text, $weight, $priority, $payload) ON CONFLICT(key) DO UPDATE SET text = excluded.text, weight = excluded.weight, priority = excluded.priority, payload = excluded.payload;
 ```
 
 Runs 30 times.
@@ -296,31 +296,31 @@ PRAGMA schema_version;
 Runs 4 times.
 
 ```sql
-INSERT INTO lui_tags(key, text, weight, priority, payload) VALUES ($key, $text, $weight, $priority, $payload) ON CONFLICT(key) DO UPDATE SET text = excluded.text, weight = excluded.weight, priority = excluded.priority, payload = excluded.payload;
+INSERT INTO lui_tags_content(key, text, weight, priority, payload) VALUES ($key, $text, $weight, $priority, $payload) ON CONFLICT(key) DO UPDATE SET text = excluded.text, weight = excluded.weight, priority = excluded.priority, payload = excluded.payload;
 ```
 
 ```sql
-UPDATE lui_tags SET weight = $weight WHERE key = $key;
+UPDATE lui_tags_content SET weight = $weight WHERE key = $key;
 ```
 
 ```text
-SEARCH lui_tags USING INDEX sqlite_autoindex_lui_tags_1 (key=?)
+SEARCH lui_tags_content USING INDEX sqlite_autoindex_lui_tags_content_1 (key=?)
 ```
 
 ```sql
-UPDATE lui_tags SET priority = $priority WHERE key = $key;
+UPDATE lui_tags_content SET priority = $priority WHERE key = $key;
 ```
 
 ```text
-SEARCH lui_tags USING INDEX sqlite_autoindex_lui_tags_1 (key=?)
+SEARCH lui_tags_content USING INDEX sqlite_autoindex_lui_tags_content_1 (key=?)
 ```
 
 ```sql
-DELETE FROM lui_tags WHERE key = $key;
+DELETE FROM lui_tags_content WHERE key = $key;
 ```
 
 ```text
-SEARCH lui_tags USING INDEX sqlite_autoindex_lui_tags_1 (key=?)
+SEARCH lui_tags_content USING INDEX sqlite_autoindex_lui_tags_content_1 (key=?)
 ```
 
 ```sql
@@ -338,11 +338,11 @@ PRAGMA schema_version;
 ```
 
 ```sql
-SELECT count(*) FROM lui_tags;
+SELECT count(*) FROM lui_tags_content;
 ```
 
 ```text
-SCAN lui_tags USING COVERING INDEX sqlite_autoindex_lui_tags_1
+SCAN lui_tags_content USING COVERING INDEX sqlite_autoindex_lui_tags_content_1
 ```
 
 ```sql
@@ -360,19 +360,19 @@ PRAGMA schema_version;
 ```
 
 ```sql
-SELECT s_rowid FROM lui_tags WHERE s_p1 = $q ORDER BY s_rowid LIMIT $n;
+SELECT fts_rowid FROM lui_tags_content WHERE prefix_1 = $q ORDER BY fts_rowid LIMIT $n;
 ```
 
 ```text
-SEARCH lui_tags USING INDEX lui_tags_p1 (s_p1=?)
+SEARCH lui_tags_content USING INDEX lui_tags_content_prefix_1 (prefix_1=?)
 ```
 
 ```sql
-SELECT doc_id, key, payload, text FROM lui_tags WHERE doc_id IN ($d0,$d1,$d2);
+SELECT doc_id, key, payload, text FROM lui_tags_content WHERE doc_id IN ($d0,$d1,$d2);
 ```
 
 ```text
-SEARCH lui_tags USING INTEGER PRIMARY KEY (rowid=?)
+SEARCH lui_tags_content USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
@@ -390,19 +390,19 @@ PRAGMA schema_version;
 ```
 
 ```sql
-SELECT s_rowid FROM lui_tags WHERE s_p2 = $q ORDER BY s_rowid LIMIT $n;
+SELECT fts_rowid FROM lui_tags_content WHERE prefix_2 = $q ORDER BY fts_rowid LIMIT $n;
 ```
 
 ```text
-SEARCH lui_tags USING INDEX lui_tags_p2 (s_p2=?)
+SEARCH lui_tags_content USING INDEX lui_tags_content_prefix_2 (prefix_2=?)
 ```
 
 ```sql
-SELECT doc_id, key, payload, text FROM lui_tags WHERE doc_id IN ($d0,$d1,$d2);
+SELECT doc_id, key, payload, text FROM lui_tags_content WHERE doc_id IN ($d0,$d1,$d2);
 ```
 
 ```text
-SEARCH lui_tags USING INTEGER PRIMARY KEY (rowid=?)
+SEARCH lui_tags_content USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
@@ -420,7 +420,7 @@ PRAGMA schema_version;
 ```
 
 ```sql
-SELECT f.rowid, c.text FROM lui_tags_fts f JOIN lui_tags c ON c.doc_id = (f.rowid & 4294967295) WHERE lui_tags_fts MATCH $expr ORDER BY f.rowid LIMIT $n;
+SELECT f.rowid, c.text FROM lui_tags_fts f JOIN lui_tags_content c ON c.doc_id = (f.rowid & 4294967295) WHERE lui_tags_fts MATCH $expr ORDER BY f.rowid LIMIT $n;
 ```
 
 ```text
@@ -429,11 +429,11 @@ SEARCH c USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-SELECT doc_id, key, payload FROM lui_tags WHERE doc_id IN ($d0,$d1,$d2);
+SELECT doc_id, key, payload FROM lui_tags_content WHERE doc_id IN ($d0,$d1,$d2);
 ```
 
 ```text
-SEARCH lui_tags USING INTEGER PRIMARY KEY (rowid=?)
+SEARCH lui_tags_content USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
@@ -451,7 +451,7 @@ PRAGMA schema_version;
 ```
 
 ```sql
-SELECT f.rowid, c.text FROM lui_tags_fts f JOIN lui_tags c ON c.doc_id = (f.rowid & 4294967295) WHERE lui_tags_fts MATCH $expr ORDER BY f.rowid LIMIT $n;
+SELECT f.rowid, c.text FROM lui_tags_fts f JOIN lui_tags_content c ON c.doc_id = (f.rowid & 4294967295) WHERE lui_tags_fts MATCH $expr ORDER BY f.rowid LIMIT $n;
 ```
 
 ```text
@@ -484,11 +484,11 @@ ROLLBACK;
 Runs 2 times.
 
 ```sql
-SELECT text, weight FROM lui_tags;
+SELECT text, weight FROM lui_tags_content;
 ```
 
 ```text
-SCAN lui_tags
+SCAN lui_tags_content
 ```
 
 ## Search: a typo that is corrected
@@ -502,7 +502,7 @@ PRAGMA schema_version;
 ```
 
 ```sql
-SELECT f.rowid, c.text FROM lui_tags_fts f JOIN lui_tags c ON c.doc_id = (f.rowid & 4294967295) WHERE lui_tags_fts MATCH $expr ORDER BY f.rowid LIMIT $n;
+SELECT f.rowid, c.text FROM lui_tags_fts f JOIN lui_tags_content c ON c.doc_id = (f.rowid & 4294967295) WHERE lui_tags_fts MATCH $expr ORDER BY f.rowid LIMIT $n;
 ```
 
 Runs 3 times.
@@ -513,11 +513,11 @@ SEARCH c USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
-SELECT doc_id, key, payload FROM lui_tags WHERE doc_id IN ($d0,$d1,$d2);
+SELECT doc_id, key, payload FROM lui_tags_content WHERE doc_id IN ($d0,$d1,$d2);
 ```
 
 ```text
-SEARCH lui_tags USING INTEGER PRIMARY KEY (rowid=?)
+SEARCH lui_tags_content USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
@@ -545,11 +545,11 @@ ROLLBACK;
 Runs 2 times.
 
 ```sql
-SELECT text, weight FROM lui_tags;
+SELECT text, weight FROM lui_tags_content;
 ```
 
 ```text
-SCAN lui_tags
+SCAN lui_tags_content
 ```
 
 ## Sync: the entries of the index, unchanged
@@ -571,11 +571,11 @@ CREATE TEMP TABLE lui_sync_N (key TEXT PRIMARY KEY);
 ```
 
 ```sql
-INSERT INTO lui_sync_N(key) SELECT key FROM lui_tags;
+INSERT INTO lui_sync_N(key) SELECT key FROM lui_tags_content;
 ```
 
 ```text
-SCAN lui_tags USING COVERING INDEX sqlite_autoindex_lui_tags_1
+SCAN lui_tags_content USING COVERING INDEX sqlite_autoindex_lui_tags_content_1
 ```
 
 ```sql
@@ -589,13 +589,13 @@ INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('automerge', 0);
 ```
 
 ```sql
-SELECT doc_id, text IS $text AND weight IS $weight AND priority IS $priority AND payload IS $payload FROM lui_tags WHERE key = $key;
+SELECT doc_id, text IS $text AND weight IS $weight AND priority IS $priority AND payload IS $payload FROM lui_tags_content WHERE key = $key;
 ```
 
 Runs 30 times.
 
 ```text
-SEARCH lui_tags USING INDEX sqlite_autoindex_lui_tags_1 (key=?)
+SEARCH lui_tags_content USING INDEX sqlite_autoindex_lui_tags_content_1 (key=?)
 ```
 
 ```sql
@@ -643,11 +643,11 @@ CREATE TEMP TABLE lui_sync_N (key TEXT PRIMARY KEY);
 ```
 
 ```sql
-INSERT INTO lui_sync_N(key) SELECT key FROM lui_tags;
+INSERT INTO lui_sync_N(key) SELECT key FROM lui_tags_content;
 ```
 
 ```text
-SCAN lui_tags USING COVERING INDEX sqlite_autoindex_lui_tags_1
+SCAN lui_tags_content USING COVERING INDEX sqlite_autoindex_lui_tags_content_1
 ```
 
 ```sql
@@ -661,13 +661,13 @@ INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('automerge', 0);
 ```
 
 ```sql
-SELECT doc_id, text IS $text AND weight IS $weight AND priority IS $priority AND payload IS $payload FROM lui_tags WHERE key = $key;
+SELECT doc_id, text IS $text AND weight IS $weight AND priority IS $priority AND payload IS $payload FROM lui_tags_content WHERE key = $key;
 ```
 
 Runs 30 times.
 
 ```text
-SEARCH lui_tags USING INDEX sqlite_autoindex_lui_tags_1 (key=?)
+SEARCH lui_tags_content USING INDEX sqlite_autoindex_lui_tags_content_1 (key=?)
 ```
 
 ```sql
@@ -681,7 +681,7 @@ SEARCH lui_sync_N USING INDEX sqlite_autoindex_lui_sync_N_1 (key=?)
 ```
 
 ```sql
-INSERT INTO lui_tags(key, text, weight, priority, payload) VALUES ($key, $text, $weight, $priority, $payload) ON CONFLICT(key) DO UPDATE SET text = excluded.text, weight = excluded.weight, priority = excluded.priority, payload = excluded.payload;
+INSERT INTO lui_tags_content(key, text, weight, priority, payload) VALUES ($key, $text, $weight, $priority, $payload) ON CONFLICT(key) DO UPDATE SET text = excluded.text, weight = excluded.weight, priority = excluded.priority, payload = excluded.payload;
 ```
 
 Runs 2 times.
@@ -699,11 +699,11 @@ SEARCH lui_sync_N USING INTEGER PRIMARY KEY (rowid>?)
 ```
 
 ```sql
-DELETE FROM lui_tags WHERE key = $key;
+DELETE FROM lui_tags_content WHERE key = $key;
 ```
 
 ```text
-SEARCH lui_tags USING INDEX sqlite_autoindex_lui_tags_1 (key=?)
+SEARCH lui_tags_content USING INDEX sqlite_autoindex_lui_tags_content_1 (key=?)
 ```
 
 ```sql
@@ -733,7 +733,7 @@ SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
 ```
 
 ```sql
-SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'lui_tags' AND name IN ('lui_tags_ai', 'lui_tags_ad', 'lui_tags_au');
+SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'lui_tags_content' AND name IN ('lui_tags_content_after_insert', 'lui_tags_content_after_delete', 'lui_tags_content_after_update');
 ```
 
 ```text
@@ -763,13 +763,13 @@ PRAGMA schema_version;
 ```
 
 ```sql
-SELECT doc_id, text IS $text AND weight IS $weight AND priority IS $priority AND payload IS $payload FROM lui_tags WHERE key = $key;
+SELECT doc_id, text IS $text AND weight IS $weight AND priority IS $priority AND payload IS $payload FROM lui_tags_content WHERE key = $key;
 ```
 
 Runs 30 times.
 
 ```text
-SEARCH lui_tags USING INDEX sqlite_autoindex_lui_tags_1 (key=?)
+SEARCH lui_tags_content USING INDEX sqlite_autoindex_lui_tags_content_1 (key=?)
 ```
 
 ```sql
@@ -801,20 +801,20 @@ USE TEMP B-TREE FOR ORDER BY
 ```
 
 ```sql
-SELECT count(*) FROM lui_tags WHERE key NOT IN (SELECT key FROM lui_check_N);
+SELECT count(*) FROM lui_tags_content WHERE key NOT IN (SELECT key FROM lui_check_N);
 ```
 
 ```text
-SCAN lui_tags USING COVERING INDEX sqlite_autoindex_lui_tags_1
+SCAN lui_tags_content USING COVERING INDEX sqlite_autoindex_lui_tags_content_1
 USING INDEX sqlite_autoindex_lui_check_N_1 FOR IN-OPERATOR
 ```
 
 ```sql
-SELECT key FROM lui_tags WHERE key NOT IN (SELECT key FROM lui_check_N) ORDER BY doc_id LIMIT $n;
+SELECT key FROM lui_tags_content WHERE key NOT IN (SELECT key FROM lui_check_N) ORDER BY doc_id LIMIT $n;
 ```
 
 ```text
-SCAN lui_tags
+SCAN lui_tags_content
 USING INDEX sqlite_autoindex_lui_check_N_1 FOR IN-OPERATOR
 ```
 
@@ -845,11 +845,11 @@ PRAGMA schema_version;
 ```
 
 ```sql
-SELECT key, payload FROM lui_tags ORDER BY doc_id;
+SELECT key, payload FROM lui_tags_content ORDER BY doc_id;
 ```
 
 ```text
-SCAN lui_tags
+SCAN lui_tags_content
 ```
 
 ```sql
@@ -885,35 +885,35 @@ PRAGMA schema_version;
 ```
 
 ```sql
-DROP TRIGGER IF EXISTS lui_tags_ai;
+DROP TRIGGER IF EXISTS lui_tags_content_after_insert;
 ```
 
 ```sql
-DROP TRIGGER IF EXISTS lui_tags_ad;
+DROP TRIGGER IF EXISTS lui_tags_content_after_delete;
 ```
 
 ```sql
-DROP TRIGGER IF EXISTS lui_tags_au;
+DROP TRIGGER IF EXISTS lui_tags_content_after_update;
 ```
 
 ```sql
-CREATE TRIGGER lui_tags_ai AFTER INSERT ON lui_tags BEGIN
-    INSERT INTO lui_tags_fts(rowid, s_compact) VALUES (new.s_rowid, new.s_compact);
+CREATE TRIGGER lui_tags_content_after_insert AFTER INSERT ON lui_tags_content BEGIN
+    INSERT INTO lui_tags_fts(rowid, search_text_compact) VALUES (new.fts_rowid, new.search_text_compact);
 END;
 ```
 
 ```sql
-CREATE TRIGGER lui_tags_ad AFTER DELETE ON lui_tags BEGIN
-    INSERT INTO lui_tags_fts(lui_tags_fts, rowid, s_compact) VALUES ('delete', old.s_rowid, old.s_compact);
+CREATE TRIGGER lui_tags_content_after_delete AFTER DELETE ON lui_tags_content BEGIN
+    INSERT INTO lui_tags_fts(lui_tags_fts, rowid, search_text_compact) VALUES ('delete', old.fts_rowid, old.search_text_compact);
 END;
 ```
 
 ```sql
-CREATE TRIGGER lui_tags_au AFTER UPDATE OF text, weight, priority ON lui_tags
-WHEN old.s_rowid IS NOT new.s_rowid OR old.s_compact IS NOT new.s_compact
+CREATE TRIGGER lui_tags_content_after_update AFTER UPDATE OF text, weight, priority ON lui_tags_content
+WHEN old.fts_rowid IS NOT new.fts_rowid OR old.search_text_compact IS NOT new.search_text_compact
 BEGIN
-    INSERT INTO lui_tags_fts(lui_tags_fts, rowid, s_compact) VALUES ('delete', old.s_rowid, old.s_compact);
-    INSERT INTO lui_tags_fts(rowid, s_compact) VALUES (new.s_rowid, new.s_compact);
+    INSERT INTO lui_tags_fts(lui_tags_fts, rowid, search_text_compact) VALUES ('delete', old.fts_rowid, old.search_text_compact);
+    INSERT INTO lui_tags_fts(rowid, search_text_compact) VALUES (new.fts_rowid, new.search_text_compact);
 END;
 ```
 
@@ -974,23 +974,15 @@ SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
 ```
 
 ```sql
-SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND name IN ('lui_tags_ai', 'lui_tags_au', 'lui_tags_ad') AND tbl_name <> $own;
-```
-
-```text
-SCAN sqlite_master
+DROP TRIGGER IF EXISTS lui_tags_content_after_insert;
 ```
 
 ```sql
-DROP TRIGGER IF EXISTS lui_tags_ai;
+DROP TRIGGER IF EXISTS lui_tags_content_after_delete;
 ```
 
 ```sql
-DROP TRIGGER IF EXISTS lui_tags_ad;
-```
-
-```sql
-DROP TRIGGER IF EXISTS lui_tags_au;
+DROP TRIGGER IF EXISTS lui_tags_content_after_update;
 ```
 
 ```sql
@@ -998,7 +990,7 @@ DROP TABLE IF EXISTS lui_tags_fts;
 ```
 
 ```sql
-DROP TABLE IF EXISTS lui_tags;
+DROP TABLE IF EXISTS lui_tags_content;
 ```
 
 ```sql

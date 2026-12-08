@@ -35,9 +35,9 @@ public sealed class EmbeddedWriteTests
 
         tags.Upsert(1, "#Äpfel", 1);
 
-        database.Scalar<string>("SELECT s_norm FROM lui_tags").ShouldBe("#aepfel");
-        database.Scalar<string>("SELECT s_p1 FROM lui_tags").ShouldBe("a");
-        database.Scalar<string>("SELECT s_p2 FROM lui_tags").ShouldBe("ae");
+        database.Scalar<string>("SELECT search_text FROM lui_tags_content").ShouldBe("#aepfel");
+        database.Scalar<string>("SELECT prefix_1 FROM lui_tags_content").ShouldBe("a");
+        database.Scalar<string>("SELECT prefix_2 FROM lui_tags_content").ShouldBe("ae");
     }
 
     [Fact]
@@ -259,7 +259,7 @@ public sealed class EmbeddedWriteTests
         {
             using var command = connection.CreateCommand();
             command.CommandText =
-                "INSERT INTO lui_tags(doc_id, key, text, weight, priority) VALUES (4294967295, 'last', 'last', 1, 3);";
+                "INSERT INTO lui_tags_content(doc_id, key, text, weight, priority) VALUES (4294967295, 'last', 'last', 1, 3);";
             command.ExecuteNonQuery();
         }
 

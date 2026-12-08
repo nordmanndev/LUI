@@ -6,7 +6,7 @@ namespace Nordmann.LUI;
 /// </summary>
 public enum LuiIndexSource
 {
-    /// <summary>The content lives in a table of the library, <c>lui_&lt;name&gt;</c>: the application writes through the index.</summary>
+    /// <summary>The content lives in a table of the library, <c>lui_&lt;name&gt;_content</c>: the application writes through the index.</summary>
     Embedded,
 
     /// <summary>The content lives in a table of the application: the index reads it and keeps only its search form.</summary>

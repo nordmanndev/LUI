@@ -5,7 +5,7 @@ using Nordmann.LUI.Schema;
 namespace Nordmann.LUI;
 
 /// <summary>
-/// Describes an index whose content lives in a table of the library, <c>lui_&lt;name&gt;</c> — <c>Embedded</c>, the
+/// Describes an index whose content lives in a table of the library, <c>lui_&lt;name&gt;_content</c> — <c>Embedded</c>, the
 /// default (ADR-0014, ADR-0015, docs/api.md): the application writes through the index. Every method is optional and
 /// returns a builder, and the builder only <b>describes</b> (ADR-0073): the catalog creates from the description. An index
 /// over a table of the application starts here too, with <see cref="LinkTo"/>.

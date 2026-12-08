@@ -37,11 +37,13 @@ internal static class Identifier
             || name.EndsWith("_rowid", StringComparison.Ordinal) // no such index since 0.5.0, but the suffix stays reserved (ADR-0082)
             || name.EndsWith("_p1", StringComparison.Ordinal)
             || name.EndsWith("_p2", StringComparison.Ordinal)
-            || name.EndsWith("_pending", StringComparison.Ordinal))
+            || name.EndsWith("_pending", StringComparison.Ordinal)
+            || name.EndsWith("_content", StringComparison.Ordinal) // the triggers of embedded 'x' are lui_x_content_after_*: the same names as those of a linked 'x_content' (ADR-0084)
+            || name.EndsWith("_entries", StringComparison.Ordinal))
         {
             throw new ArgumentException(
                 $"'{name}' is reserved: 'meta' is the catalog, and a name that contains '_fts' or ends with "
-                + "'_rowid', '_p1', '_p2' or '_pending' could collide with the tables and indexes LUI creates for another index.",
+                + "'_rowid', '_p1', '_p2', '_pending', '_content' or '_entries' could collide with the tables and indexes LUI creates for another index.",
                 parameterName);
         }
 

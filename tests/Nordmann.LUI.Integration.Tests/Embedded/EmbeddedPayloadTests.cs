@@ -109,7 +109,7 @@ public sealed class EmbeddedPayloadTests
         Should.NotThrow(() => nums.Upsert(1, "vegan", 5));
 
         nums.Query("vegan").Execute().Hits.ShouldHaveSingleItem().Weight.ShouldBe(5);
-        database.Scalar<long>("SELECT count(*) FROM lui_nums WHERE payload IS NOT NULL").ShouldBe(0);
+        database.Scalar<long>("SELECT count(*) FROM lui_nums_content WHERE payload IS NOT NULL").ShouldBe(0);
     }
 
     // review of pull request 6, B1: a value-type payload
@@ -127,7 +127,7 @@ public sealed class EmbeddedPayloadTests
         var hits = nums.Query("vegan").Rank(LuiRankingOrder.WeightOnly).Execute().Hits;
         hits[0].Payload.ShouldBe(42);
         hits[1].Payload.ShouldBe(0);
-        database.Scalar<long>("SELECT count(*) FROM lui_nums WHERE payload IS NULL").ShouldBe(0);
+        database.Scalar<long>("SELECT count(*) FROM lui_nums_content WHERE payload IS NULL").ShouldBe(0);
     }
 
     private sealed class CountingSerializer : ILuiPayloadSerializer<Chip>

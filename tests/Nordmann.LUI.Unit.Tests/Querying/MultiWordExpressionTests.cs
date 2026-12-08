@@ -12,27 +12,27 @@ namespace Nordmann.LUI.Unit.Tests.Querying;
 public sealed class MultiWordExpressionTests
 {
     [Theory]
-    [InlineData("apfel kuch", "s_compact : (\"apfel\" AND \"kuch\")")]
-    [InlineData("kuchen apfel", "s_compact : (\"kuchen\" AND \"apfel\")")]
-    [InlineData("  Apfel   Kuchen  ", "s_compact : (\"apfel\" AND \"kuchen\")")]
-    [InlineData("Äpfel Müller", "s_compact : (\"aepfel\" AND \"mueller\")")]
-    [InlineData("apfel-zimt kuchen", "s_compact : (\"apfel\" AND \"zimt\" AND \"kuchen\")")]
+    [InlineData("apfel kuch", "search_text_compact : (\"apfel\" AND \"kuch\")")]
+    [InlineData("kuchen apfel", "search_text_compact : (\"kuchen\" AND \"apfel\")")]
+    [InlineData("  Apfel   Kuchen  ", "search_text_compact : (\"apfel\" AND \"kuchen\")")]
+    [InlineData("Äpfel Müller", "search_text_compact : (\"aepfel\" AND \"mueller\")")]
+    [InlineData("apfel-zimt kuchen", "search_text_compact : (\"apfel\" AND \"zimt\" AND \"kuchen\")")]
     public void The_words_are_anded_in_the_compact_column(string typed, string expected)
     {
         Expression(typed).ShouldBe(expected);
     }
 
     [Theory]
-    [InlineData("apfelkuch", "s_compact : \"apfelkuch\"")]
-    [InlineData("Apfelkuchen", "s_compact : \"apfelkuchen\"")]
+    [InlineData("apfelkuch", "search_text_compact : \"apfelkuch\"")]
+    [InlineData("Apfelkuchen", "search_text_compact : \"apfelkuchen\"")]
     public void One_word_is_one_phrase_in_the_compact_column(string typed, string expected)
     {
         Expression(typed).ShouldBe(expected);
     }
 
     [Theory]
-    [InlineData("ab cd", "s_compact : \"abcd\"")]
-    [InlineData("a b c", "s_compact : \"abc\"")]
+    [InlineData("ab cd", "search_text_compact : \"abcd\"")]
+    [InlineData("a b c", "search_text_compact : \"abc\"")]
     public void Words_of_fewer_than_three_characters_stay_out_of_the_words_but_the_compact_form_has_them(
         string typed,
         string expected)
@@ -43,7 +43,7 @@ public sealed class MultiWordExpressionTests
     [Fact]
     public void A_short_word_beside_a_long_one_is_left_out_of_the_expression()
     {
-        Expression("apfel ku").ShouldBe("s_compact : \"apfel\"");
+        Expression("apfel ku").ShouldBe("search_text_compact : \"apfel\"");
     }
 
     [Theory]
@@ -110,7 +110,7 @@ public sealed class MultiWordExpressionTests
         expression.Split(" AND ").Length.ShouldBe(8);
         expression.ShouldNotContain("\"ddd\"");
         expression.ShouldContain(new string('o', 14));
-        expression.ShouldStartWith("s_compact : (");
+        expression.ShouldStartWith("search_text_compact : (");
     }
 
     [Fact]
@@ -129,9 +129,9 @@ public sealed class MultiWordExpressionTests
     }
 
     [Theory]
-    [InlineData("apfel\"kuchen", "s_compact : (\"apfel\" AND \"kuchen\")")]
-    [InlineData("apfel* OR kuchen", "s_compact : (\"apfel\" AND \"kuchen\")")]
-    [InlineData("NEAR(apfel kuchen)", "s_compact : (\"near\" AND \"apfel\" AND \"kuchen\")")]
+    [InlineData("apfel\"kuchen", "search_text_compact : (\"apfel\" AND \"kuchen\")")]
+    [InlineData("apfel* OR kuchen", "search_text_compact : (\"apfel\" AND \"kuchen\")")]
+    [InlineData("NEAR(apfel kuchen)", "search_text_compact : (\"near\" AND \"apfel\" AND \"kuchen\")")]
     public void Nothing_of_the_input_is_copied_into_the_expression_raw(string typed, string expected)
     {
         Expression(typed).ShouldBe(expected);

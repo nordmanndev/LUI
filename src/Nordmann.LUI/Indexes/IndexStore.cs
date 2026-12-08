@@ -447,15 +447,6 @@ internal static class IndexStore
                 + "too. After a new Create() the index is empty and has no triggers — create them again, then Sync() it (the triggers first, so that no row written in between is lost).");
         }
 
-        // the triggers of an embedded index sit on its own table and go with it; a trigger of the same name on another table is the
-        // application's table's — whatever the row says, it goes only with the flag
-        if (!dropTriggers && string.Equals(source, EmbeddedSource.SourceName, StringComparison.Ordinal) && HasTriggersOnAnotherTable(connection, transaction, name))
-        {
-            throw new InvalidOperationException(
-                $"The index '{name}' has triggers named like its own on a table that is not its own. They go with the index only with "
-                + "DropIndex(name, dropTriggers: true): take them out of the application's migration too.");
-        }
-
         foreach (var statement in ContentSources.DropStatements(name, source))
         {
             Execute(connection, transaction, statement);
@@ -649,15 +640,6 @@ internal static class IndexStore
         {
             return (null, source, true);
         }
-    }
-
-    private static bool HasTriggersOnAnotherTable(SqliteConnection connection, SqliteTransaction transaction, string indexName)
-    {
-        using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = LinkedSource.TriggerCountSql(indexName).TrimEnd(';') + " AND tbl_name <> $own;";
-        command.Parameters.AddWithValue("$own", $"lui_{indexName}");
-        return (long)command.ExecuteScalar()! > 0;
     }
 
     /// <summary>The stored definition of an index, or <see langword="null"/> when there is none.</summary>

@@ -122,11 +122,11 @@ means. The uniqueness of a text belongs to the data, and it is stated there.
 column, with its own rule** — and that rule is not the fold of the library:
 
 - **Embedded** — the table of the library holds the **transliterated** text in
-  the generated column `s_norm` — case and diacritics untouched. The **folded**
+  the generated column `search_text` — case and diacritics untouched. The **folded**
   text, the one the tokenizer compares, lives inside the search index, and the
   **search form** of the C# side is computed by an internal helper: the fold is
-  not part of the public API. A constraint over `s_norm` does not catch "vegan"
-  and "Vegan", and `lower(s_norm)` is an ASCII approximation of the fold, not
+  not part of the public API. A constraint over `search_text` does not catch "vegan"
+  and "Vegan", and `lower(search_text)` is an ASCII approximation of the fold, not
   the fold — see [the normalisation](../normalization.md).
 - **Linked** — the table is your own, and so is the constraint: over your own
   column, with your own rule. The same caveat holds, because the library builds

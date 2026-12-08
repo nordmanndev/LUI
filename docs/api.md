@@ -30,7 +30,7 @@ using var catalog = LuiCatalog.OpenOrCreate("app.db");
 
 **One catalogue is one file.** `Embedded` and `Linked` indexes live side by side in it — mixing them is defined — and the
 tables of the application lie beside the tables of LUI (`lui_meta`, `lui_<index>…`) in the same file. What separates the two
-kinds is not *which file* but **who owns the content table**: an embedded index owns it (`lui_<index>`), a linked index
+kinds is not *which file* but **who owns the content table**: an embedded index owns it (`lui_<index>_content`), a linked index
 reads a table of the application. The file of the application becomes a catalogue with `OpenOrCreate`. LUI puts a file in
 write-ahead logging only when `OpenOrCreate` **creates the file itself**; a file that is already there — with tables or
 empty — keeps its mode: the application decides, and should choose write-ahead logging (in the rollback journal a read
@@ -64,7 +64,7 @@ blocks the writes of the application). LUI never switches the mode of a file aga
 | `void WarmUpTypoDictionaries(CancellationToken cancellationToken = default)` | builds the typo dictionary of **every** index of the catalog — the warm-up of a host in one call (ADR-0043). The dictionary belongs to the index of the catalog: an index you open later sees it and reports it as built. |
 | `void WarmUpTypoDictionaries(IEnumerable<string> names, CancellationToken cancellationToken = default)` | the same for the **named** indexes — a dictionary costs memory (194 MB for the 685,739 words of the corpus `words.txt`), and an index whose queries correct no typos needs none. Every name is checked before the first build: an unknown one is a `LuiIndexNotFoundException`. |
 | `int ApplyPending(CancellationToken cancellationToken = default)` | applies the outbox of **every** linked index: the rows the triggers noted come into the index. The table of the application is not touched. Returns the number of rows brought in. |
-| `bool DropIndex(string name, bool dropTriggers = false)` | drops the index. The triggers of a linked index are dropped with it only if you say so. The handles that were handed out for it are stale from now on: an operation on one throws a `LuiIndexNotFoundException`, also after the index was created again — take a new handle from `Create` or `Index`. **A row of `lui_meta` that cannot be read** (a definition of `null` or malformed JSON) is the one that this call is the way out of: it is dropped as what its source column says — a `Linked` row with its outbox, search index and entries, and with the refusal of its triggers unless `dropTriggers: true`, an `Embedded` row as an embedded index (also refused without the flag when a trigger of its names sits on another table). A row whose source column is neither is refused with a `LuiDefinitionMismatchException` that names the index; nothing is removed. |
+| `bool DropIndex(string name, bool dropTriggers = false)` | drops the index. The triggers of a linked index are dropped with it only if you say so. The handles that were handed out for it are stale from now on: an operation on one throws a `LuiIndexNotFoundException`, also after the index was created again — take a new handle from `Create` or `Index`. **A row of `lui_meta` that cannot be read** (a definition of `null` or malformed JSON) is the one that this call is the way out of: it is dropped as what its source column says — a `Linked` row with its outbox, search index and entries, and with the refusal of its triggers unless `dropTriggers: true`, an `Embedded` row as an embedded index. A row whose source column is neither is refused with a `LuiDefinitionMismatchException` that names the index; nothing is removed. |
 | `string Path { get; }` | the full path of the file the catalog was opened with. |
 | `void Dispose()` | closes the catalog: it waits for the operations that are running and clears the pools of the provider (the read connections first). The catalog holds no connection (ADR-0070); the indexes hold no resource of their own. |
 
@@ -812,9 +812,9 @@ spellings — "vegan" and "Vegan" — are two hits: the library does not hide th
 which of them the application means. Where the uniqueness is stated depends on the kind of the index (ADR-0055):
 
 - **`Embedded`** — the entries live in the table of the library, and that table holds the **transliterated** text in
-  the generated column `s_norm` — case and diacritics untouched. The **folded** text, the one the tokenizer compares,
+  the generated column `search_text` — case and diacritics untouched. The **folded** text, the one the tokenizer compares,
   lives inside the search index, and the **search form** of the C# side is computed by an internal helper: the fold is
-  not part of the public API. A constraint over `s_norm` does not catch "vegan" and "Vegan", and `lower(s_norm)` is an
+  not part of the public API. A constraint over `search_text` does not catch "vegan" and "Vegan", and `lower(search_text)` is an
   ASCII approximation of the fold, not the fold — see [the normalisation](normalization.md).
 - **`Linked`** — the table is the application's own, and so is the constraint: over the application's own column, with
   the application's own rule. The same caveat holds, because the library builds its search index over the raw column
@@ -927,7 +927,7 @@ The report of a `Sync` of a linked index:
   a search during the sync sees the old state plus the batches committed so far, never an empty index (except on the very first sync).
   **A linked sync is not atomic**: while it runs, the index is partly old and partly new.
 - **Removal by generation.** Every sync takes the next generation number (`lui_meta.sync_generation`), and every row a batch writes or keeps carries
-  it (`gen` of LUI's table of the index). When every batch is written, the entries that still carry an older generation — the rows that are
+  it (`sync_generation` of LUI's table of the index). When every batch is written, the entries that still carry an older generation — the rows that are
   in the index and not in the table any more — are removed, in batches of `BatchSize`, each in a transaction of its own. Until then nothing
   of the previous state goes. A row that the application deletes *during* the sync, in a range that is done, is removed by the triggers'
   outbox (`ApplyPending()`) or by the next sync: **create the triggers before the first sync** — what `Initialize()` does by its order.

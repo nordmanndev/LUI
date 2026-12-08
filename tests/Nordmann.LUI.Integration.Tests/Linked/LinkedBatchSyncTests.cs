@@ -195,12 +195,12 @@ public sealed class LinkedBatchSyncTests
         Generation(database).ShouldBe(0, "no sync yet");
         tags.Sync(new LuiSyncOptions { BatchSize = 8 });
         Generation(database).ShouldBe(1);
-        Entries(database, "SELECT count(*) FROM lui_tags WHERE gen = 1").ShouldBe(30);
+        Entries(database, "SELECT count(*) FROM lui_tags_entries WHERE sync_generation = 1").ShouldBe(30);
 
         tags.Sync(new LuiSyncOptions { BatchSize = 8 });
         Generation(database).ShouldBe(2);
-        Entries(database, "SELECT count(*) FROM lui_tags WHERE gen = 2").ShouldBe(30, "two syncs in a row: the second one rewrote every row");
-        Entries(database, "SELECT count(*) FROM lui_tags WHERE gen <> 2").ShouldBe(0);
+        Entries(database, "SELECT count(*) FROM lui_tags_entries WHERE sync_generation = 2").ShouldBe(30, "two syncs in a row: the second one rewrote every row");
+        Entries(database, "SELECT count(*) FROM lui_tags_entries WHERE sync_generation <> 2").ShouldBe(0);
     }
 
     [Fact]
@@ -211,9 +211,9 @@ public sealed class LinkedBatchSyncTests
         using var catalog = database.Open();
         _ = catalog.Create(LinkedTags);
 
-        database.Scalar<string>("SELECT type || ' ' || \"notnull\" FROM pragma_table_info('lui_tags') WHERE name = 'gen'").ShouldBe("INTEGER 1");
-        Entries(database, "SELECT count(*) FROM sqlite_master WHERE type = 'index' AND tbl_name = 'lui_tags' AND name = 'lui_tags_gen'").ShouldBe(1);
-        database.Scalar<string>("SELECT sql FROM sqlite_master WHERE name = 'lui_tags_gen'").ShouldContain("(gen)");
+        database.Scalar<string>("SELECT type || ' ' || \"notnull\" FROM pragma_table_info('lui_tags_entries') WHERE name = 'sync_generation'").ShouldBe("INTEGER 1");
+        Entries(database, "SELECT count(*) FROM sqlite_master WHERE type = 'index' AND tbl_name = 'lui_tags_entries' AND name = 'lui_tags_entries_sync_generation'").ShouldBe(1);
+        database.Scalar<string>("SELECT sql FROM sqlite_master WHERE name = 'lui_tags_entries_sync_generation'").ShouldContain("(sync_generation)");
     }
 
     [Fact]
@@ -297,17 +297,17 @@ public sealed class LinkedBatchSyncTests
             new LuiSyncOptions { BatchSize = 10, Progress = Hear(report => { if (report.Batches == 1) { cancellation.Cancel(); } }) },
             cancellation.Token));
 
-        Entries(database, "SELECT count(*) FROM lui_tags").ShouldBe(40, "the five entries whose rows are gone are removed at the end of a complete sync — not before");
-        Entries(database, "SELECT count(*) FROM lui_tags WHERE gen = 2").ShouldBe(10, "the first batch is ten rows of the table, 6 … 15: they carry the new generation");
-        Entries(database, "SELECT count(*) FROM lui_tags WHERE gen = 1").ShouldBe(30);
+        Entries(database, "SELECT count(*) FROM lui_tags_entries").ShouldBe(40, "the five entries whose rows are gone are removed at the end of a complete sync — not before");
+        Entries(database, "SELECT count(*) FROM lui_tags_entries WHERE sync_generation = 2").ShouldBe(10, "the first batch is ten rows of the table, 6 … 15: they carry the new generation");
+        Entries(database, "SELECT count(*) FROM lui_tags_entries WHERE sync_generation = 1").ShouldBe(30);
         Entries(database, "SELECT count(*) FROM lui_tags_fts_docsize").ShouldBe(40, "and neither does the search index lose an entry");
 
         tags.Sync();
 
         Generation(database).ShouldBe(3, "the generation of the cancelled sync is spent: the next one takes the next number");
-        Entries(database, "SELECT count(*) FROM lui_tags").ShouldBe(35);
-        Entries(database, "SELECT count(DISTINCT gen) FROM lui_tags").ShouldBe(1);
-        Entries(database, "SELECT min(gen) FROM lui_tags").ShouldBe(3);
+        Entries(database, "SELECT count(*) FROM lui_tags_entries").ShouldBe(35);
+        Entries(database, "SELECT count(DISTINCT sync_generation) FROM lui_tags_entries").ShouldBe(1);
+        Entries(database, "SELECT min(sync_generation) FROM lui_tags_entries").ShouldBe(3);
         tags.Check().IsHealthy.ShouldBeTrue();
     }
 
@@ -639,7 +639,7 @@ public sealed class LinkedBatchSyncTests
         refusal.Owner.ShouldBe(takersLease, "the exception names the one that holds the lease now");
         refusal.IndexName.ShouldBe("tags");
         Lease(database).Owner.ShouldBe(takersLease, "the old owner releases only its own lease: it let the lease of the new owner alone");
-        Entries(database, "SELECT count(*) FROM lui_tags").ShouldBe(
+        Entries(database, "SELECT count(*) FROM lui_tags_entries").ShouldBe(
             10,
             "the old owner wrote nothing after it lost the lease: the rows 1 … 10 are the ones its first batch wrote and the new owner's first batch wrote again");
 
@@ -681,7 +681,7 @@ public sealed class LinkedBatchSyncTests
         failure.ExpiresAt.ShouldBeNull();
         failure.Message.ShouldContain("'tags'");
         taker.NeedsInitialSync.ShouldBeFalse("what the old owner did not finish does not undo what the new one completed");
-        Entries(database, "SELECT count(*) FROM lui_tags WHERE gen <> (SELECT sync_generation FROM lui_meta WHERE index_name = 'tags')").ShouldBe(0);
+        Entries(database, "SELECT count(*) FROM lui_tags_entries WHERE sync_generation <> (SELECT sync_generation FROM lui_meta WHERE index_name = 'tags')").ShouldBe(0);
     }
 
     // ---- the index that is swapped under the sync -------------------------------------------------------------------
@@ -704,7 +704,7 @@ public sealed class LinkedBatchSyncTests
         var created = other.Index(LinkedTags);
         created.Count().ShouldBe(0, "nothing of the old sync landed in the new index");
         created.NeedsInitialSync.ShouldBeTrue();
-        Entries(database, "SELECT count(*) FROM lui_tags").ShouldBe(0);
+        Entries(database, "SELECT count(*) FROM lui_tags_entries").ShouldBe(0);
         Lease(database).Owner.ShouldBeNull();
     }
 
@@ -721,7 +721,7 @@ public sealed class LinkedBatchSyncTests
         Should.Throw<LuiDefinitionMismatchException>(
             () => tags.Sync(new LuiSyncOptions { BatchSize = 10, Progress = Hear(report => SwapOnce(report, other, LinkedTagsOfWords)) })).IndexName.ShouldBe("tags");
 
-        Entries(database, "SELECT count(*) FROM lui_tags").ShouldBe(0, "no batch was written into the index that was created again");
+        Entries(database, "SELECT count(*) FROM lui_tags_entries").ShouldBe(0, "no batch was written into the index that was created again");
         other.Index(LinkedTagsOfWords).NeedsInitialSync.ShouldBeTrue();
     }
 
@@ -795,7 +795,7 @@ public sealed class LinkedBatchSyncTests
 
         await (swap ?? throw new InvalidOperationException("the seam did not run")).WaitAsync(Deadline);
         failure.ShouldBeOfType<LuiDefinitionMismatchException>();
-        Entries(database, "SELECT count(*) FROM lui_tags").ShouldBe(0, "the new index is empty: the batches before the swap went into the index that was dropped");
+        Entries(database, "SELECT count(*) FROM lui_tags_entries").ShouldBe(0, "the new index is empty: the batches before the swap went into the index that was dropped");
     }
 
     // ---- the merge and the settings of FTS5 -------------------------------------------------------------------------

@@ -34,10 +34,10 @@ public sealed class OneFileTests
 
         var tables = TablesOf(database);
         tables.Contains("lui_meta", StringComparer.Ordinal).ShouldBeTrue("the meta table of the catalogue");
-        tables.ShouldContain(name => name.StartsWith("lui_labels", StringComparison.Ordinal), "the tables of the embedded index");
+        tables.ShouldContain(name => name.StartsWith("lui_labels_content", StringComparison.Ordinal), "the tables of the embedded index");
         tables.ShouldContain(name => name.StartsWith("lui_tags", StringComparison.Ordinal), "the tables of the linked index");
         tables.Contains("tag", StringComparer.Ordinal).ShouldBeTrue("the table of the application, beside the tables of LUI");
-        tables.Contains("lui_labels", StringComparer.Ordinal).ShouldBeTrue("the embedded index owns its content table");
+        tables.Contains("lui_labels_content", StringComparer.Ordinal).ShouldBeTrue("the embedded index owns its content table");
 
         Directory.GetFiles(Path.GetDirectoryName(database.FilePath)!, Path.GetFileName(database.FilePath) + "*")
             .Where(path => !path.EndsWith("-wal", StringComparison.Ordinal) && !path.EndsWith("-shm", StringComparison.Ordinal))

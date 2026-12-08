@@ -2,7 +2,7 @@ namespace Nordmann.LUI.Schema;
 
 /// <summary>
 /// The rules of a single-word index (ADR-0014): tags, words, compounds. The input is searched
-/// as a whole, in <c>s_norm</c>.
+/// as a whole, in <c>search_text</c>.
 /// </summary>
 internal sealed class SingleWordRules : IndexKindRules
 {
@@ -16,10 +16,10 @@ internal sealed class SingleWordRules : IndexKindRules
 
     internal override ILuiSimilarity DefaultSimilarity => LuiSimilarity.JaroWinkler;
 
-    internal override string IndexedColumn => "s_norm";
+    internal override string IndexedColumn => "search_text";
 
-    // s_norm without its '#': the hash is not part of the word (ADR-0008). lower() folds ASCII only (ADR-0005).
-    internal override string PrefixSource => "replace(s_norm, '#', '')";
+    // search_text without its '#': the hash is not part of the word (ADR-0008). lower() folds ASCII only (ADR-0005).
+    internal override string PrefixSource => "replace(search_text, '#', '')";
 
     internal override string? CompactColumnDefinition => null;
 
@@ -47,7 +47,7 @@ internal sealed class SingleWordRules : IndexKindRules
         return start >= 0 && searchForm[start..].StartsWith(prefixKey, StringComparison.Ordinal);
     }
 
-    /// <summary><c>s_norm : "…"</c>.</summary>
+    /// <summary><c>search_text : "…"</c>.</summary>
     internal override string Expression(string search, string compact, IReadOnlyList<string> words) =>
-        $"s_norm : {Quote(search)}";
+        $"search_text : {Quote(search)}";
 }

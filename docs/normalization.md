@@ -33,7 +33,7 @@ the two sides find each other.
 
 | | Content |
 |---|---|
-| The index column (`s_norm`) | the transliterated text — case and diacritics **untouched** |
+| The index column (`search_text`) | the transliterated text — case and diacritics **untouched** |
 | The search index (FTS5) | the folded text — the tokenizer folds the column when it indexes it |
 | The C# search form | the folded text — the same, computed in C# |
 
@@ -113,7 +113,7 @@ Spaces and punctuation are *inside* the trigram stream:
 ```
 
 That is what makes the trigram tokenizer a substring search — and it is why
-the compact column (`s_compact`) exists: a query for `apfelkuchen` does not
+the compact column (`search_text_compact`) exists: a query for `apfelkuchen` does not
 match the trigrams of `apfel kuchen`.
 
 ### A text shorter than three characters produces nothing

@@ -98,8 +98,8 @@ public sealed class CheckPayloadsTests
         chips.CheckPayloads().IsHealthy.ShouldBeTrue();
         chips.CheckPayloads().Unreadable.ShouldBeEmpty();
 
-        Execute(database, $"UPDATE lui_chips SET payload = {Corrupt} WHERE key IN ('2', '4');");
-        Execute(database, "UPDATE lui_chips SET payload = NULL WHERE key = '5';");
+        Execute(database, $"UPDATE lui_chips_content SET payload = {Corrupt} WHERE key IN ('2', '4');");
+        Execute(database, "UPDATE lui_chips_content SET payload = NULL WHERE key = '5';");
 
         var check = chips.CheckPayloads();
 
@@ -117,7 +117,7 @@ public sealed class CheckPayloadsTests
         using var catalog = database.Open(Json());
         var chips = catalog.Create(NamedChips);
         chips.UpsertMany([new LuiEntry<string, Chip>("alpha", "vegan", new Chip("one")), new LuiEntry<string, Chip>("beta", "veganer", new Chip("two"))]);
-        Execute(database, $"UPDATE lui_named_chips SET payload = {Corrupt} WHERE key = 'beta';");
+        Execute(database, $"UPDATE lui_named_chips_content SET payload = {Corrupt} WHERE key = 'beta';");
 
         LuiPayloadCheck<string> check = chips.CheckPayloads();
 
@@ -136,8 +136,8 @@ public sealed class CheckPayloadsTests
         numbers.Upsert(1, "vegan", new Chip("one"));
         var ids = catalog.Create(new LuiIndexDefinition<Guid, Chip>("guid_chips", index => index.SingleWord()));
         ids.Upsert(Guid.NewGuid(), "vegan", new Chip("two"));
-        Execute(database, "UPDATE lui_chips SET key = 'abc';");
-        Execute(database, "UPDATE lui_guid_chips SET key = 'abc';");
+        Execute(database, "UPDATE lui_chips_content SET key = 'abc';");
+        Execute(database, "UPDATE lui_guid_chips_content SET key = 'abc';");
 
         Should.Throw<LuiKeyException>(() => numbers.Search("vegan")).IndexName.ShouldBe("chips");
         Should.Throw<LuiKeyException>(() => numbers.CheckPayloads()).StoredKey.ShouldBe("abc");
@@ -152,7 +152,7 @@ public sealed class CheckPayloadsTests
         using var catalog = database.Open(Json());
         var chips = catalog.Create(Chips);
         chips.UpsertMany(Enumerable.Range(1, 3).Select(key => new LuiEntry<long, Chip>(key, "vegan" + key, new Chip("chip" + key))));
-        Execute(database, $"UPDATE lui_chips SET payload = {Corrupt} WHERE key IN ('1', '3');");
+        Execute(database, $"UPDATE lui_chips_content SET payload = {Corrupt} WHERE key IN ('1', '3');");
         Should.Throw<LuiPayloadException>(() => chips.Search("vegan"));
         chips.CheckPayloads().Unreadable.Select(entry => entry.Key).ShouldBe([1L, 3L]);
 
@@ -173,7 +173,7 @@ public sealed class CheckPayloadsTests
         var chips = catalog.Create(Chips);
         LuiEntry<long, Chip>[] entries = [.. Enumerable.Range(1, 4).Select(key => new LuiEntry<long, Chip>(key, "vegan" + key, new Chip("chip" + key)))];
         chips.UpsertMany(entries);
-        Execute(database, $"UPDATE lui_chips SET payload = {Corrupt} WHERE key = '2';");
+        Execute(database, $"UPDATE lui_chips_content SET payload = {Corrupt} WHERE key = '2';");
 
         chips.Check().IsHealthy.ShouldBeTrue("the structural check does not look at a payload");
         chips.Check(entries).Different.ShouldBeGreaterThan(0, "the check against a source compares the bytes, it does not read them");
