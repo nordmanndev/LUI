@@ -23,6 +23,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A letter left out of a word of eleven letters or more is corrected** (#381) — an input of ten letters or more, in its first
+  nine letters, when the first ten find nothing at one edit. The typo dictionary holds beginnings of up to ten letters, so the beginning such an input should
+  match was never in it: `zitrnenkuchen` found nothing. The first nine (at `TwoErrors` also the first eight) are now looked
+  up for beginnings of ten letters, and the rest of the word is kept. No more memory; one or two more lookups per such word
+  on the correction path. The tenth letter left out is still not corrected, and a letter moved (one left out, one too many
+  further on) can get a correction that finds nothing before the right one; ADR-0012 has the note and the measurements.
 - **A query that asks an index of `LuiTypoDistance.None` to correct is not told that the dictionary is not ready** (#380): such an index
   has no dictionary and never will; `TypoDictionaryNotReady` is `false`, and the explanation says `SwitchedOff`.
 

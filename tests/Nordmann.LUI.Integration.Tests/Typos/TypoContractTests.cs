@@ -88,6 +88,66 @@ public sealed class TypoContractTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// A letter left out of a word of more than ten letters is corrected (issue #381): the beginning it should match is one
+    /// letter longer than the head, so the head of nine letters is asked, and the rest of the word follows it.
+    /// </summary>
+    [Theory]
+    [InlineData(LuiTypoDistance.OneError)]
+    [InlineData(LuiTypoDistance.TwoErrors)]
+    public void A_letter_left_out_of_a_long_word_is_corrected(LuiTypoDistance distance)
+    {
+        var cake = Dictionary(distance, ("Zitronenkuchen", 100));
+
+        cake.Corrections("zitrnenkuchen")[0].ShouldBe("zitronenkuchen", "a letter left out in the first ten");
+        cake.Corrections("zitronnkuchen")[0].ShouldBe("zitronenkuchen", "a letter left out near the end of the head");
+        cake.Corrections("zitrnenkuc")[0].ShouldBe("zitronenkuc", "an input of exactly ten letters");
+        cake.Corrections("zitronenkuxhen").ShouldBeEmpty("a typo after the tenth letter is still not corrected");
+    }
+
+    /// <summary>
+    /// At two errors, two letters left out of a long word are corrected (issue #381): the head of eight finds the beginning of ten
+    /// two edits away.
+    /// </summary>
+    [Fact]
+    public void At_two_errors_two_letters_left_out_of_a_long_word_are_corrected()
+    {
+        var cake = Dictionary(LuiTypoDistance.TwoErrors, ("Zitronenkuchen", 100));
+
+        cake.Corrections("zitnenkuchen")[0].ShouldBe("zitronenkuchen");
+        cake.Corrections("ztronnkuchen")[0].ShouldBe("zitronenkuchen");
+
+        // a beginning of another length one edit from the head of eight does not hide the beginning of ten (review round 3 of #386)
+        Dictionary(LuiTypoDistance.TwoErrors, ("Zitronenkuchen", 100), ("Zitenkum", 1)).Corrections("zitnenkuchen")[0].ShouldBe("zitronenkuchen");
+    }
+
+    /// <summary>
+    /// At two errors, the head of ten letters finds the beginning two edits away; the head of nine finds it one edit away,
+    /// and the nearer one wins (issue #381).
+    /// </summary>
+    [Fact]
+    public void At_two_errors_the_nearer_head_wins()
+    {
+        var cake = Dictionary(LuiTypoDistance.TwoErrors, ("Zitronenkuchen", 100));
+
+        cake.Corrections("zitrnenkuchen").ShouldBe(["zitronenkuchen", "zitronenkuhen", "zitronenkuuchen"], "not `zitronenku` + `hen` first; the head of eight comes last");
+    }
+
+    /// <summary>
+    /// A shorter head only offers what the head of ten cannot reach (review of #386): two letters wrong in a long word are corrected
+    /// by the head of ten, and a shorter head that fixes one of them and keeps the other in the rest does not push it out.
+    /// </summary>
+    [Fact]
+    public void Two_letters_wrong_in_a_long_word_are_not_pushed_out_by_a_shorter_head()
+    {
+        var cakes = Dictionary(LuiTypoDistance.TwoErrors, ("Zitronenkuchen", 100), ("Zitronentorte", 100), ("Zitronenmus", 100));
+
+        cakes.Corrections("zitronenxxchen")[0].ShouldBe("zitronenkuchen");
+        cakes.Corrections("zxtronenvuchen")[0].ShouldBe("zitronenkuchen");
+        Dictionary(("Zitronenkuchen", 100), ("Zitronentorte", 100)).Corrections("zitronenxxchen")
+            .ShouldBeEmpty("two letters wrong in the head are beyond one error, and a shorter head does not make a half-correction of them");
+    }
+
+    /// <summary>
     /// The measurement over the whole word list: the cost of the dictionary and the fingerprint of the corrections.
     /// </summary>
     [FullWordListFact]
@@ -167,9 +227,11 @@ public sealed class TypoContractTests(ITestOutputHelper output)
     /// <summary>
     /// A dictionary of LUI's own, with the words and their weights.
     /// </summary>
-    private static TypoDictionary Dictionary(params (string Text, int Weight)[] words)
+    private static TypoDictionary Dictionary(params (string Text, int Weight)[] words) => Dictionary(LuiTypoDistance.OneError, words);
+
+    private static TypoDictionary Dictionary(LuiTypoDistance distance, params (string Text, int Weight)[] words)
     {
-        var dictionary = new TypoDictionary(NormalizationOptions.Default, () => words, LuiTypoDistance.OneError);
+        var dictionary = new TypoDictionary(NormalizationOptions.Default, () => words, distance);
         dictionary.EnsureBuilt(CancellationToken.None);
         return dictionary;
     }
