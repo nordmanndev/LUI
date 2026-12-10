@@ -7,6 +7,160 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-10
+
+The round of **0.5.0**: a linked index over a table with a text key (#267), a linked sync that writes the changed rows only (#298, ADR-0081), a
+smaller file and a cheaper sync from the performance analysis of 2026-12-07 (#329: #330–#336, ADR-0082, ADR-0083), self-explanatory names of the
+schema objects (#316, ADR-0084), and the sample and the documentation of the typed API (#263). **The LUI format is 3: files of 0.4.0 are refused —
+read the migration note first.** No public member is removed and no signature changes (one member is added, `LuiLinkedSyncReport.Written`). The
+changes the compiler does not see are named below: a connection string passed as a path is refused (#233), the endings `_content` and `_entries`
+of an index name are reserved (#316), `Create` throws `LuiDefinitionMismatchException` where it threw `LuiLinkedTableException` for a changed
+definition (#267), `LuiLinkedSyncReport.Removed` also counts the entries of rows that are gone (#335), and a linked `Sync()` that writes and
+removes nothing no longer rebuilds a built typo dictionary (#335, ADR-0083).
+
+### Added
+
+- **The sample and the documentation show the typed API end to end** (#263): the sample declares its indexes once
+  (`SearchIndexes`), types its payloads (`[LuiPayloadName]`, the registry) and follows the host pattern — the factory of `AddLui`
+  only opens the catalog, `Create` after `Build()`, a background `Initialize()` and a readiness check; its tests show how an
+  application tests its search with a real catalog. The README and `docs/api.md` start the typed section with a before / after
+  example, step 3 of the tutorial is the payload in the application's type, and the migration notes of 0.4.0 name every removed
+  member row by row (in the section of 0.4.0, which promised them). A test keeps the removed members out of every page but this
+  changelog and the *before* halves of the examples.
+- **A linked index over a table with a text key** (#267, step 2): `LuiLinkedIndexDefinition<string>` links a table whose primary key is
+  one text column — a ULID, a UUID written as text —, with or without a rowid. `Create`, `Sync`, `Refresh`, the triggers with
+  `ApplyPending`, `Check` and the queries work as for a whole-number key, and the ranking is the same. The column must be the whole
+  primary key and of a text type, and the primary key of the collation `BINARY`; another table is a `LuiLinkedTableException` that says why. A row whose key
+  is `NULL`, the empty text or a blob is left out and counted in `LuiLinkedSyncReport.KeyOutOfRange`. The index gives every key a number
+  of its own and keeps it while the row stays indexed (4,294,967,295 numbers over the life of an index; updates use none). Indexes with
+  `long` and `int` keys keep their schema and their statements beside it (the fingerprint of #298, below, changes both kinds). 0.4.0 cannot use an index with text keys. A `Guid` key of a
+  linked index stays refused and now names the way — `string` keys in the form the table holds — and #307. What the text path costs is
+  measured against a whole-number key on the same rows: at a million rows a query 1.7 to 2.9 times as much (median), ULID and UUID
+  within 7 % of each other, a table without a rowid 19–25 % less than one with a rowid; the sync as long as with a number; an
+  index 25 % (ULID) to 35 % (UUID) larger
+  ([`docs/benchmarks.md`](docs/benchmarks.md#text-keys-of-a-linked-index), `LinkedTextKeyPerformance`;
+  [ADR-0080](.agents/adr/0080-a-linked-index-reads-a-table-with-a-text-key-by-its-key.md)).
+
+### Changed
+
+- **The tables, columns, indexes and triggers of LUI say what they are** (ADR-0084, #316; names only, the file format stays 3, every statement keeps its
+  query plan — the plan records show it): the columns `s_norm`, `s_compact`, `s_p1`, `s_p2`, `s_rowid`, `s_rank`, `gen` are `search_text`,
+  `search_text_compact`, `prefix_1`, `prefix_2`, `fts_rowid`, `sort_rank`, `sync_generation`; the table of an embedded index `lui_<name>` is
+  `lui_<name>_content`, the table of LUI of a linked index `lui_<name>` is `lui_<name>_entries`; their indexes end in `_prefix_1`, `_prefix_2` and (linked)
+  `_sync_generation`; the triggers `_ai`, `_au`, `_ad` are `_after_insert`, `_after_update`, `_after_delete` (`lui_<name>_content_…` for an embedded
+  index, `lui_<name>_…` on the application's table for a linked one). Since an embedded and a linked index no longer name their triggers alike, the
+  refusal of `DropIndex` for triggers "named like its own on a table that is not its own" is gone. The names of an index may no longer end in `_content` or `_entries`
+  (reserved, like `_fts` and `_pending`: the triggers of an embedded `x` and of a linked `x_content` would carry the same names). Release 0.5.0 is the
+  first that has these names; no file of 0.4.0 is read (see the migration note).
+- **A query creates no string for the names of its parameters, and `Refresh` of a linked row reads the text once** (#336): the names `$d0` …
+  of the hits statement are made once and shared (one `Search` with 20 hits allocates 0.6 KB less), and `Refresh` reads the bytes of the text and
+  takes the fingerprint and the string from them (decoded as the file stores its texts: UTF-8, or UTF-16 in a file of the application), where it read the text twice. The fingerprint is the one a `Sync` takes for the same row, and
+  the hits and the result of a `Refresh` are unchanged.
+
+- **A linked sync rebuilds a built typo dictionary only when it changed something** (ADR-0083, #335, amends ADR-0025 point 8): a `Sync()` that
+  wrote or removed no row leaves the dictionary as it is — an unchanged second sync of a million rows no longer pays 5.4 s and a 575 MB peak for a
+  rebuild that changes nothing. `LuiLinkedSyncReport` has a new property `Written` (the rows whose search entry the sync wrote), and `Removed` counts
+  the entries a batch removed for a row that is gone, too. A sync that ended half way, or while the dictionary was being built, makes the next one rebuild. A word of a row that `Refresh`
+  removed lingers until a sync that changes something, `RebuildTypoDictionary()` or a restart, and so do the rows another catalog or process wrote: a reader process
+  calls `RebuildTypoDictionary()` in a quiet phase.
+
+- **The file is smaller: the text is stored once** (ADR-0082, #333): `search_text` of a single-word index and `search_text_compact` of a multi-word index are `VIRTUAL` generated columns,
+  computed by the triggers, by FTS5 `rebuild` and by the integrity check instead of being stored a second time (−7 % of the file at 200,000 entries, both kinds; the load and the
+  queries are unchanged). The price is maintenance: at 200,000 entries `Check()` takes 0.6 s instead of 0.3 s (single-word) and 2.5 s instead of 0.4 s (multi-word), `Rebuild()` 6.8 s instead of 4.2 s
+  (multi-word). The file format stays 3.
+
+- **The file is smaller: no `_docsize` table in an embedded index** (ADR-0082, #332): the FTS5 table of an embedded index (single-word and multi-word) is created with
+  `columnsize = 0`, so FTS5 keeps no length of its entries (3.1 MB of 46 MB at 200,000 entries). Only `bm25` reads them, and LUI never calls it. A linked index is
+  unchanged — SQLite refuses `columnsize = 0` together with `contentless_delete = 1`. Hits and their order are the same. The file format stays 3.
+
+- **The file is smaller: no unique index on `fts_rowid`** (ADR-0082, #331): an embedded index is created without `lui_<name>_rowid` (3.7 MB of 46 MB at
+  200,000 entries), a linked index with whole-number keys without `UNIQUE` on `fts_rowid`. The join from the search index runs over `doc_id` since ADR-0006,
+  so no query, write or sync changes; `Count()` of an embedded index reads the index on its key. The file format stays 3.
+
+- **The LUI format is 3: a file of 0.4.0 is refused** (#298): a linked index keeps the fingerprint of its texts in its table (below), and
+  `Open`, `OpenReadOnly` and `OpenOrCreate` of a file whose indexes 0.4.0 wrote throw a `LuiFormatException`: "The file 'app.db' was written
+  by LUI 0.4.0 (format 2); this version reads format 3. Recreate the indexes." There is no migration — a file that 0.4.0 could still write
+  on would carry fingerprints 0.4.0 does not keep. See *Migration* below
+  ([ADR-0081](.agents/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md)).
+- **`Nordmann.LUI` depends on `System.IO.Hashing`** (#298): Microsoft's package of the line of .NET 10 (10.0.15, MIT, no dependency of its
+  own on `net10.0`), for the fingerprint of the texts of a linked index. It moves with `Microsoft.Data.Sqlite`
+  ([ADR-0081](.agents/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md), [ADR-0004](.agents/adr/0004-dependencies.md)).
+- **`Create` compares the stored definition before it checks the table** (#267): an index that exists under the name with another
+  definition — another table, another key type — is a `LuiDefinitionMismatchException` naming the fields, as `Index` says it. Until now the
+  table was checked first: `Create` of a linked definition over a table that is not there (yet), under the name of an index over another
+  table, was a `LuiLinkedTableException` about the new table instead. A changed definition whose table is not ready is now a mismatch first —
+  `DropIndex`, then `Create` checks the table.
+- **The runtime family moves to the patch 10.0.15** (#223): `Microsoft.Data.Sqlite` and the `Microsoft.Extensions` packages, together. The SQLite
+  engine stays the same — SQLitePCLRaw 2.1.13, checked on the resolved packages — and the public API does not move. The repository stays on the
+  LTS line of .NET 10: Dependabot proposes no new major of `Microsoft.Data.Sqlite*`, `Microsoft.Extensions.*` and `Microsoft.SourceLink.*` and no SDK
+  outside the band of 10.0.4xx, and `LtsLineTests` holds the rule ([ADR-0047](.agents/adr/0047-the-pipelines-change-only-with-the-repository.md), note of 2026-12-06).
+- **A connection string is refused as a path** (#233): `LuiCatalog.Open`, `OpenOrCreate` and `OpenReadOnly` throw an `ArgumentException` when the
+  path is a connection string of the provider — a part of it names the file with `Data Source`, `DataSource` or `Filename`
+  (`"Data Source=app.db"`, `"Mode=ReadWrite;Data Source=app.db"`). Until now the string was taken as a file name: `OpenOrCreate` created a file
+  that was literally called `Data Source=app.db`, without an error. The message does not repeat the string (it can carry a password). An equals
+  sign alone makes no connection string; a path of which a part is exactly one of the three keywords before its equals sign is refused — pass
+  it with a prefix (`./Filename=x/app.db`)
+  ([ADR-0078](.agents/adr/0078-a-connection-string-is-refused-as-a-path.md)).
+- **A dirty window is measured again when it is a one-off** (#285): the three tests that hold that the similarity of a query allocates
+  nothing (`The_measure_allocates_nothing` of Damerau-Levenshtein, Jaro-Winkler and Levenshtein) failed four times on CI with 1832 to 7312 bytes
+  in one iteration and were green on the re-run (#251, #192, #165). A clean first window of a hundred calls passes — 0 bytes, the bound does
+  not move —; a first window with one allocating iteration passes only when the next two windows are clean, two allocating iterations fail at
+  once, and the failure names the windows, the iterations and the bytes. An allocation rarer than once in 200 calls is caught less often than
+  by the single window — accepted by the owner
+  ([ADR-0079](.agents/adr/0079-a-dirty-window-is-measured-again-when-it-is-a-one-off.md)).
+
+### Fixed
+
+- **`DropIndex` moves the schema counter also when the tables of the index are gone** (#287): when a migration of the application had
+  removed them already, `DropIndex` removed only the row in `lui_meta` — a `DELETE`, which SQLite's schema counter does not see. An open
+  call that had judged the definitions just before, or a reload that had read the file just before, could then hand out a handle that the
+  drop had not stopped, and after a new `Create` of the name that handle answered on the new index; a handle of another catalog that was
+  used between the drop and the next `Create` came back after it instead of failing. The drop now creates and drops a table no index
+  can have (`lui_meta-drop`) in its transaction, so the counter moves. Every process that writes the file needs this version for it
+  ([ADR-0075](.agents/adr/0075-the-catalog-holds-the-definitions-and-the-runtime-of-an-index.md)).
+- **A linked sync leaves its search index in one segment** (#298): the merge in steps at the end of a sync stopped at FTS5's own
+  measure of "nothing left", which leaves up to three segments on each level, and every segment is one more look-up for every query of
+  the index — a query without a hit was 23 % slower than on 0.3.0, whose sync ended with `optimize`. The first step of the merge now
+  gives a negative page count (`'merge', -N`), which puts the segments into one merge, and the later steps a positive one with
+  `usermerge` 2, which goes on with that merge until one segment is left — each step still about `N` pages in a transaction of its
+  own, and a refresh between two steps does not start the merge over ([ADR-0077](.agents/adr/0077-the-state-of-a-linked-index.md)).
+- **A query builds its hits once** (#298): the typed handle converted the hits of a query a second time; the query now makes the typed hit
+  while it reads it. A query with twenty hits allocates about 1.2 KB less. `LuiTimings.Payload` and `Total` now include the conversion of
+  key and payload, as the documentation of `Payload` says ([ADR-0073](.agents/adr/0073-the-index-definition-and-the-typed-handles.md)).
+- **A linked sync writes the changed rows only** (#298): every batch of a sync deleted the search entries of its rows and wrote them again,
+  whatever changed — at a million rows the second sync took twice as long as on 0.3.0. LUI's table of a linked index now keeps the
+  fingerprint of the text each search entry was written from (`text_hash`, XxHash3 over the bytes of the text), and a batch writes a row
+  only when it is new or its text, weight or priority changed; the entries of the other rows only take the generation of the sync.
+  At a million rows a sync that changes nothing takes 5.5 s instead of 31 s (17.5 s on 0.3.0), and a sync after 14 % of the texts
+  changed 10.7 s instead of 28 s (15.5 s on 0.3.0) ([ADR-0081](.agents/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md)).
+
+- **The numbers of the typo dictionary name their word list** (#246): the documentation said that the 138 MB of the first records
+  could not be reproduced and that the 194 MB of the budget were unexplained. Both are reproduced: the budgets are measured on the corpus
+  `words.txt`, the first records and `TypoContractTests` on the list of `tools/fetch-wordlist.sh`, whose words are shorter (138 MB and
+  241 MB against 194 MB and 388 MB). The size does not depend on the runtime, the GC or the machine. No limit changed
+  ([the typo dictionary](docs/typo-dictionary.md#2-what-every-distance-costs)).
+
+### Migration
+
+- **Rebuild the typo dictionary of a linked index yourself where a sync no longer does it** (#335, ADR-0083): a process whose dictionary must
+  learn rows that another catalog or process wrote, or forget a word that `Refresh` removed, calls `RebuildTypoDictionary()`; its own `Sync()`
+  rebuilds only when it wrote or removed a row.
+- **Rename an index whose name ends in `_content` or `_entries`** (#316, ADR-0084): such a name is refused now (an `ArgumentException`, inside a
+  `LuiConfigurationException` where a definition is used — `Create`, `Index` —, bare for maintenance by name and for `LuiInitializeOptions.Indexes`). Choose another name for the definition; the index is created again anyway, because a file of 0.4.0 is
+  refused (below).
+- **Recreate the indexes of a file of 0.4.0** (#298, format 3): `Open`, `OpenReadOnly` and `OpenOrCreate` refuse it, and `DropIndex` is out
+  of reach with them. Once, before the first start of 0.5.0: a file that holds only LUI is deleted; in the application's own database a
+  migration of the application drops `lui_meta`, the tables `lui_<name>`, `lui_<name>_fts` and, for a linked index, `lui_<name>_pending` of
+  every index, and the triggers of a linked index on the application's table (`lui_<name>_ai`, `lui_<name>_au`, `lui_<name>_ad`) — they
+  write into the outbox and would fail until it is there again. The application's own tables stay. Then `Create` the indexes again and
+  fill them: `Sync()` for a linked one, `UpsertMany` or `Sync` for an embedded one
+  ([ADR-0081](.agents/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md)). The triggers carry new names in 0.5.0
+  (`lui_<name>_after_insert`, `_after_update`, `_after_delete`, above): if your own migration emits `TriggerScript()`, emit the script of 0.5.0 again, and
+  drop the triggers of 0.4.0 (`_ai`, `_au`, `_ad`) there — LUI does not look for them, and a trigger of 0.4.0 left on the table would write into an outbox that is gone.
+- **Pass the file, not the connection string** (#233): `LuiCatalog.OpenOrCreate("Data Source=app.db")` → `LuiCatalog.OpenOrCreate("app.db")`. A call
+  that still passes a connection string fails at start with an `ArgumentException` that says so. If an earlier version created a file named
+  `Data Source=app.db` next to the application, it is an empty catalog of its own — delete it (with its `-wal` and `-shm`).
+
 ## [0.4.0] — 2026-12-04
 
 The public API may change until 1.0.0 ([ADR-0071](.agents/adr/0071-the-freeze-comes-with-1-0-0.md)): every break has a reason that makes the API clearer, a
@@ -190,11 +344,13 @@ and the rest of the documentation follow the new API in 0.5.0 (#263).
 
   **Migration:**
 
-  ```csharp
-  // before
+  ```text
+  // before (0.3.0)
   new LuiCatalogOptions { PayloadSerializer = LuiPayloadSerializer.Json(AppJsonContext.Default) }
+  ```
 
-  // after — and put [LuiPayloadName("recipe")] on every payload type
+  ```csharp
+  // after (0.4.0) — and put [LuiPayloadName("recipe")] on every payload type
   new LuiCatalogOptions { Payloads = new LuiPayloadRegistry().Use(AppJsonContext.Default) }
   ```
 
@@ -215,10 +371,10 @@ and the rest of the documentation follow the new API in 0.5.0 (#263).
   `LuiLinkedIndexBuilder` has to change its type.
 
 - **The builders describe, the catalog creates.** `LuiIndexKindBuilder`, `LuiEmbeddedIndexBuilder` and `LuiLinkedIndexBuilder`
-  hold no catalog and no name any more. Their public `Create()` — documented as "the catalog calls this; an application does
-  not" — now throws an `InvalidOperationException`; it never created anything on its own.
+  hold no catalog and no name any more, and their public `Create()` — documented as "the catalog calls this; an application does
+  not" — is gone: the catalog creates an index from a definition.
 
-- The message of a `LuiLinkedTableException` from the old `CreateLinked` path now starts with `Index '<name>': `, and the original
+- The message of a `LuiLinkedTableException` thrown while an index is created now starts with `Index '<name>': `, and the original
   exception is its inner exception (ADR-0073: every creation names the index that failed). The type is unchanged.
 
 - **The catalog holds the definitions and the runtime of each index; a handle is thin** ([ADR-0075](.agents/adr/0075-the-catalog-holds-the-definitions-and-the-runtime-of-an-index.md), #265).
@@ -244,11 +400,6 @@ and the rest of the documentation follow the new API in 0.5.0 (#263).
   Now it works in batches (see *Added*): other writers wait for one transaction at a time, a cancelled sync keeps its batches, and the index is partly old and partly new while it runs.
 
 ### Migration
-
-**The start of an application** (#266): replace the sequence you wrote yourself — `CreateTriggers()`, `if (NeedsInitialSync) Sync()`, `ApplyPending()`, `WarmUpTypoDictionary()` of every index, or `AddLuiWarmup()` of the host —
-with one call after `Create`: `catalog.Initialize();` (in the background in a container: see the host pattern in the README). A host that applied the outbox on an interval with `AddLuiWarmup()` adds
-`AddLuiOutbox(TimeSpan.FromSeconds(10))` for the loop. `AddLuiWarmup` and `LuiWarmupOptions` are removed (#268). A readiness check reads `catalog.Indexes()` — `NeedsInitialization == None` for every index —
-instead of asking each index.
 
 **A break the compiler does not see — read it first: files of 0.3.0 are not read.** A catalog file that holds an index written by 0.3.0
 (format 1) cannot be opened by 0.4.0: `LuiCatalog.Open`, `OpenReadOnly` and `OpenOrCreate` throw a `LuiFormatException` before any index is
@@ -279,15 +430,17 @@ typed handles replace.** There are no `[Obsolete]` bridges (ADR-0071): the compi
 | `hit.GetPayload<T>()`, `TryGetPayload<T>(…)`, `HasPayload`, the typed `GetPayload()` / `TryGetPayload(…)` | `hit.Payload` |
 | `AddLuiWarmup`, `LuiWarmupOptions` (hosting) | `catalog.Initialize()` and `AddLuiOutbox` |
 
-Before and after — the code compiles on both sides, with a `static readonly` definition and the registry of the catalog:
+The whole picture, before and after — a definition declared once, the registry of the catalog, a write, a read:
 
-```csharp
+```text
 // before (0.3.0)
 using var catalog = LuiCatalog.OpenOrCreate("app.db", new LuiCatalogOptions { PayloadSerializer = LuiPayloadSerializer.Json(AppJson.Default) });
 var recipes = catalog.Create("recipes", index => index.MultiWord());
 recipes.Upsert(new LuiEntry(1, "Apfelkuchen") { Weight = 900, Payload = new Recipe("Kuchen", 90) });
 var minutes = catalog.Index("recipes").Search("apfel").Hits[0].GetPayload<Recipe>()!.Minutes;
+```
 
+```csharp
 // after (0.4.0)
 public static readonly LuiIndexDefinition<long, Recipe> Recipes = new("recipes", index => index.MultiWord());
 
@@ -296,6 +449,199 @@ var recipes = catalog.Create(Recipes);
 recipes.Upsert(new LuiEntry<long, Recipe>(1, "Apfelkuchen", new Recipe("Kuchen", 90)) { Weight = 900 });
 var minutes = catalog.Index(Recipes).Search("apfel").Hits[0].Payload.Minutes;
 ```
+
+**Row by row** (#263). Every removed member of the table above, with what to write instead. The code of the *before* halves is 0.3.0 and does not compile
+against 0.4.0; the code of the *after* halves does. They share the definitions of the application:
+
+```csharp
+// the definitions of the examples below — declared once, the payload types named once
+public static class SearchIndexes
+{
+    public static readonly LuiIndexDefinition<long> Tags = new("tags", index => index.SingleWord());
+    public static readonly LuiIndexDefinition<long, Recipe> Recipes = new("recipes", index => index.MultiWord());
+    public static readonly LuiIndexDefinition<string> Slugs = new("slugs", index => index.SingleWord());
+
+    public static readonly LuiLinkedIndexDefinition<long, Chef> Chefs = new("chefs", index => index.SingleWord()
+        .LinkTo(table: "chef", key: "id", text: "name")
+        .WithPayload(["city"], row => new Chef(row.GetString("city"))));
+}
+
+[LuiPayloadName("recipe")]
+public sealed record Recipe(string Category, int Minutes);
+
+[LuiPayloadName("chef")]
+public sealed record Chef(string City);
+```
+
+1. **`ILuiIndex`, `ILuiEmbeddedIndex`, `ILuiLinkedIndex` (with their `Sync(IAsyncEnumerable<LuiEntry>)`)** — the concrete handles. `Sync` stays synchronous: it blocks until the sync is done (there is no `SyncAsync`).
+
+   ```text
+   // before (0.3.0)
+   void Reindex(ILuiEmbeddedIndex index, IAsyncEnumerable<LuiEntry> entries) => index.Sync(entries);
+   ILuiIndex reader = catalog.Index("tags");
+   ```
+
+   ```csharp
+   // after (0.4.0)
+   void Reindex(LuiEmbeddedIndex<long> index, IAsyncEnumerable<LuiEntry<long>> entries) => index.Sync(entries);
+   LuiIndex<long> reader = catalog.Index(SearchIndexes.Tags);   // where a method only reads
+   ```
+
+2. **The non-generic `LuiHit`, `LuiResult`, `LuiEntry`, `LuiQuery`** — the same names with the key type (and the payload type) as type arguments.
+
+   ```text
+   // before (0.3.0)
+   index.Upsert(new LuiEntry(1, "Apfelkuchen") { Weight = 900 });
+   LuiResult result = index.Search("apfel");
+   foreach (LuiHit hit in result.Hits) Console.WriteLine($"{hit.Key}: {hit.Text}");   // hit.Key was a LuiKey
+   LuiQuery query = index.Query("apfel").Take(5);
+   ```
+
+   ```csharp
+   // after (0.4.0)
+   var tags = catalog.Index(SearchIndexes.Tags);
+   tags.Upsert(new LuiEntry<long>(1, "Apfelkuchen") { Weight = 900 });
+   LuiResult<long> result = tags.Search("apfel");
+   foreach (LuiHit<long> hit in result.Hits) Console.WriteLine($"{hit.Key}: {hit.Text}");   // hit.Key is a long
+   LuiQuery<long> query = tags.Query("apfel").Take(5);
+   ```
+
+3. **`LuiTypedIndex<T>`, `LuiTypedResult<T>`, `LuiTypedHit<T>`, `index.As<T>()`, `LuiResult.As<T>()`** — a definition with a payload type, and the handle that `catalog.Index(definition)` gives for it.
+
+   ```text
+   // before (0.3.0)
+   LuiTypedIndex<Recipe> view = catalog.Index("recipes").As<Recipe>();
+   LuiTypedHit<Recipe> hit = view.Search("apfel").Hits[0];
+   var minutes = hit.GetPayload()!.Minutes;
+   ```
+
+   ```csharp
+   // after (0.4.0)
+   LuiHit<long, Recipe> hit = catalog.Index(SearchIndexes.Recipes).Search("apfel").Hits[0];
+   var minutes = hit.Payload.Minutes;
+   ```
+
+4. **`hit.GetPayload<T>()`, `TryGetPayload<T>(…)`, `HasPayload`, the typed `GetPayload()` / `TryGetPayload(…)`** — `hit.Payload`, a plain value that was loaded with the query. A payload that cannot be read fails the
+   query with a `LuiPayloadException`; `CheckPayloads()` lists such entries. A hit of an index without a payload type has no payload, and `HasPayload` has no counterpart.
+
+   ```text
+   // before (0.3.0)
+   var recipe = hit.GetPayload<Recipe>();
+   if (hit.TryGetPayload<Recipe>(out var found)) Console.WriteLine(found.Minutes);
+   if (hit.HasPayload) Console.WriteLine("has one");
+   ```
+
+   ```csharp
+   // after (0.4.0)
+   var recipe = catalog.Index(SearchIndexes.Recipes).Search("apfel").Hits[0].Payload;
+   Console.WriteLine(recipe.Minutes);
+   var check = catalog.Index(SearchIndexes.Recipes).CheckPayloads();   // maintenance: the entries whose payload cannot be read
+   ```
+
+5. **`catalog.Create(name, …)`, `CreateLinked(name, …)`, `CreateLinked<TPayload>(name, …)`, `Index(name)`, `LinkedIndex(name)`, `LinkedIndex<T>(name, map)`** — `catalog.Create(definition)` and `catalog.Index(definition)`, one name for both sources.
+   The map of a linked payload is part of the definition and is never passed when an index is opened. The maintenance by name (`Indexes()`, `Count(name)`, `Check(name)`, `Optimize(name)`, `Rebuild(name)`) needs no definition at all.
+
+   ```text
+   // before (0.3.0)
+   var chefs = catalog.CreateLinked("chefs", index => index.SingleWord().LinkTo("chef", "id", "name")
+       .WithPayload(["city"], row => new Chef(row.GetString("city"))));
+   var opened = catalog.LinkedIndex<Chef>("chefs", row => new Chef(row.GetString("city")));
+   var count = catalog.Index("recipes").Count();
+   ```
+
+   ```csharp
+   // after (0.4.0)
+   var chefs = catalog.Create(SearchIndexes.Chefs);                 // at the start of the application
+   var opened = catalog.Index(SearchIndexes.Chefs);                 // everywhere else — a lookup
+   var count = catalog.Count("recipes");                            // by name, no definition
+   ```
+
+6. **The builders' `Create()` and `WithKey(LuiKeyKind)`** — the key type is the type argument of the definition; the builder describes and the catalog creates.
+
+   ```text
+   // before (0.3.0)
+   var slugs = catalog.Create("slugs", index => index.SingleWord().WithKey(LuiKeyKind.Text));
+   slugs.Upsert("apfelkuchen", "Apfelkuchen");
+   ```
+
+   ```csharp
+   // after (0.4.0)
+   var slugs = catalog.Create(SearchIndexes.Slugs);                 // LuiIndexDefinition<string>
+   slugs.Upsert("apfelkuchen", "Apfelkuchen");
+   ```
+
+7. **`LuiKey`, `LuiKeyKind`** — the key is the `TKey` of the definition, stored exactly (`long`, `int`, `string`, `Guid`), and `LuiKeyType` names it in the report of `Indexes()`. There is no implicit conversion and no `Number` / `Text`.
+
+   ```text
+   // before (0.3.0)
+   LuiKey key = 42;
+   long number = hit.Key.ToInt64();       // threw for a text key
+   LuiKeyKind kind = index.KeyKind;
+   ```
+
+   ```csharp
+   // after (0.4.0)
+   long key = catalog.Index(SearchIndexes.Tags).Search("apfel").Hits[0].Key;                 // already a long
+   LuiKeyType keyType = catalog.Indexes().Single(info => info.Name == "tags").KeyType;       // LuiKeyType.Long
+   ```
+
+8. **`LuiCatalogOptions.PayloadSerializer`, the non-generic `ILuiPayloadSerializer`, `LuiPayloadSerializer.Json(context)`** — the registry of the catalog and one serializer per payload type. A serializer of your own implements
+   `ILuiPayloadSerializer<TPayload>` and **changes its `Format` when its wire format changes**. The example is the migration of the options (the one in *Changed* above shows the JSON case):
+
+   ```text
+   // before (0.3.0)
+   new LuiCatalogOptions { PayloadSerializer = new MessagePackSerializer() }     // one serializer for every payload of the catalog
+   ```
+
+   ```csharp
+   // after (0.4.0)
+   var options = new LuiCatalogOptions
+   {
+       Payloads = new LuiPayloadRegistry()
+           .Use(LuiPayloadSerializer.Json<Recipe>(AppJson.Default))      // strict JSON, the format "json-strict-v1"
+           .Use<Badge>(new BadgeSerializer()),                             // any other format, for exactly this (embedded) type
+   };
+
+   // the serializer of one type
+   public sealed class BadgeSerializer : ILuiPayloadSerializer<Badge>
+   {
+       public string Format => "badge-text-v1";
+
+       public byte[] Serialize(Badge payload) => System.Text.Encoding.UTF8.GetBytes(payload.Colour);
+
+       public Badge Deserialize(ReadOnlySpan<byte> bytes) => new(System.Text.Encoding.UTF8.GetString(bytes));
+   }
+
+   [LuiPayloadName("badge")]
+   public sealed record Badge(string Colour);   // the payload of an embedded index of the application
+
+   [System.Text.Json.Serialization.JsonSerializable(typeof(Recipe))]
+   public sealed partial class AppJson : System.Text.Json.Serialization.JsonSerializerContext;
+   ```
+
+9. **`AddLuiWarmup`, `LuiWarmupOptions` (hosting)** — `catalog.Initialize()` in the application's own background service, and `AddLuiOutbox` for the loop of the outbox (the host pattern is in the README).
+
+   ```text
+   // before (0.3.0)
+   builder.Services.AddLuiWarmup(options =>
+   {
+       options.TypoDictionaryIndexes.Add("recipes");
+       options.OutboxInterval = TimeSpan.FromSeconds(10);
+   });
+   ```
+
+   ```csharp
+   // after (0.4.0)
+   builder.Services.AddLuiOutbox(TimeSpan.FromSeconds(10));              // the one background loop
+   builder.Services.AddHostedService<SearchInitializer>();               // the application's own start: repeats catalog.Initialize() until Ready
+   // … after Build(): catalog.Create(SearchIndexes.Recipes, SearchIndexes.Chefs);
+   // a start that needs only some indexes: catalog.Initialize(new LuiInitializeOptions { Indexes = [SearchIndexes.Recipes] });
+   ```
+
+**The start of an application** (#266): replace the sequence you wrote yourself — `CreateTriggers()`, `if (NeedsInitialSync) Sync()`, `ApplyPending()`, `WarmUpTypoDictionary()` of every index, or `AddLuiWarmup()` of the host —
+with one call after `Create`: `catalog.Initialize();` (in the background in a container: see the host pattern in the README). A host that applied the outbox on an interval with `AddLuiWarmup()` adds
+`AddLuiOutbox(TimeSpan.FromSeconds(10))` for the loop. `AddLuiWarmup` and `LuiWarmupOptions` are removed (#268). A readiness check reads `catalog.Indexes()` — `NeedsInitialization == None` for every index —
+instead of asking each index.
 
 **Changed, not removed (#269):** `WithPayload<TPayload>(columns, map)` returns `LuiLinkedIndexBuilder<TPayload>` — a linked definition with a payload is a
 `LuiLinkedIndexDefinition<TKey, TPayload>`, and the map is part of the definition (no call takes a map when an index is opened). **The equality of a hit with
@@ -1329,7 +1675,8 @@ The sections below are the changes made on the way to it.
   - The package no longer depends on `Microsoft.Extensions.DependencyInjection.Abstractions`,
     `Microsoft.Extensions.Hosting.Abstractions` and `Microsoft.Extensions.Logging.Abstractions`: no code used them.
 
-[Unreleased]: https://github.com/nordmanndev/LUI/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/nordmanndev/LUI/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/nordmanndev/LUI/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/nordmanndev/LUI/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/nordmanndev/LUI/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/nordmanndev/LUI/compare/v0.1.1...v0.2.0

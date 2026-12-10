@@ -8,7 +8,8 @@ namespace Nordmann.LUI.Integration.Tests.Catalog;
 /// physical connection — and applying them again on every write costs a command and two statements, about a kilobyte each
 /// time: 422 B per <c>UpdateWeight</c> in 0.2.0 became 2,430 B. Without them it is about 1,500 B (<c>Upsert</c>: 2,700 B). The
 /// rest of the difference to 0.2.0, about a kilobyte, is <b>not</b> the checkout of the connection (about 170 B): it is in the
-/// write path, which makes its statement objects again on every write — measured as a guess from the code, not yet removed.
+/// write path, which makes its statement objects again on every write (about 950 B of the command) — the price of the pool of the
+/// provider, which keeps no compiled statement across commands (#248, the note on ADR-0070).
 /// <para>
 /// The allocation of a write is the same on every machine, so it can be held in a test: the average over two thousand writes
 /// after a warm-up of three hundred. The bounds are regression guards: above the measured values (a patch of the provider may add
@@ -16,7 +17,8 @@ namespace Nordmann.LUI.Integration.Tests.Catalog;
 /// </para>
 /// <para>
 /// 0.4.0 (#268, decided by the owner): the writes of this test go through the typed handle of a definition, which checks its definition on
-/// every write (ADR-0075): one <c>PRAGMA schema_version</c> command in the write transaction, about 1.5 KB. The handle of the old calls
+/// every write (ADR-0075) in a write transaction of its own: <c>BEGIN IMMEDIATE</c> and <c>COMMIT</c> through the provider about 1,480 B,
+/// the <c>PRAGMA schema_version</c> command about 760 B (#248, the note on ADR-0070). The handle of the old calls
 /// that these writes went through before held no definition and made no check. Measured on the final tree: <c>UpdateWeight</c> about 3,600–3,700 B,
 /// <c>Upsert</c> about 4,700–4,800 B; the bounds stand about 500 B above. The purpose of the test is unchanged — the pragmas are not applied
 /// again on every write, which would add about 1 KB and exceed both bounds (the mutation <c>the-pragmas-are-applied-on-every-write</c> shows it).

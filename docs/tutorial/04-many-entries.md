@@ -95,6 +95,36 @@ in the source, and were not written.
 > above: the interface is the contract, `Progress<T>` is only the usual
 > implementation of it.
 
+The source can be asynchronous — a service, a file, a stream. `Sync` takes an
+`IAsyncEnumerable<LuiEntry<long>>` as well, and the call **blocks** until the sync
+is done: the API of LUI is synchronous, so run it on a thread that may block (there
+is no `SyncAsync`).
+
+```csharp
+using Nordmann.LUI;
+
+using var catalog = LuiCatalog.OpenOrCreate("app.db");
+var recipes = catalog.Create(new LuiIndexDefinition<long>("recipes", index => index.MultiWord()));
+
+// an asynchronous source: the entries arrive one after the other
+async IAsyncEnumerable<LuiEntry<long>> Entries()
+{
+    for (var i = 1; i <= 10_000; i++)
+    {
+        await Task.Yield();
+        yield return new LuiEntry<long>(100 + i, $"Rezept Nummer {i}") { Weight = i };
+    }
+}
+
+var report = recipes.Sync(Entries());
+
+Console.WriteLine($"{report.Read} read, {report.Unchanged} unchanged");
+```
+
+```text
+10000 read, 10000 unchanged
+```
+
 A sync that is cancelled or fails keeps the batches it committed. Run it
 again: it skips what is already there and finishes the rest. The removal at
 the end happens only when the whole source was read — so a cancelled sync
@@ -183,10 +213,12 @@ for three million entries, and the number at three million is the one of
 its search index in the file; a linked index holds the text only in your own
 table — that is the argument for step 2 when the stock is large.
 
-**The typo dictionary**: 685,829 words take **194 MB** and **4.0–5.2 s** to
-build (limits: ≤ 200 MB, ≤ 10 s). A query never builds it: the application
-asks for it with `WarmUpTypoDictionary()` — at the start, or after a load — and
-until then the index answers without corrections (`CorrectionSkipped`).
+**The typo dictionary**: the 685,739 words of the corpus `words.txt` take
+**194 MB** and **4.0–5.2 s** to build (limits: ≤ 200 MB, ≤ 10 s); a list of
+shorter words takes less: 138 MB for the list of `tools/fetch-wordlist.sh`. A
+query never builds it: the application asks for it with `WarmUpTypoDictionary()`
+— at the start, or after a load — and until then the index answers without
+corrections (`CorrectionSkipped`).
 
 **A sync of a million entries**, single word, batches of 10,000: **77.8 s**
 into an empty index, **15.2 s** when nothing changes. The same load with

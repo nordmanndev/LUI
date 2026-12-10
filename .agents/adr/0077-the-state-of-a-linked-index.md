@@ -104,7 +104,24 @@ creation, and LUI does nothing on its own. An application — or the host of #26
     step reports that nothing is left, instead of one `optimize`, which over a large index would be one write transaction of the length of the whole merge. A step
     reports through SQLite's **`total_changes()`**, read before and after it on the connection: more than the one change of the `INSERT` itself means that FTS5
     wrote, exactly one means nothing was left. **`changes()` says 1 after every step and is no signal** — the behaviour is pinned in `LinkedMergeStepTests`, because
-    the loop rests on it. "Nothing left" is FTS5's own measure (every level holds fewer segments than `usermerge`, 4), not "one segment" as `optimize` leaves. The step that finds
+    the loop rests on it. The merge goes down to **one segment**, as `optimize` leaves it (issue #298): with a positive `N` alone "nothing left" was FTS5's
+    own measure (every level holds fewer segments than `usermerge`, 4), two or three segments were left after a sync, and every one is a look-up for every
+    query — the query without a hit was 23 % slower than on 0.3.0, whose sync ended with `optimize`. So the **first step gives FTS5 a negative number**
+    (`'merge', -N`), which puts the segments on one level and into one merge, and **every later step a positive one** (`'merge', N`), which goes on with that
+    merge, about `N` pages a step, until it is done. The first step also sets FTS5's **`usermerge` to 2** (its default is 4; a setting of the search index that only
+    the `'merge'` command reads): with 4, a level of two or three segments that another writer (a refresh, `ApplyPending`) committed beside a merge in progress
+    was taken before that merge, found too small, and a step said "nothing left" with the merge unfinished — the sync ended with five segments (fourth review of
+    #315). A negative number on every step can start the merge over when another writer commits a segment between two steps, and a writer more frequent than
+    the steps the merge needs kept the sync from ending (reviews of #315; a limit of steps for the negative ones was tried and dropped: the steps up to it were
+    work thrown away whenever another writer committed). A positive step goes on with the merge in progress: beside a busy writer the sync ends with the merged
+    index and at most one segment of the writer per level (observed, not guaranteed: a merge of a single segment beside a single new one can still end
+    early, and the sync's loop has no limit besides cancellation — in the probes of the fifth review of #315 every sync beside a writer that refreshed a row
+    after every step ended, after some 32 steps at most). What the steps cannot bound is FTS5's own **crisis merge**: when the segments of the sync were all
+    on level 0 (at most fifteen batches), FTS5 keeps the merge on that level, and a writer whose commit brings it to `crisismerge` (16) segments merges it in
+    its own transaction, without a limit of pages. 0.4.0 had the same exposure. A first pass
+    with a positive `N` alone, before a negative one, was tried and dropped too: its last step finishes a large merge at once and held the lock for 1.7–2.2 s
+    in the second and third sync. In the A/B run of #298 the query without a hit was within the tolerance of 0.3.0 again, the sync was not slower, and the
+    longest merge step of the third sync fell from 1.35–2.21 s to 0.47–0.69 s, about one batch. The step that finds
     nothing left is the **last step of the sync**: in its transaction `needs_initial_sync` is cleared, the entries are counted for the report and the
     lease is released — the content, the flag and the lease commit together or not at all (decision 4). `N` is **4,096 pages** (`LinkedSync.DefaultMergePages`):
     a probe on a trigram index of 400,000 rows took 130–190 ms for a step of that size against about 700 ms for a batch of 10,000 rows, so a step stays below a batch

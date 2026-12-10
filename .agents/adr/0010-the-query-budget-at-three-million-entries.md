@@ -1,5 +1,7 @@
 # 0010 — The query budget of ADR-0020 does not hold at three million entries on FTS5 alone
 
+> **Note (ADR-0082, 2026-12-07, issue #331):** the unique index on `s_rowid` quoted in the tables below is not created since 0.5.0; the join runs over `doc_id` (ADR-0006).
+
 > **Note (ADR-0057, 2026-11-12, issue #121):** the German phrase of the record was translated into English. The
 > specification is German and stays German until it is deleted in pull request 8; the decision stands as it was
 > written; the text below is history.

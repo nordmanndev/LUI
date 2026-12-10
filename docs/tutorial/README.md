@@ -27,8 +27,8 @@ dotnet add package Nordmann.LUI            # the library — all a console appli
 dotnet add package Nordmann.LUI.Hosting    # AddLui and the catalog, for ASP.NET Core or a worker
 ```
 
-The packages are not on nuget.org yet; the publish pipeline waits for its tag.
-Until then, reference the projects of the repository directly.
+The packages are on nuget.org. The tutorial follows the code of this repository: when
+the repository is ahead of the last release, reference its projects directly.
 
 ## The steps
 
@@ -36,9 +36,9 @@ Until then, reference the projects of the repository directly.
 |---|---|---|
 | [1 — Your first index](./01-first-index.md) | the catalog, the first index, the first entries, the first query | 15 minutes |
 | [2 — Your own data](./02-your-own-data.md) | an index over your own table, the reconciliation, the triggers | 20 minutes |
-| [3 — The payload](./03-the-payload.md) | the registry of the catalog, `hit.Payload` | 15 minutes |
+| [3 — The payload](./03-the-payload.md) | the payload in your own type, the definition as the one declaration, the recipe for a changed definition, a test with a real catalog | 25 minutes |
 | [4 — Many entries](./04-many-entries.md) | `Sync`, the limits, what it costs — with the measured numbers | 20 minutes |
-| [5 — In the application](./05-in-the-application.md) | `AddLui` in ASP.NET Core, the catalog from the container, only reading | 15 minutes |
+| [5 — In the application](./05-in-the-application.md) | `AddLui` in ASP.NET Core, the host pattern with `Initialize()`, only reading | 15 minutes |
 
 About an hour and a half in all, if you type the code. The reading is the
 other half of it.
@@ -52,7 +52,9 @@ before it. Delete the file and you start over.
   the data.
 - Write through the library (`Upsert`, `UpsertMany`, `Sync`) or with your own
   SQL and let the index follow (`Refresh`, or the triggers you ask for).
-- Give every hit a payload of your own type, read where you use it.
+- Give every hit a payload of your own type, read where you use it — and know what
+  a changed definition or a changed payload type costs.
+- Test your search against a real catalog, with no mock.
 - Rank by popularity, by priority, by how similar the input is, or by the
   beginning of a word — and forgive one typo.
 - Put the catalog into an ASP.NET Core container and ask it for an index at

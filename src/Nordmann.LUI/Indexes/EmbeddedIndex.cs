@@ -396,9 +396,10 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
 
     public RawResult Search(
         string text,
-        LuiQueryOptions? options = null,
-        CancellationToken cancellationToken = default) =>
-        _runner.Execute(text, options ?? DefaultOptions, cancellationToken);
+        LuiQueryOptions? options,
+        HitSink hits,
+        CancellationToken cancellationToken) =>
+        _runner.Execute(text, options ?? DefaultOptions, hits, cancellationToken);
 
     /// <summary>
     /// The schema counter on the connection of the application's transaction, before the first statement of the write
@@ -527,8 +528,8 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
     /// <summary>
     /// The statements for a write of LUI's own, on a connection that the caller took from the pool (ADR-0070): they live
     /// as long as that connection is in the caller's hands. The statement objects are made again for every write
-    /// (issue #237 measured about a kilobyte for the command, the parameters and the checkout; issue #248); whether the provider keeps the
-    /// compiled plan per physical connection is not measured. The lock of the writes is
+    /// (issue #237 measured about a kilobyte for the command, the parameters and the checkout) and compiled again: the provider keeps
+    /// no compiled statement once the connection goes back to the pool (issue #248, the note on ADR-0070). The lock of the writes is
     /// the lock of the catalogue: two indexes of one catalogue write one after the other.
     /// </summary>
     private WriteStatements OwnStatements(SqliteConnection connection) => new(connection, _source, _database.WriterGate);

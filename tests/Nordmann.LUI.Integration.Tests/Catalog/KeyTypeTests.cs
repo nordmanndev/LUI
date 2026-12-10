@@ -90,7 +90,7 @@ public sealed class KeyTypeTests
         ids.Upsert(FirstGuid, "vegan");
         ids.Upsert(FirstGuid, "vegan, again");
 
-        database.Scalar<string>("SELECT key FROM lui_ids;").ShouldBe("0f8fad5b-d9cb-469f-a165-70867728950e");
+        database.Scalar<string>("SELECT key FROM lui_ids_content;").ShouldBe("0f8fad5b-d9cb-469f-a165-70867728950e");
         ids.Count().ShouldBe(1, "the same GUID is one key");
         ids.Remove(Guid.Parse(FirstGuid.ToString("N").ToUpperInvariant())).ShouldBeTrue();
         ids.Count().ShouldBe(0);
@@ -106,7 +106,7 @@ public sealed class KeyTypeTests
         counts.Upsert(-7, "vegan");
         counts.Upsert(int.MinValue, "vegetarian");
 
-        database.Scalar<string>("SELECT group_concat(key, '|') FROM (SELECT key FROM lui_counts ORDER BY doc_id);").ShouldBe("-7|-2147483648");
+        database.Scalar<string>("SELECT group_concat(key, '|') FROM (SELECT key FROM lui_counts_content ORDER BY doc_id);").ShouldBe("-7|-2147483648");
         counts.Search("veg").Hits.Select(hit => hit.Key).Order().ShouldBe([int.MinValue, -7]);
     }
 
@@ -425,17 +425,15 @@ public sealed class KeyTypeTests
     }
 
     [Fact]
-    public void A_linked_string_or_guid_definition_names_issue_267()
+    public void A_linked_guid_definition_names_the_way_with_string_keys()
     {
+        // a linked index reads the table by the key as the table stores it, and LUI cannot know the form of a stored GUID (#307)
         using var database = new TestDatabase();
         Run(database, Table);
         using var catalog = database.Open();
         LuiIndexDefinitionBase[] definitions =
         [
-            new LuiLinkedIndexDefinition<string>("linked_texts", index => index.SingleWord().LinkTo("tag", "id", "name")),
             new LuiLinkedIndexDefinition<Guid>("linked_guids", index => index.SingleWord().LinkTo("tag", "id", "name")),
-            new LuiLinkedIndexDefinition<string, string>(
-                "linked_texts_with_payload", index => index.SingleWord().LinkTo("tag", "id", "name").WithPayload(["slug"], row => row.GetString("slug"))),
             new LuiLinkedIndexDefinition<Guid, string>(
                 "linked_guids_with_payload", index => index.SingleWord().LinkTo("tag", "id", "name").WithPayload(["slug"], row => row.GetString("slug"))),
         ];
@@ -444,10 +442,9 @@ public sealed class KeyTypeTests
         {
             var exception = Should.Throw<LuiConfigurationException>(() => catalog.Create(definition));
 
-            exception.Message.ShouldContain("#267");
+            exception.Message.ShouldContain("#307");
             exception.Message.ShouldContain(definition.Name, Case.Sensitive);
-            exception.Message.ShouldContain("long", Case.Sensitive);
-            exception.Message.ShouldContain("int", Case.Sensitive);
+            exception.Message.ShouldContain("LuiLinkedIndexDefinition<string>", Case.Sensitive);
             Should.Throw<LuiConfigurationException>(() => catalog.Create(definition)).ShouldNotBeSameAs(exception);
         }
 
@@ -477,7 +474,7 @@ public sealed class KeyTypeTests
             "long" => () => catalog.Index(new LuiIndexDefinition<long>("things", index => index.SingleWord())).Search("veg"),
             _ => () => catalog.Index(new LuiIndexDefinition<Guid>("things", index => index.SingleWord())).Search("veg"),
         };
-        Run(database, $"UPDATE lui_things SET key = '{damaged}';");
+        Run(database, $"UPDATE lui_things_content SET key = '{damaged}';");
 
         var exception = Should.Throw<LuiKeyException>(things);
 

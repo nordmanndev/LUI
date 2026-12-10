@@ -5,7 +5,7 @@ using Nordmann.LUI.Schema;
 namespace Nordmann.LUI;
 
 /// <summary>
-/// Describes an index whose content lives in a table of the library, <c>lui_&lt;name&gt;</c> — <c>Embedded</c>, the
+/// Describes an index whose content lives in a table of the library, <c>lui_&lt;name&gt;_content</c> — <c>Embedded</c>, the
 /// default (ADR-0014, ADR-0015, docs/api.md): the application writes through the index. Every method is optional and
 /// returns a builder, and the builder only <b>describes</b> (ADR-0073): the catalog creates from the description. An index
 /// over a table of the application starts here too, with <see cref="LinkTo"/>.
@@ -50,7 +50,6 @@ public sealed class LuiEmbeddedIndexBuilder
     /// </param>
     /// <returns>The builder of the linked index, with the settings made so far.</returns>
     /// <exception cref="ArgumentException">A name is not a name of the pattern <c>^[A-Za-z_][A-Za-z0-9_]{0,63}$</c>.</exception>
-    /// <exception cref="InvalidOperationException">The keys were made texts: a linked index has the numbers of its table.</exception>
     public LuiLinkedIndexBuilder LinkTo(
         string table,
         string key,
@@ -98,7 +97,7 @@ public sealed class LuiEmbeddedIndexBuilder
     /// <summary>
     /// Typo tolerance (ADR-0012): an input without a word start is corrected, with a dictionary of the word
     /// beginnings of the index. The distance says <b>how many errors</b> are forgiven — an enumeration, not a
-    /// number, because the dictionary grows with every additional error (194 MB for one error and 685,739 words,
+    /// number, because the dictionary grows with every additional error (194 MB for one error and the 685,739 words of the corpus <c>words.txt</c>,
     /// 388 MB for two; <c>docs/typo-dictionary.md</c>). Off unless it is asked for, and built when the
     /// first input needs it (or by <c>WarmUpTypoDictionary()</c>). The distance belongs to the <b>index</b> and
     /// is part of its stored definition; a query can only switch the correction on or off. The dictionary

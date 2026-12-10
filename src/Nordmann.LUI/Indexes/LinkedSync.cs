@@ -19,8 +19,8 @@ namespace Nordmann.LUI.Indexes;
 /// </para>
 /// <para>
 /// A run that is cancelled or fails keeps the batches it committed, removes nothing that was not removed yet, does not finish the merge,
-/// and leaves <c>NeedsInitialSync</c> as it was. Running it again is always correct: it takes the next generation and writes every row
-/// again.
+/// and leaves <c>NeedsInitialSync</c> as it was. Running it again is always correct: it takes the next generation, writes the rows that
+/// changed and gives every other indexable row that generation (ADR-0081).
 /// </para>
 /// </summary>
 internal sealed class LinkedSync
@@ -58,6 +58,7 @@ internal sealed class LinkedSync
     private long _withoutText;
     private long _outOfRange;
     private long _removed;
+    private long _written;
     private long _indexed;
 
     internal LinkedSync(Database database, LinkedSource source, IndexGuard? guard)
@@ -96,6 +97,9 @@ internal sealed class LinkedSync
         {
             // one connection for the whole run, as the sync of an embedded index has it (ADR-0070): the pool is not asked again for every batch
             using var writer = _database.OpenConnection();
+
+            // the batches compare the fingerprints of the texts in SQL (ADR-0081): the function is the sync's, on its own connection
+            TextHash.Register(writer);
             try
             {
                 Take(writer, onlyWhenNeeded);
@@ -330,13 +334,16 @@ internal sealed class LinkedSync
     private void WriteBatches(SqliteConnection writer, LuiSyncOptions options, CancellationToken cancellationToken)
     {
         // from the smallest key on, a batch of rows of the table at a time; a key out of range is left out by the statements and counted
-        var last = long.MinValue;
+        var last = _source.BeforeTheFirstKey;
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
             BatchResult batch = null!;
             InTransaction(writer, "batch", ownsTheLease: true, (connection, transaction) => batch = WriteBatch(connection, transaction, last, options.BatchSize, cancellationToken));
 
+            // a batch that read no row can still drop the entry a refresh wrote for a row that is gone
+            _written += batch.Written;
+            _removed += batch.Dropped;
             if (batch.Read > 0)
             {
                 _batches++;
@@ -348,6 +355,8 @@ internal sealed class LinkedSync
 
             if (batch.Upper is not { } upper)
             {
+                // the last batch is written: the rows the batches never read, because they have no key
+                CountRowsWithoutAKey(writer);
                 return;
             }
 
@@ -355,28 +364,43 @@ internal sealed class LinkedSync
         }
     }
 
+    /// <summary>
+    /// The rows that have a text and no key the index can hold, where the batches do not read them (text keys: a key that is <c>NULL</c>,
+    /// empty or not a text). They are left out like a key out of range, and counted with them. A read of its own, outside the batches.
+    /// </summary>
+    private void CountRowsWithoutAKey(SqliteConnection writer)
+    {
+        if (_source.RowsWithoutAKeySql is not { } sql)
+        {
+            return;
+        }
+
+        using var count = Command(writer, null, sql);
+        _outOfRange += (long)count.ExecuteScalar()!;
+    }
+
     /// <summary>One batch: the rows with a key in <c>(from, upper]</c> — <c>upper</c> is the key that ends a batch of <paramref name="size"/> rows.</summary>
-    private BatchResult WriteBatch(SqliteConnection connection, SqliteTransaction transaction, long from, int size, CancellationToken cancellationToken)
+    private BatchResult WriteBatch(SqliteConnection connection, SqliteTransaction transaction, LinkedKey from, int size, CancellationToken cancellationToken)
     {
         // the key that ends the batch, if the table has more rows than the batch — and the one after it, to know that there is a next batch
-        long? upper = null;
+        LinkedKey? upper = null;
         using (var end = Command(connection, transaction, _source.ChunkEndSql))
         {
-            end.Parameters.AddWithValue("$from", from);
+            end.Parameters.AddWithValue("$from", from.Value);
             end.Parameters.AddWithValue("$size", size);
             using var keys = end.ExecuteReader();
             if (keys.Read())
             {
-                var boundary = keys.GetInt64(0);
+                var boundary = _source.ReadKey(keys, 0);
                 upper = keys.Read() ? boundary : null;
             }
         }
 
-        var to = upper ?? long.MaxValue;
+        var to = upper?.Value ?? _source.EndOfTheKeys;
         long read, withoutText, outOfRange;
         using (var rows = Command(connection, transaction, _source.BatchRowsSql))
         {
-            rows.Parameters.AddWithValue("$from", from);
+            rows.Parameters.AddWithValue("$from", from.Value);
             rows.Parameters.AddWithValue("$to", to);
             using var reader = rows.ExecuteReader();
             reader.Read();
@@ -386,22 +410,35 @@ internal sealed class LinkedSync
         // a batch that read no row still runs: the range can hold the entry that a refresh wrote for a row that is gone now
         // FTS5 does not merge while the batch loads — one merge at the end, in steps — and the setting is back before the commit
         Execute(connection, transaction, _source.AutomergeSql(0));
-        foreach (var sql in new[] { _source.BatchDropUnreachedFtsSql, _source.BatchDropUnreachedEntriesSql, _source.BatchDropReplacedSql, _source.BatchEntriesSql, _source.BatchSearchSql, _source.BatchForgetPendingSql })
+        long dropped = 0, written = 0;
+        foreach (var sql in new[] { _source.BatchDropUnreachedFtsSql, _source.BatchDropUnreachedEntriesSql, _source.BatchChangedSql, _source.BatchDropReplacedSql, _source.BatchEntriesSql, _source.BatchKeepSql, _source.BatchSearchSql, _source.BatchForgetPendingSql, _source.BatchClearChangedSql })
         {
             cancellationToken.ThrowIfCancellationRequested();
-            using var statement = Command(connection, transaction, sql);
-            statement.Parameters.AddWithValue("$from", from);
-            statement.Parameters.AddWithValue("$to", to);
-            if (sql.Contains("$gen", StringComparison.Ordinal))
+            using (var statement = Command(connection, transaction, sql))
             {
-                statement.Parameters.AddWithValue("$gen", _generation);
+                statement.Parameters.AddWithValue("$from", from.Value);
+                statement.Parameters.AddWithValue("$to", to);
+                if (sql.Contains("$gen", StringComparison.Ordinal))
+                {
+                    statement.Parameters.AddWithValue("$gen", _generation);
+                }
+
+                statement.ExecuteNonQuery();
             }
 
-            statement.ExecuteNonQuery();
+            // what the batch removed and what it writes, for the report (issue #335): the dictionary is rebuilt only when it was more than nothing
+            if (string.Equals(sql, _source.BatchDropUnreachedEntriesSql, StringComparison.Ordinal))
+            {
+                dropped = Count(connection, transaction, LinkedSource.ChangesSql);
+            }
+            else if (string.Equals(sql, _source.BatchChangedSql, StringComparison.Ordinal))
+            {
+                written = Count(connection, transaction, _source.BatchChangedCountSql);
+            }
         }
 
         Execute(connection, transaction, _source.AutomergeSql(DefaultAutomerge));
-        return new BatchResult(upper, read, withoutText, outOfRange);
+        return new BatchResult(upper, read, withoutText, outOfRange, written, dropped);
     }
 
     // ---- the removal ------------------------------------------------------------------------------------------------
@@ -465,19 +502,44 @@ internal sealed class LinkedSync
     // ---- the merge --------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Merges the search index in steps, each in a transaction of its own, until a step reports that nothing is left — instead of one
-    /// <c>optimize</c>, which over a large index is one long write transaction. The step that finds nothing left is the last one of the
-    /// sync: in its transaction the sync is complete — <c>NeedsInitialSync</c> is cleared, the lease is released — or none of it is.
+    /// Merges the search index in steps, each in a transaction of its own, instead of one <c>optimize</c>, which over a large index is one
+    /// long write transaction — down to one segment, as <c>optimize</c> leaves it: every segment that is left is one more look-up for every
+    /// query (issue #298). The <b>first</b> step gives FTS5 a negative number (<c>'merge', -N</c>): it puts the segments into one merge.
+    /// Every later step gives a positive one (<c>'merge', N</c>), which goes on with that merge until it is done — with <c>usermerge</c> 2,
+    /// set by the first step, so that a level of two or three segments that another writer (a refresh, <c>ApplyPending</c>) commits
+    /// beside it is merged too and is never taken for "nothing left" while the merge is unfinished. A negative number on every step can
+    /// start the merge over when another writer commits a segment between two steps (reviews of #315); a positive one goes on with it and
+    /// leaves at most one segment of the writer per level beside it. The step that finds nothing
+    /// left is the last one of the sync: in its transaction the sync is complete — <c>NeedsInitialSync</c> is cleared, the lease is
+    /// released — or none of it is.
     /// </summary>
     private void Merge(SqliteConnection writer, LuiSyncOptions options, CancellationToken cancellationToken)
     {
         var pages = _database.MergePages ?? DefaultMergePages;
+        var first = true;
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var nothingLeft = false;
-            InTransaction(writer, "merge", ownsTheLease: true, (connection, transaction) => nothingLeft = MergeStep(connection, transaction, pages));
-            if (nothingLeft)
+            var done = false;
+            InTransaction(writer, "merge", ownsTheLease: true, (connection, transaction) =>
+            {
+                if (first)
+                {
+                    // the positive steps merge a level from two segments on: a few segments that other writers commit beside the merge
+                    // the first step began do not end it early (one rare case aside: a merge of a single segment beside a single new one)
+                    Execute(connection, transaction, LinkedSource.UserMergeSql(_source.FtsTable));
+                }
+
+                var sql = first ? LinkedSource.MergeSql(_source.FtsTable) : LinkedSource.LevelMergeSql(_source.FtsTable);
+                first = false;
+                if (MergeStep(connection, transaction, sql, pages))
+                {
+                    Complete(connection, transaction);
+                    done = true;
+                }
+            });
+
+            if (done)
             {
                 // the commit of the last step has gone through: the lease went with it (set before it, a failing commit would leave the lease to expire)
                 _released = true;
@@ -487,22 +549,23 @@ internal sealed class LinkedSync
         }
     }
 
-    private bool MergeStep(SqliteConnection connection, SqliteTransaction transaction, int pages)
+    /// <summary>One step of a merge; whether it found nothing left.</summary>
+    private static bool MergeStep(SqliteConnection connection, SqliteTransaction transaction, string sql, int pages)
     {
         // FTS5 does its work in its own tables: what it changed shows in total_changes(), not in changes() (LinkedMergeStepTests)
         var before = Total(connection, transaction);
-        using (var merge = Command(connection, transaction, _source.MergeStepSql))
+        using (var merge = Command(connection, transaction, sql))
         {
             merge.Parameters.AddWithValue("$pages", pages);
             merge.ExecuteNonQuery();
         }
 
-        if (Total(connection, transaction) - before > 1)
-        {
-            return false;
-        }
+        return Total(connection, transaction) - before <= 1;
+    }
 
-        // nothing left: the last step. The sync is complete in this transaction, and the lease goes with it
+    /// <summary>The end of the sync, in the transaction of its last step: the flag, the count of the report and the lease commit together.</summary>
+    private void Complete(SqliteConnection connection, SqliteTransaction transaction)
+    {
         IndexStore.MarkSynced(connection, transaction, _name);
         using (var count = Command(connection, transaction, _source.CountSql))
         {
@@ -510,13 +573,15 @@ internal sealed class LinkedSync
         }
 
         ReleaseIn(connection, transaction);
-        return true;
     }
 
-    private static long Total(SqliteConnection connection, SqliteTransaction transaction)
+    private static long Total(SqliteConnection connection, SqliteTransaction transaction) =>
+        Count(connection, transaction, LinkedSource.TotalChangesSql);
+
+    private static long Count(SqliteConnection connection, SqliteTransaction transaction, string sql)
     {
-        using var total = Command(connection, transaction, LinkedSource.TotalChangesSql);
-        return (long)total.ExecuteScalar()!;
+        using var command = Command(connection, transaction, sql);
+        return (long)command.ExecuteScalar()!;
     }
 
     // ---- what it did ------------------------------------------------------------------------------------------------
@@ -536,6 +601,7 @@ internal sealed class LinkedSync
         KeyOutOfRange = _outOfRange,
         Batches = _batches,
         Removed = _removed,
+        Written = _written,
         LongestLock = _longestLock,
     };
 
@@ -553,6 +619,9 @@ internal sealed class LinkedSync
         command.ExecuteNonQuery();
     }
 
-    /// <summary>What a batch found: the key that ends it (none for the last one), the rows it read, and the rows it left out.</summary>
-    private sealed record BatchResult(long? Upper, long Read, long WithoutText, long OutOfRange);
+    /// <summary>
+    /// What a batch found: the key that ends it (none for the last one), the rows it read, the rows it left out, the rows it wrote and the entries
+    /// it dropped because a refresh wrote them beside the sync and their row is gone.
+    /// </summary>
+    private sealed record BatchResult(LinkedKey? Upper, long Read, long WithoutText, long OutOfRange, long Written, long Dropped);
 }

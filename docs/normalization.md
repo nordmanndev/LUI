@@ -33,7 +33,7 @@ the two sides find each other.
 
 | | Content |
 |---|---|
-| The index column (`s_norm`) | the transliterated text — case and diacritics **untouched** |
+| The index column (`search_text`) | the transliterated text — case and diacritics **untouched** |
 | The search index (FTS5) | the folded text — the tokenizer folds the column when it indexes it |
 | The C# search form | the folded text — the same, computed in C# |
 
@@ -60,7 +60,7 @@ U+0308 and skips the mark; the SQL side replaces the same six sequences.
 
 Everything below was measured against FTS5's trigram tokenizer with
 `remove_diacritics 1` in SQLite 3.53.3 — the version `Microsoft.Data.Sqlite`
-10.0.14 ships. The measurement is in `src/Nordmann.LUI/Normalization/tokenizer-fold.txt`
+10.0.14 ships, and 10.0.15 ships the same (`SQLitePCLRaw` 2.1.13 under both, issue #223). The measurement is in `src/Nordmann.LUI/Normalization/tokenizer-fold.txt`
 and is re-measured by the parity test on every build.
 
 ### The folding is per character
@@ -113,7 +113,7 @@ Spaces and punctuation are *inside* the trigram stream:
 ```
 
 That is what makes the trigram tokenizer a substring search — and it is why
-the compact column (`s_compact`) exists: a query for `apfelkuchen` does not
+the compact column (`search_text_compact`) exists: a query for `apfelkuchen` does not
 match the trigrams of `apfel kuchen`.
 
 ### A text shorter than three characters produces nothing

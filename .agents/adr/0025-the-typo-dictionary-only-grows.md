@@ -3,6 +3,8 @@
 > **Note (ADR-0057, 2026-11-12, issue #121):** the German wording of the record — the owner's decision — was translated
 > into English. The decision stands as it was written; the text below is history.
 
+> **Note (ADR-0083, 2026-12-07, issue #335):** point 8 is amended — a linked `Sync()` builds a built dictionary anew only when it wrote or removed a row, no longer after every sync.
+
 - **Status:** Accepted (owner's decision, 2026-11-04: option G of #48, "if you find G good and it reduces the complexity by it, I think that is a good way")
 - **Date:** 2026-11-04
 - **Issue:** #48

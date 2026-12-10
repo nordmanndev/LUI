@@ -11,15 +11,16 @@
   </PropertyGroup>
 
   <!--
-    The runtime of the two packages (ADR-0018): Microsoft.Data.Sqlite and symspell are the core's (Nordmann.LUI); the
-    three Microsoft.Extensions abstractions are the hosting package's (Nordmann.LUI.Hosting) only.
+    The runtime of the two packages (ADR-0018): Microsoft.Data.Sqlite, symspell and System.IO.Hashing are the core's
+    (Nordmann.LUI, ADR-0081); the three Microsoft.Extensions abstractions are the hosting package's (Nordmann.LUI.Hosting) only.
   -->
   <ItemGroup Label="Runtime — shipped inside Nordmann.LUI and Nordmann.LUI.Hosting">
-    <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.15" />
     <PackageVersion Include="symspell" Version="6.7.3" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.14" />
-    <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.14" />
-    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.14" />
+    <PackageVersion Include="System.IO.Hashing" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
   </ItemGroup>
 
   <!--
@@ -50,7 +51,7 @@
     <PackageVersion Include="NetArchTest.Rules" Version="1.3.2" />
     <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.11.0" />
     <!-- a real host for the tests of Nordmann.LUI.Hosting and the package smoke test; not shipped (ADR-0018) -->
-    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
   </ItemGroup>
 
   <ItemGroup Label="Sample">

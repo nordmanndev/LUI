@@ -1,3 +1,5 @@
+using Nordmann.LUI.Sample.Indexes;
+
 namespace Nordmann.LUI.Sample.Data;
 
 /// <summary>
@@ -14,11 +16,7 @@ internal sealed class WordSource : IBulkSource
         _list = GermanWordList.Find(configuredPath);
     }
 
-    public string Name => "words";
-
-    public LuiIndexKind Kind => LuiIndexKind.SingleWord;
-
-    public bool TypoTolerance => false;
+    public LuiIndexDefinition<long> Definition => SearchIndexes.Words;
 
     public string Description =>
         "Every word of the German word list, one word per entry — the stock of short texts LUI is built for. " +

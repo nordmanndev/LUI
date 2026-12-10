@@ -49,7 +49,7 @@ internal sealed class PreparedQuery
     /// <summary>The length of <see cref="Compact"/> in code points.</summary>
     internal int CompactLength { get; }
 
-    /// <summary>The length of <see cref="PrefixKey"/> in code points: 1 selects <c>s_p1</c>, 2 selects <c>s_p2</c>.</summary>
+    /// <summary>The length of <see cref="PrefixKey"/> in code points: 1 selects <c>prefix_1</c>, 2 selects <c>prefix_2</c>.</summary>
     internal int PrefixLength { get; }
 
     /// <summary>

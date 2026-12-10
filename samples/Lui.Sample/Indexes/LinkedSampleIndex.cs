@@ -7,34 +7,38 @@ namespace Nordmann.LUI.Sample.Indexes;
 /// <summary>
 /// A <c>Linked</c> index (ADR-0014, ADR-0015, ADR-0015): the text lives in the application's own table, and LUI only
 /// reads it. The page writes to that table, as the application would; the index follows through the triggers the
-/// application created on purpose (they note the key in LUI's outbox) and the hosted service that applies the outbox,
-/// or by <c>Refresh</c> when the application tells it.
+/// application asked for (<c>catalog.Initialize()</c> installs them at the start; they note the key in LUI's outbox) and the
+/// loop of <c>AddLuiOutbox</c> that applies the outbox, or by <c>Refresh</c> when the application tells it.
 /// </summary>
 internal sealed class LinkedSampleIndex(
-    LuiLinkedIndex<long, TagPayload> index,
+    LuiCatalog catalog,
+    LuiLinkedIndexDefinition<long, TagPayload> definition,
     string path,
     string payloadDescription,
     string description) : ILinkedSampleIndex
 {
+    /// <summary>The handle of the index — asked for where it is used: the call is a lookup, 0 bytes and no SQL (ADR-0075).</summary>
+    private LuiLinkedIndex<long, TagPayload> Index => catalog.Index(definition);
+
     /// <summary>The connection to the table of the application — LUI's own connections do not write to it (ADR-0066).</summary>
     private string ConnectionString => $"Data Source={path}";
 
-    public string Name => index.Name;
+    public string Name => definition.Name;
 
     public IndexInfo Describe() => new(
-        index.Name,
-        index.Kind.ToString(),
+        Index.Name,
+        Index.Kind.ToString(),
         "Linked",
-        index.TypoDistance.ToString(),
-        index.TypoDictionaryState.ToString(),
-        index.Count(),
+        Index.TypoDistance.ToString(),
+        Index.TypoDictionaryState.ToString(),
+        Index.Count(),
         payloadDescription,
         description,
-        index.Pending(),
-        index.Triggers().ToString());
+        Index.Pending(),
+        Index.Triggers().ToString());
 
     public SuggestResponse Suggest(string text, LuiQueryOptions options, CancellationToken cancellationToken) =>
-        SuggestMapper.Run(index, text, options, cancellationToken);
+        SuggestMapper.Run(Index, text, options, cancellationToken);
 
     public long UpsertRow(TagRowRequest request)
     {
@@ -71,31 +75,31 @@ internal sealed class LinkedSampleIndex(
     }
 
     public int Refresh(IReadOnlyCollection<long> keys, CancellationToken cancellationToken) =>
-        index.RefreshMany(keys, transaction: null, cancellationToken);
+        Index.RefreshMany(keys, transaction: null, cancellationToken);
 
-    public int ApplyPending(CancellationToken cancellationToken) => index.ApplyPending(cancellationToken);
+    public int ApplyPending(CancellationToken cancellationToken) => Index.ApplyPending(cancellationToken);
 
     public void SetTriggers(bool create)
     {
         if (create)
         {
-            index.CreateTriggers();
+            Index.CreateTriggers();
         }
         else
         {
-            index.DropTriggers();
+            Index.DropTriggers();
         }
     }
 
-    public LuiIntegrityReport Check() => index.Check();
+    public LuiIntegrityReport Check() => Index.Check();
 
-    public void Optimize() => index.Optimize();
+    public void Optimize() => Index.Optimize();
 
-    public void WarmUpTypoDictionary(CancellationToken cancellationToken) => index.WarmUpTypoDictionary(cancellationToken);
+    public void WarmUpTypoDictionary(CancellationToken cancellationToken) => Index.WarmUpTypoDictionary(cancellationToken);
 
-    public void RebuildTypoDictionary(CancellationToken cancellationToken) => index.RebuildTypoDictionary(cancellationToken);
+    public void RebuildTypoDictionary(CancellationToken cancellationToken) => Index.RebuildTypoDictionary(cancellationToken);
 
-    public object Sync(CancellationToken cancellationToken) => index.Sync(options: null, cancellationToken);
+    public object Sync(CancellationToken cancellationToken) => Index.Sync(options: null, cancellationToken);
 
     private static void Validate(TagRowRequest request)
     {

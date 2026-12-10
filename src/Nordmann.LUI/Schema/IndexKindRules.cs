@@ -26,11 +26,11 @@ internal abstract class IndexKindRules
     /// <summary>The one column the search index holds.</summary>
     internal abstract string IndexedColumn { get; }
 
-    /// <summary>The SQL expression the prefix columns <c>s_p1</c> and <c>s_p2</c> take their first letters from.</summary>
+    /// <summary>The SQL expression the prefix columns <c>prefix_1</c> and <c>prefix_2</c> take their first letters from.</summary>
     internal abstract string PrefixSource { get; }
 
     /// <summary>
-    /// The definition of the compact column of a content table — <c>s_compact TEXT GENERATED …</c> —, or
+    /// The definition of the compact column of a content table — <c>search_text_compact TEXT GENERATED …</c> —, or
     /// <see langword="null"/> when the kind has none. The layout of the statement it goes into is the source's
     /// (review of pull request 14, N3).
     /// </summary>
@@ -44,9 +44,6 @@ internal abstract class IndexKindRules
 
     /// <summary>The text the prefix columns take their first letters from, as an SQL expression over the search form.</summary>
     internal abstract string PrefixValue(string searchForm);
-
-    /// <summary>How <c>s_norm</c> is kept: <c>STORED</c> when the search index reads it, <c>VIRTUAL</c> otherwise.</summary>
-    internal abstract string NormStorage { get; }
 
     // ---- the query (ADR-0008) ------------------------------------------------------------------------
 

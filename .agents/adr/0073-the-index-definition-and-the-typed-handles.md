@@ -1,5 +1,9 @@
 # 0073 — The index definition is the single declaration of an index, and the catalog hands out typed handles
 
+> **Format note (ADR-0081, 2026-12-06, issue #298):** the LUI format version is **3** since 0.5.0 — the table of a linked index keeps the
+> fingerprint of its texts. A file of format 2 (0.4.0) is rejected as §16 says of format 1, with "was written by LUI 0.4.0 (format 2)",
+> and is not migrated. §16 below is history and stays as it was written.
+
 - **Status:** Accepted (owner, 2026-11-20)
 - **Date:** 2026-11-21
 - **Supersedes:** —
@@ -14,6 +18,7 @@
     `LuiConfigurationException.cs` — the definition and its exception
   - `src/Nordmann.LUI/LuiIndexOfKey.cs`, `LuiEmbeddedIndexOfKey.cs`, `LuiLinkedIndexOfKey.cs`, `LuiEntryOfKey.cs`, `LuiQueryOfKey.cs`,
     `LuiResultOfKey.cs`, `LuiHitOfKey.cs` — the typed handles
+  - `src/Nordmann.LUI/HitSink.cs`, `HitCollector.cs`, `RawResult.cs` — the hits of a query, made once in the type of the handle (#298)
   - `src/Nordmann.LUI/LuiCatalog.cs`, `LuiIndexKindBuilder.cs`, `LuiEmbeddedIndexBuilder.cs`, `LuiLinkedIndexBuilder.cs` — the catalog
     creates from a description, the builders only describe
   - `src/Nordmann.LUI/Indexes/IndexStore.cs`, `src/Nordmann.LUI/Schema/IndexDescription.cs` — the creation in one transaction, the comparison by field
@@ -168,8 +173,11 @@ chain ended in a `Create()` that the catalog called — the description and the 
   own connection, and a handle whose definition is gone throws `LuiIndexNotFoundException`, one whose definition is another
   `LuiDefinitionMismatchException`; the failure is kept, and the next open call builds a new handle. A dropped index is no longer detected by the
   missing table alone, and an index created again with the **same** definition is not stale — the handle goes on with it.
-- `LuiIndex<TKey>.Search` converts the result twice: the internal `LuiResult` (struct hits), then `LuiResult<TKey>` with a `LuiHit<TKey>` per
-  hit. Avoiding it needs the query path to build the typed result itself — it is not part of #265 (the thin handle); recorded in #280.
+- `LuiIndex<TKey>.Search` converted the result twice: the internal result (struct hits), then `LuiResult<TKey>` with a `LuiHit<TKey>` per
+  hit; recorded in #280. **#298 removed it:** the handle passes a `HitSink` without a type parameter to the index, the query hands each hit to
+  it while it reads it, and the handle's `HitCollector<THit>` makes the typed hit at once — the index and the storage layer keep no type
+  parameter (ADR-0035). Key and payload conversion now run inside the read of the hits, so `LuiTimings.Payload` and `Total` include them, and the serializer
+  of an embedded payload runs while the query holds its read snapshot, as the map of a linked payload already did.
 - `TriggerScript()` is pure (built from the definition, no database read), so it also answers on a handle of a dropped index.
 - An invalid definition keeps its failure, not its exception object: every use throws a new `LuiConfigurationException` with the same message and cause.
 - A `LuiLinkedIndex<TKey>.Sync(LuiSyncOptions?, …)` accepts the options and does not use them yet: the batches come with #271.

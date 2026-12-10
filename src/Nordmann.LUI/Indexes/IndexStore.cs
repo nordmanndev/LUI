@@ -67,7 +67,7 @@ internal static class IndexStore
     /// </summary>
     /// <param name="database">The database.</param>
     /// <param name="connection">A connection to it.</param>
-    /// <exception cref="LuiFormatException">An index of the file was written in another format, or the table lacks a column of format 2.</exception>
+    /// <exception cref="LuiFormatException">An index of the file was written in another format, or the table lacks a column of the format.</exception>
     private static void EnsureFormat(Database database, SqliteConnection connection)
     {
         using var command = connection.CreateCommand();
@@ -79,10 +79,11 @@ internal static class IndexStore
             throw new LuiFormatException(database.Path, (int)Math.Clamp(found, int.MinValue, int.MaxValue), Meta.SchemaVersion);
         }
 
-        // format 2 gained the columns of the state of a linked index and of its sync (ADR-0077) before any release had them: a file with
-        // indexes that an early build wrote without them cannot be used — it is refused here, with its own words, and not at the first
-        // read or write of the state. A lui_meta without a row has no format to reject — it may be the table of 0.3.0, whose last index
-        // was dropped — and the first Create adds the columns in its transaction (EnsureStateColumns)
+        // format 2 gained the columns of the state of a linked index and of its sync (ADR-0077) before any release had them; the files of
+        // those early builds say format 2 and are refused above, as every file of 0.4.0 is (ADR-0081). A file of this format without them
+        // was written by no release — it is refused here, with its own words, and not at the first read or write of the state. A lui_meta
+        // without a row has no format to reject — it may be the table of 0.3.0, whose last index was dropped — and the first Create adds the
+        // columns in its transaction (EnsureStateColumns)
         var missing = MissingStateColumns(connection);
         if (missing.Count > 0 && HasAnyIndex(connection))
         {
@@ -159,7 +160,8 @@ internal static class IndexStore
     /// <param name="source">The source of the index: its name, its definition, its statements.</param>
     /// <param name="createdAt">The time stored with a new index.</param>
     /// <param name="verify">A check of the environment of the index in the same transaction — for <c>Linked</c>, the
-    /// application's table — that runs every time, not only when the index is created.</param>
+    /// application's table — that runs every time the stored definition is this one or there is none, not only when the index is
+    /// created; a stored definition that is another one is a mismatch first (ADR-0080, decision 10).</param>
     /// <exception cref="LuiDefinitionMismatchException">The index exists with another definition.</exception>
     /// <exception cref="LuiReadOnlyException">The file may not be written.</exception>
     internal static void Create(
@@ -225,10 +227,17 @@ internal static class IndexStore
         {
             var name = source.IndexName;
             onIndex(name);
-            Verify(verify, connection, transaction, name);
 
+            // the stored definition first: an index that exists with another one — another key type, another table — is a mismatch that
+            // names the fields, not a complaint about a table the stored index never meant (review of pull request 309)
             var definition = source.Definition;
             var stored = ReadDefinition(connection, transaction, name);
+            if (stored is not null && stored != definition)
+            {
+                throw Mismatch(name, stored, definition);
+            }
+
+            Verify(verify, connection, transaction, name);
             if (stored is null)
             {
                 foreach (var statement in source.CreateStatements())
@@ -237,10 +246,6 @@ internal static class IndexStore
                 }
 
                 WriteDefinition(connection, transaction, name, definition, createdAt);
-            }
-            else if (stored != definition)
-            {
-                throw Mismatch(name, stored, definition);
             }
         }
 
@@ -395,6 +400,9 @@ internal static class IndexStore
         }
     }
 
+    /// <summary>The table a drop creates and drops to move the schema counter (#287): no index name can make it.</summary>
+    private const string DropMarker = "lui_meta-drop";
+
     internal static bool Drop(Database database, string name, bool dropTriggers)
     {
         try
@@ -439,20 +447,24 @@ internal static class IndexStore
                 + "too. After a new Create() the index is empty and has no triggers — create them again, then Sync() it (the triggers first, so that no row written in between is lost).");
         }
 
-        // the triggers of an embedded index sit on its own table and go with it; a trigger of the same name on another table is the
-        // application's table's — whatever the row says, it goes only with the flag
-        if (!dropTriggers && string.Equals(source, EmbeddedSource.SourceName, StringComparison.Ordinal) && HasTriggersOnAnotherTable(connection, transaction, name))
-        {
-            throw new InvalidOperationException(
-                $"The index '{name}' has triggers named like its own on a table that is not its own. They go with the index only with "
-                + "DropIndex(name, dropTriggers: true): take them out of the application's migration too.");
-        }
-
         foreach (var statement in ContentSources.DropStatements(name, source))
         {
             Execute(connection, transaction, statement);
         }
 
+        ForgetTheRow(connection, transaction, name, existed);
+        transaction.Commit();
+        return existed;
+    }
+
+    /// <summary>
+    /// Removes the row of a dropped index from <c>lui_meta</c>, and moves the schema counter with it. Every change of the definitions in
+    /// <c>lui_meta</c> comes with DDL (ADR-0075): the counter is how every catalog and every handle sees it. When a migration of the application removed
+    /// the tables of the index already, the drop statements change no schema — so a table that no index can have (an index name has no
+    /// <c>-</c>) is created and dropped in the transaction of the drop, and the counter moves (#287).
+    /// </summary>
+    private static void ForgetTheRow(SqliteConnection connection, SqliteTransaction transaction, string name, bool existed)
+    {
         using (var meta = connection.CreateCommand())
         {
             meta.Transaction = transaction;
@@ -461,8 +473,10 @@ internal static class IndexStore
             meta.ExecuteNonQuery();
         }
 
-        transaction.Commit();
-        return existed;
+        if (existed)
+        {
+            Execute(connection, transaction, $"CREATE TABLE \"{DropMarker}\"(x); DROP TABLE \"{DropMarker}\";");
+        }
     }
 
     /// <summary>
@@ -626,15 +640,6 @@ internal static class IndexStore
         {
             return (null, source, true);
         }
-    }
-
-    private static bool HasTriggersOnAnotherTable(SqliteConnection connection, SqliteTransaction transaction, string indexName)
-    {
-        using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = LinkedSource.TriggerCountSql(indexName).TrimEnd(';') + " AND tbl_name <> $own;";
-        command.Parameters.AddWithValue("$own", $"lui_{indexName}");
-        return (long)command.ExecuteScalar()! > 0;
     }
 
     /// <summary>The stored definition of an index, or <see langword="null"/> when there is none.</summary>

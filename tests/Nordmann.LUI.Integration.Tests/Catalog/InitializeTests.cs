@@ -555,7 +555,7 @@ public sealed class InitializeTests
         Needs().ShouldBe(LuiInitializationNeeds.InitialSync);
 
         // triggers that differ from the ones LUI writes
-        Run(database, "DROP TRIGGER lui_chefs_ai;");
+        Run(database, "DROP TRIGGER lui_chefs_after_insert;");
         Needs().ShouldBe(LuiInitializationNeeds.InitialSync | LuiInitializationNeeds.StaleTriggers);
 
         chefs.CreateTriggers();

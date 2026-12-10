@@ -9,7 +9,8 @@ namespace Nordmann.LUI.Sample.Indexes;
 /// indexes is a list that is checked in, this one is what the user asks for.
 /// <para>
 /// The index of LUI is created when it is asked for the first time — not when the host starts: a stock of a million entries
-/// is minutes of work, and nobody pays for it who does not want it.
+/// is minutes of work, and nobody pays for it who does not want it. Its definition is one of the <see cref="SearchIndexes"/>
+/// like the others; only <c>catalog.Create(definition)</c> waits for the button.
 /// </para>
 /// </summary>
 internal sealed class BulkSampleIndex(LuiCatalog catalog, IBulkSource source) : IBulkSampleIndex
@@ -18,21 +19,27 @@ internal sealed class BulkSampleIndex(LuiCatalog catalog, IBulkSource source) : 
     private const int BatchSize = 100_000;
 
     private readonly Lock _gate = new();
-    private LuiEmbeddedIndex<long>? _index;
+    private bool _created;
 
-    public string Name => source.Name;
+    public string Name => source.Definition.Name;
 
     public long? Capacity => source.Capacity;
 
-    /// <summary>The index of LUI — created when it is asked for the first time.</summary>
+    /// <summary>The index of LUI — created when it is asked for the first time, and then asked of the catalog like every other (a lookup).</summary>
     private LuiEmbeddedIndex<long> Index
     {
         get
         {
             lock (_gate)
             {
-                return _index ??= Create();
+                if (!_created)
+                {
+                    catalog.Create(source.Definition);
+                    _created = true;
+                }
             }
+
+            return catalog.Index(source.Definition);
         }
     }
 
@@ -75,29 +82,15 @@ internal sealed class BulkSampleIndex(LuiCatalog catalog, IBulkSource source) : 
         var report = Index.Sync(Entries(count), new LuiSyncOptions { BatchSize = BatchSize, Progress = progress }, cancellationToken);
 
         // The typo tolerance needs its dictionary, and a query never builds it (ADR-0042): the application asks for
-        // the build, here — after the entries are there.
-        if (source.TypoTolerance)
+        // the build, here — after the entries are there. (At the next start of the host, Initialize() builds it again:
+        // a dictionary lives in memory, one per process.)
+        if (Index.TypoDistance != LuiTypoDistance.None)
         {
             note?.Invoke("The typo dictionary is built …");
             Index.WarmUpTypoDictionary(cancellationToken);
         }
 
         return report;
-    }
-
-    /// <summary>Creates the index of LUI: one word or several, with the typo tolerance the source asks for.</summary>
-    private LuiEmbeddedIndex<long> Create()
-    {
-        if (source.Kind == LuiIndexKind.MultiWord)
-        {
-            return source.TypoTolerance
-                ? catalog.Create(new LuiIndexDefinition<long>(source.Name, index => index.MultiWord().TypoTolerance(LuiTypoDistance.OneError)))
-                : catalog.Create(new LuiIndexDefinition<long>(source.Name, index => index.MultiWord()));
-        }
-
-        return source.TypoTolerance
-            ? catalog.Create(new LuiIndexDefinition<long>(source.Name, index => index.SingleWord().TypoTolerance()))
-            : catalog.Create(new LuiIndexDefinition<long>(source.Name, index => index.SingleWord()));
     }
 
     /// <summary>The entries of the source for the number the index holds.</summary>

@@ -189,6 +189,9 @@ public sealed class AtomicCheckTests
         linked.WarmUpTypoDictionary();
         linked.TypoDictionaryState.ShouldBe(LuiTypoDictionaryState.Current);
 
+        // a sync that changes nothing leaves the dictionary alone (#335): the row changes, so that this one builds it again
+        Run(database, "UPDATE tag SET name = 'vegane' WHERE id = 1;");
+
         // the sync is through — its last report says so, outside of every lock — and the swap comes before the dictionary is built again
         var swapped = false;
         var options = new LuiSyncOptions

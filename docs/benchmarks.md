@@ -28,8 +28,8 @@ corpus.
 | allocation p50 / p95 | 20 / 44 KB (2026-11-19) | ≤ 60 / ≤ 100 KB |
 | single write p95 | 0.51–0.78 ms (2026-11-05) | ≤ 1 ms |
 | build of 3 M | 120.4 s on the machine of the record, 165.1–172.9 s on the machine of the report (1,908,798 entries — the whole corpus of the repository); at 3 M on 2026-11-04: 172.5–174.2 s on one container, 194.9–205.9 s on the next (`Sync`, batches of 1,000,000) | ≤ 180 s (#32) |
-| typo dictionary of 685,739 words | 194 MB, 4.0–5.2 s (2026-11-19, the container of the round) | ≤ 200 MB, ≤ 10 s |
-| typo dictionary of two errors, 685,739 words | 388 MB (2026-11-19) | ≤ 420 MB |
+| typo dictionary of 685,739 words (corpus `words.txt`) | 194 MB, 4.0–5.2 s (2026-11-19, the container of the round) | ≤ 200 MB, ≤ 10 s |
+| typo dictionary of two errors, 685,739 words (corpus `words.txt`) | 388 MB (2026-11-19) | ≤ 420 MB |
 | file of 1 M titles | 243 MB (2026-11-19) | ≤ 500 MB |
 
 The lane of 2026-11-19 ran on a hosted runner (Ubuntu 24.04, 4 cores, .NET 10.0.15) with the scenario `other`: the sizes are
@@ -46,11 +46,13 @@ against the measured corpora in the next round**. Nothing here is quietly lowere
 The dictionary of two errors is the one the **distance `TwoErrors`** builds (ADR-0054): the promise of 200 MB belongs to
 the dictionary of one error, and the two-error dictionary measures **388 MB** — 188 MB more than the target of ADR-0020 allows
 (≤ 200 MB). That is a **miss of the old promise** — it is written down as one, in the ADR of the typo distance and in
-[`docs/typo-dictionary.md`](typo-dictionary.md). The limit of the file was first set to the 240 MB that were believed to be measured, then to 260 MB
+[`docs/typo-dictionary.md`](typo-dictionary.md). The limit of the file was first set to the 240 MB measured on the list of `tools/fetch-wordlist.sh`, then to 260 MB
 (owner, 2026-11-14, issue #175). The first measurement against it (issue #242, 2026-11-19) gave **388 MB** — and the same
-code gives 194 MB for one error, not the 138 MB of the record: the numbers of 2026-11-12 could not be reproduced (the code of
-`0.1.1`, `0.2.0` and this version agree). The owner set the limit to the measurement, **420 MB** (+ 8 %), and the record to
-194 and 388 MB. The older records below keep the numbers of their day.
+code gives 194 MB for one error, not the 138 MB of the record. The owner set the limit to the measurement, **420 MB** (+ 8 %),
+and the record to 194 and 388 MB. **Issue #246 found why:** the budgets are measured on the corpus `words.txt` (since #123),
+the records of 2026-11-12 on the list of `tools/fetch-wordlist.sh` — another German word list, with shorter words. On that list
+the same code gives 138 MB and 241 MB today, on the corpus 194 MB and 388 MB; neither the runtime, the GC nor the machine changes
+them ([the typo dictionary](typo-dictionary.md#2-what-every-distance-costs)). The older records below keep the numbers of their day.
 
 ## The targets
 
@@ -337,6 +339,62 @@ dotnet test tests/Nordmann.LUI.Performance.Tests -c Release --filter LinkedPerfo
 
 The spike of the layout (`LinkedLayoutExperiment`) is gone from the tree (issue #76); its numbers are in ADR-0015, its
 code in the history — `git show 0cbc02f:tests/Nordmann.LUI.Integration.Tests/LinkedLayoutExperiment.cs`.
+
+### Text keys of a linked index
+
+A linked index over a table whose key is a text (#267, [ADR-0080](../.agents/adr/0080-a-linked-index-reads-a-table-with-a-text-key-by-its-key.md)):
+the same rows, the same texts and weights (the word list), once with an `INTEGER PRIMARY KEY` and four times with a text key — a
+ULID (26 characters, in the order the rows are written) and a UUID (36 characters, in random order), each in a table with a rowid
+and in one without. The rows are written in a shuffled order (a fixed seed), so neither the number nor the ULID runs in the order
+of the weights: a candidate list in rank order is scattered over the keys for every variant, as it is in an application whose
+popular rows are not its oldest ones. Every variant finds the same number of hits for every input (asserted). The container of
+this round, 4 cores, .NET 10.0.14, one run each; 2,000 queries of 1–8 characters (an input shorter than 3 characters after the
+normalisation goes through the prefix path, the others through FTS5), 500 refreshes of one row after a write of its weight:
+
+| 1,000,000 rows | first sync | second sync | size of the index | prefix p50 / p95 | FTS p50 / p95 | refresh p50 / p95 | rows without a key |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `long` | 48.3 s | 89.9 s | 217.7 MB | 1.00 / 1.45 ms | 1.28 / 2.85 ms | 0.73 / 1.70 ms | — |
+| ULID, rowid | 44.0 s | 89.7 s | 272.7 MB | 2.71 / 3.65 ms | 2.69 / 4.47 ms | 0.86 / 1.61 ms | 1.8 ms |
+| ULID, without rowid | 43.3 s | 88.5 s | 272.7 MB | 2.07 / 3.00 ms | 2.17 / 3.75 ms | 0.83 / 2.69 ms | 0.4 ms |
+| UUID, rowid | 49.4 s | 94.8 s | 293.6 MB | 2.89 / 4.08 ms | 2.87 / 4.75 ms | 0.98 / 1.93 ms | 0.4 ms |
+| UUID, without rowid | 43.2 s | 89.8 s | 293.6 MB | 2.18 / 3.23 ms | 2.22 / 3.89 ms | 0.94 / 1.79 ms | 0.3 ms |
+
+| 200,000 rows | first sync | second sync | size of the index | prefix p50 / p95 | FTS p50 / p95 | refresh p50 / p95 | rows without a key |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `long` | 3.9 s | 8.0 s | 43.1 MB | 0.78 / 1.00 ms | 0.66 / 1.37 ms | 0.52 / 0.85 ms | — |
+| ULID, rowid | 4.0 s | 7.0 s | 54.1 MB | 2.11 / 2.68 ms | 0.87 / 2.78 ms | 0.52 / 0.93 ms | 0.1 ms |
+| ULID, without rowid | 4.0 s | 7.0 s | 54.1 MB | 1.56 / 2.05 ms | 0.77 / 2.18 ms | 0.44 / 0.74 ms | 0.1 ms |
+| UUID, rowid | 4.6 s | 7.9 s | 58.2 MB | 2.25 / 2.88 ms | 0.89 / 2.96 ms | 0.46 / 0.73 ms | 0.0 ms |
+| UUID, without rowid | 4.2 s | 7.1 s | 58.2 MB | 1.62 / 2.08 ms | 0.79 / 2.26 ms | 0.46 / 1.06 ms | 0.0 ms |
+
+What it says (the medians at a million rows, unless a line says otherwise):
+
+- **A query costs about twice to three times as much with a text key.** Every candidate is read by its document id: with a
+  number that is one seek (the index of the rank covers the key); with a text it is a seek in LUI's table of the keys and then
+  one in the table of the application by its text key — two seeks without a rowid, three with one (the index of the key, then
+  the row). The prefix path reads the most candidates per query and pays the most: 1.00 ms with a number, 2.07–2.89 ms with a
+  text (2.1× to 2.9×); FTS5 1.28 ms against 2.17–2.87 ms (1.7× to 2.2×). At 200,000 rows the prefix path shows the same
+  (0.78 ms against 1.56–2.25 ms).
+- **The kind of text key hardly matters, the shape of the table does.** A UUID costs at most 7 % more than a ULID in a query: the
+  candidates come in the order of the rank, not of the keys, so the order of the keys does not save a page. A table without a
+  rowid is the cheaper text table — one seek less per candidate, 19 % to 25 % less time in a query.
+- **The sync costs the same for every key** (43–49 s the first, 88–95 s the second, one run each): with the rows in random order
+  of the weights, the writes into the indexes of the rank and into FTS5 are scattered for every variant, and the upsert of the
+  keys into LUI's table does not show beside them. The second sync updates every entry in place and uses up no document id.
+- **The index is larger by the keys it maps**: +25 % with a ULID, +35 % with a UUID (+26 % and +35 % at 200,000 rows).
+- **A refresh costs 14 % to 34 % more at a million rows** (0.73 ms against 0.83–0.98 ms) — the seek by key in each of the two
+  tables. At 200,000 rows no difference shows (0.44–0.52 ms against 0.52 ms); one run each.
+- **Counting the rows without a key costs nothing that shows** (0.3–1.8 ms, one run each): in a table with a rowid it is a seek in
+  the index of the key; in a table without one SQLite skips the `NULL` part, because such a key cannot be `NULL`.
+
+There is no budget for the text path yet (the owner's decision in #267): these are the numbers it will be set against.
+
+```text
+dotnet test tests/Nordmann.LUI.Performance.Tests -c Release --filter LinkedTextKeyPerformance --logger "console;verbosity=detailed"
+```
+
+The number of rows is the `prefixLength` of `performance.scenario.json` (200,000 as it is checked in; the million was a run with
+1,000,000 in the file, not committed).
 
 ### The batch
 
@@ -765,10 +823,9 @@ and the **numbers** over the whole word list.
 | the method | the dictionary of LUI (`TypoDictionary`), built over the whole list; the corrections of every word with one letter wrong (the third one), hashed into a SHA-256 — the same number in every run |
 | machine | AMD Ryzen 7 4800U, 8 cores (16 threads), 15.4 GB RAM, Windows 11 Pro 10.0.26300, .NET 10.0.404 (runtime 10.0.15), Microsoft.Data.Sqlite 10.0.14 |
 
-The **memory** of this record is 138 MB — the number of the record of 2026-11-12 ([the typo dictionary](./typo-dictionary.md)).
-It was **not reproduced** on 2026-11-19: the same code (`TypoDictionary` over the whole list) gives **194 MB** on a Linux
-container and on a hosted runner; why the first measurements gave 138 MB is not known (issue #242). The record keeps the
-number of its day. The **fingerprint** is what an own implementation of the dictionary would
+The **memory** of this record is 138 MB, on the list of `tools/fetch-wordlist.sh` — the number of the record of 2026-11-12
+([the typo dictionary](./typo-dictionary.md)). It is reproduced on that list (138 MB on 2026-12-07, issue #246). The 194 MB of
+the budget are of another list, the corpus `words.txt`, whose words are longer. The **fingerprint** is what an own implementation of the dictionary would
 have to reproduce — and the reason the decision could be made with numbers and not with an impression.
 
 ## The write lock of a linked sync (issue #31)
@@ -930,7 +987,7 @@ stand.
 |---|---|---|---|---|
 | 1. Reference queries without payload (`QueryBenchmarks`, 16 cases): median per case | medians of 124.1–912.0 µs per case (the table of section 1) | 15 of 16 cases within the tolerance; `titles` / `apfelkuc` / `Linked` +22.6 % | at most max(+3 %, 2 × spread of #274) per case | **missed** (one case of 16) |
 | 2. A query with payload (`PayloadQueryBenchmarks`): median over the same query without payload; allocation | no payload query measured on v0.3.0: the budget is a ratio on the same code | +0.5 % to +11.9 % per case; allocation p50 30.3 / 32.6 KB, p95 58.1 / 70.6 KB (words / titles) | at most +15 %; p50 ≤ 60 KB, p95 ≤ 100 KB | met |
-| 3. `catalog.Index(definition)` after the first call (`OpenBenchmarks`) | `catalog.Index(name)`: 13.86 µs, 19.87 KB per call | 8.5 ns, 0 B | 0 bytes after the first call | met |
+| 3. `catalog.Index(definition)` after the first call (`OpenBenchmarks`) | the open call of 0.3.0, by the name of the index: 13.86 µs, 19.87 KB per call | 8.5 ns, 0 B | 0 bytes after the first call | met |
 | 4. The linked sync of 1,000,000 rows: total | 26.75 s into an empty index, 26.75 s over rows the index holds, 22.70 s after 10 % of the rows were deleted | 29.05 s (+8.6 %), 45.35 s (+69.5 %), 42.75 s (+88.3 %); `LongestLock` 0.49–0.54 s, 0.79–0.89 s, 1.17–1.24 s | at most +15 % | **missed** (two of the three syncs) |
 
 **Decision (the owner, 2026-12-04):** `0.4.0` ships with the values as measured. No limit is lowered (`budgets.json` is unchanged). The optimization of the two missed budgets and the finding about the merge step is the follow-up issue [#298](https://github.com/nordmanndev/LUI/issues/298), in the milestone 0.5.0. The numbers here are of the code at `635211a`; a later change under `src/` needs a new A/B.
@@ -944,7 +1001,7 @@ stand.
   journal `wal`, disk `ext4, local — /tmp` (the report of BenchmarkDotNet names it; `TMPDIR=/tmp`).
 - **The two trees:** the head is the clone of the repository on the branch of this issue; `v0.3.0` is `git worktree add ../lui-v0.3.0 v0.3.0` beside it, built in Release.
   Both were built in Release before the first run. The head's projects were built again from the same sources between the second and the third pair (the start of `tools/benchmarks.sh` that was stopped for the two extra pairs) and by the two runs of the reports at the end; the v0.3.0 ones never. Nothing under `src/` of the head differs from the commit `635211a` of #295, the head of `0.4.0` — this issue changes the benchmark project, the guard of the README and the documents. The worktree carries two additions that are measurements only and not in the repository:
-  an `OpenBenchmarks` in the benchmark project (the open call of 0.3.0 is `catalog.Index(name)`; the fixture hands out its catalog, as on the head), and a test
+  an `OpenBenchmarks` in the benchmark project (the open call of 0.3.0 takes the name of the index; the fixture hands out its catalog, as on the head), and a test
   `LinkedBudgetProbe` in the performance project (below). The head carries the same probe, uncommitted, and removed after the session.
 - **The runs, in the order they ran (UTC):** `QueryBenchmarks` v0.3.0 run 1 (17:07), head run 1 (17:28), v0.3.0 run 2 (18:05), head run 2 (18:25) — the two pairs of the rule —
   then the head-only classes and the linked sync (19:00–19:32), then two more alternating pairs, v0.3.0 run 3 (19:33), head run 3 (19:56), v0.3.0 run 4 (20:18), head run 4 (20:40,
@@ -1051,7 +1108,7 @@ count, gives +13.5 % for the same case. The payload costs about 15 KB (0.75 KB p
 `OpenBenchmarks` (restored from `33a3129`, adapted): the open call after the first call, a query through a handle that is taken per request, the same query through a handle that is held; a single-word index of 20,000 entries, input `ka`.
 BenchmarkDotNet's default job, one run per side (an allocation is exact; the time is not what this budget is about).
 
-| Case | v0.3.0 (`catalog.Index(name)`) | 0.4.0 (`catalog.Index(definition)`) |
+| Case | v0.3.0 (the open call by name) | 0.4.0 (`catalog.Index(definition)`) |
 |---|---|---|
 | The open call alone | 13.86 µs, 19.87 KB | 8.548 ns, **0 B** (`-` in the report) |
 | A query with a handle taken per request | 151.61 µs, 34.1 KB | 126.06 µs, 15,088 B |
@@ -1087,6 +1144,9 @@ gives 29.2 and 30.8 s for the first sync (it follows a cancelled first sync that
 - **The merge step.** `LinkedSync.DefaultMergePages` is 4,096 pages. In the first and the second sync a merge step (0.31–0.50 s over the probe and the head's test) is shorter than the longest batch. In the third sync, after the removal, the longest merge step is
   1.24 and 1.17 s in the probe and 1.31 and 1.34 s in the head's test — **longer than the longest batch** (0.66, 0.70, 0.66 and 0.73 s) in all four runs, and it is, to the rounding, the `LongestLock` of that sync. The rule of #271 (move `N` if a step is longer than a batch) says
   lower it; **it was not changed here** (no optimization in this issue) — the finding is part of [#298](https://github.com/nordmanndev/LUI/issues/298).
+  #298 changed the merge to go down to one segment (a first step with `'merge', -N`, the later ones with `'merge', N`; for the query of budget 1, below). In its A/B run (one session)
+  the longest merge step of the third sync was 1.35 and 2.21 s before the change and 0.69 and 0.47 s after it, against the longest batch of the same runs (0.55 and 0.50 s): about one
+  batch, where it was up to four — `N` stays.
 - **The first removal step.** The longest of the eleven removal steps took 0.36–0.38 s against a median of 0.31–0.35 s in the four runs, so the first one cannot have held the lock for the 3.14 s of #271's first run: that agrees with the fix of #271, which turns FTS5's own merge off during the removal.
 - **The batch size.** One run each of the probe on the head, same session, not alternated: `BatchSize` 50,000 gives 20.1 / 31.6 / 30.5 s for the three syncs (`LongestLock` 1.10 / 1.96 / 1.58 s), 100,000 gives 19.1 / 29.5 / 29.5 s (`LongestLock` 1.97 / 2.99 / 3.00 s), against
   the default 10,000's 29.05 / 45.35 / 42.75 s (`LongestLock` 0.49–0.54 / 0.79–0.89 / 1.17–1.24 s). Against the medians of v0.3.0 that is −24.9 % / +18.1 % / +34.4 % at 50,000 and −28.6 % / +10.3 % / +30.0 % at 100,000. A bigger batch is faster and
@@ -1103,12 +1163,36 @@ gives 29.2 and 30.8 s for the first sync (it follows a cancelled first sync that
 a command, a data reader and a boxed `long`, about 750 B and one more statement per operation — the +752 B / +824 B measured above are of that size); its suggested ways out are to put the pragma into the first statement of the query (a command text of two statements)
 or to read it through the raw SQLitePCL handle without a command. The other cost of #280 for a query, that `LuiIndex<TKey>.Search` converts the result twice, has nothing to convert for a query without a hit. Why this one case is slower and the same input on `Embedded` is not
 is not explained by any observation; it needs a profile of its own, which is an issue of its own, [#298](https://github.com/nordmanndev/LUI/issues/298), and not part of this one.
+**Found in #298:** the linked sync left its search index in two or three segments (`'merge', N` stops when every level holds fewer than four), the embedded sync and the sync of 0.3.0 in one
+(`optimize`); a query looks up every segment. With the merge down to one segment the A/B run of #298 (v0.3.0 and the head alternating, two runs each, one session) has all 16 cases within
+the tolerance — `titles` / `apfelkuc` / `Linked` −2.8 % (80.0 / 86.4 µs against 81.7 / 80.1 µs), where the same session gave +23.2 % before the change.
 
 **Budget 4, the second and the third sync.** #280 (from #271): a sync into an index that holds the rows is dearer than into an empty one — the head deletes the search entry of every replaced row and writes it again (a contentless FTS5 table with `contentless_delete`
 marks a delete in the segments, and its cost grows with the number of segments, which `automerge` off lets grow during the sync), where 0.3.0 cleared the table in one statement; the removal is dear per entry; `gen` and its index cost every write of an entry (a column and a B-tree entry
 more per row); every batch reads its range three times; the lease costs two one-row `UPDATE`s per transaction (below anything measured here). None of them was measured separately. The batch size (above) is the one lever whose numbers exist: it moves the second sync from +69.5 % to +10.3 % at 100,000.
 
+**Found in #298 (ADR-0081):** the sync wrote every row again, changed or not. LUI's table of a linked index now keeps a fingerprint of the text (`text_hash`, XxHash3), and a batch
+writes the search entries of the rows that are new or whose text, weight or priority changed only. The probe of the second, the third and a fourth sync (one row in seven of the rest
+gets a new text: 128,572 rows), `prefixLength` 1,000,000, one session, v0.3.0, `dev` (after #315) and the change alternating, two runs each:
+
+| Sync | v0.3.0 | `dev` | the change | the change against the median of v0.3.0 | `LongestLock` of the change |
+|---|---|---|---|---:|---|
+| first | 17.7 / 17.6 s | 19.0 / 19.6 s | 17.4 / 18.4 s | +1.4 % | 0.33 / 0.34 s |
+| second | 17.6 / 17.4 s | 30.9 / 31.3 s | 5.6 / 5.5 s | −68.3 % | 0.08 / 0.08 s |
+| third | 15.2 / 15.5 s | 30.4 / 30.3 s | 7.8 / 7.9 s | −48.9 % | 0.40 / 0.42 s |
+| fourth | 15.5 / 15.4 s | 27.4 / 28.7 s | 10.8 / 10.6 s | −30.7 % | 0.46 / 0.47 s |
+
+The first sync stays within the tolerance (+3 %). Each side found the 128,572 changed rows by the new text. A first version of the change took 26–27 s for the first sync and
+24–25 s for the fourth: without statistics SQLite ran the drop and the search statement of a batch over every entry of the index and looked each one up among the changed rows
+(2.4 s each per sync); a `CROSS JOIN` fixes the order, and `LinkedUnchangedRowsTests` holds the plan.
+
 **Not missed, but where the cost sits.** The allocation of a query grew by 1,864 B (`Embedded`) and 1,944 B (`Linked`) for twenty hits. #280 names two candidates: the schema check of every operation (~750 B) and the double conversion of the result; how the growth divides between them was not measured. For the payload (budget 2, observations of #262 in #280): `SerializedPayload.Read` copies the blob of every hit into a `byte[]` that is read once, and the typed handle builds the result a second time with a payload on it.
+**Found in #298:** the double conversion is gone — the query hands each hit to a sink of the handle, which makes the typed hit at once (ADR-0073).
+A query with twenty hits (`kuc`, 2,000 entries embedded, 50 rows linked, no payload; `GC.GetAllocatedBytesForCurrentThread` around the typed
+`Search`, the smallest of five rounds of 1,000 calls after 300 warm-up calls) allocates 1,184 B (`Embedded`, 38,824 → 37,640 B) and 1,152 B
+(`Linked`, 16,936 → 15,784 B) less. This is not a run of the A/B rule above: it compares the base branch (`dev` at `9624a70`) with the head
+in one session, with an integration test that was not committed, because what changed is the allocation of this one step, and a count of
+bytes is the same on every run.
 
 ### The commands of the session
 
@@ -1190,3 +1274,56 @@ tools/fetch-wordlist.sh   # once: the full word list
 tools/benchmarks.sh       # runs everything, copies the reports, renders the tables, runs the guard
 ```
 
+## The A/B run of the 0.5.0 schema package (issue #333)
+
+The three schema changes of [ADR-0082](../.agents/adr/0082-the-schema-of-0-5-0-drops-what-no-statement-reads.md) — no unique index on the packed rowid (#331), no
+`_docsize` table (#332), the text stored once with VIRTUAL normalised columns (#333) — were measured together, by [the A/B rule](#the-ab-rule-for-the-rest-of-the-release) (ADR-0082, decision 5):
+baseline `dev` at `40004e9`, head `dev` at `ac64662` (the range also holds #330, a test seam in `CountingConnection`, inert when no recorder runs), the same session, alternating baseline / head / baseline / head, two runs each, `TMPDIR` on a local disk,
+nothing else running. The reports are not committed.
+
+### Queries (`QueryBenchmarks`, 16 cases)
+
+Medians per case over the two runs, against the tolerance of the case (max(+3 %, 2 × spread), the table of [the baseline of 0.4.0](#the-baseline-of-040-issue-274)).
+
+| Corpus | Input | Source | Baseline µs | Head µs | Change | Tolerance | Result |
+|---|---|---|---:|---:|---:|---:|---|
+| titles | `apfelkuc` | Embedded | 112.1 | 104.6 | −6.8 % | +32.2 % | met |
+| titles | `apfelkuc` | Linked | 104.9 | 104.7 | −0.2 % | +14.5 % | met |
+| titles | `b` | Embedded | 175.3 | 180.2 | +2.8 % | +10.1 % | met |
+| titles | `b` | Linked | 495.2 | 479.1 | −3.3 % | +35.3 % | met |
+| titles | `haus` | Embedded | 716.6 | 689.2 | −3.8 % | +9.0 % | met |
+| titles | `haus` | Linked | 780.3 | 763.1 | −2.2 % | +5.5 % | met |
+| titles | `ka` | Embedded | 173.7 | 175.0 | +0.7 % | +14.7 % | met |
+| titles | `ka` | Linked | 491.4 | 480.4 | −2.2 % | +21.9 % | met |
+| words | `apfelkuc` | Embedded | 161.8 | 145.9 | −9.8 % | +15.8 % | met |
+| words | `apfelkuc` | Linked | 152.0 | 155.2 | +2.2 % | +22.8 % | met |
+| words | `b` | Embedded | 177.1 | 176.2 | −0.5 % | +10.8 % | met |
+| words | `b` | Linked | 408.0 | 410.1 | +0.5 % | +19.0 % | met |
+| words | `haus` | Embedded | 787.2 | 779.8 | −0.9 % | +17.0 % | met |
+| words | `haus` | Linked | 712.2 | 743.4 | +4.4 % | +58.0 % | met |
+| words | `ka` | Embedded | 172.9 | 175.4 | +1.4 % | +26.2 % | met |
+| words | `ka` | Linked | 434.4 | 414.8 | −4.5 % | +29.3 % | met |
+
+All 16 cases are within their tolerance; none is a real change in either direction. The allocation per query is unchanged.
+
+### Single writes (`WriteBenchmarks`, 200,000 entries, means of the two runs; with two runs the mean is the median)
+
+| Method | Baseline µs | Head µs | Change | Allocated |
+|---|---:|---:|---:|---:|
+| `UpdateWeight` | 535.2 | 404.2 | −24.5 % | 3.25 KB, unchanged |
+| `UpsertTheSame` | 188.8 | 180.0 | −4.7 % | 4.51 KB, unchanged |
+| `UpsertAnotherText` | 480.5 | 431.1 | −10.3 % | 4.51 KB, unchanged |
+
+The two runs of each side lie 2–7 % apart for `UpdateWeight` and `UpsertAnotherText`; the head's slower run (413.8 / 443.9 µs) is still faster than the
+baseline's faster run (518.5 / 476.1 µs). The saving is the fewer pages a write dirties (ADR-0082, decisions 1 and 2).
+
+### Linked sync of one million rows (probe, batch 10,000; seconds)
+
+| Sync | Baseline | Head | Longest lock, baseline | Longest lock, head |
+|---|---:|---:|---:|---:|
+| first | 22.6 / 24.3 | 22.3 / 24.3 | 0.46 / 0.46 | 0.41 / 0.52 |
+| second (nothing changed) | 6.9 / 7.2 | 7.0 / 7.9 | 0.10 / 0.10 | 0.11 / 0.12 |
+| third (100,000 removed) | 10.0 / 10.5 | 9.5 / 11.0 | 0.61 / 0.58 | 0.55 / 0.68 |
+
+The runs of one side differ by up to 16 % among themselves, which is more than any difference between the sides: the sync is neither slower nor faster.
+The longest lock (0.10–0.68 s) stays far below the 5 s busy timeout of the catalog (ADR-0046), against the 26.7 s that 0.3.0 held it ([the write lock of a linked sync](#the-write-lock-of-a-linked-sync-issue-31)).

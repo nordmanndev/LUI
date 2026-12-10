@@ -12,6 +12,26 @@ public sealed class LinkedIndexTests
     // ---- the table of the application is not touched ------------------------------------------------------------
 
     [Fact]
+    public void The_table_of_an_index_with_whole_number_keys_has_no_unique_index_on_the_packed_rowid()
+    {
+        using var database = new TestDatabase();
+        using var catalog = database.Open();
+        Run(database, Table);
+        Insert(database, (1, "Apfelkuchen", 5), (2, "Apfelstrudel", 9));
+        var tags = Tags(catalog);
+        tags.Sync();
+
+        // the join from the search index runs over doc_id, the primary key; fts_rowid is stored, not looked up
+        LinkedTable.Schema(database, "lui_tags_entries").ShouldNotContain("UNIQUE");
+        database.Scalar<long>("SELECT count(*) FROM pragma_index_list('lui_tags_entries') WHERE \"unique\" = 1;").ShouldBe(0);
+        tags.Count().ShouldBe(2);
+        tags.Check().IsHealthy.ShouldBeTrue();
+        tags.Optimize();
+        tags.Sync();
+        tags.Check().IsHealthy.ShouldBeTrue();
+    }
+
+    [Fact]
     public void Ensure_sync_and_refresh_leave_the_schema_of_the_application_table_as_it_was()
     {
         using var database = new TestDatabase();
@@ -27,7 +47,7 @@ public sealed class LinkedIndexTests
         LinkedTable.Schema(database, "tag").ShouldBe(before);
         database.Scalar<long>("SELECT count(*) FROM sqlite_master WHERE type = 'trigger'").ShouldBe(0);
         database.Scalar<long>("SELECT count(*) FROM sqlite_master WHERE type = 'index' AND tbl_name = 'tag'").ShouldBe(0);
-        database.Scalar<long>("SELECT count(*) FROM sqlite_master WHERE name LIKE 'lui_tags%'").ShouldBeGreaterThan(0);
+        database.Scalar<long>("SELECT count(*) FROM sqlite_master WHERE name LIKE 'lui_tags_entries%'").ShouldBeGreaterThan(0);
     }
 
     [Fact]
@@ -38,7 +58,7 @@ public sealed class LinkedIndexTests
         using var catalog = database.Open();
         Tags(catalog);
 
-        database.Scalar<long>("SELECT count(*) FROM pragma_table_info('lui_tags') WHERE name IN ('text', 'key', 'payload')").ShouldBe(0);
+        database.Scalar<long>("SELECT count(*) FROM pragma_table_info('lui_tags_entries') WHERE name IN ('text', 'key', 'payload')").ShouldBe(0);
     }
 
     [Theory]
@@ -56,7 +76,7 @@ public sealed class LinkedIndexTests
         using var catalog = database.Open();
 
         Should.Throw<LuiLinkedTableException>(() => Tags(catalog)).Message.ShouldContain(message);
-        database.Scalar<long>("SELECT count(*) FROM sqlite_master WHERE name LIKE 'lui_tags%'").ShouldBe(0);
+        database.Scalar<long>("SELECT count(*) FROM sqlite_master WHERE name LIKE 'lui_tags_entries%'").ShouldBe(0);
     }
 
     [Theory]
@@ -90,7 +110,7 @@ public sealed class LinkedIndexTests
 
         catalog.DropIndex("tags", dropTriggers: true).ShouldBeTrue();
 
-        database.Scalar<long>("SELECT count(*) FROM sqlite_master WHERE name LIKE 'lui_tags%' OR type = 'trigger'").ShouldBe(0);
+        database.Scalar<long>("SELECT count(*) FROM sqlite_master WHERE name LIKE 'lui_tags_entries%' OR type = 'trigger'").ShouldBe(0);
         database.Scalar<long>("SELECT count(*) FROM tag").ShouldBe(1);
     }
 
@@ -193,8 +213,8 @@ public sealed class LinkedIndexTests
         using var catalog = database.Open();
 
         Should.Throw<InvalidOperationException>(
-            () => catalog.Create(new LuiLinkedIndexDefinition<string>("tags", index => index.SingleWord().LinkTo("tag", "id", "name"))))
-            .Message.ShouldContain("INTEGER PRIMARY KEY");
+            () => catalog.Create(new LuiLinkedIndexDefinition<Guid>("tags", index => index.SingleWord().LinkTo("tag", "id", "name"))))
+            .Message.ShouldContain("LuiLinkedIndexDefinition<string>");
 
         // issue #105: the key type of a linked index was read in no test
         Run(database, Table);

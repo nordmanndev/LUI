@@ -1,4 +1,5 @@
 #pragma warning disable MA0048 // the generic form of a name that has a non-generic file: <Name>OfKeyAndPayload.cs (ADR-0073)
+using Nordmann.LUI.Schema;
 using Microsoft.Data.Sqlite;
 using Nordmann.LUI.Indexes;
 using Nordmann.LUI.Storage;
@@ -11,7 +12,7 @@ namespace Nordmann.LUI;
 /// index with <see cref="Refresh"/> and <see cref="Sync"/>, or through triggers it created on purpose. It comes from the
 /// catalog: <c>catalog.Create(definition)</c> or <c>catalog.Index(definition)</c>.
 /// </summary>
-/// <typeparam name="TKey">The type of the keys — <see cref="long"/> or <see cref="int"/>: the <c>INTEGER PRIMARY KEY</c> of the table (text keys come with #267).</typeparam>
+/// <typeparam name="TKey">The type of the keys — <see cref="long"/> or <see cref="int"/>: the <c>INTEGER PRIMARY KEY</c> of the table — or <see cref="string"/>: its text primary key (ADR-0080).</typeparam>
 /// <typeparam name="TPayload">The type the map of the definition builds from a row.</typeparam>
 public sealed class LuiLinkedIndex<TKey, TPayload> : LuiIndex<TKey, TPayload>
     where TKey : notnull
@@ -68,7 +69,7 @@ public sealed class LuiLinkedIndex<TKey, TPayload> : LuiIndex<TKey, TPayload>
         ArgumentNullException.ThrowIfNull(keys);
         try
         {
-            return _index.RefreshMany(keys.Select(key => KeyConversion.ToInt64(key)), transaction, cancellationToken);
+            return _index.RefreshMany(keys.Select(key => KeyConversion.ToLinkedKey(key)), transaction, cancellationToken);
         }
         catch (Exception exception) when (IsDropped(exception))
         {

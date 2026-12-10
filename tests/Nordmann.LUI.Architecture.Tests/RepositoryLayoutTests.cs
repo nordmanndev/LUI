@@ -168,7 +168,8 @@ public sealed class RepositoryLayoutTests
             "Meziantou.Analyzer",
             "Microsoft.Data.Sqlite",
             "Microsoft.SourceLink.GitHub",
-            "symspell"
+            "symspell",
+            "System.IO.Hashing"   // the fingerprint of a text of a linked index (ADR-0081)
         };
 
         var referenced = Repository
@@ -202,7 +203,8 @@ public sealed class RepositoryLayoutTests
         runtime.ShouldBe(
         [
             "Microsoft.Data.Sqlite",
-            "symspell"
+            "symspell",
+            "System.IO.Hashing"
         ]);
     }
 

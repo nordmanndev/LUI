@@ -70,8 +70,8 @@ by), the text (what is searched and shown) and the weight (the popularity). A
 fourth value — the priority — decides where an entry stands when the text
 matches equally well; the README has the order.
 
-The key has the type of the definition: a `long` or an `int`, a `string` or a `Guid`, and it is
-`string` without a cast. `1` and `"1"` are two different keys.
+The key has the type of the definition — `long`, `int`, `string` or `Guid` — and
+`hit.Key` has it too, without a cast. `1` and `"1"` are two different keys.
 
 ## The first query
 
@@ -122,11 +122,11 @@ means. The uniqueness of a text belongs to the data, and it is stated there.
 column, with its own rule** — and that rule is not the fold of the library:
 
 - **Embedded** — the table of the library holds the **transliterated** text in
-  the generated column `s_norm` — case and diacritics untouched. The **folded**
+  the generated column `search_text` — case and diacritics untouched. The **folded**
   text, the one the tokenizer compares, lives inside the search index, and the
   **search form** of the C# side is computed by an internal helper: the fold is
-  not part of the public API. A constraint over `s_norm` does not catch "vegan"
-  and "Vegan", and `lower(s_norm)` is an ASCII approximation of the fold, not
+  not part of the public API. A constraint over `search_text` does not catch "vegan"
+  and "Vegan", and `lower(search_text)` is an ASCII approximation of the fold, not
   the fold — see [the normalisation](../normalization.md).
 - **Linked** — the table is your own, and so is the constraint: over your own
   column, with your own rule. The same caveat holds, because the library builds
@@ -205,9 +205,11 @@ missing, writes the definition into `lui_meta`, and compares the definition
 that is stored with the one you describe. It belongs in the migration of your
 application, where a run happens once.
 
-`Index` is the runtime path: it reads the definition out of the file, rebuilds
-the index from it, and **writes nothing** — no table, no definition, no write
-lock.
+`Index(definition)` is the runtime path: it compares the definition with the one
+stored in the file — the catalog holds the stored definitions in memory — and
+hands out the handle, and it **writes nothing**: no table, no definition, no
+write lock. After the first call it is a lookup: no SQL, no allocation, so a
+request can ask for its handle where it needs it.
 
 ```csharp
 using Nordmann.LUI;
@@ -240,8 +242,8 @@ rebuilds an index silently.
 ## A key that is not a number
 
 Most applications identify a row by a number. Some have a slug, a ULID or a
-GUID — and then the key is a text. That is a part of the definition, so it is
-said once, when the index is created.
+GUID — and then the key is a `string` or a `Guid`. That is a part of the
+definition, so it is said once, in the type argument of the definition.
 
 ```csharp
 using Nordmann.LUI;
@@ -254,15 +256,15 @@ var slugs = catalog.Create(new LuiIndexDefinition<string>("slugs", index => inde
 slugs.Upsert("01JX8V5M9T", "Apfelkuchen");
 
 var hit = slugs.Search("apfel").Hits[0];
-Console.WriteLine($"{(string)hit.Key}: {hit.Text}");
+Console.WriteLine($"{hit.Key}: {hit.Text}");
 ```
 
 ```text
 01JX8V5M9T: Apfelkuchen
 ```
 
-A linked index always has the numbers of its table — its `INTEGER PRIMARY
-KEY` — and refuses a text key.
+A linked index takes the key its table has: a number for an `INTEGER PRIMARY
+KEY`, a text for a `TEXT PRIMARY KEY` — step 2 shows both.
 
 ## What you have now
 

@@ -1,3 +1,4 @@
+using System.Text;
 using Microsoft.Data.Sqlite;
 using Nordmann.LUI.Querying;
 using Nordmann.LUI.Schema;
@@ -159,11 +160,12 @@ internal sealed class LinkedIndex : IMaintainedIndex
 
     public RawResult Search(
         string text,
-        LuiQueryOptions? options = null,
-        CancellationToken cancellationToken = default)
+        LuiQueryOptions? options,
+        HitSink hits,
+        CancellationToken cancellationToken)
     {
-        RawResult result = null!;
-        Guarded(() => result = _runner.Execute(text, options ?? DefaultOptions, cancellationToken));
+        RawResult result = default;
+        Guarded(() => result = _runner.Execute(text, options ?? DefaultOptions, hits, cancellationToken));
         return result;
     }
 
@@ -204,10 +206,10 @@ internal sealed class LinkedIndex : IMaintainedIndex
         }
     }
 
-    public bool Refresh(long key, SqliteTransaction? transaction = null) =>
+    public bool Refresh(LinkedKey key, SqliteTransaction? transaction = null) =>
         RefreshMany([key], transaction) == 1;
 
-    public int RefreshMany(IEnumerable<long> keys, SqliteTransaction? transaction = null, CancellationToken cancellationToken = default)
+    public int RefreshMany(IEnumerable<LinkedKey> keys, SqliteTransaction? transaction = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(keys);
 
@@ -226,18 +228,17 @@ internal sealed class LinkedIndex : IMaintainedIndex
     private void RefreshAll(
         SqliteConnection connection,
         SqliteTransaction inTransaction,
-        IEnumerable<long> keys,
+        IEnumerable<LinkedKey> keys,
         List<(string Text, int Weight)> learned,
         CancellationToken cancellationToken)
     {
-        using var refresher = new Refresher(connection, inTransaction, _source);
+        using var refresher = new Refresher(connection, inTransaction, _source, FileEncoding(connection, inTransaction));
         foreach (var key in keys)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (key < 0 || key > _source.MaxKey)
+            if (!_source.IsInRange(key))
             {
-                throw new ArgumentOutOfRangeException(
-                    nameof(keys), key, $"The key of the linked index '{Name}' is its document id: 0 … {_source.MaxKey:N0}.");
+                throw new ArgumentOutOfRangeException(nameof(keys), key.Value, _source.OutOfRangeMessage(Name));
             }
 
             refresher.Refresh(key, learned);
@@ -284,24 +285,32 @@ internal sealed class LinkedIndex : IMaintainedIndex
         List<(string Text, int Weight)> learned,
         CancellationToken cancellationToken)
     {
-        var keys = new List<long>(PendingBatch);
+        var keys = new List<LinkedKey>(PendingBatch);
         using (var next = Command(connection, transaction, _source.PendingBatchSql))
         {
             next.Parameters.AddWithValue("$n", PendingBatch);
             using var reader = next.ExecuteReader();
             while (reader.Read())
             {
-                keys.Add(reader.GetInt64(0));
+                keys.Add(_source.ReadKey(reader, 0));
             }
         }
 
-        using var refresher = new Refresher(connection, transaction, _source);
+        if (_source.ForgetPendingBatchSql is { } forgetTheBatch)
+        {
+            // text keys: the batch leaves the outbox as it is stored — a key the reader changed could not be forgotten by its value
+            using var forget = Command(connection, transaction, forgetTheBatch);
+            forget.Parameters.AddWithValue("$n", PendingBatch);
+            forget.ExecuteNonQuery();
+        }
+
+        using var refresher = new Refresher(connection, transaction, _source, FileEncoding(connection, transaction));
         foreach (var key in keys)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
             // a key that cannot be a document id of this index (above the int range, for an int index) is not indexed — it only leaves the outbox (M2)
-            if (key < 0 || key > _source.MaxKey)
+            if (!_source.IsInRange(key))
             {
                 refresher.Forget(key);
             }
@@ -318,7 +327,8 @@ internal sealed class LinkedIndex : IMaintainedIndex
 
     /// <summary>
     /// Takes the whole table into the index, in batches (ADR-0077): see <see cref="LinkedSync"/>. A built typo dictionary is rebuilt once, at
-    /// the end, from the table as it is then.
+    /// the end, from the table as it is then — when the sync wrote or removed a row (<see cref="LuiLinkedSyncReport.Written"/>) or an earlier sync ended half way or ended while the dictionary was being built,
+    /// not after a sync that changed nothing (ADR-0083).
     /// </summary>
     /// <param name="options">The options of the sync; <see langword="null"/> for the defaults.</param>
     /// <param name="cancellationToken">Checked between the batches and the steps.</param>
@@ -341,30 +351,82 @@ internal sealed class LinkedIndex : IMaintainedIndex
     {
         using var scope = _database.Begin();
         LuiLinkedSyncReport? result = null;
-        Guarded(() => result = new LinkedSync(_database, _source, _guard).Run(options ?? new LuiSyncOptions(), onlyWhenNeeded, cancellationToken));
+        try
+        {
+            Guarded(() => result = new LinkedSync(_database, _source, _guard).Run(options ?? new LuiSyncOptions(), onlyWhenNeeded, cancellationToken));
+        }
+        catch
+        {
+            // a sync that ends half way has written rows the dictionary does not know: the next sync that ends rebuilds it, changed or not
+            _typos.Behind = true;
+            throw;
+        }
+
         if (result is null)
         {
             return null;
         }
 
-        // the words of the table as they are now: a built dictionary is built anew
-        if (_typos.IsBuilt)
+        // a build that is still running has read the table before this sync ended, maybe: it publishes a dictionary without the words of the sync,
+        // and the next sync finds those rows unchanged — so the next one rebuilds (ADR-0083)
+        if ((result.Written > 0 || result.Removed > 0) && _typos.State == LuiTypoDictionaryState.Building)
         {
-            _guard?.Check();
+            _typos.Behind = true;
+        }
+
+        // a built dictionary is built anew from the table — when the sync wrote or removed a row, or an earlier one ended half way (ADR-0083)
+        if (_typos.IsBuilt && (result.Written > 0 || result.Removed > 0 || _typos.Behind))
+        {
+            // the mark goes before the build and comes back when the build or the check fails: a sync of another thread that ends half way
+            // meanwhile sets it too, and nothing clears what it set
+            _typos.Behind = false;
             try
             {
+                _guard?.Check();
                 _typos.Rebuild(cancellationToken);
                 CheckAfterTheWork();
             }
             catch (SqliteException exception) when (_guard is not null)
             {
                 // the texts are read on a connection of their own: a table that is missing under the check is the check's answer
+                _typos.Behind = true;
                 _guard.Explain(exception);
+                throw;
+            }
+            catch
+            {
+                _typos.Behind = true;
                 throw;
             }
         }
 
         return result;
+    }
+
+    // the encoding of the file never changes once it has tables: read once per index, not per refresh (issue #336)
+    private Encoding? _fileEncoding;
+
+    /// <summary>
+    /// The encoding the file stores its texts in (<c>PRAGMA encoding</c>): <c>CAST(text AS BLOB)</c> gives the bytes as the file holds them, UTF-8
+    /// for every file LUI creates — an application's file can hold UTF-16. The fingerprint is taken from the bytes in either case, as a sync does;
+    /// the string for the dictionary is decoded from them. Ill-formed UTF-16 (a lone surrogate, an odd byte) decodes a little differently than
+    /// SQLite's own conversion: the dictionary learns a word that differs in that character.
+    /// </summary>
+    private Encoding FileEncoding(SqliteConnection connection, SqliteTransaction transaction)
+    {
+        if (_fileEncoding is { } known)
+        {
+            return known;
+        }
+
+        using var command = Command(connection, transaction, "PRAGMA encoding;");
+        _fileEncoding = ((string)command.ExecuteScalar()!).ToUpperInvariant() switch
+        {
+            "UTF-16LE" => Encoding.Unicode,
+            "UTF-16BE" => Encoding.BigEndianUnicode,
+            _ => Encoding.UTF8,
+        };
+        return _fileEncoding;
     }
 
     public void Optimize()
@@ -396,7 +458,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
                             + "CreateTriggers() creates them anew — or put TriggerScript() into a migration.");
                     }
 
-                    IndexCheck.SearchIndex(writer, transaction, _source, problems, "Sync() builds the index anew.");
+                    IndexCheck.SearchIndex(writer, transaction, _source, problems, "DropIndex, Create and Sync() build the index anew; a sync writes the changed rows only.");
                 }
 
                 transaction.Rollback();
@@ -424,7 +486,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
     {
         try
         {
-            LinkedTable.Verify(connection, transaction, _source.Link, _payloadColumns);
+            LinkedTable.Verify(connection, transaction, _source.Link, _payloadColumns, _source.TextKeys);
             return true;
         }
         catch (LuiLinkedTableException exception)
@@ -465,7 +527,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
         return new LuiIntegrityReport { Problems = problems, Missing = missing, Extra = extra, Different = different };
     }
 
-    private static (long Count, List<string> Keys) Finding(SqliteConnection connection, SqliteTransaction transaction, string countSql, string keysSql)
+    private (long Count, List<string> Keys) Finding(SqliteConnection connection, SqliteTransaction transaction, string countSql, string keysSql)
     {
         var count = Scalar(connection, transaction, countSql);
         using var command = Command(connection, transaction, keysSql);
@@ -474,7 +536,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
         var keys = new List<string>();
         while (reader.Read())
         {
-            keys.Add(reader.GetInt64(0).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            keys.Add(_source.ReadKey(reader, 0).Display());
         }
 
         return (count, keys);
@@ -632,37 +694,47 @@ internal sealed class LinkedIndex : IMaintainedIndex
         private readonly SqliteCommand _forget;
         private readonly SqliteParameter _readKey;
         private readonly SqliteParameter _refreshKey;
+        private readonly SqliteParameter _refreshHash;
         private readonly SqliteParameter _forgetKey;
+        private readonly Encoding _encoding;
 
-        internal Refresher(SqliteConnection connection, SqliteTransaction transaction, LinkedSource source)
+        internal Refresher(SqliteConnection connection, SqliteTransaction transaction, LinkedSource source, Encoding encoding)
         {
+            _encoding = encoding;
             _read = Command(connection, transaction, source.ReadRowSql);
             _refresh = Command(connection, transaction, source.RefreshSql("$id"));
             _forget = Command(connection, transaction, source.ForgetPendingSql);
-            _readKey = _read.Parameters.Add("$id", SqliteType.Integer);
-            _refreshKey = _refresh.Parameters.Add("$id", SqliteType.Integer);
-            _forgetKey = _forget.Parameters.Add("$id", SqliteType.Integer);
+            _readKey = _read.Parameters.Add("$id", source.KeyParameterType);
+            _refreshKey = _refresh.Parameters.Add("$id", source.KeyParameterType);
+            _refreshHash = _refresh.Parameters.Add("$hash", SqliteType.Integer);
+            _forgetKey = _forget.Parameters.Add("$id", source.KeyParameterType);
         }
 
-        internal void Refresh(long key, List<(string Text, int Weight)> learned)
+        internal void Refresh(LinkedKey key, List<(string Text, int Weight)> learned)
         {
-            _readKey.Value = key;
+            _readKey.Value = key.Value;
+            object hash = DBNull.Value;
             using (var reader = _read.ExecuteReader())
             {
                 if (reader.Read())
                 {
-                    learned.Add((reader.GetString(0), reader.GetInt32(1)));
+                    // the bytes of the text, read once (issue #336): the fingerprint of the bytes the file holds (ADR-0081), as the batches of a
+                    // sync take it, and the string for the typo dictionary from the same bytes — a row without them is not indexed
+                    var bytes = reader.GetFieldValue<byte[]>(0);
+                    learned.Add((_encoding.GetString(bytes), reader.GetInt32(1)));
+                    hash = TextHash.Compute(bytes)!;
                 }
             }
 
-            _refreshKey.Value = key;
+            _refreshKey.Value = key.Value;
+            _refreshHash.Value = hash;
             _refresh.ExecuteNonQuery();
             Forget(key);
         }
 
-        internal void Forget(long key)
+        internal void Forget(LinkedKey key)
         {
-            _forgetKey.Value = key;
+            _forgetKey.Value = key.Value;
             _forget.ExecuteNonQuery();
         }
 

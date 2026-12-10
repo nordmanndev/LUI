@@ -30,16 +30,9 @@ public sealed class LuiResult<TKey>
     /// <summary>The phases of the query, when <c>TrackTimings</c> was on.</summary>
     public LuiTimings? Timings { get; init; }
 
-    /// <summary>The result of the index below the handle, with typed keys.</summary>
-    internal static LuiResult<TKey> From(RawResult result, string indexName)
-    {
-        var hits = new LuiHit<TKey>[result.Hits.Count];
-        for (var i = 0; i < hits.Length; i++)
-        {
-            hits[i] = LuiHit<TKey>.From(result.Hits[i], indexName);
-        }
-
-        return new LuiResult<TKey>
+    /// <summary>The result of the index below the handle, with the hits its sink made while the query read them (issue #280).</summary>
+    internal static LuiResult<TKey> From(in RawResult result, LuiHit<TKey>[] hits) =>
+        new()
         {
             Query = result.Query,
             Hits = hits,
@@ -49,6 +42,5 @@ public sealed class LuiResult<TKey>
             CorrectionSkipped = result.CorrectionSkipped,
             Timings = result.Timings,
         };
-    }
 }
 #pragma warning restore MA0048

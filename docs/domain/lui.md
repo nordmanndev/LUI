@@ -67,13 +67,13 @@ These never break. Each of them has a test.
 
 ```text
 lui_meta          one row per index: kind, source, definition (JSON), schema version
-lui_<index>       the content table (Embedded) — doc_id, key, text, weight, priority, payload
-                  plus the generated columns s_norm, s_compact, s_p1, s_p2, s_rowid
+lui_<index>_content  the content table (Embedded) — doc_id, key, text, weight, priority, payload
+                  plus the generated columns search_text, search_text_compact, prefix_1, prefix_2, fts_rowid
 lui_<index>_fts   the FTS5 virtual table (external content, trigram tokenizer)
                   plus three triggers: insert, update, delete
 ```
 
-The generated column `s_rowid` packs priority, weight and document id into
+The generated column `fts_rowid` packs priority, weight and document id into
 one 64-bit number, so that "highest priority first, then most popular first"
 is the *order of the row ids* — no sort step, no temporary B-tree.
 
@@ -81,7 +81,11 @@ In `Linked` mode the content table is the application's own, and LUI does not
 change it (ADR-0015): no column, no index, no trigger unless the application
 asks for one. LUI keeps a table without text and a contentless search index of
 its own, and reads text and payload from the application's table by its
-primary key.
+primary key. A table whose key is a number gives LUI its document id directly;
+for a table whose key is a text, LUI's table maps every key to a document id of
+its own and keeps it while the row is indexed (ADR-0080). LUI's table keeps the
+fingerprint of the text each search entry was written from, so that a sync writes
+the changed rows only (ADR-0081).
 
 ## 5. The flows
 
@@ -114,7 +118,7 @@ Each finding of a check names its repair.
 
 | Extension | What the application provides | What LUI does with it |
 |---|---|---|
-| Payload (Embedded) | a `JsonTypeInfo<T>` or an `IPayloadSerializer<T>` | serialises it, stores it, returns it for the hits |
+| Payload (Embedded) | a `JsonSerializerContext` for `LuiPayloadRegistry.Use(context)`, or an `ILuiPayloadSerializer<T>` for `Use<T>(serializer)` | writes it with the entry, stores it with the name of its type and the format of its serializer, reads it with the query and returns it as `hit.Payload` |
 | Payload (Linked) | a mapping from the table's columns | reads the columns for the hits |
 | Similarity | `ILuiSimilarity` | measures the candidates |
 | Content source (Sync) | a sequence of entries | reconciles the content table |
@@ -123,7 +127,8 @@ Each finding of a check names its repair.
 
 Everything in ADR-0003, with the reason and the revival condition in
 ADR-0003: multi-word
-prefix matching (O1), virtual normalised columns (O2), hashtags as word
+prefix matching (O1), hashtags as word
 beginnings (O3), weight expressions (O4), languages beyond German (O5),
 filters on linked indices (O6), soft ranking (O7), suggestions for an empty
-input (O8), more than four priority classes (O9).
+input (O8), more than four priority classes (O9). (O2, virtual normalised
+columns, is done: ADR-0082.)

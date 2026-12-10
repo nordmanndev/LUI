@@ -372,13 +372,13 @@ public sealed class SyncCheckRebuildTests
         using var catalog = database.Open();
         var words = Words(catalog);
         words.Upsert(1, "vegan");
-        Run(database, "DROP TRIGGER lui_words_ai;");
+        Run(database, "DROP TRIGGER lui_words_content_after_insert;");
         words.Upsert(2, "tofu");
 
         var report = words.Check();
 
         report.Problems.Count.ShouldBe(2);
-        report.Problems.ShouldContain(problem => problem.Contains("lui_words_ai", StringComparison.Ordinal) && problem.Contains("Rebuild()", StringComparison.Ordinal));
+        report.Problems.ShouldContain(problem => problem.Contains("lui_words_content_after_insert", StringComparison.Ordinal) && problem.Contains("Rebuild()", StringComparison.Ordinal));
         report.Problems.ShouldContain(problem => problem.Contains("integrity check", StringComparison.Ordinal));
         words.Search("tofu").Hits.ShouldBeEmpty();
 
@@ -397,7 +397,7 @@ public sealed class SyncCheckRebuildTests
         using var catalog = database.Open();
         var words = Words(catalog);
         words.UpsertMany(Entries("vegan", "tofu"));
-        Run(database, "INSERT INTO lui_words_fts(lui_words_fts, rowid, s_norm) SELECT 'delete', s_rowid, s_norm FROM lui_words WHERE text = 'tofu';");
+        Run(database, "INSERT INTO lui_words_fts(lui_words_fts, rowid, search_text) SELECT 'delete', fts_rowid, search_text FROM lui_words_content WHERE text = 'tofu';");
 
         words.Check().Problems.ShouldHaveSingleItem().ShouldContain("Rebuild()");
 
@@ -412,7 +412,7 @@ public sealed class SyncCheckRebuildTests
         using var database = new TestDatabase();
         using var catalog = database.Open();
         var words = Words(catalog);
-        Run(database, "DROP TRIGGER lui_words_ad; CREATE TRIGGER lui_words_ad AFTER DELETE ON lui_words BEGIN SELECT 1; END;");
+        Run(database, "DROP TRIGGER lui_words_content_after_delete; CREATE TRIGGER lui_words_content_after_delete AFTER DELETE ON lui_words_content BEGIN SELECT 1; END;");
 
         words.Check().Problems.ShouldHaveSingleItem().ShouldContain("not the ones of this version");
 
@@ -517,7 +517,7 @@ public sealed class SyncCheckRebuildTests
         using var catalog = database.Open();
         var tags = Tags(catalog);
         tags.CreateTriggers();
-        Run(database, "DROP TRIGGER lui_tags_ad; CREATE TRIGGER lui_tags_ad AFTER DELETE ON tag BEGIN SELECT 1; END;");
+        Run(database, "DROP TRIGGER lui_tags_after_delete; CREATE TRIGGER lui_tags_after_delete AFTER DELETE ON tag BEGIN SELECT 1; END;");
 
         tags.Check().Problems.ShouldHaveSingleItem().ShouldContain("CreateTriggers()");
 

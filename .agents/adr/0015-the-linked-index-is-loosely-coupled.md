@@ -1,5 +1,7 @@
 # 0015 — The linked index is loosely coupled: LUI never changes the application's table on its own
 
+> **Note (ADR-0082, 2026-12-07, issue #331):** `s_rowid` of a linked index with whole-number keys has no `UNIQUE` since 0.5.0.
+
 > **Name note (ADR-0023, 2026-11-04):** since this record was written, `Owned` is called `Embedded`: `ILuiOwnedIndex` is
 > `ILuiEmbeddedIndex`, `LuiIndexBuilder` is `LuiEmbeddedIndexBuilder`, and `OwnedIndex`, `OwnedSource`, `OwnedSync` and
 > `OwnedCheck` are `Embedded…`. The text below is history and stays as it was written.

@@ -121,14 +121,14 @@ public sealed class LuiCatalog : IDisposable
     /// </para>
     /// <para>
     /// The path is a <b>file path</b> (ADR-0066): LUI builds every connection itself — pooling on, a private cache — and
-    /// the application never sees a connection string. An empty path, <c>:memory:</c>, a URI (<c>file:…</c>) and a
-    /// directory are refused.
+    /// the application never sees a connection string. An empty path, <c>:memory:</c>, a URI (<c>file:…</c>), a
+    /// connection string (<c>Data Source=…</c>) and a directory are refused.
     /// </para>
     /// </summary>
     /// <param name="path">The file of the catalog: the one of the application, or a file of LUI's own (ADR-0014).</param>
     /// <param name="options">The settings; <see langword="null"/> takes the defaults.</param>
     /// <returns>The catalog; dispose it when the application ends.</returns>
-    /// <exception cref="ArgumentException">The path is empty, <c>:memory:</c>, a URI or a directory.</exception>
+    /// <exception cref="ArgumentException">The path is empty, <c>:memory:</c>, a URI, a connection string or a directory.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A value of <see cref="LuiCatalogOptions.Pragmas"/> is out of its bounds.</exception>
     /// <exception cref="LuiCatalogNotFoundException">There is no file at the path, or the file is no catalog.</exception>
     /// <exception cref="LuiReadOnlyException">A catalog in write-ahead logging in a directory that may not be written.</exception>
@@ -150,14 +150,14 @@ public sealed class LuiCatalog : IDisposable
     /// </para>
     /// <para>
     /// The path is a <b>file path</b> (ADR-0066): LUI builds every connection itself — pooling on, a private cache — and
-    /// the application never sees a connection string. An empty path, <c>:memory:</c>, a URI (<c>file:…</c>) and a
-    /// directory are refused.
+    /// the application never sees a connection string. An empty path, <c>:memory:</c>, a URI (<c>file:…</c>), a
+    /// connection string (<c>Data Source=…</c>) and a directory are refused.
     /// </para>
     /// </summary>
     /// <param name="path">The file of the catalog: the one of the application, or a file of LUI's own (ADR-0014).</param>
     /// <param name="options">The settings; <see langword="null"/> takes the defaults.</param>
     /// <returns>The catalog; dispose it when the application ends.</returns>
-    /// <exception cref="ArgumentException">The path is empty, <c>:memory:</c>, a URI or a directory.</exception>
+    /// <exception cref="ArgumentException">The path is empty, <c>:memory:</c>, a URI, a connection string or a directory.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A value of <see cref="LuiCatalogOptions.Pragmas"/> is out of its bounds.</exception>
     /// <exception cref="DirectoryNotFoundException">The directory of the file is missing: LUI creates the file, not its directory.</exception>
     /// <exception cref="LuiCatalogNotFoundException">The file is there and is no SQLite database.</exception>
@@ -178,7 +178,7 @@ public sealed class LuiCatalog : IDisposable
     /// <param name="path">The file of the catalog.</param>
     /// <param name="options">The settings; <see langword="null"/> takes the defaults.</param>
     /// <returns>The catalog; dispose it when the application ends.</returns>
-    /// <exception cref="ArgumentException">The path is empty, <c>:memory:</c>, a URI or a directory.</exception>
+    /// <exception cref="ArgumentException">The path is empty, <c>:memory:</c>, a URI, a connection string or a directory.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A value of <see cref="LuiCatalogOptions.Pragmas"/> is out of its bounds.</exception>
     /// <exception cref="LuiCatalogNotFoundException">There is no file at the path, or the file is no catalog.</exception>
     /// <exception cref="LuiReadOnlyException">A catalog in write-ahead logging in a directory that may not be written: SQLite cannot create its <c>-wal</c> and <c>-shm</c> files.</exception>
@@ -318,14 +318,48 @@ public sealed class LuiCatalog : IDisposable
         }
     }
 
+    /// <summary>The names the provider knows for the file of a connection string (ADR-0078).</summary>
+    private static readonly string[] FileKeywords = ["Data Source", "DataSource", "Filename"];
+
+    /// <summary>
+    /// The keyword that makes the text a connection string of the provider and not a path (issue #233, ADR-0078), or
+    /// <see langword="null"/>: one of its parts, split at the semicolon, names the file with a keyword of the provider —
+    /// <c>Data Source</c>, <c>DataSource</c> or <c>Filename</c>, the three names the provider knows for the file. Until
+    /// 0.2.0 the catalogue took such a string; taken as a path it would create a file that is literally called
+    /// <c>Data Source=app.db</c>. An equals sign alone is no connection string: a file may have one in its name. The
+    /// keyword is returned in the provider's spelling, never in the caller's: nothing of the input goes into a message.
+    /// </summary>
+    private static string? ConnectionStringKeyword(string path)
+    {
+        foreach (var part in path.Split(';'))
+        {
+            var sign = part.IndexOf('=', StringComparison.Ordinal);
+            if (sign <= 0)
+            {
+                continue;
+            }
+
+            var keyword = part.AsSpan(0, sign).Trim();
+            foreach (var known in FileKeywords)
+            {
+                if (keyword.Equals(known, StringComparison.OrdinalIgnoreCase))
+                {
+                    return known;
+                }
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>
     /// The path of the file of the catalog (ADR-0066): a file path, resolved with <see cref="Path.GetFullPath(string)"/>.
-    /// An empty path, <c>:memory:</c>, a URI (<c>file:…</c>) and a directory are refused — deliberately: an encrypted
+    /// An empty path, <c>:memory:</c>, a URI (<c>file:…</c>), a connection string and a directory are refused — deliberately: an encrypted
     /// database, a VFS of its own and a URI file name are not supported.
     /// </summary>
     /// <param name="path">The path the application gave.</param>
     /// <returns>The full path of the file.</returns>
-    /// <exception cref="ArgumentException">The path is empty, <c>:memory:</c>, a URI, a directory or no path at all.</exception>
+    /// <exception cref="ArgumentException">The path is empty, <c>:memory:</c>, a URI, a connection string, a directory or no path at all.</exception>
     private static string ValidatePath(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -341,6 +375,14 @@ public sealed class LuiCatalog : IDisposable
         {
             throw new ArgumentException(
                 "The path of the catalog is a file path: a URI ('file:…') is not one.",
+                nameof(path));
+        }
+
+        if (ConnectionStringKeyword(path) is { } keyword)
+        {
+            // the text is not repeated: a connection string can carry a password, and this message lands in a log (ADR-0078)
+            throw new ArgumentException(
+                $"The path of the catalog is a file path, and this is a connection string: it names the file with '{keyword}='. Pass the file itself — the value of '{keyword}'.",
                 nameof(path));
         }
 
@@ -441,7 +483,7 @@ public sealed class LuiCatalog : IDisposable
 
     /// <summary>
     /// Creates the index of a linked definition, or opens it if it exists with the same definition (ADR-0073), and checks
-    /// the table of the application every time. The index starts empty: <b>nothing is synced and no trigger is
+    /// the table of the application every time the stored definition is this one or there is none (another one is a mismatch first). The index starts empty: <b>nothing is synced and no trigger is
     /// installed</b> — <c>CreateTriggers()</c> installs the triggers if the application wants them, and then <c>Sync()</c> fills the index: the triggers come first, so that no row written in between is lost.
     /// The table is the application's own schema and has to exist before this call. A new index reports
     /// <c>NeedsInitialSync == true</c> until its first complete <c>Sync()</c>; LUI does nothing on its own (ADR-0077).
@@ -451,7 +493,7 @@ public sealed class LuiCatalog : IDisposable
     /// <returns>The handle of the index; it reads and syncs.</returns>
     /// <exception cref="LuiConfigurationException">The definition is not valid.</exception>
     /// <exception cref="LuiDefinitionMismatchException">The index exists with another definition.</exception>
-    /// <exception cref="LuiLinkedTableException">The table or a column is missing, or the key is not the table's INTEGER PRIMARY KEY.</exception>
+    /// <exception cref="LuiLinkedTableException">The table or a column is missing, or the key is not what the key type needs (the table's INTEGER PRIMARY KEY; for <c>string</c> one text column with a binary primary key).</exception>
     /// <exception cref="LuiReadOnlyException">The file may not be written.</exception>
     public LuiLinkedIndex<TKey> Create<TKey>(LuiLinkedIndexDefinition<TKey> definition)
         where TKey : notnull
@@ -486,7 +528,7 @@ public sealed class LuiCatalog : IDisposable
 
     /// <summary>
     /// Creates the index of a linked definition with a payload, or opens it if it exists with the same definition
-    /// (ADR-0073), and checks the table of the application every time. The map of the definition builds the payload; the
+    /// (ADR-0073), and checks the table of the application every time the stored definition is this one or there is none. The map of the definition builds the payload; the
     /// index starts empty: <b>nothing is synced and no trigger is installed</b>, and <c>NeedsInitialSync</c> is <see langword="true"/>
     /// until its first complete <c>Sync()</c> (ADR-0077).
     /// </summary>
@@ -496,7 +538,7 @@ public sealed class LuiCatalog : IDisposable
     /// <returns>The handle of the index; it reads and syncs.</returns>
     /// <exception cref="LuiConfigurationException">The definition is not valid.</exception>
     /// <exception cref="LuiDefinitionMismatchException">The index exists with another definition.</exception>
-    /// <exception cref="LuiLinkedTableException">The table or a column is missing, or the key is not the table's INTEGER PRIMARY KEY.</exception>
+    /// <exception cref="LuiLinkedTableException">The table or a column is missing, or the key is not what the key type needs (the table's INTEGER PRIMARY KEY; for <c>string</c> one text column with a binary primary key).</exception>
     /// <exception cref="LuiReadOnlyException">The file may not be written.</exception>
     public LuiLinkedIndex<TKey, TPayload> Create<TKey, TPayload>(LuiLinkedIndexDefinition<TKey, TPayload> definition)
         where TKey : notnull
@@ -517,6 +559,7 @@ public sealed class LuiCatalog : IDisposable
     /// <exception cref="ArgumentException">A name occurs twice, or a definition is missing.</exception>
     /// <exception cref="LuiConfigurationException">A definition is not valid.</exception>
     /// <exception cref="LuiDefinitionMismatchException">An index exists with another definition; nothing was created.</exception>
+    /// <exception cref="LuiLinkedTableException">The table of a linked definition is missing or does not fit it; the message names the index, and nothing was created.</exception>
     /// <exception cref="LuiReadOnlyException">The file may not be written.</exception>
     public void Create(params LuiIndexDefinitionBase[] definitions)
     {
@@ -620,7 +663,7 @@ public sealed class LuiCatalog : IDisposable
     /// opens later sees the same dictionary and reports it as built (ADR-0025).
     /// </para>
     /// <para>
-    /// The build takes seconds and needs memory — 194 MB for 685,739 words (ADR-0021). A host that wants corrections
+    /// The build takes seconds and needs memory — 194 MB for the 685,739 words of the corpus <c>words.txt</c> (<c>docs/typo-dictionary.md</c>). A host that wants corrections
     /// from its first query warms the catalog at the start; <see cref="Initialize"/> does it, with the rest of the start
     /// (ADR-0076).
     /// </para>
@@ -634,7 +677,7 @@ public sealed class LuiCatalog : IDisposable
 
     /// <summary>
     /// Builds the typo dictionary of the named indexes (ADR-0043) — for a catalog whose indexes do not all correct typos:
-    /// a dictionary costs memory, 194 MB for 685,739 words (ADR-0021), and an index whose queries correct nothing needs
+    /// a dictionary costs memory, 194 MB for the 685,739 words of the corpus <c>words.txt</c> (<c>docs/typo-dictionary.md</c>), and an index whose queries correct nothing needs
     /// none.
     /// </summary>
     /// <param name="names">The names of the indexes, embedded or linked.</param>
@@ -855,7 +898,7 @@ public sealed class LuiCatalog : IDisposable
     /// <param name="name">The name of the index.</param>
     /// <exception cref="ArgumentException">The name is no index name.</exception>
     /// <exception cref="LuiIndexNotFoundException">There is no index of that name in the database — or it was dropped under the call.</exception>
-    /// <exception cref="InvalidOperationException">The index is a linked one: "'chefs' is a linked index; rebuild it from its table with Sync() on its handle."</exception>
+    /// <exception cref="InvalidOperationException">The index is a linked one: "'chefs' is a linked index; drop it with DropIndex, create it and Sync() it to build its search index anew."</exception>
     /// <exception cref="LuiDefinitionMismatchException">The index was written by another version of the library (another LUI format, another folding), or its stored definition cannot be read (<c>null</c>, malformed JSON): the exception names the index, and <see cref="DropIndex"/> is the way out.</exception>
     /// <exception cref="LuiReadOnlyException">The file may not be written; the message names the index.</exception>
     /// <exception cref="ObjectDisposedException">The catalog is disposed.</exception>
@@ -868,7 +911,7 @@ public sealed class LuiCatalog : IDisposable
                 return true;
             },
             entry => string.Equals(entry.Source, LinkedSource.SourceName, StringComparison.Ordinal)
-                ? new InvalidOperationException($"'{name}' is a linked index; rebuild it from its table with Sync() on its handle.")
+                ? new InvalidOperationException($"'{name}' is a linked index; drop it with DropIndex, create it and Sync() it to build its search index anew.")
                 : null);
 
     /// <summary>
@@ -1083,7 +1126,8 @@ public sealed class LuiCatalog : IDisposable
 
         var link = description.Link!;
         var columns = link.PayloadColumns ?? [];
-        return (new LinkedSource(name, definition), (connection, transaction) => LinkedTable.Verify(connection, transaction, link, columns));
+        var source = LinkedSource.For(name, definition);
+        return (source, (connection, transaction) => LinkedTable.Verify(connection, transaction, link, columns, source.TextKeys));
     }
 
     /// <summary>
@@ -1119,9 +1163,9 @@ public sealed class LuiCatalog : IDisposable
     /// The first call of a definition, and the call after its handle failed: the stored definition is found in memory, compared
     /// with the declared one, and the runtime is built. The handles are made and replaced under one lock, and a handle that failed
     /// is removed only there, and only when it is still the one in the table: a definition object has <b>one</b> handle, and no
-    /// handle that was handed out escapes <c>DropIndex</c>. <c>DropIndex</c> marks the handles and reads the definitions again under
-    /// the same lock, so a call that judged a snapshot from before it — the snapshot is not the current one any more when the call
-    /// has the lock — judges again instead of building on it.
+    /// handle that was handed out escapes <c>DropIndex</c>. <c>DropIndex</c> moves the schema counter of the file (#287), marks the
+    /// handles and reads the definitions again under the same lock, so a call that judged a snapshot from before it — its counter
+    /// is not the one of the current snapshot when the call has the lock — judges again instead of building on it.
     /// </summary>
     private THandle OpenFirst<THandle>(LuiIndexDefinitionBase definition, Func<IndexRuntime, LuiCatalog, THandle> make)
         where THandle : class
@@ -1183,8 +1227,8 @@ public sealed class LuiCatalog : IDisposable
     /// The stored index of a name, from the definitions in memory, after the comparison with the declared one. The definitions in
     /// memory may be old — another process may have created, dropped or created the index again — so an answer that is "not
     /// found" or a mismatch is thrown only when the file has been looked at for the snapshot it was judged on: while
-    /// <see cref="StoredIndexes.Refresh"/> says that the snapshot was replaced or the file moved, the decision is made again from the
-    /// current snapshot, and the call throws only from one that nobody has replaced since the counter of the file was compared.
+    /// <see cref="StoredIndexes.Refresh"/> says that the snapshot of the catalog is of another counter now or the file moved, the
+    /// decision is made again from the current snapshot, and the call throws only from one whose counter is still the file's.
     /// </summary>
     /// <param name="name">The validated name of the index.</param>
     /// <param name="declared">The definition the application declared.</param>
@@ -1253,7 +1297,7 @@ public sealed class LuiCatalog : IDisposable
     /// <returns>The index; it reads, and it writes if the file allows it.</returns>
     private LinkedIndex OpenLinked(string name, IndexDefinition definition, PayloadReader payload, ILuiSimilarity? similarity = null)
     {
-        var source = new LinkedSource(name, definition);
+        var source = LinkedSource.For(name, definition);
         return new LinkedIndex(
             Database,
             TypoDictionaries,
@@ -1287,7 +1331,7 @@ public sealed class LuiCatalog : IDisposable
     /// <param name="name">The name of the index.</param>
     /// <param name="dropTriggers">Removes the triggers of a linked index on the application's table, too.</param>
     /// <returns><see langword="true"/> when the index existed.</returns>
-    /// <exception cref="InvalidOperationException">A linked index has triggers, and <paramref name="dropTriggers"/> is not set; or an embedded index has triggers of its names on a table that is not its own.</exception>
+    /// <exception cref="InvalidOperationException">A linked index has triggers, and <paramref name="dropTriggers"/> is not set.</exception>
     /// <exception cref="LuiDefinitionMismatchException">The row of the index cannot be read, and its source column is neither <c>Embedded</c> nor <c>Linked</c>: nothing is removed.</exception>
     /// <exception cref="LuiReadOnlyException">The file may not be written.</exception>
     public bool DropIndex(string name, bool dropTriggers = false)
@@ -1296,7 +1340,7 @@ public sealed class LuiCatalog : IDisposable
         var existed = IndexStore.Drop(Database, name, dropTriggers);
 
         // under the lock of the handles: a call that makes a handle takes it, too, and finds either its handle marked or the snapshot
-        // of the definitions replaced
+        // of the definitions at the counter the drop moved
         lock (_handleGate)
         {
             // the words of the dropped index are not the words of the next one

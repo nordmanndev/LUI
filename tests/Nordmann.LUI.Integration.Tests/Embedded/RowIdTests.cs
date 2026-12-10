@@ -65,11 +65,11 @@ public sealed class RowIdTests
         tags.Upsert(1, "vegan", weight: 5, priority: LuiPriority.System);
         tags.Upsert(2, "organ", weight: 123_456);
 
-        var system = database.Scalar<long>("SELECT s_rowid FROM lui_tags WHERE key = '1'");
-        var normal = database.Scalar<long>("SELECT s_rowid FROM lui_tags WHERE key = '2'");
-        var docOfNormal = database.Scalar<long>("SELECT doc_id FROM lui_tags WHERE key = '2'");
+        var system = database.Scalar<long>("SELECT fts_rowid FROM lui_tags_content WHERE key = '1'");
+        var normal = database.Scalar<long>("SELECT fts_rowid FROM lui_tags_content WHERE key = '2'");
+        var docOfNormal = database.Scalar<long>("SELECT doc_id FROM lui_tags_content WHERE key = '2'");
 
-        system.ShouldBe(RowId.Encode(LuiPriority.System, 5, database.Scalar<long>("SELECT doc_id FROM lui_tags WHERE key = '1'")));
+        system.ShouldBe(RowId.Encode(LuiPriority.System, 5, database.Scalar<long>("SELECT doc_id FROM lui_tags_content WHERE key = '1'")));
         normal.ShouldBe(RowId.Encode(LuiPriority.Normal, 123_456, docOfNormal));
     }
 

@@ -195,12 +195,12 @@ public sealed class LinkedBatchSyncTests
         Generation(database).ShouldBe(0, "no sync yet");
         tags.Sync(new LuiSyncOptions { BatchSize = 8 });
         Generation(database).ShouldBe(1);
-        Entries(database, "SELECT count(*) FROM lui_tags WHERE gen = 1").ShouldBe(30);
+        Entries(database, "SELECT count(*) FROM lui_tags_entries WHERE sync_generation = 1").ShouldBe(30);
 
         tags.Sync(new LuiSyncOptions { BatchSize = 8 });
         Generation(database).ShouldBe(2);
-        Entries(database, "SELECT count(*) FROM lui_tags WHERE gen = 2").ShouldBe(30, "two syncs in a row: the second one rewrote every row");
-        Entries(database, "SELECT count(*) FROM lui_tags WHERE gen <> 2").ShouldBe(0);
+        Entries(database, "SELECT count(*) FROM lui_tags_entries WHERE sync_generation = 2").ShouldBe(30, "two syncs in a row: the second one rewrote every row");
+        Entries(database, "SELECT count(*) FROM lui_tags_entries WHERE sync_generation <> 2").ShouldBe(0);
     }
 
     [Fact]
@@ -211,9 +211,9 @@ public sealed class LinkedBatchSyncTests
         using var catalog = database.Open();
         _ = catalog.Create(LinkedTags);
 
-        database.Scalar<string>("SELECT type || ' ' || \"notnull\" FROM pragma_table_info('lui_tags') WHERE name = 'gen'").ShouldBe("INTEGER 1");
-        Entries(database, "SELECT count(*) FROM sqlite_master WHERE type = 'index' AND tbl_name = 'lui_tags' AND name = 'lui_tags_gen'").ShouldBe(1);
-        database.Scalar<string>("SELECT sql FROM sqlite_master WHERE name = 'lui_tags_gen'").ShouldContain("(gen)");
+        database.Scalar<string>("SELECT type || ' ' || \"notnull\" FROM pragma_table_info('lui_tags_entries') WHERE name = 'sync_generation'").ShouldBe("INTEGER 1");
+        Entries(database, "SELECT count(*) FROM sqlite_master WHERE type = 'index' AND tbl_name = 'lui_tags_entries' AND name = 'lui_tags_entries_sync_generation'").ShouldBe(1);
+        database.Scalar<string>("SELECT sql FROM sqlite_master WHERE name = 'lui_tags_entries_sync_generation'").ShouldContain("(sync_generation)");
     }
 
     [Fact]
@@ -297,17 +297,17 @@ public sealed class LinkedBatchSyncTests
             new LuiSyncOptions { BatchSize = 10, Progress = Hear(report => { if (report.Batches == 1) { cancellation.Cancel(); } }) },
             cancellation.Token));
 
-        Entries(database, "SELECT count(*) FROM lui_tags").ShouldBe(40, "the five entries whose rows are gone are removed at the end of a complete sync — not before");
-        Entries(database, "SELECT count(*) FROM lui_tags WHERE gen = 2").ShouldBe(10, "the first batch is ten rows of the table, 6 … 15: they carry the new generation");
-        Entries(database, "SELECT count(*) FROM lui_tags WHERE gen = 1").ShouldBe(30);
+        Entries(database, "SELECT count(*) FROM lui_tags_entries").ShouldBe(40, "the five entries whose rows are gone are removed at the end of a complete sync — not before");
+        Entries(database, "SELECT count(*) FROM lui_tags_entries WHERE sync_generation = 2").ShouldBe(10, "the first batch is ten rows of the table, 6 … 15: they carry the new generation");
+        Entries(database, "SELECT count(*) FROM lui_tags_entries WHERE sync_generation = 1").ShouldBe(30);
         Entries(database, "SELECT count(*) FROM lui_tags_fts_docsize").ShouldBe(40, "and neither does the search index lose an entry");
 
         tags.Sync();
 
         Generation(database).ShouldBe(3, "the generation of the cancelled sync is spent: the next one takes the next number");
-        Entries(database, "SELECT count(*) FROM lui_tags").ShouldBe(35);
-        Entries(database, "SELECT count(DISTINCT gen) FROM lui_tags").ShouldBe(1);
-        Entries(database, "SELECT min(gen) FROM lui_tags").ShouldBe(3);
+        Entries(database, "SELECT count(*) FROM lui_tags_entries").ShouldBe(35);
+        Entries(database, "SELECT count(DISTINCT sync_generation) FROM lui_tags_entries").ShouldBe(1);
+        Entries(database, "SELECT min(sync_generation) FROM lui_tags_entries").ShouldBe(3);
         tags.Check().IsHealthy.ShouldBeTrue();
     }
 
@@ -434,7 +434,7 @@ public sealed class LinkedBatchSyncTests
         var tags = catalog.Create(LinkedTags);
         tags.Sync();
 
-        tags.Sync(new LuiSyncOptions
+        var report = tags.Sync(new LuiSyncOptions
         {
             BatchSize = 10,
             Progress = Hear(report =>
@@ -448,6 +448,7 @@ public sealed class LinkedBatchSyncTests
             }),
         });
 
+        report.Removed.ShouldBe(2, "the two entries the refresh wrote beside the sync were removed by a batch, and the report counts them");
         tags.Count().ShouldBe(28, "neither the deleted row nor the one without a text is in the index: the batch of their range did not take them, and the entries a refresh wrote are not 'reached by the sync'");
         tags.Search("kuchen25").Hits.ShouldBeEmpty();
         tags.Search("kuchen26").Hits.ShouldBeEmpty();
@@ -638,7 +639,7 @@ public sealed class LinkedBatchSyncTests
         refusal.Owner.ShouldBe(takersLease, "the exception names the one that holds the lease now");
         refusal.IndexName.ShouldBe("tags");
         Lease(database).Owner.ShouldBe(takersLease, "the old owner releases only its own lease: it let the lease of the new owner alone");
-        Entries(database, "SELECT count(*) FROM lui_tags").ShouldBe(
+        Entries(database, "SELECT count(*) FROM lui_tags_entries").ShouldBe(
             10,
             "the old owner wrote nothing after it lost the lease: the rows 1 … 10 are the ones its first batch wrote and the new owner's first batch wrote again");
 
@@ -680,7 +681,7 @@ public sealed class LinkedBatchSyncTests
         failure.ExpiresAt.ShouldBeNull();
         failure.Message.ShouldContain("'tags'");
         taker.NeedsInitialSync.ShouldBeFalse("what the old owner did not finish does not undo what the new one completed");
-        Entries(database, "SELECT count(*) FROM lui_tags WHERE gen <> (SELECT sync_generation FROM lui_meta WHERE index_name = 'tags')").ShouldBe(0);
+        Entries(database, "SELECT count(*) FROM lui_tags_entries WHERE sync_generation <> (SELECT sync_generation FROM lui_meta WHERE index_name = 'tags')").ShouldBe(0);
     }
 
     // ---- the index that is swapped under the sync -------------------------------------------------------------------
@@ -703,7 +704,7 @@ public sealed class LinkedBatchSyncTests
         var created = other.Index(LinkedTags);
         created.Count().ShouldBe(0, "nothing of the old sync landed in the new index");
         created.NeedsInitialSync.ShouldBeTrue();
-        Entries(database, "SELECT count(*) FROM lui_tags").ShouldBe(0);
+        Entries(database, "SELECT count(*) FROM lui_tags_entries").ShouldBe(0);
         Lease(database).Owner.ShouldBeNull();
     }
 
@@ -720,7 +721,7 @@ public sealed class LinkedBatchSyncTests
         Should.Throw<LuiDefinitionMismatchException>(
             () => tags.Sync(new LuiSyncOptions { BatchSize = 10, Progress = Hear(report => SwapOnce(report, other, LinkedTagsOfWords)) })).IndexName.ShouldBe("tags");
 
-        Entries(database, "SELECT count(*) FROM lui_tags").ShouldBe(0, "no batch was written into the index that was created again");
+        Entries(database, "SELECT count(*) FROM lui_tags_entries").ShouldBe(0, "no batch was written into the index that was created again");
         other.Index(LinkedTagsOfWords).NeedsInitialSync.ShouldBeTrue();
     }
 
@@ -794,7 +795,7 @@ public sealed class LinkedBatchSyncTests
 
         await (swap ?? throw new InvalidOperationException("the seam did not run")).WaitAsync(Deadline);
         failure.ShouldBeOfType<LuiDefinitionMismatchException>();
-        Entries(database, "SELECT count(*) FROM lui_tags").ShouldBe(0, "the new index is empty: the batches before the swap went into the index that was dropped");
+        Entries(database, "SELECT count(*) FROM lui_tags_entries").ShouldBe(0, "the new index is empty: the batches before the swap went into the index that was dropped");
     }
 
     // ---- the merge and the settings of FTS5 -------------------------------------------------------------------------
@@ -835,6 +836,121 @@ public sealed class LinkedBatchSyncTests
 
         Count(fewer, "merge").ShouldBeLessThan(steps, "with the pages of a step at their default the same merge takes fewer steps");
         Count(fewer, "merge").ShouldBeGreaterThanOrEqualTo(1);
+    }
+
+    [Fact]
+    public void The_merge_leaves_the_search_index_in_one_segment_as_optimize_does()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Fill(database, 2_000);
+        using var catalog = database.Open();
+        catalog.Database.MergePages = 4;
+        var tags = catalog.Create(LinkedTags);
+
+        // a few pages a step, so that the positive steps after the first go on with its merge over many steps; twenty batches, and
+        // every segment is one more look-up for every query of the index (issue #298). With usermerge 2 positive steps alone merge
+        // these down to one segment too: the negative first step is shown by the test of the two levels below
+        // (A_sync_that_writes_one_segment_beside_a_merged_index_merges_the_two_levels_into_one)
+        tags.Sync(new LuiSyncOptions { BatchSize = 100 });
+        Entries(database, "SELECT count(DISTINCT segid) FROM lui_tags_fts_idx").ShouldBe(1, "the first sync merged down to one segment");
+
+        Run(database, "DELETE FROM tag WHERE id % 10 = 0;");
+        tags.Sync(new LuiSyncOptions { BatchSize = 100 });
+        Entries(database, "SELECT count(DISTINCT segid) FROM lui_tags_fts_idx").ShouldBe(1, "a sync over a full index, with a removal, too");
+    }
+
+    [Fact]
+    public void A_sync_that_writes_one_segment_beside_a_merged_index_merges_the_two_levels_into_one()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Fill(database, 2_000);
+        using var catalog = database.Open();
+        catalog.Database.MergePages = 4;
+        var tags = catalog.Create(LinkedTags);
+        tags.Sync(new LuiSyncOptions { BatchSize = 100 });
+        Entries(database, "SELECT count(DISTINCT segid) FROM lui_tags_fts_idx").ShouldBe(1, "the first sync merged down to one segment");
+
+        // a sync writes the changed rows only (ADR-0081): one changed row is one small segment on level 0 beside the merged index on a
+        // higher level — one segment on each of two levels, which positive steps leave as they are, even with usermerge 2: only the
+        // negative first step puts the two into one merge (issue #298, the test gap of the last review of #315)
+        Run(database, "UPDATE tag SET name = 'torte' WHERE id = 7;");
+        tags.Sync(new LuiSyncOptions { BatchSize = 100 });
+
+        Entries(database, "SELECT count(DISTINCT segid) FROM lui_tags_fts_idx").ShouldBe(1, "the second sync merged the two levels into one segment");
+        tags.Search("torte").Hits.Select(hit => hit.Key).ShouldBe([7L]);
+    }
+
+    [Fact]
+    public void A_refresh_between_the_steps_of_the_merge_does_not_keep_the_sync_from_ending()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Fill(database, 20_000);
+        using var catalog = database.Open();
+        catalog.Database.MergePages = 16;
+        var tags = catalog.Create(LinkedTags);
+        var steps = 0;
+        catalog.Database.AfterSyncTransaction = phase =>
+        {
+            if (!string.Equals(phase, "merge", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            // a segment that another writer commits would start a negative merge over (issue #298, reviews of #315): an application
+            // that writes more often than the merge needs steps would keep the sync from ever ending
+            steps++;
+            steps.ShouldBeLessThan(5_000, "the steps after the first go on with the merge instead of starting it over");
+            if (steps % 5 == 0)
+            {
+                Run(database, $"UPDATE tag SET name = 'torte{steps}' WHERE id = {steps};");
+                tags.Refresh(steps).ShouldBeTrue();
+            }
+        };
+
+        tags.Sync(new LuiSyncOptions { BatchSize = 2_000 });
+
+        tags.NeedsInitialSync.ShouldBeFalse("the sync ended, with its last step");
+        Entries(database, "SELECT count(DISTINCT segid) FROM lui_tags_fts_idx")
+            .ShouldBeLessThanOrEqualTo(4, "the merged index and a few small segments of the refreshes, not the dozen that restarts leave");
+        tags.Search("torte5").Hits.Select(hit => hit.Key).ShouldContain(5L, "a refresh beside the merge is in the index");
+    }
+
+    [Fact]
+    public void A_merge_that_a_refresh_leaves_fewer_segments_beside_than_it_merges_is_gone_on_with_to_its_end()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Fill(database, 3_400);
+        using var catalog = database.Open();
+        catalog.Database.MergePages = 4;
+        var tags = catalog.Create(LinkedTags);
+        var steps = 0;
+        catalog.Database.AfterSyncTransaction = phase =>
+        {
+            if (!string.Equals(phase, "merge", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            // seventeen batches leave a segment on each of two levels: the first step puts both into one merge, and the two segments of
+            // the refreshes on level 0 are as many — FTS5 then took the lower level, found it too small for 'usermerge' (4) and said
+            // nothing left in the middle of the merge (issue #298, fourth review of #315)
+            steps++;
+            if (steps <= 2)
+            {
+                Run(database, $"UPDATE tag SET name = 'torte{steps}' WHERE id = {steps};");
+                tags.Refresh(steps).ShouldBeTrue();
+            }
+        };
+
+        tags.Sync(new LuiSyncOptions { BatchSize = 200 });
+
+        tags.NeedsInitialSync.ShouldBeFalse();
+        Entries(database, "SELECT count(DISTINCT segid) FROM lui_tags_fts_idx")
+            .ShouldBeLessThanOrEqualTo(2, "the merge went on to its end: the merged index and at most one segment of the refreshes beside it");
     }
 
     [Fact]
@@ -1096,6 +1212,279 @@ public sealed class LinkedBatchSyncTests
         states.ShouldAllBe(state => state == LuiTypoDictionaryState.Current, "the batches do not touch the dictionary — it is rebuilt after them, from the table as it is then");
         tags.TypoDictionaryState.ShouldBe(LuiTypoDictionaryState.Current);
         tags.Search("zimtsten", new LuiQueryOptions { TypoTolerance = true }).Hits.Select(hit => hit.Text).Contains("zimtstern", StringComparer.Ordinal).ShouldBeTrue("the new word is in the dictionary again");
+    }
+
+    [Fact]
+    public void The_report_counts_the_rows_the_sync_wrote_and_the_rows_it_removed()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Insert(database, (1, "kuchen", 5), (2, "torte", 5), (3, "keks", 5), (4, "brot", 5));
+        using var catalog = database.Open();
+        var tags = catalog.Create(LinkedTags);
+
+        var first = tags.Sync();
+        var unchanged = tags.Sync();
+        Run(database, "UPDATE tag SET name = 'zimtstern' WHERE id = 1; UPDATE tag SET usage_count = 9 WHERE id = 2; DELETE FROM tag WHERE id = 4;");
+        var changed = tags.Sync();
+
+        first.Written.ShouldBe(4, "every row of a new index is written");
+        (unchanged.Written, unchanged.Removed).ShouldBe((0, 0), "a sync of an unchanged table writes and removes nothing");
+        unchanged.Indexed.ShouldBe(4, "Indexed counts the entries of the index, not what the sync wrote");
+        (changed.Written, changed.Removed, changed.Indexed).ShouldBe((2, 1, 3), "a new text and a new weight are written, the row that is gone is removed");
+    }
+
+    [Fact]
+    public void A_sync_that_changed_nothing_leaves_the_typo_dictionary_as_it_is()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Insert(database, (1, "kuchen", 5), (2, "kuchem", 5));
+        using var catalog = database.Open();
+        var tags = catalog.Create(Corrected);
+        tags.Sync();
+        tags.WarmUpTypoDictionary();
+        Run(database, "DELETE FROM tag WHERE id = 2;");
+        tags.Refresh(2); // the entry goes, its word lingers in the dictionary (ADR-0025, point 2)
+
+        var report = tags.Sync();
+
+        (report.Written, report.Removed).ShouldBe((0, 0));
+        tags.Search("kuchem", new LuiQueryOptions { TypoTolerance = true }).Hits.ShouldBeEmpty("the word that lingers is still known: a rebuild would have corrected the query to 'kuchen'");
+    }
+
+    [Fact]
+    public void A_sync_that_wrote_a_row_rebuilds_the_typo_dictionary_and_the_word_of_a_row_that_is_gone_leaves_it()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Insert(database, (1, "torte", 5), (2, "kuchem", 5), (3, "kuchen", 5));
+        using var catalog = database.Open();
+        var tags = catalog.Create(Corrected);
+        tags.Sync();
+        tags.WarmUpTypoDictionary();
+        Run(database, "DELETE FROM tag WHERE id = 2; UPDATE tag SET name = 'zimtstern' WHERE id = 1;");
+        tags.Refresh(2);
+
+        var report = tags.Sync();
+
+        report.Written.ShouldBe(1);
+        tags.Search("zimtsten", new LuiQueryOptions { TypoTolerance = true }).Hits.Select(hit => hit.Text).Contains("zimtstern", StringComparer.Ordinal).ShouldBeTrue("the new word is in the dictionary");
+        tags.Search("kuchem", new LuiQueryOptions { TypoTolerance = true }).Hits.Select(hit => hit.Text).Contains("kuchen", StringComparer.Ordinal).ShouldBeTrue("the dictionary was rebuilt: 'kuchem' is not known any more, the query is corrected to 'kuchen'");
+    }
+
+    [Fact]
+    public void A_sync_that_removed_a_row_rebuilds_the_typo_dictionary()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Insert(database, (1, "kuchen", 5), (2, "kuchem", 5));
+        using var catalog = database.Open();
+        var tags = catalog.Create(Corrected);
+        tags.Sync();
+        tags.WarmUpTypoDictionary();
+        Run(database, "DELETE FROM tag WHERE id = 2;");
+
+        var report = tags.Sync();
+
+        (report.Written, report.Removed).ShouldBe((0, 1));
+        tags.Search("kuchem", new LuiQueryOptions { TypoTolerance = true }).Hits.Select(hit => hit.Text).Contains("kuchen", StringComparer.Ordinal).ShouldBeTrue("'kuchem' left the dictionary: the query is corrected");
+    }
+
+    [Fact]
+    public void A_typo_dictionary_that_is_not_built_stays_not_built_after_a_sync()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Insert(database, (1, "kuchen", 5));
+        using var catalog = database.Open();
+        var tags = catalog.Create(Corrected);
+
+        tags.Sync();
+        Run(database, "UPDATE tag SET name = 'zimtstern' WHERE id = 1;");
+        tags.Sync();
+
+        tags.TypoDictionaryState.ShouldBe(LuiTypoDictionaryState.NotBuilt);
+    }
+
+    [Fact]
+    public void A_sync_after_one_that_ended_half_way_rebuilds_the_typo_dictionary_although_it_changes_nothing_itself()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Insert(database, (1, "kuchen", 5), (2, "torte", 5));
+        using var catalog = database.Open();
+        var tags = catalog.Create(Corrected);
+        tags.Sync();
+        tags.WarmUpTypoDictionary();
+        Run(database, "UPDATE tag SET name = 'zimtstern' WHERE id = 1;");
+        using var cancel = new CancellationTokenSource();
+        var options = new LuiSyncOptions { BatchSize = 1, Progress = Hear(_ => cancel.Cancel()) };
+
+        Should.Throw<OperationCanceledException>(() => tags.Sync(options, cancel.Token));
+        var second = tags.Sync();
+
+        second.Written.ShouldBe(0, "the first sync wrote the row before it was cancelled");
+        tags.Search("zimtsten", new LuiQueryOptions { TypoTolerance = true }).Hits.Select(hit => hit.Text).Contains("zimtstern", StringComparer.Ordinal).ShouldBeTrue("the words of the half sync are in the dictionary now");
+    }
+
+    [Fact]
+    public void A_sync_after_one_that_ended_half_way_on_another_handle_rebuilds_the_typo_dictionary_too()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Insert(database, (1, "kuchen", 5), (2, "torte", 5));
+        using var catalog = database.Open();
+        var tags = catalog.Create(Corrected);
+        tags.Sync();
+        tags.WarmUpTypoDictionary();
+        Run(database, "UPDATE tag SET name = 'zimtstern' WHERE id = 1;");
+        using var cancel = new CancellationTokenSource();
+        var options = new LuiSyncOptions { BatchSize = 1, Progress = Hear(_ => cancel.Cancel()) };
+        Should.Throw<OperationCanceledException>(() => tags.Sync(options, cancel.Token));
+
+        var other = catalog.Index(Corrected); // another handle of the same index: the dictionary is the same
+        var second = other.Sync();
+
+        second.Written.ShouldBe(0);
+        tags.Search("zimtsten", new LuiQueryOptions { TypoTolerance = true }).Hits.Select(hit => hit.Text).Contains("zimtstern", StringComparer.Ordinal).ShouldBeTrue("the mark belongs to the dictionary, not to the handle");
+    }
+
+    [Fact]
+    public void The_report_of_an_index_with_text_keys_counts_the_rows_the_sync_wrote_and_removed()
+    {
+        using var database = new TestDatabase();
+        Run(database, "CREATE TABLE tag(id TEXT PRIMARY KEY, name TEXT, usage_count INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID;");
+        Run(database, "INSERT INTO tag VALUES ('a', 'kuchen', 5), ('b', 'torte', 5), ('c', 'keks', 5);");
+        using var catalog = database.Open();
+        var tags = catalog.Create(new LuiLinkedIndexDefinition<string>("tags_by_text", index => index.SingleWord().LinkTo("tag", "id", "name", weight: "usage_count")));
+
+        var first = tags.Sync();
+        var unchanged = tags.Sync();
+        Run(database, "UPDATE tag SET name = 'zimtstern' WHERE id = 'a'; DELETE FROM tag WHERE id = 'c';");
+        var changed = tags.Sync();
+
+        (first.Written, unchanged.Written, unchanged.Removed).ShouldBe((3, 0, 0));
+        (changed.Written, changed.Removed).ShouldBe((1, 1));
+    }
+
+    [Fact]
+    public void The_mark_of_a_sync_that_ended_half_way_is_cleared_by_the_rebuild_after_it()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Insert(database, (1, "torte", 5), (2, "kuchem", 5), (3, "kuchen", 5));
+        using var catalog = database.Open();
+        var tags = catalog.Create(Corrected);
+        tags.Sync();
+        tags.WarmUpTypoDictionary();
+        Run(database, "UPDATE tag SET name = 'torten' WHERE id = 1;");
+        using var cancel = new CancellationTokenSource();
+        Should.Throw<OperationCanceledException>(() => tags.Sync(new LuiSyncOptions { BatchSize = 1, Progress = Hear(_ => cancel.Cancel()) }, cancel.Token));
+        tags.Sync().Written.ShouldBe(0, "the cancelled sync wrote the row"); // rebuilds because of the mark and clears it
+        Run(database, "DELETE FROM tag WHERE id = 2;");
+        tags.Refresh(2); // the entry goes, its word lingers
+
+        var third = tags.Sync();
+
+        (third.Written, third.Removed).ShouldBe((0, 0));
+        tags.Search("kuchem", new LuiQueryOptions { TypoTolerance = true }).Hits.ShouldBeEmpty("no rebuild ran: the mark was cleared by the one before");
+    }
+
+    [Fact]
+    public async Task A_sync_that_ends_while_the_dictionary_is_being_built_makes_the_next_sync_rebuild_it()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Insert(database, (1, "kuchen", 5));
+        using var catalog = database.Open();
+        var tags = catalog.Create(Corrected);
+        tags.Sync();
+        Run(database, "INSERT INTO tag(id, name) VALUES (2, 'zimtstern');");
+        using var read = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        catalog.Database.TypoTextsReading = began =>
+        {
+            if (!began)
+            {
+                read.Set(); // the build has read the entries: the new row is not among them
+                release.Wait(Deadline);
+            }
+        };
+        var warming = Task.Run(() => tags.WarmUpTypoDictionary());
+        read.Wait(Deadline).ShouldBeTrue();
+
+        var during = tags.Sync();
+        release.Set();
+        await warming.WaitAsync(Deadline);
+        var after = tags.Sync();
+
+        during.Written.ShouldBe(1);
+        after.Written.ShouldBe(0, "the row is in the index since the first sync");
+        tags.Search("zimtsten", new LuiQueryOptions { TypoTolerance = true }).Hits.Select(hit => hit.Text).Contains("zimtstern", StringComparer.Ordinal).ShouldBeTrue("the sync after the build rebuilt it with the row of the sync before");
+    }
+
+    [Fact]
+    public void A_sync_after_a_refresh_writes_nothing_also_for_texts_with_characters_that_are_more_than_one_byte()
+    {
+        // issue #336: a refresh reads the bytes of the text once and takes the fingerprint and the string from them — the fingerprint a sync takes
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Insert(database, (1, "Äpfel & Öl", 5), (2, "Straße", 5), (3, "Schneemann ☃", 5), (4, "Pferd 🐎 und Käse", 5), (5, "plain", 5));
+        using var catalog = database.Open();
+        var tags = catalog.Create(LinkedTags);
+        tags.Sync();
+        Run(database, "UPDATE tag SET name = name || ' neu' WHERE id IN (1, 2, 3, 4);");
+        for (var id = 1; id <= 4; id++)
+        {
+            tags.Refresh(id).ShouldBeTrue();
+        }
+
+        var report = tags.Sync();
+
+        report.Written.ShouldBe(0, "the fingerprint of a refresh is the one a sync takes for the same row");
+        tags.Search("Straße neu").Hits.ShouldHaveSingleItem().Key.ShouldBe(2);
+        tags.Search("Käse neu").Hits.ShouldHaveSingleItem().Key.ShouldBe(4);
+    }
+
+    [Fact]
+    public void A_refresh_teaches_a_built_dictionary_the_words_of_a_text_with_characters_that_are_more_than_one_byte()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Insert(database, (1, "kuchen", 5));
+        using var catalog = database.Open();
+        var tags = catalog.Create(Corrected);
+        tags.Sync();
+        tags.WarmUpTypoDictionary();
+        Run(database, "UPDATE tag SET name = 'Käsekuchen' WHERE id = 1;");
+
+        tags.Refresh(1).ShouldBeTrue();
+
+        tags.Search("Käsekuchn", new LuiQueryOptions { TypoTolerance = true }).Hits.Select(hit => hit.Text).Contains("Käsekuchen", StringComparer.Ordinal).ShouldBeTrue("the string of the text is the one the file holds");
+    }
+
+    [Theory]
+    [InlineData("UTF-16le")]
+    [InlineData("UTF-16be")]
+    public void A_refresh_in_a_file_that_stores_its_texts_as_utf_16_teaches_the_dictionary_the_real_words_and_a_sync_writes_nothing_after_it(string encoding)
+    {
+        // the file of the application can hold its texts in another encoding than the files LUI creates (issue #336, review of #363)
+        using var database = new TestDatabase();
+        Run(database, $"PRAGMA encoding = '{encoding}';");
+        Run(database, Table);
+        Insert(database, (1, "kuchen", 5));
+        using var catalog = database.Open();
+        var tags = catalog.Create(Corrected);
+        tags.Sync();
+        tags.WarmUpTypoDictionary();
+        Run(database, "UPDATE tag SET name = 'Käsekuchen' WHERE id = 1;");
+
+        tags.Refresh(1).ShouldBeTrue();
+        var report = tags.Sync();
+
+        report.Written.ShouldBe(0, "the fingerprint of a refresh is the one of a sync, in any encoding");
+        tags.Search("Käsekuchn", new LuiQueryOptions { TypoTolerance = true }).Hits.Select(hit => hit.Text).Contains("Käsekuchen", StringComparer.Ordinal).ShouldBeTrue("the dictionary learned the word as the application wrote it");
     }
 
     // ---- helpers ----------------------------------------------------------------------------------------------------

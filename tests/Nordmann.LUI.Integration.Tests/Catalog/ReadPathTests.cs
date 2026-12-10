@@ -65,7 +65,7 @@ public sealed class ReadPathTests
         catalog.Create(Tags);
         Run(database, "UPDATE lui_meta SET schema_version = 99 WHERE index_name = 'tags';");
 
-        // LUI format 2 (ADR-0073): a file of another format is refused when the catalog is opened, before any index is
+        // the LUI format (ADR-0073): a file of another format is refused when the catalog is opened, before any index is
         var exception = Should.Throw<LuiFormatException>(() => database.Open());
 
         exception.Message.ShouldContain("99");
@@ -230,7 +230,7 @@ public sealed class ReadPathTests
         chips.Upsert(new LuiEntry<long, Chip>(7, "vegan", new Chip("gruen")));
 
         // bytes of another shape: the strict JSON of LUI refuses them
-        Run(database, "UPDATE lui_tags SET payload = X'7B226F6C64223A317D' WHERE key = '7';");
+        Run(database, "UPDATE lui_tags_content SET payload = X'7B226F6C64223A317D' WHERE key = '7';");
 
         var exception = Should.Throw<LuiPayloadException>(() => chips.Search("vegan"));
 
@@ -249,7 +249,7 @@ public sealed class ReadPathTests
         using var catalog = database.Open();
         var chips = catalog.Create(Chips);
         chips.Upsert(new LuiEntry<long, Chip>(1, "vegan", new Chip("#3a3", "System")));
-        Run(database, "UPDATE lui_tags SET payload = CAST('{\"Title\":\"x\"}' AS BLOB) WHERE key = '1';");
+        Run(database, "UPDATE lui_tags_content SET payload = CAST('{\"Title\":\"x\"}' AS BLOB) WHERE key = '1';");
 
         var exception = Should.Throw<LuiPayloadException>(() => chips.Search("vegan"));
 
@@ -281,7 +281,7 @@ public sealed class ReadPathTests
 
         catalog.Index(Tags).Search("vegan").Hits.ShouldHaveSingleItem().Text.ShouldBe("vegan");
 
-        database.Scalar<long>("SELECT count(*) FROM lui_tags WHERE payload IS NOT NULL;").ShouldBe(0, "nothing is stored as a payload");
+        database.Scalar<long>("SELECT count(*) FROM lui_tags_content WHERE payload IS NOT NULL;").ShouldBe(0, "nothing is stored as a payload");
     }
 
     [Fact]

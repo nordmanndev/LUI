@@ -140,7 +140,7 @@ public sealed class HitPayloadTests
         chips.UpsertMany([new LuiEntry<long, Chip>(1, "vegan", new Chip("one")), new LuiEntry<long, Chip>(2, "veganer", new Chip("two"))]);
 
         // the strict JSON of LUI refuses what is not a chip: a payload of an old shape
-        Execute(database, "UPDATE lui_chips SET payload = X'7B226F6C64223A317D' WHERE key = '2';");
+        Execute(database, "UPDATE lui_chips_content SET payload = X'7B226F6C64223A317D' WHERE key = '2';");
 
         var exception = Should.Throw<LuiPayloadException>(() => chips.Search("vegan"));
 
@@ -164,7 +164,7 @@ public sealed class HitPayloadTests
         using var catalog = database.Open(Json());
         var chips = catalog.Create(NamedChips);
         chips.Upsert("alpha", "vegan", new Chip("one"));
-        Execute(database, "UPDATE lui_named_chips SET payload = X'7B7D' WHERE key = 'alpha';");
+        Execute(database, "UPDATE lui_named_chips_content SET payload = X'7B7D' WHERE key = 'alpha';");
 
         var exception = Should.Throw<LuiPayloadException>(() => chips.Search("vegan"));
 
@@ -180,7 +180,7 @@ public sealed class HitPayloadTests
         using var catalog = database.Open(Json());
         var chips = catalog.Create(Chips);
         chips.Upsert(1, "vegan", new Chip("one"));
-        Execute(database, "UPDATE lui_chips SET payload = NULL WHERE key = '1';");
+        Execute(database, "UPDATE lui_chips_content SET payload = NULL WHERE key = '1';");
 
         var exception = Should.Throw<LuiPayloadException>(() => chips.Search("vegan"));
 
@@ -309,7 +309,7 @@ public sealed class HitPayloadTests
             bare.Upsert(new LuiEntry<long>(key, $"apfel{key}") { Weight = key });
         }
 
-        Execute(database, "UPDATE lui_plain SET payload = zeroblob(4000);");
+        Execute(database, "UPDATE lui_plain_content SET payload = zeroblob(4000);");
 
         var withStoredPayloads = catalog.Index(Plain);
         var withoutPayloads = catalog.Index(Bare);
