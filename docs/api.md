@@ -399,7 +399,7 @@ belongs to the application.
 | Member | What it does |
 |---|---|
 | `LuiLinkedSyncReport Sync(LuiSyncOptions? options = null, CancellationToken cancellationToken = default)` | takes the whole table into the index, **in batches** (ADR-0077): `options.BatchSize` rows of the table at a time, each batch in a transaction of its own, with no clear at the start — **a linked sync is not atomic**, while it runs the index is partly old and partly new. The entries of rows that are gone are removed at the end by their generation, the search index is merged in steps, and the transaction of the last step clears `NeedsInitialSync`. One sync of an index runs at a time (a lease): a second `Sync()` throws a `LuiSyncInProgressException`. `options.Progress` is told after every batch. See [the sync of a linked index](#the-sync-of-a-linked-index). |
-| `bool Refresh(TKey key, SqliteTransaction? transaction = null)` | takes one row into the index; a change a trigger collected for that key is done with it — it leaves the outbox, and `Pending` counts one less |
+| `bool Refresh(TKey key, SqliteTransaction? transaction = null)` | takes one row into the index; a change a trigger collected for that key is done with it — it leaves the outbox, and `Pending` no longer counts it (inside your transaction, once that commits) |
 | `int RefreshMany(IEnumerable<TKey> keys, SqliteTransaction? transaction = null, CancellationToken cancellationToken = default)` | takes many rows into the index; their changes leave the outbox, as with `Refresh` |
 | `int ApplyPending(CancellationToken cancellationToken = default)` | applies the changes a trigger collected |
 | `long Pending()` | how many changes are waiting |
@@ -899,7 +899,7 @@ Console.WriteLine($"{report.Added} added, {report.Changed} changed, {report.Remo
 | `long Read` | how many entries were read |
 | `long Added` / `long Changed` / `long Unchanged` / `long Removed` | what happened to them |
 | `int Batches` | how many transactions it took |
-| `bool Merged` | whether the search index was merged at the end — it is when the sync changed anything (`Added + Changed + Removed > 0`), whatever the size of the index |
+| `bool Merged` | whether the search index was merged at the end — an embedded sync merges when it changed anything (`Added + Changed + Removed > 0`), whatever the size of the index; a linked sync always merges, and its last progress report has `Merged = true` |
 
 ### `LuiLinkedSyncReport`
 
@@ -1109,7 +1109,7 @@ The conversion is Microsoft.Data.Sqlite's. A `NULL`:
 |---|---|
 | `double Similarity(string query, string text)` | how near the text is to the query, 0 to 1 |
 
-A measure compares the two texts exactly as it is given them: called directly, `Similarity("Apfel", "apfel")` is below 1. The ranking gives it the search form of both, with the case folded ([the normalisation](normalization.md)), so inside a query the case does not count.
+A measure compares the two texts exactly as it is given them: called directly, `Similarity("Apfel", "apfel")` is below 1. The ranking gives it the search form of the query and of the text (from the word it was found at), with the case folded ([the normalisation](normalization.md)), so inside a query the case does not count.
 
 ### `LuiSimilarity`
 
