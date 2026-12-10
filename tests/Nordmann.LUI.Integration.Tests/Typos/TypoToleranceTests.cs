@@ -54,6 +54,7 @@ public sealed class TypoToleranceTests
     [InlineData("apfelkuuc", "apfelkuc")]   // a letter too many
     [InlineData("aqfelkuc", "apfelkuc")]    // a letter wrong
     [InlineData("apfelkcuhen", "apfelkuchen")]
+    [InlineData("apflkuchen", "apfelkuchen")]   // a letter left out of a long word (issue #381)
     public void Every_kind_of_typo_of_one_edit_is_found(string typed, string expected)
     {
         using var database = new TestDatabase();
