@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-10
+
+The round of **0.6.0**: a query explains itself on request — what the typo correction did, why, and how far its correction is (#380,
+ADR-0085); a letter left out of a long word is corrected (#381); an index that forgives no typo no longer reports a dictionary that is not
+ready (#380); and the documentation says what the probes of 0.5.0 found missing (#382).
+**The two correction fields of the result are renamed — read the migration note.** The LUI format stays 3: files of 0.5.0 are read as
+they are.
+
 ### Added
 
 - **A query explains itself on request** (#380, ADR-0085): `Query(text).Explain()` or `LuiQueryOptions.Explain`, and the result carries
@@ -20,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking: `CorrectedQuery` is `CorrectedTo`, `CorrectionSkipped` is `TypoDictionaryNotReady`** (#380, ADR-0085), on
   `LuiResult<TKey>` and `LuiResult<TKey, TPayload>`. The old names are removed, without an obsolete step. The sample answers with
   `correctedTo` and `typoDictionaryNotReady`.
+- **The documentation says what the probes of 0.5.0 found missing** (#382): when a sync reports `Merged` (an embedded sync that changed
+  anything, a linked sync always), that `Refresh` and `RefreshMany` take their keys out of the outbox and out of `Pending`, and that the
+  ranking hands a similarity measure the search form of the query and of the text, with the case folded.
 
 ### Fixed
 
@@ -36,6 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Rename `result.CorrectedQuery` to `result.CorrectedTo` and `result.CorrectionSkipped` to `result.TypoDictionaryNotReady`. A client of
   the sample reads `correctedTo` and `typoDictionaryNotReady`.
+- On an index of `LuiTypoDistance.None`, a query with `TypoTolerance(true)` had `CorrectionSkipped == true`; its
+  `TypoDictionaryNotReady` is `false`. A caller that waited for that dictionary waits no more: there is none.
 
 ## [0.5.0] — 2026-12-10
 
@@ -1705,7 +1718,8 @@ The sections below are the changes made on the way to it.
   - The package no longer depends on `Microsoft.Extensions.DependencyInjection.Abstractions`,
     `Microsoft.Extensions.Hosting.Abstractions` and `Microsoft.Extensions.Logging.Abstractions`: no code used them.
 
-[Unreleased]: https://github.com/nordmanndev/LUI/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/nordmanndev/LUI/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/nordmanndev/LUI/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/nordmanndev/LUI/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/nordmanndev/LUI/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/nordmanndev/LUI/compare/v0.2.0...v0.3.0

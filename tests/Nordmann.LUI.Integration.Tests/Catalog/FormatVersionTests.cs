@@ -3,9 +3,9 @@ using Shouldly;
 namespace Nordmann.LUI.Integration.Tests.Catalog;
 
 /// <summary>
-/// The LUI format version (ADR-0073, issue #270): format 3 is the format of 0.5.0 (ADR-0081), and a file of another format is rejected
+/// The LUI format version (ADR-0073, issue #270): format 3 is the format of 0.5.0 and 0.6.0 (ADR-0081), and a file of another format is rejected
 /// when the catalog is <b>opened</b> — not with a misleading "another definition" when the first index is used. The format
-/// is <c>lui_meta.schema_version</c>, not SQLite's own schema counter. 0.5.0 does not read the files of 0.3.0 (format 1) and of 0.4.0
+/// is <c>lui_meta.schema_version</c>, not SQLite's own schema counter. 0.5.0 and 0.6.0 do not read the files of 0.3.0 (format 1) and of 0.4.0
 /// (format 2), and migrates nothing (#258, ADR-0081).
 /// </summary>
 public sealed class FormatVersionTests
