@@ -117,6 +117,21 @@ public sealed class TypoContractTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// A shorter head only offers what the head of ten cannot reach (review of #386): two letters wrong in a long word are corrected
+    /// by the head of ten, and a shorter head that fixes one of them and keeps the other in the rest does not push it out.
+    /// </summary>
+    [Fact]
+    public void Two_letters_wrong_in_a_long_word_are_not_pushed_out_by_a_shorter_head()
+    {
+        var cakes = Dictionary(LuiTypoDistance.TwoErrors, ("Zitronenkuchen", 100), ("Zitronentorte", 100), ("Zitronenmus", 100));
+
+        cakes.Corrections("zitronenxxchen")[0].ShouldBe("zitronenkuchen");
+        cakes.Corrections("zxtronenvuchen")[0].ShouldBe("zitronenkuchen");
+        Dictionary(("Zitronenkuchen", 100), ("Zitronentorte", 100)).Corrections("zitronenxxchen")
+            .ShouldBeEmpty("two letters wrong in the head are beyond one error, and a shorter head does not make a half-correction of them");
+    }
+
+    /// <summary>
     /// The measurement over the whole word list: the cost of the dictionary and the fingerprint of the corrections.
     /// </summary>
     [FullWordListFact]

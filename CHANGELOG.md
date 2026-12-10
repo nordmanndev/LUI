@@ -11,8 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A letter left out of a word of ten letters or more is corrected** (#381). The typo dictionary holds beginnings of up to
   ten letters, so the beginning such an input should match was never in it: `zitrnenkuchen` found nothing. When the first
-  ten letters find nothing at one edit, the first nine (at `TwoErrors` also the first eight) are looked up, and the rest of
-  the word is kept. No more memory; one or two more lookups on the correction path. ADR-0012 has a note.
+  ten letters find nothing at one edit, the first nine (at `TwoErrors` also the first eight) are looked up for beginnings of
+  ten letters, and the rest of the word is kept. No more memory; one or two more lookups per such word on the correction
+  path. ADR-0012 has a note.
 
 ## [0.5.0] — 2026-12-10
 

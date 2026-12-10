@@ -312,10 +312,12 @@ internal sealed class TypoDictionary
                 var shorter = CodePointPrefix(text, length);
                 var more = symSpell.Lookup(shorter, SymSpell.Verbosity.Closest, distance);
 
-                // a shorter head that is a beginning as it was typed corrects nothing
+                // a shorter head that is a beginning as it was typed corrects nothing; and from a shorter head only the beginnings of
+                // ten letters count — the ones the head of ten cannot reach, a letter left out. A shorter beginning would be a letter
+                // fixed in the head while a second typo stays in the rest, and would push the right correction out (review of #386).
                 if (more.Count > 0 && more[0].distance > 0)
                 {
-                    Collect(nearest, more, shorter, text);
+                    Collect(nearest, more.FindAll(item => CodePointCount(item.term) == LongestBeginning), shorter, text);
                 }
             }
         }

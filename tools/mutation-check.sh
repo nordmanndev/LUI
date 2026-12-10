@@ -1653,6 +1653,12 @@ expect_caught "a-letter-left-out-of-a-long-word-is-not-corrected" "${INTEGRATION
   "FullyQualifiedName~A_letter_left_out_of_a_long_word_is_corrected" \
   "sed -i 's#length >= LongestBeginning - distance; length--#length >= LongestBeginning; length--#' src/Nordmann.LUI/Typos/TypoDictionary.cs"
 
+# 45b. A shorter head offers every beginning it finds (review of #386): a letter fixed in the head of nine, with a second typo kept in
+#      the rest, pushes the right correction of the head of ten out.
+expect_caught "a-shorter-head-pushes-the-right-correction-out" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~Two_letters_wrong_in_a_long_word_are_not_pushed_out_by_a_shorter_head" \
+  "sed -i 's#Collect(nearest, more.FindAll(item => CodePointCount(item.term) == LongestBeginning), shorter, text);#Collect(nearest, more, shorter, text);#' src/Nordmann.LUI/Typos/TypoDictionary.cs"
+
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then
     echo "FAIL  no mutation is called ${only}"
