@@ -299,7 +299,7 @@ internal sealed class TypoDictionary
             return null;
         }
 
-        var nearest = new List<(string Term, int Distance, int Head, int SameLength, long Count)>(found.Count);
+        var nearest = new List<(string Term, int Distance, int SameLength, long Count)>(found.Count);
         Collect(nearest, found, head, text);
 
         // A letter left out of a long word (issue #381): the beginning it should match is one letter longer than the head,
@@ -329,22 +329,21 @@ internal sealed class TypoDictionary
 
         // The beginnings of one word share its frequency, and a shorter beginning is never rarer than a longer one:
         // by frequency alone `apfe` would beat `apfel` for `apfle`. So among the nearest the terms of the length that
-        // was typed come first (two letters swapped, one wrong), then the most frequent. A longer head comes before a
-        // shorter one of the same distance.
+        // was typed come first (two letters swapped, one wrong), then the most frequent. The heads are not ranked against each
+        // other: measured over the whole word list, preferring the longer head put the right correction first less often
+        // (review of #386). Two heads never give the same text — their rests differ in length.
         return [.. nearest
             .OrderBy(item => item.Distance)
-            .ThenByDescending(item => item.Head)
             .ThenBy(item => item.SameLength)
             .ThenByDescending(item => item.Count)
             .ThenBy(item => item.Term, StringComparer.Ordinal)
-            .Select(item => item.Term)
-            .Distinct(StringComparer.Ordinal)
-            .Take(MaxVariants)];
+            .Take(MaxVariants)
+            .Select(item => item.Term)];
     }
 
     /// <summary>The suggestions of one head, each with the rest of the word that was typed.</summary>
     private static void Collect(
-        List<(string Term, int Distance, int Head, int SameLength, long Count)> nearest,
+        List<(string Term, int Distance, int SameLength, long Count)> nearest,
         List<SymSpell.SuggestItem> found,
         string head,
         string text)
@@ -352,7 +351,7 @@ internal sealed class TypoDictionary
         var tail = text[head.Length..];
         foreach (var item in found)
         {
-            nearest.Add((item.term + tail, item.distance, head.Length, item.term.Length == head.Length ? 0 : 1, item.count));
+            nearest.Add((item.term + tail, item.distance, item.term.Length == head.Length ? 0 : 1, item.count));
         }
     }
 

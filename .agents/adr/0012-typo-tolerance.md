@@ -14,15 +14,35 @@
 > `RebuildTypoDictionary` are on the write interfaces, not on `ILuiIndex`. The text below is history.
 
 > **Note (issue #381, 2026-12-10):** the limit *"in a word of ten letters or more a letter left out … is not found"* is
-> lifted for the letter left out. When the head of ten letters finds nothing at one edit, `Suggest` also asks the heads of
-> nine letters (and, at two errors, eight), each with the rest of the word kept: `zitrnenkuchen` finds `zitronenku` +
-> `chen`. From a shorter head only beginnings of ten letters count — the ones the head of ten cannot reach; a shorter one
-> would fix one letter in the head and leave a second typo in the rest, and push the right correction out (review of #386).
-> A longer head comes before a shorter one of the same distance. The dictionary is unchanged (no memory); the
-> fingerprint of `TypoContractTests` is unchanged. Over 5,000 words of twelve letters or more of the full word list with
-> the fifth letter left out, 4,457 are now corrected to the word, 4,440 of them first (before: 0 at one error, 8 at two);
-> two letters wrong are corrected as before. A typo after the tenth letter is still not corrected. Of the limits below,
-> "a letter left out or too many is not found" and "`apelkuchen` does not find `apfelkuchen`" are history.
+> lifted for a letter left out of the first nine — when the first ten letters find nothing at one edit. `Suggest` then also
+> asks the heads of nine letters (and, at two errors, eight), each with the rest of the word kept: `zitrnenkuchen` finds
+> `zitronenku` + `chen`. From a shorter head only beginnings of ten letters count — the ones the head of ten cannot reach; a
+> shorter one would fix one letter in the head, leave a second typo in the rest and push the right correction out (review
+> of #386). The heads are not ranked against each other (measured: ranking the longer head first put the right correction
+> first less often). The dictionary is unchanged (no memory); the fingerprint of `TypoContractTests` is unchanged.
+>
+> Measured over 5,000 words of twelve letters or more of the full word list, the corrections of the dictionary (the word
+> first / among the three / only wrong ones), before → after:
+>
+> | Typo | One error | Two errors |
+> |---|---|---|
+> | 5th letter left out | 0 / 0 / 581 → **4,374 / 4,395** / 581 | 5 / 5 / 4,971 → **4,374 / 4,395** / 581 |
+> | 3rd and 8th left out | 0 / 0 / 76 → 0 / 0 / 173 | 3 / 3 / 1,364 → **3,471 / 4,235** / 677 |
+> | 4th left out, 8th wrong | unchanged (0 / 0 / 34) | 0 / 0 / 983 → **3,999 / 4,781** / 219 |
+> | 5th left out, one too many at 8 (a letter moved) | 0 / 0 / 123 → 0 / 0 / **1,581** | 4,514 / 4,860 / 138 → **3,290** / 4,833 / 165 |
+> | 10th letter left out | unchanged (5 / 95 / 4,379) | unchanged |
+> | one wrong, swapped or too many; two wrong | unchanged (± 2) | unchanged (± 2) |
+>
+> Two limits stay. **The tenth letter left out** is still corrected wrongly (`zitronenkchen` → `zitronenkuhen`): the first ten
+> letters find a beginning one edit away, so the shorter heads are not asked — and so for about one in nine of the deletions
+> elsewhere, whose first ten letters have some other neighbour at one edit. **A letter moved** (one left out, one too many
+> further on) gets a half-correction from the head of nine — the deletion fixed, the extra letter kept in the rest — at one
+> error instead of nothing, at two errors before the right one. A half-correction is no word of the index, so its search
+> finds no candidate, and the query names the first correction that has one (`TypoCorrection`): at two errors the right one
+> is still among the three in 4,833 of 5,000. At one error it costs up to three FTS statements that find nothing.
+>
+> Of the limits below, "a letter left out … is not found" (except the tenth) and "`apelkuchen` does not find `apfelkuchen`"
+> are history.
 
 > **Note (ADR-0061, 2026-11-13, issue #125):** the specification this record was written against is deleted.
 > Every section of it has a home — the ADR or the page that carries the same rule; the mapping is in

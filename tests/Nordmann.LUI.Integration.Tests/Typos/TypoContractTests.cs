@@ -105,6 +105,19 @@ public sealed class TypoContractTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// At two errors, two letters left out of a long word are corrected (issue #381): the head of eight finds the beginning of ten
+    /// two edits away.
+    /// </summary>
+    [Fact]
+    public void At_two_errors_two_letters_left_out_of_a_long_word_are_corrected()
+    {
+        var cake = Dictionary(LuiTypoDistance.TwoErrors, ("Zitronenkuchen", 100));
+
+        cake.Corrections("zitnenkuchen")[0].ShouldBe("zitronenkuchen");
+        cake.Corrections("ztronnkuchen")[0].ShouldBe("zitronenkuchen");
+    }
+
+    /// <summary>
     /// At two errors, the head of ten letters finds the beginning two edits away; the head of nine finds it one edit away,
     /// and the nearer one wins (issue #381).
     /// </summary>

@@ -1659,6 +1659,11 @@ expect_caught "a-shorter-head-pushes-the-right-correction-out" "${INTEGRATION_PR
   "FullyQualifiedName~Two_letters_wrong_in_a_long_word_are_not_pushed_out_by_a_shorter_head" \
   "sed -i 's#Collect(nearest, more.FindAll(item => CodePointCount(item.term) == LongestBeginning), shorter, text);#Collect(nearest, more, shorter, text);#' src/Nordmann.LUI/Typos/TypoDictionary.cs"
 
+# 45c. At two errors the head of eight is never asked (review of #386): two letters left out of a long word are not corrected.
+expect_caught "two-letters-left-out-are-not-corrected-at-two-errors" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~At_two_errors_two_letters_left_out_of_a_long_word_are_corrected" \
+  "sed -i 's#length >= LongestBeginning - distance; length--#length >= LongestBeginning - 1; length--#' src/Nordmann.LUI/Typos/TypoDictionary.cs"
+
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then
     echo "FAIL  no mutation is called ${only}"
