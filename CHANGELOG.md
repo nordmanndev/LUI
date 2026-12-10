@@ -15,7 +15,8 @@ schema objects (#316, ADR-0084), and the sample and the documentation of the typ
 read the migration note first.** No public member is removed and no signature changes (one member is added, `LuiLinkedSyncReport.Written`). The
 changes the compiler does not see are named below: a connection string passed as a path is refused (#233), the endings `_content` and `_entries`
 of an index name are reserved (#316), `Create` throws `LuiDefinitionMismatchException` where it threw `LuiLinkedTableException` for a changed
-definition (#267), and `LuiLinkedSyncReport.Removed` also counts the entries of rows that are gone (#335).
+definition (#267), `LuiLinkedSyncReport.Removed` also counts the entries of rows that are gone (#335), and a linked `Sync()` that writes and
+removes nothing no longer rebuilds a built typo dictionary (#335, ADR-0083).
 
 ### Added
 
@@ -141,8 +142,11 @@ definition (#267), and `LuiLinkedSyncReport.Removed` also counts the entries of 
 
 ### Migration
 
+- **Rebuild the typo dictionary of a linked index yourself where a sync no longer does it** (#335, ADR-0083): a process whose dictionary must
+  learn rows that another catalog or process wrote, or forget a word that `Refresh` removed, calls `RebuildTypoDictionary()`; its own `Sync()`
+  rebuilds only when it wrote or removed a row.
 - **Rename an index whose name ends in `_content` or `_entries`** (#316, ADR-0084): such a name is refused now (an `ArgumentException`, inside a
-  `LuiConfigurationException` where a definition is used — `Create`, `Index` —, bare for maintenance by name). Choose another name for the definition; the index is created again anyway, because a file of 0.4.0 is
+  `LuiConfigurationException` where a definition is used — `Create`, `Index` —, bare for maintenance by name and for `LuiInitializeOptions.Indexes`). Choose another name for the definition; the index is created again anyway, because a file of 0.4.0 is
   refused (below).
 - **Recreate the indexes of a file of 0.4.0** (#298, format 3): `Open`, `OpenReadOnly` and `OpenOrCreate` refuse it, and `DropIndex` is out
   of reach with them. Once, before the first start of 0.5.0: a file that holds only LUI is deleted; in the application's own database a
