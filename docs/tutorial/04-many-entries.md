@@ -218,7 +218,7 @@ table — that is the argument for step 2 when the stock is large.
 shorter words takes less: 138 MB for the list of `tools/fetch-wordlist.sh`. A
 query never builds it: the application asks for it with `WarmUpTypoDictionary()`
 — at the start, or after a load — and until then the index answers without
-corrections (`CorrectionSkipped`).
+corrections (`TypoDictionaryNotReady`).
 
 **A sync of a million entries**, single word, batches of 10,000: **77.8 s**
 into an empty index, **15.2 s** when nothing changes. The same load with

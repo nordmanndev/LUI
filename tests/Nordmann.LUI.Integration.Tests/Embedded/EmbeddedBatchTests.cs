@@ -134,8 +134,8 @@ public sealed class EmbeddedBatchTests
         single.Upsert(2, "Himbeere", 50);
 
         var learned = batch.Search("himbere");
-        learned.CorrectedQuery.ShouldNotBeNull();
-        learned.CorrectedQuery.ShouldBe(single.Search("himbere").CorrectedQuery);
+        learned.CorrectedTo.ShouldNotBeNull();
+        learned.CorrectedTo.ShouldBe(single.Search("himbere").CorrectedTo);
         learned.Hits.ShouldHaveSingleItem().Key.ShouldBe(2);
     }
 

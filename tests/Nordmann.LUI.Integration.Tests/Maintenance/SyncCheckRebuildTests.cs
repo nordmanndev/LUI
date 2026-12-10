@@ -288,7 +288,7 @@ public sealed class SyncCheckRebuildTests
         words.Sync(Entries("tomate"));
 
         // the removed word is not a correction any more, the new one is
-        words.Search("kartofel").CorrectedQuery.ShouldBeNull();
+        words.Search("kartofel").CorrectedTo.ShouldBeNull();
         words.Search("tomahe").Hits.ShouldHaveSingleItem().Text.ShouldBe("tomate");
     }
 

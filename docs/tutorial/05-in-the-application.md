@@ -212,7 +212,7 @@ the application's business:
 
 - **The warm-up of the typo dictionary.** `Initialize()` at the start builds
   it — a query never does. Until it is built, a query that would need a
-  correction answers without it and says `CorrectionSkipped`.
+  correction answers without it and says `TypoDictionaryNotReady`.
 - **The outbox of a linked index.** `ApplyPending()` brings the rows the
   triggers noted into the index — `AddLuiOutbox` runs it on a timer.
 

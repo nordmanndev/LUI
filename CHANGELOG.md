@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A query explains itself on request** (#380, ADR-0085): `Query(text).Explain()` or `LuiQueryOptions.Explain`, and the result carries
+  `Explanation` — what the typo correction did (`LuiCorrectionOutcome`: `Corrected`, `NothingNear`, `TooShort`, `SwitchedOff`,
+  `FoundAtWordStart`, `DictionaryNotReady`), the correction, its distance (counted on at most the first ten letters of each word) and the
+  corrections that were searched. Without it `Explanation` is `null` and nothing more is made. New types: `LuiExplanation`,
+  `LuiCorrectionExplanation`, `LuiCorrectionVariant`, `LuiCorrectionOutcome`.
+
+### Changed
+
+- **Breaking: `CorrectedQuery` is `CorrectedTo`, `CorrectionSkipped` is `TypoDictionaryNotReady`** (#380, ADR-0085), on
+  `LuiResult<TKey>` and `LuiResult<TKey, TPayload>`. The old names are removed, without an obsolete step. The sample answers with
+  `correctedTo` and `typoDictionaryNotReady`.
+
+### Fixed
+
+- **A query that asks an index of `LuiTypoDistance.None` to correct is not told that the dictionary is not ready** (#380): such an index
+  has no dictionary and never will; `TypoDictionaryNotReady` is `false`, and the explanation says `SwitchedOff`.
+
+### Migration
+
+- Rename `result.CorrectedQuery` to `result.CorrectedTo` and `result.CorrectionSkipped` to `result.TypoDictionaryNotReady`. A client of
+  the sample reads `correctedTo` and `typoDictionaryNotReady`.
+
 ## [0.5.0] — 2026-12-10
 
 The round of **0.5.0**: a linked index over a table with a text key (#267), a linked sync that writes the changed rows only (#298, ADR-0081), a

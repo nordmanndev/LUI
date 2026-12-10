@@ -18,7 +18,7 @@ internal static class SuggestMapper
         var clock = Stopwatch.StartNew();
         var result = index.Search(text, options, cancellationToken);
         clock.Stop();
-        return Map(index.Name, index.TypoDictionaryState, result.Query, result.CorrectedQuery, result.CorrectionSkipped, result.Truncated, result.CandidatesConsidered, result.Timings, clock.Elapsed,
+        return Map(index.Name, index.TypoDictionaryState, result.Query, result.CorrectedTo, result.TypoDictionaryNotReady, result.Truncated, result.CandidatesConsidered, result.Timings, clock.Elapsed,
             result.Hits.Select(hit => Dto(hit.Key, hit.Text, hit.Weight, hit.Priority, hit.Similarity, hit.AtWordStart, payload: null)));
     }
 
@@ -32,7 +32,7 @@ internal static class SuggestMapper
         var clock = Stopwatch.StartNew();
         var result = index.Search(text, options, cancellationToken);
         clock.Stop();
-        return Map(index.Name, index.TypoDictionaryState, result.Query, result.CorrectedQuery, result.CorrectionSkipped, result.Truncated, result.CandidatesConsidered, result.Timings, clock.Elapsed,
+        return Map(index.Name, index.TypoDictionaryState, result.Query, result.CorrectedTo, result.TypoDictionaryNotReady, result.Truncated, result.CandidatesConsidered, result.Timings, clock.Elapsed,
             result.Hits.Select(hit => Dto(hit.Key, hit.Text, hit.Weight, hit.Priority, hit.Similarity, hit.AtWordStart, hit.Payload)));
     }
 
@@ -44,7 +44,7 @@ internal static class SuggestMapper
         LuiTypoDictionaryState dictionary,
         string query,
         string? corrected,
-        bool correctionSkipped,
+        bool typoDictionaryNotReady,
         bool truncated,
         int candidates,
         LuiTimings? timings,
@@ -54,7 +54,7 @@ internal static class SuggestMapper
             name,
             query,
             corrected,
-            correctionSkipped,
+            typoDictionaryNotReady,
             truncated,
             candidates,
             timings is { } t

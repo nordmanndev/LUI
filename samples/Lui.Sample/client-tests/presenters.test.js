@@ -17,7 +17,7 @@ const hit = {
     atWordStart: true,
     payload: { category: HOSTILE, minutes: HOSTILE, emoji: HOSTILE, kind: HOSTILE, color: `#12345"><svg onload=1>` },
 };
-const envelope = { query: 'img', correctedQuery: null, results: [hit] };
+const envelope = { query: 'img', correctedTo: null, results: [hit] };
 
 /** What the page itself puts into the HTML: the colour dot, whose colour is validated. */
 const ours = html => html.replace(/<span class="swatch" data-color="#[0-9a-fA-F]{6}"><\/span>/g, '');

@@ -23,14 +23,25 @@ public sealed class LuiResult<TKey, TPayload>
     /// <summary>Whether more candidates were found than the query took.</summary>
     public bool Truncated { get; init; }
 
-    /// <summary>The query after the correction of a typo; <see langword="null"/> when there was none.</summary>
-    public string? CorrectedQuery { get; init; }
+    /// <summary>
+    /// The text that was searched instead of the input when the typo tolerance corrected it, in the search form the index
+    /// compares (case and diacritics folded) — what a "did you mean" shows; <see langword="null"/> when nothing was corrected.
+    /// Why nothing was corrected, and how far the correction is, says <see cref="Explanation"/>.
+    /// </summary>
+    public string? CorrectedTo { get; init; }
 
-    /// <summary>Whether a correction was skipped because the dictionary was not built — a query never builds it — or is being built.</summary>
-    public bool CorrectionSkipped { get; init; }
+    /// <summary>
+    /// Whether the input wanted a correction and the typo dictionary of the index was not ready for it — not built (a query
+    /// never builds it, ADR-0042) or being built. The hits are what the input found on its own; they can be better once the
+    /// dictionary is built. Every other reason the correction did not run is in <see cref="Explanation"/>.
+    /// </summary>
+    public bool TypoDictionaryNotReady { get; init; }
 
     /// <summary>The phases of the query, when <c>TrackTimings</c> was on.</summary>
     public LuiTimings? Timings { get; init; }
+
+    /// <summary>What the query did besides its hits, when <c>Explain</c> was on (ADR-0085); <see langword="null"/> otherwise.</summary>
+    public LuiExplanation? Explanation { get; init; }
 
     /// <summary>The result of the index below the handle, with the hits its sink made while the query read them (issue #280).</summary>
     internal static LuiResult<TKey, TPayload> From(in RawResult result, LuiHit<TKey, TPayload>[] hits) =>
@@ -40,9 +51,10 @@ public sealed class LuiResult<TKey, TPayload>
             Hits = hits,
             CandidatesConsidered = result.CandidatesConsidered,
             Truncated = result.Truncated,
-            CorrectedQuery = result.CorrectedQuery,
-            CorrectionSkipped = result.CorrectionSkipped,
+            CorrectedTo = result.CorrectedTo,
+            TypoDictionaryNotReady = result.TypoDictionaryNotReady,
             Timings = result.Timings,
+            Explanation = result.Explanation,
         };
 }
 #pragma warning restore MA0048

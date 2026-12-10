@@ -64,7 +64,7 @@ foreach (var hit in recipes.Search("apfelkuch").Hits)
 }
 
 Console.WriteLine(recipes.Search("apfel gedeckt").Hits[0].Text);
-Console.WriteLine(recipes.Search("gedekter").CorrectedQuery);
+Console.WriteLine(recipes.Search("gedekter").CorrectedTo);
 ```
 
 ```text
@@ -318,7 +318,7 @@ towards the words of a name index.
 **The dictionary is built on request.** `WarmUpTypoDictionary()` reads the content table and builds it — at three million
 entries that is seconds and some hundred MB (194 MB for the 685,739 words of the corpus `words.txt`), which the
 application should not pay at the start. A query never builds it: it answers with what the input found, sets
-`CorrectionSkipped` and waits for the application to ask for the build.
+`TypoDictionaryNotReady` and waits for the application to ask for the build.
 
 ## Embedded or linked
 
@@ -411,7 +411,7 @@ only where the state of the index needs it, together with the outbox and the typ
 
 An application has four start steps to know and to put in order: the triggers and the first sync of a linked index, the rows of the outbox, and the typo
 dictionaries. Every forgotten one fails silently — an index that forgives typos but has no dictionary **never corrects** (a query never builds it; it answers
-with `CorrectionSkipped`). So `catalog.Initialize()` does all of them in **one explicit, synchronous call**, in LUI's order and by the state of each index:
+with `TypoDictionaryNotReady`). So `catalog.Initialize()` does all of them in **one explicit, synchronous call**, in LUI's order and by the state of each index:
 the triggers of every linked index first, then the first syncs one after the other, then the outbox, and last the typo dictionaries, one after the other. LUI never
 does it on its own — you decide **when** and **on which thread** — and there is no `InitializeAsync`: the work is synchronous SQLite, and a `Task.Run` around it would only
 pretend otherwise.

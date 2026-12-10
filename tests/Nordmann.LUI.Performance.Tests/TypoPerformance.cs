@@ -152,7 +152,7 @@ public sealed class TypoPerformance(ITestOutputHelper output)
             var result = index.Query(input).Execute();
             latencies.Add(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
             allocations.Add(GC.GetAllocatedBytesForCurrentThread() - allocated);
-            corrected += result.CorrectedQuery is null ? 0 : 1;
+            corrected += result.CorrectedTo is null ? 0 : 1;
         }
 
         latencies.Sort();

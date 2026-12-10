@@ -255,7 +255,7 @@ public sealed class BudgetPerformance(ITestOutputHelper output)
             var result = index.Search(inputs[i], options);
             latencies[i] = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             allocations[i] = GC.GetAllocatedBytesForCurrentThread() - before;
-            corrections += result.CorrectedQuery is null ? 0 : 1;
+            corrections += result.CorrectedTo is null ? 0 : 1;
             full[i] = result.Truncated;
         }
 

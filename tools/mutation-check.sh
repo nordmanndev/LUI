@@ -410,7 +410,7 @@ expect_caught "a-report-without-the-first-group-of-its-cases" "${ARCHITECTURE_PR
 #     still builds and only the guard of the vocabulary can react.
 expect_caught "the-old-word-returns-to-the-public-surface" "${ARCHITECTURE_PROJECT}" \
   "FullyQualifiedName~Embedded_and_Linked" \
-  "grep -rl --include=*.cs CorrectionSkipped src tests | xargs sed -i 's/CorrectionSkipped/OwnedSkipped/g'"
+  "grep -rl --include=*.cs TypoDictionaryNotReady src tests | xargs sed -i 's/TypoDictionaryNotReady/OwnedSkipped/g'"
 
 # 20. A setting of the query exists only on one side (review of 2026-11-04, B.2):
 #     LuiQueryOptions gets a property that LuiQuery has no method for.
@@ -1646,6 +1646,21 @@ expect_caught "a-refresh-decodes-the-text-wrongly-for-the-dictionary" "${INTEGRA
 expect_caught "a-refresh-decodes-a-utf-16-file-as-utf-8" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedBatchSyncTests" \
   "sed -i 's#\"UTF-16LE\" => Encoding.Unicode,#\"UTF-16LE\" => Encoding.UTF8,#; s#\"UTF-16BE\" => Encoding.BigEndianUnicode,#\"UTF-16BE\" => Encoding.UTF8,#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
+
+# 46a. A query that asks for an explanation gets none (#380, ADR-0085): the switch is read nowhere.
+expect_caught "a-query-that-asks-for-an-explanation-gets-none" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~ExplanationTests" \
+  "sed -i 's#^        options.Explain\$#        false#' src/Nordmann.LUI/Querying/QueryRunner.cs"
+
+# 46b. The distance of a correction of several words is the distance of its last word, not their sum (#380).
+expect_caught "the-distance-of-a-correction-is-not-summed-over-its-words" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~The_distance_of_a_query_of_several_words_is_the_sum_of_its_words" \
+  "sed -i 's#distance += edits;#distance = edits;#' src/Nordmann.LUI/Typos/TypoDictionary.cs"
+
+# 46c. A query widens the distance of an index that forgives nothing, and is told that a dictionary that never comes is not ready (#380).
+expect_caught "a-query-of-an-index-that-forgives-nothing-waits-for-a-dictionary" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~A_query_cannot_widen_the_distance_of_its_index" \
+  "sed -i 's#=> _typoDefault != LuiTypoDistance.None \&\& (options.TypoTolerance ?? true);#=> options.TypoTolerance ?? _typoDefault != LuiTypoDistance.None;#' src/Nordmann.LUI/Querying/QueryRunner.cs"
 
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then

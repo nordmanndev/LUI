@@ -442,7 +442,7 @@ public sealed class InitializeTests
 
         // the words of the sync are in the dictionary: a typo of one of them is corrected
         var result = catalog.Index(Cooks).Search("tortenbodn");
-        result.CorrectionSkipped.ShouldBeFalse();
+        result.TypoDictionaryNotReady.ShouldBeFalse();
         result.Hits.Select(hit => hit.Key).ShouldContain(4L);
     }
 
@@ -523,7 +523,7 @@ public sealed class InitializeTests
         // LUI did none of the steps on its own: opening the handles and searching starts nothing
         var recipes = catalog.Index(Recipes);
         var result = recipes.Search("apfelkuchn");
-        result.CorrectionSkipped.ShouldBeTrue("a query never builds the dictionary (ADR-0042)");
+        result.TypoDictionaryNotReady.ShouldBeTrue("a query never builds the dictionary (ADR-0042)");
         recipes.TypoDictionaryState.ShouldBe(LuiTypoDictionaryState.NotBuilt);
         var chefs = catalog.Index(Chefs);
         chefs.Search("kuchen").Hits.ShouldBeEmpty();

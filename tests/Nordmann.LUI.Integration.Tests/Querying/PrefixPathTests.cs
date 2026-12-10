@@ -49,7 +49,7 @@ public sealed class PrefixPathTests
         foreach (var prefix in Prefixes)
         {
             var result = index.Search(prefix);
-            var sb = new StringBuilder().Append(CultureInfo.InvariantCulture, $"{prefix}: count={result.CandidatesConsidered} truncated={result.Truncated} corrected={result.CorrectedQuery ?? "-"}");
+            var sb = new StringBuilder().Append(CultureInfo.InvariantCulture, $"{prefix}: count={result.CandidatesConsidered} truncated={result.Truncated} corrected={result.CorrectedTo ?? "-"}");
             foreach (var hit in result.Hits)
             {
                 sb.Append(CultureInfo.InvariantCulture, $" | {hit.Key}={hit.Text} w{hit.Weight} p{(int)hit.Priority} s{hit.AtWordStart} {hit.Similarity:F4}");

@@ -255,7 +255,14 @@ internal sealed class TypoDictionary
     /// its first ten and keeps the rest. Empty when the dictionary is not built or nothing is near.
     /// </summary>
     /// <param name="search">The input in search form.</param>
-    internal IReadOnlyList<string> Corrections(string search)
+    internal IReadOnlyList<string> Corrections(string search) => [.. Suggestions(search).Select(item => item.Text)];
+
+    /// <summary>
+    /// The corrections of <see cref="Corrections"/>, each with its distance (ADR-0085): the edits SymSpell counted on the beginning
+    /// of every word it corrected, summed over the words.
+    /// </summary>
+    /// <param name="search">The input in search form.</param>
+    internal IReadOnlyList<(string Text, int Distance)> Suggestions(string search)
     {
         var words = Words(search);
         if (words.Count == 0)
@@ -271,7 +278,7 @@ internal sealed class TypoDictionary
                 return [];
             }
 
-            var suggestions = new List<string[]?>(words.Count);
+            var suggestions = new List<(string Term, int Distance)[]?>(words.Count);
             foreach (var word in words)
             {
                 suggestions.Add(Suggest(symSpell, search.AsSpan(word.Start, word.Length), (int)_distance));
@@ -285,7 +292,7 @@ internal sealed class TypoDictionary
         }
     }
 
-    private static string[]? Suggest(SymSpell symSpell, ReadOnlySpan<char> word, int distance)
+    private static (string Term, int Distance)[]? Suggest(SymSpell symSpell, ReadOnlySpan<char> word, int distance)
     {
         var text = word.ToString();
         var head = CodePointPrefix(text, LongestBeginning);
@@ -308,34 +315,43 @@ internal sealed class TypoDictionary
             .ThenByDescending(item => item.count)
             .ThenBy(item => item.term, StringComparer.Ordinal)
             .Take(MaxVariants)
-            .Select(item => item.term + tail)];
+            .Select(item => (item.term + tail, item.distance))];
     }
 
-    private static List<string> Variants(string search, List<(int Start, int Length)> words, List<string[]?> suggestions)
+    private static List<(string Text, int Distance)> Variants(
+        string search, List<(int Start, int Length)> words, List<(string Term, int Distance)[]?> suggestions)
     {
-        var variants = new List<string>(MaxVariants);
+        var variants = new List<(string Text, int Distance)>(MaxVariants);
 
         for (var k = 0; k < MaxVariants; k++)
         {
             var builder = new System.Text.StringBuilder(search.Length + 4);
             var position = 0;
+            var distance = 0;
 
             for (var i = 0; i < words.Count; i++)
             {
                 builder.Append(search, position, words[i].Start - position);
-                var options = suggestions[i];
-                builder.Append(options is null
-                    ? search.AsSpan(words[i].Start, words[i].Length)
-                    : options[Math.Min(k, options.Length - 1)].AsSpan());
+                if (suggestions[i] is { } options)
+                {
+                    var (term, edits) = options[Math.Min(k, options.Length - 1)];
+                    builder.Append(term);
+                    distance += edits;
+                }
+                else
+                {
+                    builder.Append(search.AsSpan(words[i].Start, words[i].Length));
+                }
+
                 position = words[i].Start + words[i].Length;
             }
 
             builder.Append(search, position, search.Length - position);
 
             var variant = builder.ToString();
-            if (!string.Equals(variant, search, StringComparison.Ordinal) && !variants.Contains(variant, StringComparer.Ordinal))
+            if (!string.Equals(variant, search, StringComparison.Ordinal) && !variants.Exists(item => string.Equals(item.Text, variant, StringComparison.Ordinal)))
             {
-                variants.Add(variant);
+                variants.Add((variant, distance));
             }
         }
 

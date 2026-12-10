@@ -166,7 +166,7 @@ places.WarmUpTypoDictionary();
 
 var result = places.Search("bahnhfo");
 
-Console.WriteLine(result.CorrectedQuery);
+Console.WriteLine(result.CorrectedTo);
 foreach (var hit in result.Hits)
 {
     Console.WriteLine(hit.Text);
@@ -180,9 +180,9 @@ Bahnhofstrasse
 Hauptbahnhof
 ```
 
-`CorrectedQuery` says what was searched instead of what was typed — it is
+`CorrectedTo` says what was searched instead of what was typed — it is
 `null` when nothing was corrected. A query that needed a correction but could
-not get one answers without it and says so in `CorrectionSkipped`; it never
+not get one answers without it and says so in `TypoDictionaryNotReady`; it never
 waits for the build and it never starts one — the application asks for the
 dictionary with `WarmUpTypoDictionary()` and builds it when it needs it.
 
