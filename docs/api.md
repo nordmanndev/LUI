@@ -882,7 +882,7 @@ What the typo correction of one query did. A sealed class with reference equalit
 | `LuiCorrectionOutcome Outcome { get; init; }` | corrected, nothing near, or the reason the correction did not run (below) |
 | `string? CorrectedTo { get; init; }` | the correction the result names — the same text as `result.CorrectedTo` |
 | `int? Distance { get; init; }` | the edits between the input and `CorrectedTo`; `null` when nothing was corrected. Counted by the dictionary on the beginning of each word it looked up — **at most its first ten letters** — and summed over the words: a typo after the tenth letter is never corrected, so it is never counted ([the typo dictionary](typo-dictionary.md)) |
-| `IReadOnlyList<LuiCorrectionVariant> Variants { get; init; }` | the corrections that were searched, best first, at most three; empty when the correction did not run or the dictionary had nothing near |
+| `IReadOnlyList<LuiCorrectionVariant> Variants { get; init; }` | the corrections that were searched, best first, at most three; empty when the correction did not run or the dictionary gave no correction; under `NothingNear` it may list corrections whose candidates were none or were capped away |
 
 `LuiCorrectionVariant` is a sealed record: `Text` (the correction, in search form), `Distance` (counted as above) and `Candidates`
 (how many candidates its search read — at most the candidate budget, counted before its candidates and those of the input were

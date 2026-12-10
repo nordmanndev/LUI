@@ -164,6 +164,24 @@ public sealed class ExplanationTests
     }
 
     [Fact]
+    public void A_correction_named_from_a_later_variant_has_the_distance_of_that_variant()
+    {
+        using var database = new TestDatabase();
+        var recipes = Recipes(database, LuiTypoDistance.TwoErrors);
+        recipes.Upsert(5, "Zitronenkuchen", 300);
+        recipes.Upsert(6, "Zitronenkuhen", 1);
+        recipes.WarmUpTypoDictionary();
+        recipes.Remove(5);
+
+        // the first variant finds nothing now (the dictionary keeps the removed word until it is built anew): the second is named
+        var correction = recipes.Query("zitrnenkuchen").Explain().Execute().Explanation!.Correction;
+
+        correction.Variants[0].ShouldBe(new LuiCorrectionVariant { Text = "zitronenkuchen", Distance = 1, Candidates = 0 });
+        correction.CorrectedTo.ShouldBe("zitronenkuhen");
+        correction.Distance.ShouldBe(2, "the distance of the variant the result names, not of the first");
+    }
+
+    [Fact]
     public void A_short_input_on_an_index_that_forgives_nothing_is_too_short()
     {
         using var database = new TestDatabase();

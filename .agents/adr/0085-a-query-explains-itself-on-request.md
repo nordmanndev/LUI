@@ -45,6 +45,6 @@ The two fields did not say what they held: `CorrectedQuery` did not say whether 
 
 - A break for every caller of the two old names: the compiler names each one, and the changelog has the migration.
 - The sample serialises `correctedTo` and `typoDictionaryNotReady`; its client reads the new names.
-- `TypoDictionary.Corrections` gives its corrections with their distances (`Suggestions`); `Corrections` stays the list of texts the contract
-  tests read. No more memory, and the same corrections.
+- `TypoDictionary.Corrections` stays the list of texts the contract tests read; given a list of distances, it adds the distance of each
+  correction to it, and only then counts them. No more memory, and the same corrections.
 - The documentation guard of removed members (`RemovedMembersTests`) keeps the old names out of the pages.

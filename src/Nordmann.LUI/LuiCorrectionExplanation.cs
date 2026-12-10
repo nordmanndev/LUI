@@ -25,7 +25,8 @@ public sealed class LuiCorrectionExplanation
 
     /// <summary>
     /// The corrections that were searched, best first, at most three — empty when the correction did not run or the
-    /// dictionary had nothing near. The one the result names is the first that still had a candidate after the budget.
+    /// dictionary gave no correction. Under <see cref="LuiCorrectionOutcome.NothingNear"/> it may list corrections whose candidates
+    /// were none or were capped away. The one the result names is the first that still had a candidate after the cap.
     /// </summary>
     public IReadOnlyList<LuiCorrectionVariant> Variants { get; init; } = [];
 }
