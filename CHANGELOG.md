@@ -28,6 +28,9 @@ they are.
 - **Breaking: `CorrectedQuery` is `CorrectedTo`, `CorrectionSkipped` is `TypoDictionaryNotReady`** (#380, ADR-0085), on
   `LuiResult<TKey>` and `LuiResult<TKey, TPayload>`. The old names are removed, without an obsolete step. The sample answers with
   `correctedTo` and `typoDictionaryNotReady`.
+- **The documentation says what the probes of 0.5.0 found missing** (#382): when a sync reports `Merged` (an embedded sync that changed
+  anything, a linked sync always), that `Refresh` and `RefreshMany` take their keys out of the outbox and out of `Pending`, and that the
+  ranking hands a similarity measure the search form of the query and of the text, with the case folded.
 
 ### Fixed
 
