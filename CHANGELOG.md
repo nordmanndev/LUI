@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-10
+
+The round of **0.6.0**: a query explains itself on request — what the typo correction did, why, and how far its correction is (#380,
+ADR-0085); a letter left out of a long word is corrected (#381); and the documentation says what the probes of 0.5.0 found missing (#382).
+**The two correction fields of the result are renamed — read the migration note.** The LUI format stays 3: files of 0.5.0 are read as
+they are.
+
 ### Added
 
 - **A query explains itself on request** (#380, ADR-0085): `Query(text).Explain()` or `LuiQueryOptions.Explain`, and the result carries
@@ -1705,7 +1712,8 @@ The sections below are the changes made on the way to it.
   - The package no longer depends on `Microsoft.Extensions.DependencyInjection.Abstractions`,
     `Microsoft.Extensions.Hosting.Abstractions` and `Microsoft.Extensions.Logging.Abstractions`: no code used them.
 
-[Unreleased]: https://github.com/nordmanndev/LUI/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/nordmanndev/LUI/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/nordmanndev/LUI/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/nordmanndev/LUI/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/nordmanndev/LUI/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/nordmanndev/LUI/compare/v0.2.0...v0.3.0
