@@ -233,7 +233,7 @@ public sealed class LinkedQueryTests
         // the application asks for the build (ADR-0042): a query never does
         tags.WarmUpTypoDictionary();
 
-        tags.Search("apflekuchen").CorrectedQuery.ShouldBe("apfelkuchen");
+        tags.Search("apflekuchen").CorrectedTo.ShouldBe("apfelkuchen");
 
         Insert(database, (2, "Himbeere", 50));
         tags.Refresh(2);
@@ -281,16 +281,16 @@ public sealed class LinkedQueryTests
         var tags = catalog.Create(new LuiLinkedIndexDefinition<long>("tags", index => index.SingleWord().TypoTolerance().LinkTo("tag", "id", "name", weight: "usage_count")));
         tags.Sync();
         tags.WarmUpTypoDictionary();
-        tags.Search("tirte").CorrectedQuery.ShouldBe("tarte", "the heavier word wins");
+        tags.Search("tirte").CorrectedTo.ShouldBe("tarte", "the heavier word wins");
 
         Run(database, "UPDATE tag SET usage_count = 500 WHERE id = 1;");
         tags.Refresh(1).ShouldBeTrue();
-        tags.Search("tirte").CorrectedQuery.ShouldBe("tarte", "a refresh does not move the frequencies");
+        tags.Search("tirte").CorrectedTo.ShouldBe("tarte", "a refresh does not move the frequencies");
 
         tags.RebuildTypoDictionary();
 
         tags.TypoDictionaryState.ShouldBe(LuiTypoDictionaryState.Current);
-        tags.Search("tirte").CorrectedQuery.ShouldBe("torte", "the frequencies of the table as it is now");
+        tags.Search("tirte").CorrectedTo.ShouldBe("torte", "the frequencies of the table as it is now");
     }
 
     [Fact]

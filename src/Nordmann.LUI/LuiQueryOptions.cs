@@ -63,4 +63,10 @@ public sealed record LuiQueryOptions
 
     /// <summary>Measures where the time of the query goes. Default: off.</summary>
     public bool TrackTimings { get; init; }
+
+    /// <summary>
+    /// Explains what the query did besides its hits — the typo correction: whether it ran, why not, what it searched and how far
+    /// each correction is (ADR-0085). Default: off, and <c>Explanation</c> of the result is <see langword="null"/>.
+    /// </summary>
+    public bool Explain { get; init; }
 }

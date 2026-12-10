@@ -93,13 +93,13 @@ public sealed class HostPatternTests
         initializer.ExecuteTask!.IsCompleted.ShouldBeFalse();
         catalog.Indexes().Single(index => string.Equals(index.Name, "chefs", StringComparison.Ordinal)).NeedsInitialization
             .ShouldBe(LuiInitializationNeeds.Triggers | LuiInitializationNeeds.InitialSync);
-        catalog.Index(Recipes).Search("apfelkuchn").CorrectionSkipped.ShouldBeTrue("the search answers without corrections meanwhile");
+        catalog.Index(Recipes).Search("apfelkuchn").TypoDictionaryNotReady.ShouldBeTrue("the search answers without corrections meanwhile");
 
         gate.Release.Set();
         await initializer.ExecuteTask.WaitAsync(HangStop, TestContext.Current.CancellationToken);
 
         Ready(catalog).ShouldBeTrue("Initialize() is done: every index has NeedsInitialization == None");
-        catalog.Index(Recipes).Search("apfelkuchn").CorrectionSkipped.ShouldBeFalse();
+        catalog.Index(Recipes).Search("apfelkuchn").TypoDictionaryNotReady.ShouldBeFalse();
         catalog.Index(Chefs).Search("kuchen").Hits.ShouldNotBeEmpty();
         initializer.Reported.ShouldNotBeNull().Ready.ShouldBeTrue();
 

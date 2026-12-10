@@ -64,7 +64,7 @@ public sealed class TypedHandleTests
 
         result.Hits.Count.ShouldBe(1);
         result.Timings.ShouldNotBeNull();
-        titles.Query("apflekuchen").TypoTolerance().Execute().CorrectedQuery.ShouldBe("apfelkuchen");
+        titles.Query("apflekuchen").TypoTolerance().Execute().CorrectedTo.ShouldBe("apfelkuchen");
     }
 
     [Fact]

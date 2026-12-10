@@ -57,7 +57,7 @@ internal sealed class QueryRunner
         var query = PreparedQuery.Create(input, _source.Normalization, _source.Rules);
         if (query.IsEmpty)
         {
-            return new RawResult { Query = input, Timings = Timings(options, started, started, started, started, started) };
+            return Empty(input, options, started);
         }
 
         using var connection = _database.OpenReadConnection();
@@ -84,9 +84,9 @@ internal sealed class QueryRunner
         {
             var read = Stopwatch.GetTimestamp();
 
-            (candidates, count, truncated, var queries, var corrected, var skipped, var ran) =
+            (candidates, count, truncated, var queries, var correction) =
                 Correct(connection, snapshot, query, options, candidates, count, truncated, cancellationToken);
-            var corrections = ran ? Stopwatch.GetTimestamp() : read;
+            var corrections = correction.Ran ? Stopwatch.GetTimestamp() : read;
 
             // A one- or two-character input carries no similarity worth ranking by: the
             // candidates all begin with it, and "the most popular first" is the answer (ADR-0028).
@@ -101,7 +101,7 @@ internal sealed class QueryRunner
                 query.Compact, hits);
             var done = Stopwatch.GetTimestamp();
 
-            return Result(input, count, truncated, corrected, skipped, Timings(options, started, read, corrections, rankedAt, done));
+            return Result(input, count, truncated, correction, Timings(options, started, read, corrections, rankedAt, done), Explain(options, correction));
         }
         finally
         {
@@ -116,7 +116,14 @@ internal sealed class QueryRunner
     /// </summary>
     private bool NeedsWordStarts(PreparedQuery query, LuiQueryOptions options, LuiRankingOrder order) =>
         order != LuiRankingOrder.WeightOnly
-        || (!query.IsPrefixPath && (options.TypoTolerance ?? (_typoDefault != LuiTypoDistance.None)));
+        || (!query.IsPrefixPath && CorrectionIsOn(options));
+
+    /// <summary>
+    /// Whether a query corrects a typo: the index forgives one, and the query did not switch it off (ADR-0054). A query cannot widen the
+    /// distance — <c>TypoTolerance(true)</c> on an index of <see cref="LuiTypoDistance.None"/> is off: it has no dictionary, and never will,
+    /// so it is not a dictionary that is "not ready" (issue #380).
+    /// </summary>
+    private bool CorrectionIsOn(LuiQueryOptions options) => _typoDefault != LuiTypoDistance.None && (options.TypoTolerance ?? true);
 
     /// <summary>
     /// Gives the buffers of the candidates back to the thread (issue #30).
@@ -142,25 +149,58 @@ internal sealed class QueryRunner
         string input,
         int count,
         bool truncated,
-        string? corrected,
-        bool skipped,
-        LuiTimings? timings) =>
+        Correction correction,
+        LuiTimings? timings,
+        LuiExplanation? explanation) =>
         new()
         {
             Query = input,
             CandidatesConsidered = count,
             Truncated = truncated,
-            CorrectedQuery = corrected,
-            CorrectionSkipped = skipped,
+            CorrectedTo = correction.CorrectedTo,
+            TypoDictionaryNotReady = correction.Outcome == LuiCorrectionOutcome.DictionaryNotReady,
             Timings = timings,
+            Explanation = explanation,
         };
+
+    /// <summary>The result of an input with nothing to search for: no candidate, and a correction that was too short to run.</summary>
+    private static RawResult Empty(string input, LuiQueryOptions options, long started) =>
+        new()
+        {
+            Query = input,
+            Timings = Timings(options, started, started, started, started, started),
+            Explanation = Explain(options, new Correction(LuiCorrectionOutcome.TooShort)),
+        };
+
+    /// <summary>What the correction of a query did (ADR-0085): the outcome, the correction the result names, its distance, and — only when the query explains itself — every correction that was searched.</summary>
+    private readonly record struct Correction(
+        LuiCorrectionOutcome Outcome, string? CorrectedTo = null, int Distance = 0, List<LuiCorrectionVariant>? Variants = null)
+    {
+        /// <summary>Whether the dictionary was asked.</summary>
+        internal bool Ran => Outcome is LuiCorrectionOutcome.Corrected or LuiCorrectionOutcome.NothingNear;
+    }
+
+    /// <summary>The explanation of a query, when it asked for one (ADR-0085); <see langword="null"/> otherwise — nothing is made.</summary>
+    private static LuiExplanation? Explain(LuiQueryOptions options, in Correction correction) =>
+        options.Explain
+            ? new LuiExplanation
+            {
+                Correction = new LuiCorrectionExplanation
+                {
+                    Outcome = correction.Outcome,
+                    CorrectedTo = correction.CorrectedTo,
+                    Distance = correction.CorrectedTo is null ? null : correction.Distance,
+                    Variants = correction.Variants is { } variants ? variants.AsReadOnly() : [],
+                },
+            }
+            : null;
 
     /// <summary>
     /// The typo correction, when it is wanted (ADR-0012): the candidates of the corrections united with those of the input.
     /// While another build of the dictionary runs, or when the build fails, the query does not wait for it and does not
     /// fail: it answers with what the input found, and says so (ADR-0021).
     /// </summary>
-    private (Scored[] Candidates, int Count, bool Truncated, IReadOnlyList<string> Queries, string? Corrected, bool Skipped, bool Ran) Correct(
+    private (Scored[] Candidates, int Count, bool Truncated, IReadOnlyList<string> Queries, Correction Correction) Correct(
         SqliteConnection connection,
         SqliteTransaction snapshot,
         PreparedQuery query,
@@ -170,19 +210,26 @@ internal sealed class QueryRunner
         bool truncated,
         CancellationToken cancellationToken)
     {
-        if (!(options.TypoTolerance ?? (_typoDefault != LuiTypoDistance.None)) || query.IsPrefixPath || !TypoCorrection.IsWanted(candidates, count))
+        // the order of the reasons is the order of the questions: a short input never reaches the dictionary, whatever the index forgives
+        var reason = query.IsPrefixPath ? LuiCorrectionOutcome.TooShort
+            : !CorrectionIsOn(options) ? LuiCorrectionOutcome.SwitchedOff
+            : !TypoCorrection.IsWanted(candidates, count) ? LuiCorrectionOutcome.FoundAtWordStart
+            : !_correction.IsReady() ? LuiCorrectionOutcome.DictionaryNotReady
+            : (LuiCorrectionOutcome?)null;
+        if (reason is { } notRun)
         {
-            return (candidates, count, truncated, [query.Search], null, false, false);
+            return (candidates, count, truncated, [query.Search], new Correction(notRun));
         }
 
-        if (!_correction.IsReady())
-        {
-            return (candidates, count, truncated, [query.Search], null, true, false);
-        }
-
-        var (united, total, cut, queries, corrected) =
-            _correction.Apply(connection, snapshot, query, options, candidates, count, truncated, cancellationToken);
-        return (united, total, cut, queries, corrected, false, true);
+        var explained = options.Explain ? new List<LuiCorrectionVariant>(TypoDictionary.MaxVariants) : null;
+        var (united, total, cut, queries, corrected, distance) =
+            _correction.Apply(connection, snapshot, query, options, candidates, count, truncated, explained, cancellationToken);
+        // a dictionary discarded between the question and the lookup (the index was created anew) gave no correction: it was not
+        // ready, and the query says so rather than that nothing was near (review of #387)
+        var outcome = corrected is not null ? LuiCorrectionOutcome.Corrected
+            : queries.Count == 1 && !_correction.IsReady() ? LuiCorrectionOutcome.DictionaryNotReady
+            : LuiCorrectionOutcome.NothingNear;
+        return (united, total, cut, queries, new Correction(outcome, corrected, distance, explained));
     }
 
     private static LuiTimings? Timings(

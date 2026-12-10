@@ -90,7 +90,7 @@ public sealed class PublicApiShapeTests
         [
             "LuiHit", "LuiResult", "LuiTimings", "LuiQueryOptions", "LuiCatalogOptions",
             "LuiLinkedSyncReport", "LuiSyncOptions", "LuiSyncReport", "LuiIntegrityReport",
-            "LuiIndexInfo",
+            "LuiIndexInfo", "LuiExplanation", "LuiCorrectionExplanation", "LuiCorrectionVariant",
         ];
 
         // LuiHit and LuiResult have two generic forms each (ADR-0073: without and with a payload; the non-generic forms went with #268): the guard counts all forms of a name
@@ -750,6 +750,7 @@ public sealed class PublicApiShapeTests
         .Concat(ExpectedPayloadVariants())
         .Concat(ExpectedValues())
         .Concat(ExpectedPayloadValues())
+        .Concat(ExpectedPayloadQuery())
         .Concat(ExpectedPayloadCheck())
         .Concat(ExpectedPayloadRegistry())
         .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
@@ -818,6 +819,7 @@ public sealed class PublicApiShapeTests
             ["LuiQuery<TKey>"] =
             [
                 "LuiQuery<TKey> Candidates(int candidates)",
+                "LuiQuery<TKey> Explain(bool explain = default)",
                 "LuiQuery<TKey> PriorityMode(LuiPriorityMode mode)",
                 "LuiQuery<TKey> Rank(LuiRankingOrder order)",
                 "LuiQuery<TKey> Similarity(ILuiSimilarity similarity)",
@@ -830,11 +832,12 @@ public sealed class PublicApiShapeTests
             [
                 ".ctor()",
                 "IReadOnlyList<LuiHit<TKey>> Hits { get; init; }",
+                "LuiExplanation Explanation { get; init; }",
                 "LuiTimings Timings { get; init; }",
-                "bool CorrectionSkipped { get; init; }",
+                "bool TypoDictionaryNotReady { get; init; }",
                 "bool Truncated { get; init; }",
                 "int CandidatesConsidered { get; init; }",
-                "string CorrectedQuery { get; init; }",
+                "string CorrectedTo { get; init; }",
                 "string Query { get; init; }",
             ],
             ["LuiHit<TKey>"] =
@@ -927,9 +930,18 @@ public sealed class PublicApiShapeTests
                 "int Weight { get; init; }",
                 "string Text { get; }",
             ],
+        };
+    }
+
+    /// <summary>The query, the result and the hit of the handles with a payload (ADR-0073, ADR-0074, ADR-0085).</summary>
+    private static Dictionary<string, string[]> ExpectedPayloadQuery()
+    {
+        return new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
             ["LuiQuery<TKey, TPayload>"] =
             [
                 "LuiQuery<TKey, TPayload> Candidates(int candidates)",
+                "LuiQuery<TKey, TPayload> Explain(bool explain = default)",
                 "LuiQuery<TKey, TPayload> PriorityMode(LuiPriorityMode mode)",
                 "LuiQuery<TKey, TPayload> Rank(LuiRankingOrder order)",
                 "LuiQuery<TKey, TPayload> Similarity(ILuiSimilarity similarity)",
@@ -942,11 +954,12 @@ public sealed class PublicApiShapeTests
             [
                 ".ctor()",
                 "IReadOnlyList<LuiHit<TKey, TPayload>> Hits { get; init; }",
+                "LuiExplanation Explanation { get; init; }",
                 "LuiTimings Timings { get; init; }",
-                "bool CorrectionSkipped { get; init; }",
+                "bool TypoDictionaryNotReady { get; init; }",
                 "bool Truncated { get; init; }",
                 "int CandidatesConsidered { get; init; }",
-                "string CorrectedQuery { get; init; }",
+                "string CorrectedTo { get; init; }",
                 "string Query { get; init; }",
             ],
             ["LuiHit<TKey, TPayload>"] =
@@ -1002,8 +1015,14 @@ public sealed class PublicApiShapeTests
             && attribute.ConstructorArguments[0].Value is byte found
             && found == value;
 
-        return !parameter.GetCustomAttributesData().Any(attribute => Is(attribute, "NullableAttribute", 2))
-            && parameter.DeclaringType!.GetCustomAttributesData().Any(attribute => Is(attribute, "NullableContextAttribute", 1));
+        // The compiler writes the flag of a type parameter on the parameter itself when it differs from the context of its
+        // type, and leaves it to the context otherwise — the context is the flag most members of the type have, so it moves
+        // when nullable members are added (ADR-0085 added three). 1 is "not null", whichever of the two carries it.
+        var own = parameter.GetCustomAttributesData()
+            .FirstOrDefault(attribute => string.Equals(attribute.AttributeType.Name, "NullableAttribute", StringComparison.Ordinal));
+        return own is not null
+            ? Is(own, "NullableAttribute", 1)
+            : parameter.DeclaringType!.GetCustomAttributesData().Any(attribute => Is(attribute, "NullableContextAttribute", 1));
     }
 
     /// <summary>The public members a type declares, one string each: <c>ReturnType Name(Type name, …)</c> or <c>Type Name { get; init; }</c>.</summary>

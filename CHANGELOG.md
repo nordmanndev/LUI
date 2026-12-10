@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A query explains itself on request** (#380, ADR-0085): `Query(text).Explain()` or `LuiQueryOptions.Explain`, and the result carries
+  `Explanation` — what the typo correction did (`LuiCorrectionOutcome`: `Corrected`, `NothingNear`, `TooShort`, `SwitchedOff`,
+  `FoundAtWordStart`, `DictionaryNotReady`), the correction, its distance (counted on at most the first ten letters of each word) and the
+  corrections that were searched. Without it `Explanation` is `null` and no object or list of it is made. New types: `LuiExplanation`,
+  `LuiCorrectionExplanation`, `LuiCorrectionVariant`, `LuiCorrectionOutcome`.
+
+### Changed
+
+- **Breaking: `CorrectedQuery` is `CorrectedTo`, `CorrectionSkipped` is `TypoDictionaryNotReady`** (#380, ADR-0085), on
+  `LuiResult<TKey>` and `LuiResult<TKey, TPayload>`. The old names are removed, without an obsolete step. The sample answers with
+  `correctedTo` and `typoDictionaryNotReady`.
+
 ### Fixed
 
 - **A letter left out of a word of eleven letters or more is corrected** (#381) — an input of ten letters or more, in its first
@@ -15,6 +29,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   up for beginnings of ten letters, and the rest of the word is kept. No more memory; one or two more lookups per such word
   on the correction path. The tenth letter left out is still not corrected, and a letter moved (one left out, one too many
   further on) can get a correction that finds nothing before the right one; ADR-0012 has the note and the measurements.
+- **A query that asks an index of `LuiTypoDistance.None` to correct is not told that the dictionary is not ready** (#380): such an index
+  has no dictionary and never will; `TypoDictionaryNotReady` is `false`, and the explanation says `SwitchedOff`.
+
+### Migration
+
+- Rename `result.CorrectedQuery` to `result.CorrectedTo` and `result.CorrectionSkipped` to `result.TypoDictionaryNotReady`. A client of
+  the sample reads `correctedTo` and `typoDictionaryNotReady`.
 
 ## [0.5.0] — 2026-12-10
 

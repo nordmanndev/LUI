@@ -54,7 +54,7 @@ public sealed class TypoDistanceTests
         var index = reopened.Index(new LuiIndexDefinition<long>("words", index => index.SingleWord().TypoTolerance(LuiTypoDistance.TwoErrors)));
         var result = index.Search("krttoffel");
 
-        result.CorrectedQuery.ShouldBe("kartoffel");
+        result.CorrectedTo.ShouldBe("kartoffel");
         result.Hits.ShouldHaveSingleItem().Key.ShouldBe(1);
     }
 
@@ -76,7 +76,7 @@ public sealed class TypoDistanceTests
         index.WarmUpTypoDictionary();
         var result = index.Search("krttoffel");
 
-        result.CorrectedQuery.ShouldBe("kartoffel");
+        result.CorrectedTo.ShouldBe("kartoffel");
         result.Hits.ShouldHaveSingleItem().Key.ShouldBe(1);
     }
 
@@ -92,7 +92,7 @@ public sealed class TypoDistanceTests
         words.WarmUpTypoDictionary();
 
         words.TypoDictionaryState.ShouldBe(LuiTypoDictionaryState.NotBuilt, "the memory of a dictionary would buy no correction");
-        words.Search("krttoffel").CorrectedQuery.ShouldBeNull();
+        words.Search("krttoffel").CorrectedTo.ShouldBeNull();
         words.Search("krttoffel").Hits.ShouldBeEmpty();
     }
 
@@ -155,21 +155,23 @@ public sealed class TypoDistanceTests
         none.WarmUpTypoDictionary();
         one.WarmUpTypoDictionary();
 
-        // a query that asks for the correction of an index that forgives nothing is no error — and it is told that the
-        // correction was skipped: the distance of the index is the ceiling of the query
-        var asked = none.Query("kartofel").TypoTolerance(true).Execute();
-        asked.CorrectedQuery.ShouldBeNull("a distance of None forgives nothing, and a query cannot widen it");
-        asked.CorrectionSkipped.ShouldBeTrue();
+        // a query that asks for the correction of an index that forgives nothing is no error — the distance of the index is
+        // the ceiling of the query. It is not told that a dictionary is not ready: there is none, and there never will be
+        // (issue #380); the explanation says that the correction is off
+        var asked = none.Query("kartofel").TypoTolerance(true).Explain().Execute();
+        asked.CorrectedTo.ShouldBeNull("a distance of None forgives nothing, and a query cannot widen it");
+        asked.TypoDictionaryNotReady.ShouldBeFalse();
+        asked.Explanation!.Correction.Outcome.ShouldBe(LuiCorrectionOutcome.SwitchedOff);
         asked.Hits.ShouldBeEmpty();
 
         // a query may switch the correction off
         var off = one.Query("kartofel").TypoTolerance(false).Execute();
-        off.CorrectedQuery.ShouldBeNull();
+        off.CorrectedTo.ShouldBeNull();
         off.Hits.ShouldBeEmpty();
 
         // and it may ask for nothing: the distance of the index answers
         var on = one.Query("kartofel").Execute();
-        on.CorrectedQuery.ShouldBe("kartoffel");
+        on.CorrectedTo.ShouldBe("kartoffel");
         on.Hits.ShouldHaveSingleItem().Key.ShouldBe(1);
     }
 
@@ -190,11 +192,11 @@ public sealed class TypoDistanceTests
 
         // "krttoffel" is two letters away from "kartoffel" — and one error is not two
         var corrected = two.Search("krttoffel");
-        corrected.CorrectedQuery.ShouldBe("kartoffel");
+        corrected.CorrectedTo.ShouldBe("kartoffel");
         corrected.Hits.ShouldHaveSingleItem().Key.ShouldBe(1);
 
         var refused = one.Search("krttoffel");
-        refused.CorrectedQuery.ShouldBeNull("one error is not two");
+        refused.CorrectedTo.ShouldBeNull("one error is not two");
         refused.Hits.ShouldBeEmpty();
     }
 

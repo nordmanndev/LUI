@@ -35,11 +35,13 @@ internal sealed class TypoCorrection(TypoDictionary typos, CandidateReader candi
 
     /// <summary>
     /// The candidates of the input and of its corrections, united; the inputs that were searched (the
-    /// input first); and the correction that was searched, if one still has a candidate after the cap. It does not build
-    /// the dictionary: the caller asks <see cref="IsReady"/> first — a dictionary that is not built gives no correction
-    /// (review of pull request 34, M8).
+    /// input first); and the correction that was searched, if one still has a candidate after the cap. With
+    /// <paramref name="explained"/> every correction that was searched is added to it, and the distance of that correction is
+    /// returned (ADR-0085); without it the distance is 0 and nothing more is made.
+    /// It does not build the dictionary: the caller asks <see cref="IsReady"/> first — a dictionary that is not built gives no
+    /// correction (review of pull request 34, M8).
     /// </summary>
-    internal (Scored[] Candidates, int Count, bool Truncated, IReadOnlyList<string> Queries, string? Corrected) Apply(
+    internal (Scored[] Candidates, int Count, bool Truncated, IReadOnlyList<string> Queries, string? Corrected, int Distance) Apply(
         SqliteConnection connection,
         SqliteTransaction snapshot,
         PreparedQuery query,
@@ -47,14 +49,18 @@ internal sealed class TypoCorrection(TypoDictionary typos, CandidateReader candi
         Scored[] found,
         int count,
         bool truncated,
+        List<LuiCorrectionVariant>? explained,
         CancellationToken cancellationToken)
     {
         var queries = new List<string> { query.Search };
         var parts = new List<(Scored[] Items, int Count)> { (found, count) };
 
-        foreach (var text in typos.Corrections(query.Search))
+        // the distances are counted only for an explanation: a query without one makes nothing more (ADR-0085)
+        var distances = explained is null ? null : new List<int>(TypoDictionary.MaxVariants);
+        var corrections = typos.Corrections(query.Search, distances);
+        for (var j = 0; j < corrections.Count; j++)
         {
-            var variant = PreparedQuery.Create(text, source.Normalization, source.Rules);
+            var variant = PreparedQuery.Create(corrections[j], source.Normalization, source.Rules);
             if (variant.IsPrefixPath || variant.IsEmpty)
             {
                 continue;
@@ -63,6 +69,7 @@ internal sealed class TypoCorrection(TypoDictionary typos, CandidateReader candi
             queries.Add(variant.Search);
             var items = candidates.Read(
                 connection, snapshot, variant, options, (byte)(queries.Count - 1), wordStarts: true, cancellationToken, out var itemCount, out var itemsTruncated);
+            explained?.Add(new LuiCorrectionVariant { Text = variant.Search, Distance = distances![j], Candidates = itemCount });
 
             truncated |= itemsTruncated;
             if (itemCount > 0)
@@ -73,7 +80,7 @@ internal sealed class TypoCorrection(TypoDictionary typos, CandidateReader candi
 
         if (parts.Count == 1)
         {
-            return (found, count, truncated, queries, null);
+            return (found, count, truncated, queries, null, 0);
         }
 
         var united = Union(parts, options.Candidates, out var total, out var capped);
@@ -98,7 +105,7 @@ internal sealed class TypoCorrection(TypoDictionary typos, CandidateReader candi
             }
         }
 
-        return (united, total, truncated | capped, queries, best > 0 ? queries[best] : null);
+        return (united, total, truncated | capped, queries, best > 0 ? queries[best] : null, best > 0 && explained is not null ? explained[best - 1].Distance : 0);
     }
 
     /// <summary>

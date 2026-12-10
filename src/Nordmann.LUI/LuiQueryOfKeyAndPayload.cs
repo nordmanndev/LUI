@@ -86,6 +86,15 @@ public sealed class LuiQuery<TKey, TPayload>
         return this;
     }
 
+    /// <summary>Explains what the query did besides its hits — the typo correction (ADR-0085).</summary>
+    /// <param name="explain">Whether the result carries an <c>Explanation</c>.</param>
+    /// <returns>The query.</returns>
+    public LuiQuery<TKey, TPayload> Explain(bool explain = true)
+    {
+        _options = _options with { Explain = explain };
+        return this;
+    }
+
     /// <summary>Runs the query.</summary>
     /// <param name="cancellationToken">Checked while the query runs.</param>
     /// <returns>The answer.</returns>

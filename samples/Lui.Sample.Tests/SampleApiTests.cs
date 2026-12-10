@@ -117,8 +117,8 @@ public sealed class SampleApiTests(SampleHost host) : IClassFixture<SampleHost>
     {
         var result = await Suggest("recipes", "kartofel");
 
-        result["correctedQuery"]!.GetValue<string>().ShouldBe("kartoffel");
-        result["correctionSkipped"]!.GetValue<bool>().ShouldBeFalse();
+        result["correctedTo"]!.GetValue<string>().ShouldBe("kartoffel");
+        result["typoDictionaryNotReady"]!.GetValue<bool>().ShouldBeFalse();
         ShouldFind(Texts(result), "Kartoffelsuppe");
     }
 
@@ -133,16 +133,16 @@ public sealed class SampleApiTests(SampleHost host) : IClassFixture<SampleHost>
     public async Task Every_index_has_a_typo_dictionary_of_its_own_so_a_search_among_tags_is_never_corrected_towards_names()
     {
         // owner's requirement (#48, ADR-0025), seen from the page
-        (await Suggest("names", "megn"))["correctedQuery"]!.GetValue<string>().ShouldBe("mega");
+        (await Suggest("names", "megn"))["correctedTo"]!.GetValue<string>().ShouldBe("mega");
         ShouldFind(Texts(await Suggest("names", "megn")), "Megan Müller");
 
         var tags = await Suggest("tags", "megn");
-        tags["correctedQuery"].ShouldBeNull();
+        tags["correctedTo"].ShouldBeNull();
         Texts(tags).ShouldBeEmpty();
 
-        (await Suggest("tags", "vegn"))["correctedQuery"]!.GetValue<string>().ShouldBe("vege");
+        (await Suggest("tags", "vegn"))["correctedTo"]!.GetValue<string>().ShouldBe("vege");
         var names = await Suggest("names", "vegn");
-        names["correctedQuery"].ShouldBeNull();
+        names["correctedTo"].ShouldBeNull();
         Texts(names).ShouldBeEmpty();
     }
 
@@ -156,7 +156,7 @@ public sealed class SampleApiTests(SampleHost host) : IClassFixture<SampleHost>
         byWeight.ShouldBe([.. byWeight.OrderByDescending(weight => weight)], "WeightOnly: the order of the weights");
 
         var noTypo = await Get("/api/suggest/recipes?q=kartofel&typo=false");
-        noTypo["correctedQuery"].ShouldBeNull();
+        noTypo["correctedTo"].ShouldBeNull();
         Texts(noTypo).ShouldBeEmpty();
 
         var timed = await Get("/api/suggest/recipes?q=kuchen&timings=true");

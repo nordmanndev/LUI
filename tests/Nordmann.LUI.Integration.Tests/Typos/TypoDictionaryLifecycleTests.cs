@@ -25,8 +25,8 @@ public sealed class TypoDictionaryLifecycleTests
 
         var result = words.Search("kartofel");
 
-        result.CorrectionSkipped.ShouldBeTrue();
-        result.CorrectedQuery.ShouldBeNull();
+        result.TypoDictionaryNotReady.ShouldBeTrue();
+        result.CorrectedTo.ShouldBeNull();
         result.Hits.ShouldBeEmpty();
         words.TypoDictionaryState.ShouldBe(LuiTypoDictionaryState.NotBuilt, "the query does not build the dictionary");
     }
@@ -50,7 +50,7 @@ public sealed class TypoDictionaryLifecycleTests
 
         var result = words.Search("kartofel");
 
-        result.CorrectionSkipped.ShouldBeTrue();
+        result.TypoDictionaryNotReady.ShouldBeTrue();
         words.TypoDictionaryState.ShouldBe(LuiTypoDictionaryState.NotBuilt);
         await writer.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
     }
@@ -75,17 +75,17 @@ public sealed class TypoDictionaryLifecycleTests
         words.TypoDictionaryState.ShouldBe(LuiTypoDictionaryState.Building);
 
         var during = words.Search("kartofel");
-        during.CorrectionSkipped.ShouldBeTrue();
-        during.CorrectedQuery.ShouldBeNull();
-        words.Search("kartof").CorrectionSkipped.ShouldBeFalse("a query with hits needs no correction, so nothing was skipped");
+        during.TypoDictionaryNotReady.ShouldBeTrue();
+        during.CorrectedTo.ShouldBeNull();
+        words.Search("kartof").TypoDictionaryNotReady.ShouldBeFalse("a query with hits needs no correction, so nothing was skipped");
 
         release.Set();
         await warmUp.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         var after = words.Search("kartofel");
         words.TypoDictionaryState.ShouldBe(LuiTypoDictionaryState.Current);
-        after.CorrectionSkipped.ShouldBeFalse();
-        after.CorrectedQuery.ShouldBe("kartoffel");
+        after.TypoDictionaryNotReady.ShouldBeFalse();
+        after.CorrectedTo.ShouldBe("kartoffel");
     }
 
     [Fact]
@@ -104,14 +104,14 @@ public sealed class TypoDictionaryLifecycleTests
         words.TypoDictionaryState.ShouldBe(LuiTypoDictionaryState.NotBuilt);
 
         var query = words.Search("kartofel");
-        query.CorrectionSkipped.ShouldBeTrue();
-        query.CorrectedQuery.ShouldBeNull();
+        query.TypoDictionaryNotReady.ShouldBeTrue();
+        query.CorrectedTo.ShouldBeNull();
         words.TypoDictionaryState.ShouldBe(LuiTypoDictionaryState.NotBuilt, "the query does not build the dictionary");
 
         fail = false;
         words.WarmUpTypoDictionary();
         words.TypoDictionaryState.ShouldBe(LuiTypoDictionaryState.Current);
-        words.Search("kartofel").CorrectedQuery.ShouldBe("kartoffel");
+        words.Search("kartofel").CorrectedTo.ShouldBe("kartoffel");
     }
 
     [Fact]
@@ -133,12 +133,12 @@ public sealed class TypoDictionaryLifecycleTests
         words.TypoDictionaryState.ShouldBe(LuiTypoDictionaryState.NotBuilt);
 
         var query = words.Search("kartofel");
-        query.CorrectionSkipped.ShouldBeTrue();
+        query.TypoDictionaryNotReady.ShouldBeTrue();
         words.TypoDictionaryState.ShouldBe(LuiTypoDictionaryState.NotBuilt, "the query does not build the dictionary");
 
         words.WarmUpTypoDictionary();
         words.TypoDictionaryState.ShouldBe(LuiTypoDictionaryState.Current);
-        words.Search("kartofel").CorrectedQuery.ShouldBe("kartoffel");
+        words.Search("kartofel").CorrectedTo.ShouldBe("kartoffel");
     }
 
     [Fact]
@@ -153,7 +153,7 @@ public sealed class TypoDictionaryLifecycleTests
 
         words.Sync(Entries("kartoffel", "tomate"));
         words.TypoDictionaryState.ShouldBe(LuiTypoDictionaryState.Current);
-        words.Search("tomahe").CorrectedQuery.ShouldBe("tomate", "a word a sync added is known at once");
+        words.Search("tomahe").CorrectedTo.ShouldBe("tomate", "a word a sync added is known at once");
 
         words.Sync(Entries("tomate"));
         words.TypoDictionaryState.ShouldBe(LuiTypoDictionaryState.Current, "there is no stale state (ADR-0025)");
@@ -163,7 +163,7 @@ public sealed class TypoDictionaryLifecycleTests
 
         words.RebuildTypoDictionary();
         words.TypoDictionaryState.ShouldBe(LuiTypoDictionaryState.Current);
-        words.Search("kartofel").CorrectedQuery.ShouldBeNull("built anew, the removed word is gone");
+        words.Search("kartofel").CorrectedTo.ShouldBeNull("built anew, the removed word is gone");
     }
 
     [Fact]
@@ -183,13 +183,13 @@ public sealed class TypoDictionaryLifecycleTests
 
         var tagQuery = tags.Search("megn");
         tagQuery.Hits.ShouldBeEmpty("'megan' is a name, not a tag");
-        tagQuery.CorrectedQuery.ShouldBeNull();
+        tagQuery.CorrectedTo.ShouldBeNull();
 
         var nameQuery = names.Search("vegn");
         nameQuery.Hits.ShouldBeEmpty("'vegan' is a tag, not a name");
-        nameQuery.CorrectedQuery.ShouldBeNull();
+        nameQuery.CorrectedTo.ShouldBeNull();
 
-        tags.Search("vegn").CorrectedQuery.ShouldBe("vega", "the dictionary holds beginnings; the search finds 'vegan' with it");
+        tags.Search("vegn").CorrectedTo.ShouldBe("vega", "the dictionary holds beginnings; the search finds 'vegan' with it");
         tags.Search("vegn").Hits.ShouldHaveSingleItem().Text.ShouldBe("vegan");
         names.Search("megn").Hits.ShouldHaveSingleItem().Text.ShouldBe("megan");
     }
@@ -202,7 +202,7 @@ public sealed class TypoDictionaryLifecycleTests
         var words = catalog.Create(new LuiIndexDefinition<long>("words", index => index.SingleWord()));
         words.Sync(Entries("kartoffel"));
 
-        words.Search("kartofel").CorrectionSkipped.ShouldBeFalse();
+        words.Search("kartofel").TypoDictionaryNotReady.ShouldBeFalse();
         words.TypoDictionaryState.ShouldBe(LuiTypoDictionaryState.NotBuilt);
     }
 
@@ -363,7 +363,7 @@ public sealed class TypoDictionaryLifecycleTests
         importer.Upsert(2, "Zwetschge", 5);
 
         var result = reader.Query("zwetchge").Execute();
-        result.CorrectedQuery.ShouldBe("zwetschge");
+        result.CorrectedTo.ShouldBe("zwetschge");
         result.Hits.ShouldHaveSingleItem().Key.ShouldBe(2);
     }
 
@@ -376,14 +376,14 @@ public sealed class TypoDictionaryLifecycleTests
         var first = catalog.Create(new LuiIndexDefinition<long>("words", index => index.SingleWord().TypoTolerance()));
         first.Upsert(1, "Apfelkuchen", 10);
         first.WarmUpTypoDictionary();
-        first.Query("apflekuchen").Execute().CorrectedQuery.ShouldBe("apfelkuchen");
+        first.Query("apflekuchen").Execute().CorrectedTo.ShouldBe("apfelkuchen");
 
         catalog.DropIndex("words");
         var second = catalog.Create(new LuiIndexDefinition<long>("words", index => index.SingleWord().TypoTolerance()));
         second.Upsert(1, "Birnentorte", 10);
 
         var result = second.Query("apflekuchen").Execute();
-        result.CorrectedQuery.ShouldBeNull("the words of the dropped index are gone");
+        result.CorrectedTo.ShouldBeNull("the words of the dropped index are gone");
         result.Hits.ShouldBeEmpty();
     }
 
@@ -403,7 +403,7 @@ public sealed class TypoDictionaryLifecycleTests
 
         Should.NotThrow(() => words.WarmUpTypoDictionary());
         Should.NotThrow(() => words.WarmUpTypoDictionary());
-        words.Query("apflekuchen").TrackTimings().Execute().CorrectedQuery.ShouldBe("apfelkuchen");
+        words.Query("apflekuchen").TrackTimings().Execute().CorrectedTo.ShouldBe("apfelkuchen");
     }
 
     // the shape of the API before 0.1.0 (ADR-0013), the builder and the interfaces
@@ -417,7 +417,7 @@ public sealed class TypoDictionaryLifecycleTests
         var titles = catalog.Create(new LuiIndexDefinition<long>("titles", index => index.MultiWord().TypoTolerance()));
         titles.Upsert(1, "Schifffahrt", 10);
         titles.WarmUpTypoDictionary();
-        titles.Search("schiffb").CorrectedQuery.ShouldBe("schifff");
+        titles.Search("schiffb").CorrectedTo.ShouldBe("schifff");
 
         using (var connection = database.Connect())
         using (var transaction = connection.BeginTransaction())
@@ -428,13 +428,13 @@ public sealed class TypoDictionaryLifecycleTests
 
         titles.Count().ShouldBe(1);
         var stale = titles.Search("schiffb");
-        stale.CorrectedQuery.ShouldBeNull("to the dictionary, schiffb is a beginning of the index now");
+        stale.CorrectedTo.ShouldBeNull("to the dictionary, schiffb is a beginning of the index now");
         stale.Hits.ShouldBeEmpty();
 
         titles.RebuildTypoDictionary();
 
         var rebuilt = titles.Search("schiffb");
-        rebuilt.CorrectedQuery.ShouldBe("schifff");
+        rebuilt.CorrectedTo.ShouldBe("schifff");
         rebuilt.Hits.ShouldHaveSingleItem().Key.ShouldBe(1);
     }
 

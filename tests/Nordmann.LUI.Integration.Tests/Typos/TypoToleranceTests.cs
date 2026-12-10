@@ -16,7 +16,7 @@ public sealed class TypoToleranceTests
 
         var result = recipes.Index.Query("apflekuchen").Execute();
 
-        result.CorrectedQuery.ShouldBe("apfelkuchen");
+        result.CorrectedTo.ShouldBe("apfelkuchen");
         result.Hits.Select(h => h.Text).Take(3).ShouldBe(
             ["Apfelkuchen", "Gedeckter Apfelkuchen", "Apfel Kuchen"],
             ignoreOrder: true);
@@ -33,7 +33,7 @@ public sealed class TypoToleranceTests
         using var database = new TestDatabase();
         using var recipes = Recipes(database);
 
-        recipes.Index.Query(typed).Execute().CorrectedQuery.ShouldBeNull();
+        recipes.Index.Query(typed).Execute().CorrectedTo.ShouldBeNull();
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public sealed class TypoToleranceTests
 
         var result = recipes.Index.Query("apflekuchen sahne").Execute();
 
-        result.CorrectedQuery.ShouldBe("apfelkuchen sahne");
+        result.CorrectedTo.ShouldBe("apfelkuchen sahne");
         result.Hits.ShouldHaveSingleItem().Text.ShouldBe("Apfelkuchen mit Sahne");
     }
 
@@ -62,7 +62,7 @@ public sealed class TypoToleranceTests
 
         var result = recipes.Index.Query(typed).Execute();
 
-        result.CorrectedQuery.ShouldBe(expected);
+        result.CorrectedTo.ShouldBe(expected);
         result.Hits.Select(h => h.Text).Contains("Apfelkuchen", StringComparer.Ordinal).ShouldBeTrue("for '" + typed + "'");
     }
 
@@ -77,7 +77,7 @@ public sealed class TypoToleranceTests
 
         var result = recipes.Index.Query(typed).Execute();
 
-        result.CorrectedQuery.ShouldBeNull();
+        result.CorrectedTo.ShouldBeNull();
         result.Hits.ShouldBeEmpty();
     }
 
@@ -96,7 +96,7 @@ public sealed class TypoToleranceTests
 
         var result = people.Query("muller").Execute();
 
-        result.CorrectedQuery.ShouldBe("mueller");
+        result.CorrectedTo.ShouldBe("mueller");
         result.Hits.ShouldHaveSingleItem().Key.ShouldBe(1);
     }
 
@@ -115,7 +115,7 @@ public sealed class TypoToleranceTests
 
         var result = words.Query("apflekuchen").Execute();
 
-        result.CorrectedQuery.ShouldBe("apfelkuchen");
+        result.CorrectedTo.ShouldBe("apfelkuchen");
         result.Hits.Select(h => h.Text).Contains("Apfelkuchen", StringComparer.Ordinal).ShouldBeTrue();
         result.Hits.Select(h => h.Text).Contains("Teigapflekuchen", StringComparer.Ordinal).ShouldBeTrue("the candidates of the original input stay");
         result.Hits[0].Text.ShouldBe("Apfelkuchen", "the word start of the corrected input comes first");
@@ -134,12 +134,12 @@ public sealed class TypoToleranceTests
         words.WarmUpTypoDictionary();
 
         var on = words.Query("apflekuchen").Execute();
-        on.CorrectedQuery.ShouldBe("apfelkuchen");
+        on.CorrectedTo.ShouldBe("apfelkuchen");
         on.Hits.ShouldHaveSingleItem().Key.ShouldBe(1);
 
         var off = words.Query("apflekuchen").TypoTolerance(false).Execute();
         off.Hits.ShouldBeEmpty();
-        off.CorrectedQuery.ShouldBeNull();
+        off.CorrectedTo.ShouldBeNull();
     }
 
     [Fact]
@@ -151,7 +151,7 @@ public sealed class TypoToleranceTests
         var result = recipes.Index.Query("apflekuchen").TypoTolerance(false).Execute();
 
         result.Hits.ShouldBeEmpty();
-        result.CorrectedQuery.ShouldBeNull();
+        result.CorrectedTo.ShouldBeNull();
     }
 
     [Fact]
@@ -161,8 +161,8 @@ public sealed class TypoToleranceTests
         using var recipes = Recipes(database);
 
         recipes.Index.Search("apflekuchen", new LuiQueryOptions { TypoTolerance = false }).Hits.ShouldBeEmpty();
-        recipes.Index.Search("apflekuchen", new LuiQueryOptions { TypoTolerance = true }).CorrectedQuery.ShouldBe("apfelkuchen");
-        recipes.Index.Search("apflekuchen", new LuiQueryOptions()).CorrectedQuery.ShouldBe("apfelkuchen", "null: as the index says");
+        recipes.Index.Search("apflekuchen", new LuiQueryOptions { TypoTolerance = true }).CorrectedTo.ShouldBe("apfelkuchen");
+        recipes.Index.Search("apflekuchen", new LuiQueryOptions()).CorrectedTo.ShouldBe("apfelkuchen", "null: as the index says");
     }
 
     [Theory]
@@ -174,7 +174,7 @@ public sealed class TypoToleranceTests
         using var database = new TestDatabase();
         using var recipes = Recipes(database);
 
-        recipes.Index.Query(typed).Execute().CorrectedQuery.ShouldBeNull();
+        recipes.Index.Query(typed).Execute().CorrectedTo.ShouldBeNull();
     }
 
     [Fact]
@@ -192,10 +192,10 @@ public sealed class TypoToleranceTests
 
         var together = titles.Query("apflekuchen").Execute();
         together.Hits.ShouldBeEmpty();
-        together.CorrectedQuery.ShouldBeNull();
+        together.CorrectedTo.ShouldBeNull();
 
         var apart = titles.Query("apfle kuchen").Execute();
-        apart.CorrectedQuery.ShouldBe("apfel kuchen");
+        apart.CorrectedTo.ShouldBe("apfel kuchen");
         apart.Hits.ShouldHaveSingleItem().Key.ShouldBe(1);
     }
 
@@ -208,7 +208,7 @@ public sealed class TypoToleranceTests
         var result = recipes.Index.Query("qqqqqqqq").Execute();
 
         result.Hits.ShouldBeEmpty();
-        result.CorrectedQuery.ShouldBeNull();
+        result.CorrectedTo.ShouldBeNull();
     }
 
     [Fact]
@@ -224,7 +224,7 @@ public sealed class TypoToleranceTests
 
         var result = words.Query("donaudampgschifffahrtsgesellschaft").Execute();
 
-        result.CorrectedQuery.ShouldBe("donaudampfschifffahrtsgesellschaft");
+        result.CorrectedTo.ShouldBe("donaudampfschifffahrtsgesellschaft");
         result.Hits.ShouldHaveSingleItem().Key.ShouldBe(1);
     }
 
@@ -238,7 +238,7 @@ public sealed class TypoToleranceTests
         recipes.Index.Upsert(20, "Himbeere", 50);
 
         var result = recipes.Index.Query("himbere").Execute();
-        result.CorrectedQuery.ShouldNotBeNull();
+        result.CorrectedTo.ShouldNotBeNull();
         result.Hits.ShouldHaveSingleItem().Key.ShouldBe(20);
     }
 
@@ -259,7 +259,7 @@ public sealed class TypoToleranceTests
 
         var after = recipes.Index.Query("himbere").Execute();
         after.Hits.ShouldBeEmpty();
-        after.CorrectedQuery.ShouldBeNull("the removed word is no longer in the dictionary");
+        after.CorrectedTo.ShouldBeNull("the removed word is no longer in the dictionary");
     }
 
     [Fact]
@@ -270,7 +270,7 @@ public sealed class TypoToleranceTests
         var words = catalog.Create(new LuiIndexDefinition<long>("words", index => index.SingleWord().TypoTolerance().TypoTolerance(LuiTypoDistance.None)));
         words.Upsert(1, "Apfelkuchen", 10);
 
-        words.Query("apflekuchen").Execute().CorrectedQuery.ShouldBeNull();
+        words.Query("apflekuchen").Execute().CorrectedTo.ShouldBeNull();
     }
 
     [Fact]
@@ -287,7 +287,7 @@ public sealed class TypoToleranceTests
 
         var result = tags.Query("vegna").Execute();
 
-        result.CorrectedQuery.ShouldNotBeNull();
+        result.CorrectedTo.ShouldNotBeNull();
         result.Hits[0].Key.ShouldBe(1, "the system tag stays first");
     }
 
@@ -325,7 +325,7 @@ public sealed class TypoToleranceTests
             for (var round = 0; round < 150; round++)
             {
                 var result = recipes.Index.Query("apflekuchen").Execute();
-                result.CorrectedQuery.ShouldBe("apfelkuchen");
+                result.CorrectedTo.ShouldBe("apfelkuchen");
                 result.Hits.Count.ShouldBeGreaterThan(0);
             }
         })).ToArray();
@@ -359,7 +359,7 @@ public sealed class TypoToleranceTests
 
         var result = words.Query("apfle").Candidates(candidates).Execute();
 
-        result.CorrectedQuery.ShouldBe("apfel");
+        result.CorrectedTo.ShouldBe("apfel");
         result.Hits.Select(h => h.Text).Contains("Apfelkuchen", StringComparer.Ordinal).ShouldBeTrue();
         result.Hits[0].Text.ShouldBe("Apfelkuchen", "the word start of the corrected input comes first");
     }
@@ -380,7 +380,7 @@ public sealed class TypoToleranceTests
         var result = titles.Query("apfle").Execute();
 
         // the correction is there, and both spellings of the text are hits: one hit per entry (ADR-0055)
-        result.CorrectedQuery.ShouldBe("apfel");
+        result.CorrectedTo.ShouldBe("apfel");
         result.Hits.Count.ShouldBe(2);
         result.Hits.Select(h => h.Text).ShouldBe(["Bratapfle Apfel", "bratapfle apfel"]);
         result.Hits.ShouldAllBe(hit => hit.AtWordStart);
@@ -403,7 +403,7 @@ public sealed class TypoToleranceTests
         var result = titles.Query("apfle").Execute();
 
         // the two spellings are two hits, and the correction still reaches the title that has the word start
-        result.CorrectedQuery.ShouldBe("apfel");
+        result.CorrectedTo.ShouldBe("apfel");
         result.Hits.Count(h => string.Equals(h.Text, "Teigapfle", StringComparison.OrdinalIgnoreCase)).ShouldBe(2);
         result.Hits.Select(h => h.Text).Contains("Apfelkuchen", StringComparer.Ordinal).ShouldBeTrue();
     }
@@ -423,8 +423,8 @@ public sealed class TypoToleranceTests
         on.WarmUpTypoDictionary();
         off.WarmUpTypoDictionary();
 
-        on.Query("apflekuchen").Execute().CorrectedQuery.ShouldBe("apfelkuchen");
-        off.Query("apflekuchen").Execute().CorrectedQuery.ShouldBeNull();
+        on.Query("apflekuchen").Execute().CorrectedTo.ShouldBe("apfelkuchen");
+        off.Query("apflekuchen").Execute().CorrectedTo.ShouldBeNull();
     }
 
     private static Fixture Recipes(TestDatabase database)

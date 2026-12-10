@@ -173,10 +173,10 @@ try
 
         // and a typo
         var typo = titles.Query("apfle kuchen").Execute();
-        Console.WriteLine($"apfle kuchen -> {typo.CorrectedQuery} ({typo.Hits.Count} hits)");
+        Console.WriteLine($"apfle kuchen -> {typo.CorrectedTo} ({typo.Hits.Count} hits)");
 
         if (first != "Apfelkuchen" || system != "vegan" || reordered != "Apfel Kuchen" || compact != "Apfel Kuchen"
-            || typo.CorrectedQuery != "apfel kuchen" || typo.Hits.Count != 2)
+            || typo.CorrectedTo != "apfel kuchen" || typo.Hits.Count != 2)
         {
             Console.Error.WriteLine("the packed library answered a query wrongly");
             return 1;

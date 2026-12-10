@@ -47,7 +47,7 @@ test('a request that is not a suggestion goes on untouched', async () => {
 test('the response is the presenter’s items, and the whole envelope goes to the bus', async () => {
     const { transport, calls, events } = setup();
     const pending = transport.fetch('/api/suggest/recipes?q=apfel&timings=true');
-    calls[0].resolve({ ...envelope('apfel'), correctedQuery: 'apfel', timings: { totalMs: 1 } });
+    calls[0].resolve({ ...envelope('apfel'), correctedTo: 'apfel', timings: { totalMs: 1 } });
     const response = await pending;
 
     assert.deepEqual(await response.json(), { results: [{ key: 1, label: 'apfel' }] });
@@ -55,7 +55,7 @@ test('the response is the presenter’s items, and the whole envelope goes to th
     const [, detail] = events[1];
     assert.equal(detail.index, 'recipes');
     assert.deepEqual(detail.request, { q: 'apfel', timings: 'true' });
-    assert.equal(detail.envelope.correctedQuery, 'apfel');
+    assert.equal(detail.envelope.correctedTo, 'apfel');
     assert.equal(detail.roundtripMs, 5);
 });
 
