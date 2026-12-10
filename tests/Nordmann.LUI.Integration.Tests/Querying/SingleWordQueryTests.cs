@@ -424,7 +424,7 @@ public sealed class SingleWordQueryTests
         var result = tags.Query("Äpfel").Execute();
 
         result.Query.ShouldBe("Äpfel");
-        result.CorrectedQuery.ShouldBeNull();
+        result.CorrectedTo.ShouldBeNull();
     }
 
     // review of pull request 6, B2: one snapshot for the candidates and the hits

@@ -16,11 +16,14 @@ internal readonly record struct RawResult
     internal bool Truncated { get; init; }
 
     /// <summary>What was searched when the typo tolerance corrected the input.</summary>
-    internal string? CorrectedQuery { get; init; }
+    internal string? CorrectedTo { get; init; }
 
-    /// <summary>Whether a correction was wanted and not searched.</summary>
-    internal bool CorrectionSkipped { get; init; }
+    /// <summary>Whether a correction was wanted and the typo dictionary was not ready for it.</summary>
+    internal bool TypoDictionaryNotReady { get; init; }
 
     /// <summary>Where the time went; only set with <see cref="LuiQueryOptions.TrackTimings"/>.</summary>
     internal LuiTimings? Timings { get; init; }
+
+    /// <summary>What the query did besides its hits; only set with <see cref="LuiQueryOptions.Explain"/>.</summary>
+    internal LuiExplanation? Explanation { get; init; }
 }

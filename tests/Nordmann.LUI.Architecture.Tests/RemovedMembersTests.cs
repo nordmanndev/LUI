@@ -5,7 +5,7 @@ using Shouldly;
 namespace Nordmann.LUI.Architecture.Tests;
 
 /// <summary>
-/// The members that 0.4.0 removed (the removal table of the epic #258, #268) stay out of the documentation. A removed
+/// The members that 0.4.0 removed (the removal table of the epic #258, #268), and the two that 0.6.0 renamed (#380), stay out of the documentation. A removed
 /// name may stand in two places only: in <c>CHANGELOG.md</c>, where the migration notes are, and in the <b>before</b>
 /// half of a before / after example — a fenced <c>text</c> block whose first line is <c>// before</c> (the after half is
 /// a <c>csharp</c> block, and the package smoke test and <c>tools/tutorial-check.py</c> compile it). Everywhere else a
@@ -67,6 +67,9 @@ public sealed partial class RemovedMembersTests
         new("HasPayload", Compiled(@"\bHasPayload\b"), "if (hit.HasPayload) { }"),
         new("AddLuiWarmup", Compiled(@"\bAddLuiWarmup\b"), "services.AddLuiWarmup();"),
         new("LuiWarmupOptions", Compiled(@"\bLuiWarmupOptions\b"), "new LuiWarmupOptions()"),
+        // renamed in 0.6.0 without an obsolete step (issue #380, ADR-0085): CorrectedTo and TypoDictionaryNotReady
+        new("CorrectedQuery", Compiled(@"\b[Cc]orrectedQuery\b"), "Console.WriteLine(result.CorrectedQuery);"),
+        new("CorrectionSkipped", Compiled(@"\b[Cc]orrectionSkipped\b"), "if (result.CorrectionSkipped) { }"),
     ];
 
     /// <summary>The names that the CHANGELOG has to carry a migration note for — one for every row of the removal table.</summary>

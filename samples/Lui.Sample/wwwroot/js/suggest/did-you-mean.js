@@ -5,7 +5,7 @@ import { el } from '../core/dom.js';
  *
  * The typo tolerance (ADR-0012) searches a corrected word besides the typed one, so the list can show hits the typed text does
  * not contain, while the input still holds the typo. The page does not hide that and does not try to mark it: it says it, in
- * one line above the list, and the line is a way to search the corrected word as it is. (The envelope's `correctedQuery` is
+ * one line above the list, and the line is a way to search the corrected word as it is. (The envelope's `correctedTo` is
  * what the search used; it is the beginning of a word when the dictionary holds beginnings — "mega" for "megn".)
  */
 
@@ -14,7 +14,7 @@ import { el } from '../core/dom.js';
  * @returns {string|null} the corrected query, when LUI corrected and it is not what was typed
  */
 export function correctionOf(envelope) {
-    const corrected = envelope?.correctedQuery;
+    const corrected = envelope?.correctedTo;
     if (!corrected) {
         return null;
     }

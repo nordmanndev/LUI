@@ -410,7 +410,7 @@ expect_caught "a-report-without-the-first-group-of-its-cases" "${ARCHITECTURE_PR
 #     still builds and only the guard of the vocabulary can react.
 expect_caught "the-old-word-returns-to-the-public-surface" "${ARCHITECTURE_PROJECT}" \
   "FullyQualifiedName~Embedded_and_Linked" \
-  "grep -rl --include=*.cs CorrectionSkipped src tests | xargs sed -i 's/CorrectionSkipped/OwnedSkipped/g'"
+  "grep -rl --include=*.cs TypoDictionaryNotReady src tests | xargs sed -i 's/TypoDictionaryNotReady/OwnedSkipped/g'"
 
 # 20. A setting of the query exists only on one side (review of 2026-11-04, B.2):
 #     LuiQueryOptions gets a property that LuiQuery has no method for.
@@ -765,7 +765,7 @@ expect_caught "the-distance-of-the-index-never-reaches-its-dictionary" "${INTEGR
 #       forgives two errors forgives one. The typo of two errors has to stay uncorrected.
 expect_caught "the-correction-always-forgives-one-error" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~A_typo_of_two_errors_is_corrected_by_the_index_that_forgives_two_and_by_no_other" \
-  "sed -i 's|suggestions.Add(Suggest(symSpell, search.AsSpan(word.Start, word.Length), (int)_distance));|suggestions.Add(Suggest(symSpell, search.AsSpan(word.Start, word.Length), 1));|' src/Nordmann.LUI/Typos/TypoDictionary.cs"
+  "sed -i 's|suggestions.Add(Suggest(symSpell, search.AsSpan(word.Start, word.Length), (int)_distance, edits));|suggestions.Add(Suggest(symSpell, search.AsSpan(word.Start, word.Length), 1, edits));|' src/Nordmann.LUI/Typos/TypoDictionary.cs"
 
 # 26aa. The guard of the distance None sits in the caller that asks, not in the thing that builds
 #       (ADR-0054, review of pull request #126, I1): the guard fires only when the dictionary is already
@@ -1646,6 +1646,44 @@ expect_caught "a-refresh-decodes-the-text-wrongly-for-the-dictionary" "${INTEGRA
 expect_caught "a-refresh-decodes-a-utf-16-file-as-utf-8" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedBatchSyncTests" \
   "sed -i 's#\"UTF-16LE\" => Encoding.Unicode,#\"UTF-16LE\" => Encoding.UTF8,#; s#\"UTF-16BE\" => Encoding.BigEndianUnicode,#\"UTF-16BE\" => Encoding.UTF8,#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
+
+# 45a. A letter left out of a long word is looked up by the head of ten letters only (#381): the shorter heads are never
+#      asked, and `zitrnenkuchen` finds nothing again.
+expect_caught "a-letter-left-out-of-a-long-word-is-not-corrected" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~A_letter_left_out_of_a_long_word_is_corrected" \
+  "sed -i 's#length >= LongestBeginning - distance; length--#length >= LongestBeginning; length--#' src/Nordmann.LUI/Typos/TypoDictionary.cs"
+
+# 45b. A shorter head offers every beginning it finds (review of #386): a letter fixed in the head of nine, with a second typo kept in
+#      the rest, pushes the right correction of the head of ten out.
+expect_caught "a-shorter-head-pushes-the-right-correction-out" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~Two_letters_wrong_in_a_long_word_are_not_pushed_out_by_a_shorter_head" \
+  "sed -i 's#.FindAll(item => CodePointCount(item.term) == LongestBeginning);#.FindAll(item => item.distance > 0);#' src/Nordmann.LUI/Typos/TypoDictionary.cs"
+
+# 45c. At two errors the head of eight is never asked (review of #386): two letters left out of a long word are not corrected.
+expect_caught "two-letters-left-out-are-not-corrected-at-two-errors" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~At_two_errors_two_letters_left_out_of_a_long_word_are_corrected" \
+  "sed -i 's#length >= LongestBeginning - distance; length--#length >= LongestBeginning - 1; length--#' src/Nordmann.LUI/Typos/TypoDictionary.cs"
+
+# 45d. A shorter head keeps only its closest suggestions before the filter (review round 3 of #386): a beginning of another length one
+#      edit away hides the beginning of ten letters two edits away.
+expect_caught "a-nearer-beginning-hides-the-beginning-of-ten" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~At_two_errors_two_letters_left_out_of_a_long_word_are_corrected" \
+  "sed -i 's#symSpell.Lookup(shorter, SymSpell.Verbosity.All, distance)#symSpell.Lookup(shorter, SymSpell.Verbosity.Closest, distance)#' src/Nordmann.LUI/Typos/TypoDictionary.cs"
+
+# 46a. A query that asks for an explanation gets none (#380, ADR-0085): the switch is read nowhere.
+expect_caught "a-query-that-asks-for-an-explanation-gets-none" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~ExplanationTests" \
+  "sed -i 's#^        options.Explain\$#        false#' src/Nordmann.LUI/Querying/QueryRunner.cs"
+
+# 46b. The distance of a correction of several words is the distance of its last word, not their sum (#380).
+expect_caught "the-distance-of-a-correction-is-not-summed-over-its-words" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~The_distance_of_a_query_of_several_words_is_the_sum_of_its_words" \
+  "sed -i 's#distance += edits is null#distance = edits is null#' src/Nordmann.LUI/Typos/TypoDictionary.cs"
+
+# 46c. A query widens the distance of an index that forgives nothing, and is told that a dictionary that never comes is not ready (#380).
+expect_caught "a-query-of-an-index-that-forgives-nothing-waits-for-a-dictionary" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~A_query_cannot_widen_the_distance_of_its_index" \
+  "sed -i 's#=> _typoDefault != LuiTypoDistance.None \&\& (options.TypoTolerance ?? true);#=> options.TypoTolerance ?? _typoDefault != LuiTypoDistance.None;#' src/Nordmann.LUI/Querying/QueryRunner.cs"
 
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then

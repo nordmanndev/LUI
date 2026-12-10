@@ -273,7 +273,7 @@ public sealed class StatementRecordTests
         record.Run("WarmUpTypoDictionary", () => tags.WarmUpTypoDictionary());
         tags.TypoDictionaryState.ShouldBe(LuiTypoDictionaryState.Current);
         var corrected = record.Run("Search: a typo that is corrected", () => tags.Search("apfle", ThreeHits));
-        corrected.CorrectedQuery.ShouldNotBeNull();
+        corrected.CorrectedTo.ShouldNotBeNull();
         corrected.Hits.Count.ShouldBe(3);
         record.Run("RebuildTypoDictionary", () => tags.RebuildTypoDictionary());
     }

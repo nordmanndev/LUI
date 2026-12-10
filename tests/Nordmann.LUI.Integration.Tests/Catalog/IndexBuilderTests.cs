@@ -31,7 +31,7 @@ public sealed class IndexBuilderTests
 
         // the typo tolerance: the application asks for the build (ADR-0042), a query never does
         words.WarmUpTypoDictionary();
-        words.Search("apflekuchen").CorrectedQuery.ShouldBe("apfelkuchen");
+        words.Search("apflekuchen").CorrectedTo.ShouldBe("apfelkuchen");
 
         // the similarity
         words.Search("apfelkuch").Hits.ShouldHaveSingleItem().Similarity.ShouldBe(0.25);

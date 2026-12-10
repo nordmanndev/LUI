@@ -15,7 +15,7 @@ export function mountHitsPanel({ root, bus }) {
     bus.on('suggest:response', ({ index, envelope }) => {
         clear(body);
         if (envelope.results.length === 0) {
-            body.append(el('p', { class: 'muted', text: `No hits in "${index}" for ${JSON.stringify(envelope.correctedQuery ?? envelope.query)}.` }));
+            body.append(el('p', { class: 'muted', text: `No hits in "${index}" for ${JSON.stringify(envelope.correctedTo ?? envelope.query)}.` }));
             return;
         }
 

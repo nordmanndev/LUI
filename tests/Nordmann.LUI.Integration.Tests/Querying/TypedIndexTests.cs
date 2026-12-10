@@ -46,8 +46,8 @@ public sealed class TypedIndexTests
         typed.Query.ShouldBe(plain.Query);
         typed.CandidatesConsidered.ShouldBe(plain.CandidatesConsidered);
         typed.Truncated.ShouldBe(plain.Truncated);
-        typed.CorrectedQuery.ShouldBe(plain.CorrectedQuery);
-        typed.CorrectionSkipped.ShouldBe(plain.CorrectionSkipped);
+        typed.CorrectedTo.ShouldBe(plain.CorrectedTo);
+        typed.TypoDictionaryNotReady.ShouldBe(plain.TypoDictionaryNotReady);
         typed.Hits.Count.ShouldBe(plain.Hits.Count);
         typed.Hits.Select(hit => hit.Key).ShouldBe(plain.Hits.Select(hit => hit.Key));
         typed.Hits.Select(hit => hit.Text).ShouldBe(plain.Hits.Select(hit => hit.Text));

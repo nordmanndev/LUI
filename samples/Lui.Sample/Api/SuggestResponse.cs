@@ -7,8 +7,8 @@ namespace Nordmann.LUI.Sample.Api;
 internal sealed record SuggestResponse(
     string Index,
     string Query,
-    string? CorrectedQuery,
-    bool CorrectionSkipped,
+    string? CorrectedTo,
+    bool TypoDictionaryNotReady,
     bool Truncated,
     int CandidatesConsidered,
     TimingsDto? Timings,

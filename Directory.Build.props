@@ -37,8 +37,8 @@
     <RepositoryType>git</RepositoryType>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/nordmanndev/LUI</PackageProjectUrl>
-    <VersionPrefix>0.5.0</VersionPrefix>
-    <!-- no VersionSuffix: 0.5.0 is the release of the round that changes the file format (3) and makes the schema smaller and the sync cheaper — until 1.0.0 a 0.x minor may break, the freeze comes with 1.0.0 (ADR-0071); the tag v0.5.0 follows v0.4.0 (ADR-0053) -->
+    <VersionPrefix>0.6.0</VersionPrefix>
+    <!-- no VersionSuffix: 0.6.0 is the release of the round that lets a query explain itself and renames the two correction fields of the result — until 1.0.0 a 0.x minor may break, the freeze comes with 1.0.0 (ADR-0071); the tag v0.6.0 follows v0.5.0 (ADR-0053) -->
   </PropertyGroup>
 
 </Project>

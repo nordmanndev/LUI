@@ -252,10 +252,15 @@ internal sealed class TypoDictionary
     /// The corrected inputs, best first, at most <see cref="MaxVariants"/>, none equal to the input
     /// (ADR-0012): every word of three or more letters is looked up (closest, one edit); the k-th variant takes
     /// the k-th suggestion of every word that has one. A word longer than ten letters is looked up by
-    /// its first ten and keeps the rest. Empty when the dictionary is not built or nothing is near.
+    /// its first ten and keeps the rest; when that finds nothing at one edit, also by its first nine (and, at two
+    /// errors, eight), for a letter left out (issue #381). Empty when the dictionary is not built or nothing is near.
     /// </summary>
     /// <param name="search">The input in search form.</param>
-    internal IReadOnlyList<string> Corrections(string search)
+    /// <param name="distances">
+    /// When given, the distance of each correction is added to it, in the same order (ADR-0085): the edits SymSpell counted on the
+    /// beginning of every word it corrected, summed over the words. Without it nothing more is made.
+    /// </param>
+    internal IReadOnlyList<string> Corrections(string search, List<int>? distances = null)
     {
         var words = Words(search);
         if (words.Count == 0)
@@ -272,12 +277,13 @@ internal sealed class TypoDictionary
             }
 
             var suggestions = new List<string[]?>(words.Count);
+            var edits = distances is null ? null : new List<int[]?>(words.Count);
             foreach (var word in words)
             {
-                suggestions.Add(Suggest(symSpell, search.AsSpan(word.Start, word.Length), (int)_distance));
+                suggestions.Add(Suggest(symSpell, search.AsSpan(word.Start, word.Length), (int)_distance, edits));
             }
 
-            return Variants(search, words, suggestions);
+            return Variants(search, words, suggestions, edits, distances);
         }
         finally
         {
@@ -285,33 +291,119 @@ internal sealed class TypoDictionary
         }
     }
 
-    private static string[]? Suggest(SymSpell symSpell, ReadOnlySpan<char> word, int distance)
+    /// <summary>
+    /// The corrections of one word, best first. With <paramref name="edits"/> the distance of each is added to it as one entry
+    /// for the word — <c>null</c> when the word has no correction.
+    /// </summary>
+    private static string[]? Suggest(SymSpell symSpell, ReadOnlySpan<char> word, int distance, List<int[]?>? edits)
     {
+        var terms = Suggest(symSpell, word, distance, out var nearest);
+        edits?.Add(terms is null ? null : Edits(terms, nearest!));
+        return terms;
+    }
+
+    /// <summary>The distance of each term — every term is in the nearest once: two heads never give the same text.</summary>
+    private static int[] Edits(string[] terms, List<(string Term, int Distance, int SameLength, long Count)> nearest) =>
+        [.. terms.Select(term => nearest.Find(item => string.Equals(item.Term, term, StringComparison.Ordinal)).Distance)];
+
+    private static string[]? Suggest(
+        SymSpell symSpell,
+        ReadOnlySpan<char> word,
+        int distance,
+        out List<(string Term, int Distance, int SameLength, long Count)>? nearest)
+    {
+        nearest = null;
         var text = word.ToString();
         var head = CodePointPrefix(text, LongestBeginning);
-        var tail = text[head.Length..];
 
         var found = symSpell.Lookup(head, SymSpell.Verbosity.Closest, distance);
 
-        // the word is a beginning of a word of the index — nothing to correct; or nothing is near
-        if (found.Count == 0 || found[0].distance == 0)
+        // the word is a beginning of a word of the index — nothing to correct
+        if (found.Count > 0 && found[0].distance == 0)
+        {
+            return null;
+        }
+
+        nearest = new List<(string Term, int Distance, int SameLength, long Count)>(found.Count);
+        Collect(nearest, found, head, text);
+
+        // A letter left out of a long word (issue #381): the beginning it should match is one letter longer than the head,
+        // and the dictionary stops at ten. When the head finds nothing at one edit, the shorter heads are asked — down to
+        // ten minus the distance — each with the rest of the word kept: `zitrnenku` finds `zitronenku`, and `chen` follows.
+        if (CodePointCount(head) == LongestBeginning && (nearest.Count == 0 || nearest[0].Distance > 1))
+        {
+            for (var length = LongestBeginning - 1; length >= LongestBeginning - distance; length--)
+            {
+                var shorter = CodePointPrefix(text, length);
+                // From a shorter head only the beginnings of ten letters count — the ones the head of ten cannot reach, a letter
+                // left out. A shorter beginning would fix a letter in the head while a second typo stays in the rest, and push the
+                // right correction out (review of #386). They are looked up with all their distances and filtered before the
+                // nearest are kept: the closest of the head may be a beginning of another length, or the head itself, and would
+                // hide the beginnings of ten letters (review round 3 of #386). A ten-letter beginning is never at distance 0.
+                var tens = symSpell.Lookup(shorter, SymSpell.Verbosity.All, distance)
+                    .FindAll(item => CodePointCount(item.term) == LongestBeginning);
+                if (tens.Count > 0)
+                {
+                    var least = tens.Min(item => item.distance);
+                    Collect(nearest, tens.FindAll(item => item.distance == least), shorter, text);
+                }
+            }
+        }
+
+        if (nearest.Count == 0)
         {
             return null;
         }
 
         // The beginnings of one word share its frequency, and a shorter beginning is never rarer than a longer one:
         // by frequency alone `apfe` would beat `apfel` for `apfle`. So among the nearest the terms of the length that
-        // was typed come first (two letters swapped, one wrong), then the most frequent.
-        return [.. found
-            .OrderBy(item => item.distance)
-            .ThenBy(item => item.term.Length == head.Length ? 0 : 1)
-            .ThenByDescending(item => item.count)
-            .ThenBy(item => item.term, StringComparer.Ordinal)
+        // was typed come first (two letters swapped, one wrong), then the most frequent. A beginning of a shorter head is never
+        // of the length that was typed, so at the same distance a same-length beginning of the head of ten comes first; beyond
+        // that the heads are not ranked against each other — measured over the whole word list, preferring the longer head put
+        // the right correction first less often (review of #386). Two heads never give the same text: their rests differ in length.
+        return [.. nearest
+            .OrderBy(item => item.Distance)
+            .ThenBy(item => item.SameLength)
+            .ThenByDescending(item => item.Count)
+            .ThenBy(item => item.Term, StringComparer.Ordinal)
             .Take(MaxVariants)
-            .Select(item => item.term + tail)];
+            .Select(item => item.Term)];
     }
 
-    private static List<string> Variants(string search, List<(int Start, int Length)> words, List<string[]?> suggestions)
+    /// <summary>The suggestions of one head, each with the rest of the word that was typed.</summary>
+    private static void Collect(
+        List<(string Term, int Distance, int SameLength, long Count)> nearest,
+        List<SymSpell.SuggestItem> found,
+        string head,
+        string text)
+    {
+        var tail = text[head.Length..];
+        foreach (var item in found)
+        {
+            nearest.Add((item.term + tail, item.distance, item.term.Length == head.Length ? 0 : 1, item.count));
+        }
+    }
+
+    private static int CodePointCount(string text)
+    {
+        var count = 0;
+        foreach (var c in text)
+        {
+            if (!char.IsLowSurrogate(c))
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private static List<string> Variants(
+        string search,
+        List<(int Start, int Length)> words,
+        List<string[]?> suggestions,
+        List<int[]?>? edits,
+        List<int>? distances)
     {
         var variants = new List<string>(MaxVariants);
 
@@ -319,14 +411,23 @@ internal sealed class TypoDictionary
         {
             var builder = new System.Text.StringBuilder(search.Length + 4);
             var position = 0;
+            var distance = 0;
 
             for (var i = 0; i < words.Count; i++)
             {
                 builder.Append(search, position, words[i].Start - position);
                 var options = suggestions[i];
-                builder.Append(options is null
-                    ? search.AsSpan(words[i].Start, words[i].Length)
-                    : options[Math.Min(k, options.Length - 1)].AsSpan());
+                if (options is null)
+                {
+                    builder.Append(search.AsSpan(words[i].Start, words[i].Length));
+                }
+                else
+                {
+                    var pick = Math.Min(k, options.Length - 1);
+                    builder.Append(options[pick]);
+                    distance += edits is null ? 0 : edits[i]![pick];
+                }
+
                 position = words[i].Start + words[i].Length;
             }
 
@@ -336,6 +437,7 @@ internal sealed class TypoDictionary
             if (!string.Equals(variant, search, StringComparison.Ordinal) && !variants.Contains(variant, StringComparer.Ordinal))
             {
                 variants.Add(variant);
+                distances?.Add(distance);
             }
         }
 

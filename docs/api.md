@@ -7,7 +7,7 @@
 > **One namespace, one prefix, one way in.** Everything lives in `Nordmann.LUI`; every type begins with `Lui`. The
 > catalog is the entry point, the index is what it hands out, and the rest stays on the index.
 >
-> **This page describes version 0.5.0.** An
+> **This page describes version 0.6.0.** An
 > index is declared **once**, as a definition object, and the catalog hands out typed handles for it ([the definition](#defining-an-index--the-definition),
 > [the typed handles](#the-typed-handles--what-a-definition-opens), [ADR-0073](../.agents/adr/0073-the-index-definition-and-the-typed-handles.md)).
 > Until 1.0.0 the API may change in any part, whenever a break makes it clearer ([ADR-0071](../.agents/adr/0071-the-freeze-comes-with-1-0-0.md)): the
@@ -399,8 +399,8 @@ belongs to the application.
 | Member | What it does |
 |---|---|
 | `LuiLinkedSyncReport Sync(LuiSyncOptions? options = null, CancellationToken cancellationToken = default)` | takes the whole table into the index, **in batches** (ADR-0077): `options.BatchSize` rows of the table at a time, each batch in a transaction of its own, with no clear at the start — **a linked sync is not atomic**, while it runs the index is partly old and partly new. The entries of rows that are gone are removed at the end by their generation, the search index is merged in steps, and the transaction of the last step clears `NeedsInitialSync`. One sync of an index runs at a time (a lease): a second `Sync()` throws a `LuiSyncInProgressException`. `options.Progress` is told after every batch. See [the sync of a linked index](#the-sync-of-a-linked-index). |
-| `bool Refresh(TKey key, SqliteTransaction? transaction = null)` | takes one row into the index |
-| `int RefreshMany(IEnumerable<TKey> keys, SqliteTransaction? transaction = null, CancellationToken cancellationToken = default)` | takes many rows into the index |
+| `bool Refresh(TKey key, SqliteTransaction? transaction = null)` | takes one row into the index; a change a trigger collected for that key is done with it — it leaves the outbox, and `Pending` no longer counts it (inside your transaction, once that commits) |
+| `int RefreshMany(IEnumerable<TKey> keys, SqliteTransaction? transaction = null, CancellationToken cancellationToken = default)` | takes many rows into the index; their changes leave the outbox, as with `Refresh` |
 | `int ApplyPending(CancellationToken cancellationToken = default)` | applies the changes a trigger collected |
 | `long Pending()` | how many changes are waiting |
 | `string TriggerScript()` | the SQL of the triggers — pure: built from the definition, no database is read, so it also answers on a handle whose index was dropped |
@@ -414,8 +414,8 @@ belongs to the application.
 | Type | What it is |
 |---|---|
 | `LuiEntry<TKey>` | a sealed record: `LuiEntry<TKey>(TKey key, string text)`, `Key` and `Text` (read-only), `Weight` (0 to 536,870,911) and `Priority` (both `init`) — value equality, no `Deconstruct`; it checks its own arguments, and a key or a text that is not valid is an `ArgumentException` |
-| `LuiQuery<TKey>` | a sealed class with the settings of [a query](#reading--the-query-the-result-the-hit) — `Take`, `Candidates`, `Rank`, `PriorityMode`, `Similarity`, `TypoTolerance`, `TrackTimings` — and `Execute(ct)`, which returns a `LuiResult<TKey>` |
-| `LuiResult<TKey>` | a sealed class (reference equality — a result holds a list): `Query`, `Hits`, `CandidatesConsidered`, `Truncated`, `CorrectedQuery`, `CorrectionSkipped`, `Timings`, with `IReadOnlyList<LuiHit<TKey>> Hits` |
+| `LuiQuery<TKey>` | a sealed class with the settings of [a query](#reading--the-query-the-result-the-hit) — `Take`, `Candidates`, `Rank`, `PriorityMode`, `Similarity`, `TypoTolerance`, `TrackTimings`, `Explain` — and `Execute(ct)`, which returns a `LuiResult<TKey>` |
+| `LuiResult<TKey>` | a sealed class (reference equality — a result holds a list): `Query`, `Hits`, `CandidatesConsidered`, `Truncated`, `CorrectedTo`, `TypoDictionaryNotReady`, `Timings`, `Explanation`, with `IReadOnlyList<LuiHit<TKey>> Hits` |
 | `LuiHit<TKey>` | a sealed record with named, initialised properties and no constructor with parameters: `Key` (a `TKey`), `Text`, `Weight`, `Priority`, `Similarity`, `AtWordStart` — value equality |
 
 ### Handles with a payload
@@ -526,7 +526,7 @@ if (!check.IsHealthy)
 
 An application has four start steps to know and to order — the triggers and the first sync of a linked index, the outbox, the typo
 dictionaries — and every forgotten one fails silently: without its dictionary a typo-tolerant index **never corrects** (a query never builds
-it, ADR-0042; it answers with `CorrectionSkipped = true`). `catalog.Initialize()` does all of it **in one explicit, synchronous call**
+it, ADR-0042; it answers with `TypoDictionaryNotReady = true`). `catalog.Initialize()` does all of it **in one explicit, synchronous call**
 (ADR-0076). LUI never initializes on its own; the application decides **when** and **on which thread**, and `NeedsInitialization` makes
 forgetting visible.
 
@@ -707,7 +707,7 @@ a time belongs to its machine, and the memory grows with the number of different
 
 - **Per index and per process.** Every typo-tolerant index has a dictionary of its own — a query on one index never corrects towards the words of another —, and every process that
   searches the file builds its own: two processes hold two dictionaries. A catalog opened with `OpenReadOnly` builds its own too.
-- **Nothing builds it on its own, and a query never does.** Without a dictionary a query answers with what the input found and sets `CorrectionSkipped`. The application asks for it:
+- **Nothing builds it on its own, and a query never does.** Without a dictionary a query answers with what the input found and sets `TypoDictionaryNotReady`. The application asks for it:
   `WarmUpTypoDictionary()` of a handle, `catalog.WarmUpTypoDictionaries(names)` for the indexes that need one, or `catalog.Initialize()` at the start — which builds them **one after the
   other**, so that the peak is the largest dictionary and not the sum, and only for the indexes of its run (`LuiInitializeOptions.Indexes`, or `WarmUpTypoDictionaries = false`).
 - **The cost adds up.** Several typo-tolerant indexes cost their times and their memory together; give typo tolerance to the indexes whose users misspell
@@ -787,6 +787,7 @@ for a definition without a payload type, and the same names with `<TKey, TPayloa
 | `LuiQuery<TKey> Similarity(ILuiSimilarity similarity)` | the measure of the ranking, for this query |
 | `LuiQuery<TKey> TypoTolerance(bool enabled = true)` | forgives a typo in this query — but only within the distance of the index: a query cannot widen it, and a distance of `None` forgives nothing |
 | `LuiQuery<TKey> TrackTimings(bool track = true)` | measures the phases of the query |
+| `LuiQuery<TKey> Explain(bool explain = true)` | explains what the query did besides its hits — [the typo correction](#luiexplanation) (ADR-0085) |
 | `LuiResult<TKey> Execute(CancellationToken cancellationToken = default)` | runs the query |
 
 ### `LuiQueryOptions`
@@ -803,6 +804,7 @@ The same settings as a record — for the configuration of an application, for a
 | `ILuiSimilarity? Similarity` | the default of the kind of the index |
 | `bool? TypoTolerance` | `null` — the distance of the index |
 | `bool TrackTimings` | `false` |
+| `bool Explain` | `false` |
 
 Every value checks itself: a `MaxResults` of 0 or a `Rank` that is not defined throws `ArgumentOutOfRangeException`
 before the query runs.
@@ -833,9 +835,10 @@ its own column, with its own rule** — a rule that is not the fold of the libra
 | `required IReadOnlyList<LuiHit<TKey>> Hits { get; init; }` | the hits, in the order of the ranking (`LuiHit<TKey, TPayload>` with a payload type) |
 | `int CandidatesConsidered { get; init; }` | how many candidates the query looked at |
 | `bool Truncated { get; init; }` | whether more candidates were found than the query took |
-| `string? CorrectedQuery { get; init; }` | the query after the correction of a typo — `null` when there was none |
-| `bool CorrectionSkipped { get; init; }` | whether a correction was skipped because the dictionary was not built — a query never builds it (ADR-0042) — or is being built |
+| `string? CorrectedTo { get; init; }` | the text that was searched instead of the input when the typo tolerance corrected it, in the search form (case and diacritics folded) — what a "did you mean" shows; `null` when nothing was corrected |
+| `bool TypoDictionaryNotReady { get; init; }` | whether the input wanted a correction and the typo dictionary was not ready for it — not built (a query never builds it, ADR-0042) or being built; the hits are what the input found on its own |
 | `LuiTimings? Timings { get; init; }` | the phases of the query, when `TrackTimings` was on |
+| `LuiExplanation? Explanation { get; init; }` | what the query did besides its hits, when `Explain` was on (ADR-0085); `null` otherwise |
 
 ### `LuiHit`
 
@@ -858,6 +861,48 @@ in its type is a `LuiPayloadException`.
 ### `LuiTimings`
 
 The phases of a query: `CandidateRead`, `Correction`, `Ranking`, `Payload` and `Total` — each a `TimeSpan`.
+
+### `LuiExplanation`
+
+What a query did besides its hits, made only when the query asks for it — `Query(text).Explain()` or `LuiQueryOptions.Explain`
+(ADR-0085). Without it `result.Explanation` is `null` and no object or list of it is made: like the timings, it is a diagnosis for the
+application that wants to see the engine at work, not part of the answer. A sealed class with one member today; a later
+diagnosis joins it without a new switch.
+
+| Member | What it is |
+|---|---|
+| `required LuiCorrectionExplanation Correction { get; init; }` | what the typo correction did, and why |
+
+### `LuiCorrectionExplanation`
+
+What the typo correction of one query did. A sealed class with reference equality — it holds a list.
+
+| Member | What it is |
+|---|---|
+| `LuiCorrectionOutcome Outcome { get; init; }` | corrected, nothing near, or the reason the correction did not run (below) |
+| `string? CorrectedTo { get; init; }` | the correction the result names — the same text as `result.CorrectedTo` |
+| `int? Distance { get; init; }` | the edits between the input and `CorrectedTo`; `null` when nothing was corrected. Counted by the dictionary on the beginning of each word it looked up — **at most its first ten letters** — and summed over the words: a typo after the tenth letter is never corrected, so it is never counted ([the typo dictionary](typo-dictionary.md)) |
+| `IReadOnlyList<LuiCorrectionVariant> Variants { get; init; }` | the corrections that were searched, best first, at most three; empty when the correction did not run or the dictionary gave no correction; under `NothingNear` it may list corrections whose candidates were none or were capped away |
+
+`LuiCorrectionVariant` is a sealed record: `Text` (the correction, in search form), `Distance` (counted as above) and `Candidates`
+(how many candidates its search read — at most the candidate budget, counted before its candidates and those of the input were
+capped to the budget together). The result names the first variant that still has a candidate after that cap.
+
+**The outcome** (`LuiCorrectionOutcome`), in the order the query asks:
+
+| Value | What happened |
+|---|---|
+| `TooShort` | not run: the input has fewer than three letters (in a multi-word index without its spaces) — it takes the prefix path, and the dictionary holds no beginning that short |
+| `SwitchedOff` | not run: the index forgives no typo (`LuiTypoDistance.None`), or the query switched the correction off |
+| `FoundAtWordStart` | not run: a candidate stands at a word start, so the input is no typo |
+| `DictionaryNotReady` | not run: the dictionary was not built or was being built, or was discarded while the query asked it — the same as `result.TypoDictionaryNotReady` |
+| `NothingNear` | run: the dictionary had nothing near the input, or no correction kept a candidate after the cap — a variant may have read some (`Candidates`) that the cap dropped for candidates at a word start |
+| `Corrected` | run: a correction found candidates, and `CorrectedTo` names it |
+
+A distance tells a good correction from a bad one: at `TwoErrors`, an input of three typos is still corrected to the nearest word
+two edits away, which may be another word altogether. An interface that wants to show only near corrections switches `Explain`
+on and compares `Distance` with the number of words: it is summed over the words, so `apflekuchen sahen` corrected to
+`apfelkuchen sahne` is `Distance` 2, one edit per word.
 
 ### The payload in the type of the application
 
@@ -899,7 +944,7 @@ Console.WriteLine($"{report.Added} added, {report.Changed} changed, {report.Remo
 | `long Read` | how many entries were read |
 | `long Added` / `long Changed` / `long Unchanged` / `long Removed` | what happened to them |
 | `int Batches` | how many transactions it took |
-| `bool Merged` | whether the index was merged into the existing one instead of being replaced |
+| `bool Merged` | whether the search index was merged at the end — an embedded sync merges when it changed anything (`Added + Changed + Removed > 0`), whatever the size of the index; a linked sync always merges, and its last progress report has `Merged = true` |
 
 ### `LuiLinkedSyncReport`
 
@@ -1109,6 +1154,8 @@ The conversion is Microsoft.Data.Sqlite's. A `NULL`:
 |---|---|
 | `double Similarity(string query, string text)` | how near the text is to the query, 0 to 1 |
 
+A measure compares the two texts exactly as it is given them: called directly, `Similarity("Apfel", "apfel")` is below 1. The ranking gives it the search form of the query and of the text (from the word it was found at), with the case folded ([the normalisation](normalization.md)), so inside a query the case does not count.
+
 ### `LuiSimilarity`
 
 The four measures of the library — all of them its own, without a dictionary per comparison.
@@ -1135,6 +1182,7 @@ The four measures of the library — all of them its own, without a dictionary p
 | `LuiRankingOrder` | `WordStartThenSimilarity`, `WordStartThenWeight`, `SimilarityOnly`, `WeightOnly` | the order of the hits |
 | `LuiTriggerState` | `None`, `Current`, `Stale` | the state of the triggers of a linked index |
 | `LuiTypoDictionaryState` | `NotBuilt`, `Building`, `Current` | the state of the dictionary of the typos |
+| `LuiCorrectionOutcome` | `Corrected`, `NothingNear`, `FoundAtWordStart`, `TooShort`, `SwitchedOff`, `DictionaryNotReady` | what the typo correction of a query did — [the explanation](#luicorrectionexplanation) |
 | `LuiTypoDistance` | `None`, `OneError`, `TwoErrors` | how many errors an index forgives. An enumeration and not a number: the dictionary of the word beginnings grows with every additional error, so the distances are the ones that were measured ([`docs/typo-dictionary.md`](./typo-dictionary.md)) |
 
 ---
@@ -1153,7 +1201,7 @@ library.
 | `LuiConfigurationException` | the configuration is wrong: an index definition that is not valid (a name that is no name, a key type that is not allowed, a step the definition does not know) — thrown on the **first use** of the definition by a catalog, never in the initializer of its field —, or the payload registry (a payload type that no registration knows or that two contexts know, a type registered twice). The message names the definition. An invalid argument of a call stays an argument error. |
 | `LuiCatalogNotFoundException` | there is no catalog at the path: the file is missing, it is no SQLite database, or it has no lui_meta table. The ways to open a catalog that is there do not create one; the way that creates one refuses a file that is no SQLite database. It carries `Path`. |
 | `LuiLinkedTableException` | the table of the application is missing, or a column of it, or its key is not what the definition needs: the `INTEGER PRIMARY KEY`, or for text keys one text column with the binary collation that is the whole primary key |
-| `LuiFormatException` | the file was written in another LUI format than this version reads — thrown when the catalog is **opened** (Open, OpenReadOnly and OpenOrCreate of a file that has indexes). Format 3 is the format of 0.5.0 (ADR-0081); a file of 0.3.0 (format 1) or of 0.4.0 (format 2) is not read (no migration): "The file 'app.db' was written by LUI 0.4.0 (format 2); this version reads format 3. Recreate the indexes." A newer format is rejected the same way. It carries `Path`, `FoundFormat` and `SupportedFormat`. |
+| `LuiFormatException` | the file was written in another LUI format than this version reads — thrown when the catalog is **opened** (Open, OpenReadOnly and OpenOrCreate of a file that has indexes). Format 3 is the format of 0.5.0 and 0.6.0 (ADR-0081); a file of 0.3.0 (format 1) or of 0.4.0 (format 2) is not read (no migration): "The file 'app.db' was written by LUI 0.4.0 (format 2); this version reads format 3. Recreate the indexes." A newer format is rejected the same way. It carries `Path`, `FoundFormat` and `SupportedFormat`. |
 | `LuiKeyException` | a stored key does not convert to the key type of its definition — a damaged file, not an expected state (LUI only writes keys that convert, so there is no check to run). The message names the index and the stored key. It carries `IndexName`, `StoredKey` and `KeyType`. |
 | `LuiPayloadException` | a payload cannot be read in the type asked for — and, for a handle with a payload, a query meets a payload that is missing, that the serializer cannot read, or that a map did not build (it threw, or it returned null): the query fails and the message names the index, the key and the type. It carries `IndexName`, `Key` and `RequestedType`; the exception of the serializer or the map is the inner one. |
 | `LuiSyncInProgressException` | another sync of the linked index is running — or this one lost its lease (it did not renew it in time and another sync took it over, or the index was dropped and created again), and stops before it writes another batch. Thrown at once, the sync does not wait. It carries `IndexName`, `Owner` and `ExpiresAt` (UTC) of the lease — the last two are not set (null) when nobody holds it now. |
@@ -1278,7 +1326,7 @@ The outbox loop is a service of the host, not a thread of the library: the host 
 
 ## The whole surface
 
-Sixty-one public type names in `Nordmann.LUI` (seventy-one types: a generic type counts once for each number of type parameters), two in `Nordmann.LUI.Hosting`. Nothing else is public.
+Sixty-five public type names in `Nordmann.LUI` (seventy-five types: a generic type counts once for each number of type parameters), two in `Nordmann.LUI.Hosting`. Nothing else is public.
 
 | Type | Kind | Where it is described |
 |---|---|---|
@@ -1310,6 +1358,10 @@ Sixty-one public type names in `Nordmann.LUI` (seventy-one types: a generic type
 | `LuiKeyType` | enum | [the enumerations](#the-enumerations) |
 | `LuiQueryOptions` | record | [reading](#reading--the-query-the-result-the-hit) |
 | `LuiTimings` | record | [reading](#reading--the-query-the-result-the-hit) |
+| `LuiExplanation` | class | [reading](#reading--the-query-the-result-the-hit) |
+| `LuiCorrectionExplanation` | class | [reading](#reading--the-query-the-result-the-hit) |
+| `LuiCorrectionVariant` | record | [reading](#reading--the-query-the-result-the-hit) |
+| `LuiCorrectionOutcome` | enum | [the enumerations](#the-enumerations) |
 | `LuiSyncOptions` | record | [the bulk path](#the-bulk-path--loading-many-entries) |
 | `LuiSyncReport` | record | [the bulk path](#the-bulk-path--loading-many-entries) |
 | `LuiLinkedSyncReport` | record | [the bulk path](#the-bulk-path--loading-many-entries) |

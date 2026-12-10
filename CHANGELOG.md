@@ -7,6 +7,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-10
+
+The round of **0.6.0**: a query explains itself on request — what the typo correction did, why, and how far its correction is (#380,
+ADR-0085); a letter left out of a long word is corrected (#381); an index that forgives no typo no longer reports a dictionary that is not
+ready (#380); and the documentation says what the probes of 0.5.0 found missing (#382).
+**The two correction fields of the result are renamed — read the migration note.** The LUI format stays 3: files of 0.5.0 are read as
+they are.
+
+### Added
+
+- **A query explains itself on request** (#380, ADR-0085): `Query(text).Explain()` or `LuiQueryOptions.Explain`, and the result carries
+  `Explanation` — what the typo correction did (`LuiCorrectionOutcome`: `Corrected`, `NothingNear`, `TooShort`, `SwitchedOff`,
+  `FoundAtWordStart`, `DictionaryNotReady`), the correction, its distance (counted on at most the first ten letters of each word) and the
+  corrections that were searched. Without it `Explanation` is `null` and no object or list of it is made. New types: `LuiExplanation`,
+  `LuiCorrectionExplanation`, `LuiCorrectionVariant`, `LuiCorrectionOutcome`.
+
+### Changed
+
+- **Breaking: `CorrectedQuery` is `CorrectedTo`, `CorrectionSkipped` is `TypoDictionaryNotReady`** (#380, ADR-0085), on
+  `LuiResult<TKey>` and `LuiResult<TKey, TPayload>`. The old names are removed, without an obsolete step. The sample answers with
+  `correctedTo` and `typoDictionaryNotReady`.
+- **The documentation says what the probes of 0.5.0 found missing** (#382): when a sync reports `Merged` (an embedded sync that changed
+  anything, a linked sync always), that `Refresh` and `RefreshMany` take their keys out of the outbox and out of `Pending`, and that the
+  ranking hands a similarity measure the search form of the query and of the text, with the case folded.
+
+### Fixed
+
+- **A letter left out of a word of eleven letters or more is corrected** (#381) — an input of ten letters or more, in its first
+  nine letters, when the first ten find nothing at one edit. The typo dictionary holds beginnings of up to ten letters, so the beginning such an input should
+  match was never in it: `zitrnenkuchen` found nothing. The first nine (at `TwoErrors` also the first eight) are now looked
+  up for beginnings of ten letters, and the rest of the word is kept. No more memory; one or two more lookups per such word
+  on the correction path. The tenth letter left out is still not corrected, and a letter moved (one left out, one too many
+  further on) can get a correction that finds nothing before the right one; ADR-0012 has the note and the measurements.
+- **A query that asks an index of `LuiTypoDistance.None` to correct is not told that the dictionary is not ready** (#380): such an index
+  has no dictionary and never will; `TypoDictionaryNotReady` is `false`, and the explanation says `SwitchedOff`.
+
+### Migration
+
+- Rename `result.CorrectedQuery` to `result.CorrectedTo` and `result.CorrectionSkipped` to `result.TypoDictionaryNotReady`. A client of
+  the sample reads `correctedTo` and `typoDictionaryNotReady`.
+- On an index of `LuiTypoDistance.None`, a query with `TypoTolerance(true)` had `CorrectionSkipped == true`; its
+  `TypoDictionaryNotReady` is `false`. A caller that waited for that dictionary waits no more: there is none.
+
 ## [0.5.0] — 2026-12-10
 
 The round of **0.5.0**: a linked index over a table with a text key (#267), a linked sync that writes the changed rows only (#298, ADR-0081), a
@@ -1675,7 +1718,8 @@ The sections below are the changes made on the way to it.
   - The package no longer depends on `Microsoft.Extensions.DependencyInjection.Abstractions`,
     `Microsoft.Extensions.Hosting.Abstractions` and `Microsoft.Extensions.Logging.Abstractions`: no code used them.
 
-[Unreleased]: https://github.com/nordmanndev/LUI/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/nordmanndev/LUI/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/nordmanndev/LUI/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/nordmanndev/LUI/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/nordmanndev/LUI/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/nordmanndev/LUI/compare/v0.2.0...v0.3.0
