@@ -14,8 +14,8 @@
 3. **Add the policy on nuget.org** — log in, click the user name → *Trusted Publishing* → *Add policy*:
    - *Repository Owner* `nordmanndev`, *Repository* `LUI`, *Workflow File* `publish.yml` (the name only),
      *Environment* `nuget`;
-   - the scope must allow **new packages** — `Nordmann.LUI` and `Nordmann.LUI.Hosting` do not exist on nuget.org yet
-     (a glob `Nordmann.LUI*` covers both).
+   - the scope covers both packages, `Nordmann.LUI` and `Nordmann.LUI.Hosting` (a glob `Nordmann.LUI*`); they are on
+     nuget.org since 0.1.0-alpha.
 4. **Set the variable `NUGET_USER`** — *Settings → Secrets and variables → Actions → Variables*: the **user name** of the
    nuget.org account (the profile name, not the e-mail address).
 5. **After the first release went out: delete the secret `NUGET_API_KEY`** — *Settings → Secrets and variables → Actions*.

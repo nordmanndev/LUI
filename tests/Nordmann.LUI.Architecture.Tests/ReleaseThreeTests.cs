@@ -5,7 +5,7 @@ using Shouldly;
 namespace Nordmann.LUI.Architecture.Tests;
 
 /// <summary>
-/// The freeze of 0.1.0 is lifted for 0.3.0 — in named places, and only there — and held from it until 0.4.0, where the freeze moved to 1.0.0 (ADR-0071; the version guard now expects 0.4.). The guard
+/// The freeze of 0.1.0 is lifted for 0.3.0 — in named places, and only there — and held from it until 0.4.0, where the freeze moved to 1.0.0 (ADR-0071; the version guard now expects 0.5.). The guard
 /// holds the public API of 0.3.0 against the table of the record: what moved, what is gone, what is new — and that the
 /// migration note names every one of them, the two breaks that the compiler does not see first.
 /// </summary>
@@ -55,13 +55,13 @@ public sealed class ReleaseThreeTests
     }
 
     [Fact]
-    public void The_package_is_a_version_of_the_round_of_0_4()
+    public void The_package_is_a_version_of_the_round_of_0_5()
     {
         var version = Library.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
 
-        // the version of the round is 0.4, not 0.3: the change is not only additive, and the freeze comes with 1.0.0 — a 0.x minor may break (ADR-0071);
+        // the version of the round is 0.5, not 0.4: the file format changes (3) and a 0.x minor may break until the freeze of 1.0.0 (ADR-0071);
         // a patch release keeps the guard green. The other guards of this file still hold for 0.3.0 (its table and its CHANGELOG section) and are kept.
-        version.ShouldStartWith("0.4.", Case.Sensitive);
+        version.ShouldStartWith("0.5.", Case.Sensitive);
     }
 
     [Fact]

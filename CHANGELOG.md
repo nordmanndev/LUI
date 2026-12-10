@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-10
+
+The round of **0.5.0**: a linked index over a table with a text key (#267), a smaller file and a cheaper sync from the performance analysis of
+2026-12-07 (#329: #330–#336, ADR-0081 to ADR-0083), self-explanatory names of the schema objects (#316, ADR-0084), and the sample and the
+documentation of the typed API (#263). **The LUI format is 3: files of 0.4.0 are refused — read the migration note first.** The public API grows
+additively over 0.4.0; the one break is a connection string passed as a path (#233).
+
 ### Added
 
 - **The sample and the documentation show the typed API end to end** (#263): the sample declares its indexes once
@@ -1658,7 +1665,8 @@ The sections below are the changes made on the way to it.
   - The package no longer depends on `Microsoft.Extensions.DependencyInjection.Abstractions`,
     `Microsoft.Extensions.Hosting.Abstractions` and `Microsoft.Extensions.Logging.Abstractions`: no code used them.
 
-[Unreleased]: https://github.com/nordmanndev/LUI/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/nordmanndev/LUI/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/nordmanndev/LUI/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/nordmanndev/LUI/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/nordmanndev/LUI/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/nordmanndev/LUI/compare/v0.1.1...v0.2.0
