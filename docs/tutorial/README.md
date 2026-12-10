@@ -27,8 +27,8 @@ dotnet add package Nordmann.LUI            # the library — all a console appli
 dotnet add package Nordmann.LUI.Hosting    # AddLui and the catalog, for ASP.NET Core or a worker
 ```
 
-The packages are not on nuget.org yet; the publish pipeline waits for its tag.
-Until then, reference the projects of the repository directly.
+The packages are on nuget.org. The tutorial follows the code of this repository: when
+the repository is ahead of the last release, reference its projects directly.
 
 ## The steps
 
