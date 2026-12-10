@@ -126,6 +126,86 @@ public sealed class ExplanationTests
     }
 
     [Fact]
+    public void A_correction_whose_search_finds_nothing_is_listed_with_no_candidates()
+    {
+        using var database = new TestDatabase();
+        var recipes = Recipes(database);
+        recipes.Upsert(5, "Zwetschgenkuchen", 100);
+        recipes.WarmUpTypoDictionary();
+        recipes.Remove(5);
+
+        // the dictionary keeps a removed word until it is built anew (ADR-0012): its correction is searched and finds nothing
+        var correction = recipes.Query("zwetchgenkuchen").Explain().Execute().Explanation!.Correction;
+
+        correction.Outcome.ShouldBe(LuiCorrectionOutcome.NothingNear);
+        correction.CorrectedTo.ShouldBeNull();
+        correction.Distance.ShouldBeNull();
+        correction.Variants.ShouldContain(variant => variant.Text == "zwetschgenkuchen" && variant.Distance == 1 && variant.Candidates == 0);
+    }
+
+    [Theory]
+    [InlineData(LuiTypoDistance.OneError, "zitrnenkuchen", 1)]
+    [InlineData(LuiTypoDistance.TwoErrors, "zitrnenkuchen", 1)]
+    [InlineData(LuiTypoDistance.TwoErrors, "zitrnnkuchen", 2)]
+    public void A_letter_left_out_of_a_long_word_counts_as_one_edit(LuiTypoDistance distance, string typed, int edits)
+    {
+        using var database = new TestDatabase();
+        var recipes = Recipes(database, distance);
+        recipes.Upsert(5, "Zitronenkuchen", 300);
+        recipes.WarmUpTypoDictionary();
+
+        // corrected by a shorter head (issue #381): its distance is counted all the same
+        var correction = recipes.Query(typed).Explain().Execute().Explanation!.Correction;
+
+        correction.Outcome.ShouldBe(LuiCorrectionOutcome.Corrected);
+        correction.CorrectedTo.ShouldBe("zitronenkuchen");
+        correction.Distance.ShouldBe(edits);
+        correction.Variants[0].ShouldBe(new LuiCorrectionVariant { Text = "zitronenkuchen", Distance = edits, Candidates = 1 });
+    }
+
+    [Fact]
+    public void A_short_input_on_an_index_that_forgives_nothing_is_too_short()
+    {
+        using var database = new TestDatabase();
+        var strict = Recipes(database, LuiTypoDistance.None, "strict");
+
+        // the order of the questions: the length comes before the distance
+        strict.Query("ap").Explain().Execute().Explanation!.Correction.Outcome.ShouldBe(LuiCorrectionOutcome.TooShort);
+    }
+
+    [Fact]
+    public void A_query_without_explain_allocates_less_than_one_with_it()
+    {
+        using var database = new TestDatabase();
+        var recipes = Recipes(database);
+
+        // the explanation, its list and the distances are made only on request (ADR-0085): a query without it pays for none of them
+        var plain = Allocated(() => recipes.Query("apflekuchen sahen").Execute());
+        var explained = Allocated(() => recipes.Query("apflekuchen sahen").Explain().Execute());
+
+        plain.ShouldBeLessThan(explained);
+    }
+
+    /// <summary>The least a query allocates over 30 runs after a warm-up — the least is free of the noise of the runtime.</summary>
+    private static long Allocated(Action query)
+    {
+        for (var i = 0; i < 10; i++)
+        {
+            query();
+        }
+
+        var least = long.MaxValue;
+        for (var i = 0; i < 30; i++)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            query();
+            least = Math.Min(least, GC.GetAllocatedBytesForCurrentThread() - before);
+        }
+
+        return least;
+    }
+
+    [Fact]
     public void The_handle_with_a_payload_and_the_options_explain_too()
     {
         using var database = new TestDatabase();

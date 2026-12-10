@@ -190,7 +190,7 @@ internal sealed class QueryRunner
                     Outcome = correction.Outcome,
                     CorrectedTo = correction.CorrectedTo,
                     Distance = correction.CorrectedTo is null ? null : correction.Distance,
-                    Variants = correction.Variants ?? [],
+                    Variants = correction.Variants is { } variants ? variants.AsReadOnly() : [],
                 },
             }
             : null;
@@ -224,7 +224,11 @@ internal sealed class QueryRunner
         var explained = options.Explain ? new List<LuiCorrectionVariant>(TypoDictionary.MaxVariants) : null;
         var (united, total, cut, queries, corrected, distance) =
             _correction.Apply(connection, snapshot, query, options, candidates, count, truncated, explained, cancellationToken);
-        var outcome = corrected is null ? LuiCorrectionOutcome.NothingNear : LuiCorrectionOutcome.Corrected;
+        // a dictionary discarded between the question and the lookup (the index was created anew) gave no correction: it was not
+        // ready, and the query says so rather than that nothing was near (review of #387)
+        var outcome = corrected is not null ? LuiCorrectionOutcome.Corrected
+            : queries.Count == 1 && !_correction.IsReady() ? LuiCorrectionOutcome.DictionaryNotReady
+            : LuiCorrectionOutcome.NothingNear;
         return (united, total, cut, queries, new Correction(outcome, corrected, distance, explained));
     }
 

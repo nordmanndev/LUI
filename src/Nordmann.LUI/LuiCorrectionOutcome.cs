@@ -7,7 +7,9 @@ public enum LuiCorrectionOutcome
     Corrected = 0,
 
     /// <summary>
-    /// The correction ran and corrected nothing: the dictionary had nothing near the input, or no correction it had found a candidate.
+    /// The correction ran and corrected nothing: the dictionary had nothing near the input, or no correction kept a candidate after
+    /// the cap — a correction may have read some (<see cref="LuiCorrectionVariant.Candidates"/>) that the cap dropped for candidates
+    /// at a word start.
     /// </summary>
     NothingNear = 1,
 
@@ -24,7 +26,8 @@ public enum LuiCorrectionOutcome
     SwitchedOff = 4,
 
     /// <summary>
-    /// Not run: the correction was wanted, but the typo dictionary was not built or was being built — a query never builds it
+    /// Not run: the correction was wanted, but the typo dictionary was not built or was being built, or was discarded while the
+    /// query asked it — a query never builds it
     /// (ADR-0042). The same as <see cref="LuiResult{TKey}.TypoDictionaryNotReady"/>.
     /// </summary>
     DictionaryNotReady = 5,

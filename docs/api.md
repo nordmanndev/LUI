@@ -415,7 +415,7 @@ belongs to the application.
 |---|---|
 | `LuiEntry<TKey>` | a sealed record: `LuiEntry<TKey>(TKey key, string text)`, `Key` and `Text` (read-only), `Weight` (0 to 536,870,911) and `Priority` (both `init`) — value equality, no `Deconstruct`; it checks its own arguments, and a key or a text that is not valid is an `ArgumentException` |
 | `LuiQuery<TKey>` | a sealed class with the settings of [a query](#reading--the-query-the-result-the-hit) — `Take`, `Candidates`, `Rank`, `PriorityMode`, `Similarity`, `TypoTolerance`, `TrackTimings`, `Explain` — and `Execute(ct)`, which returns a `LuiResult<TKey>` |
-| `LuiResult<TKey>` | a sealed class (reference equality — a result holds a list): `Query`, `Hits`, `CandidatesConsidered`, `Truncated`, `CorrectedTo`, `TypoDictionaryNotReady`, `Timings`, with `IReadOnlyList<LuiHit<TKey>> Hits` |
+| `LuiResult<TKey>` | a sealed class (reference equality — a result holds a list): `Query`, `Hits`, `CandidatesConsidered`, `Truncated`, `CorrectedTo`, `TypoDictionaryNotReady`, `Timings`, `Explanation`, with `IReadOnlyList<LuiHit<TKey>> Hits` |
 | `LuiHit<TKey>` | a sealed record with named, initialised properties and no constructor with parameters: `Key` (a `TKey`), `Text`, `Weight`, `Priority`, `Similarity`, `AtWordStart` — value equality |
 
 ### Handles with a payload
@@ -865,7 +865,7 @@ The phases of a query: `CandidateRead`, `Correction`, `Ranking`, `Payload` and `
 ### `LuiExplanation`
 
 What a query did besides its hits, made only when the query asks for it — `Query(text).Explain()` or `LuiQueryOptions.Explain`
-(ADR-0085). Without it `result.Explanation` is `null` and nothing is made: like the timings, it is a diagnosis for the
+(ADR-0085). Without it `result.Explanation` is `null` and no object or list of it is made: like the timings, it is a diagnosis for the
 application that wants to see the engine at work, not part of the answer. A sealed class with one member today; a later
 diagnosis joins it without a new switch.
 
@@ -885,8 +885,8 @@ What the typo correction of one query did. A sealed class with reference equalit
 | `IReadOnlyList<LuiCorrectionVariant> Variants { get; init; }` | the corrections that were searched, best first, at most three; empty when the correction did not run or the dictionary had nothing near |
 
 `LuiCorrectionVariant` is a sealed record: `Text` (the correction, in search form), `Distance` (counted as above) and `Candidates`
-(how many candidates its search found, before the budget). The result names the first variant that still has a candidate after
-the budget.
+(how many candidates its search read — at most the candidate budget, counted before its candidates and those of the input were
+capped to the budget together). The result names the first variant that still has a candidate after that cap.
 
 **The outcome** (`LuiCorrectionOutcome`), in the order the query asks:
 
@@ -895,13 +895,14 @@ the budget.
 | `TooShort` | not run: the input has fewer than three letters (in a multi-word index without its spaces) — it takes the prefix path, and the dictionary holds no beginning that short |
 | `SwitchedOff` | not run: the index forgives no typo (`LuiTypoDistance.None`), or the query switched the correction off |
 | `FoundAtWordStart` | not run: a candidate stands at a word start, so the input is no typo |
-| `DictionaryNotReady` | not run: the dictionary was not built or was being built — the same as `result.TypoDictionaryNotReady` |
-| `NothingNear` | run: the dictionary had nothing near the input, or no correction it had found a candidate |
+| `DictionaryNotReady` | not run: the dictionary was not built or was being built, or was discarded while the query asked it — the same as `result.TypoDictionaryNotReady` |
+| `NothingNear` | run: the dictionary had nothing near the input, or no correction kept a candidate after the cap — a variant may have read some (`Candidates`) that the cap dropped for candidates at a word start |
 | `Corrected` | run: a correction found candidates, and `CorrectedTo` names it |
 
 A distance tells a good correction from a bad one: at `TwoErrors`, an input of three typos is still corrected to the nearest word
 two edits away, which may be another word altogether. An interface that wants to show only near corrections switches `Explain`
-on and keeps those of `Distance` 1.
+on and compares `Distance` with the number of words: it is summed over the words, so `apflekuchen sahen` corrected to
+`apfelkuchen sahne` is `Distance` 2, one edit per word.
 
 ### The payload in the type of the application
 
@@ -1325,7 +1326,7 @@ The outbox loop is a service of the host, not a thread of the library: the host 
 
 ## The whole surface
 
-Sixty-one public type names in `Nordmann.LUI` (seventy-one types: a generic type counts once for each number of type parameters), two in `Nordmann.LUI.Hosting`. Nothing else is public.
+Sixty-five public type names in `Nordmann.LUI` (seventy-five types: a generic type counts once for each number of type parameters), two in `Nordmann.LUI.Hosting`. Nothing else is public.
 
 | Type | Kind | Where it is described |
 |---|---|---|

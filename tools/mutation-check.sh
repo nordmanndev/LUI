@@ -1678,7 +1678,7 @@ expect_caught "a-query-that-asks-for-an-explanation-gets-none" "${INTEGRATION_PR
 # 46b. The distance of a correction of several words is the distance of its last word, not their sum (#380).
 expect_caught "the-distance-of-a-correction-is-not-summed-over-its-words" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~The_distance_of_a_query_of_several_words_is_the_sum_of_its_words" \
-  "sed -i 's#distance += edits;#distance = edits;#' src/Nordmann.LUI/Typos/TypoDictionary.cs"
+  "sed -i 's#distance += edits is null#distance = edits is null#' src/Nordmann.LUI/Typos/TypoDictionary.cs"
 
 # 46c. A query widens the distance of an index that forgives nothing, and is told that a dictionary that never comes is not ready (#380).
 expect_caught "a-query-of-an-index-that-forgives-nothing-waits-for-a-dictionary" "${INTEGRATION_PROJECT}" \

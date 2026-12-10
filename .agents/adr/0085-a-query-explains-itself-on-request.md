@@ -28,8 +28,10 @@ The two fields did not say what they held: `CorrectedQuery` did not say whether 
 2. **`TypoDictionaryNotReady` means only that.** A query that asks an index of `None` to correct is no longer told that a dictionary is
    not ready: there is none and never will be. The correction of that query is off (ADR-0054: a query cannot widen the distance).
 3. **A query explains itself on request**, like the timings: `Query(text).Explain()` or `LuiQueryOptions.Explain`. Without it
-   `result.Explanation` is `null`, and nothing more is made than before — the list of the searched corrections is allocated only when the
-   query explains itself.
+   `result.Explanation` is `null`, and nothing more is made than before — the list of the searched corrections, and the distances of the
+   corrections, are made only when the query explains itself. The result carries one reference more, `null` (8 bytes). Measured in the
+   review of #387 (the least of 50 queries after a warm-up, on `dev` and on the branch): a corrected query, a query with nothing near and a
+   query found at a word start allocate the same as before within those 8 bytes.
 4. **The explanation is a general type** — `LuiExplanation`, today with one member, `Correction` — so that a later diagnosis joins it without
    a new switch.
 5. **The correction tells one outcome** (`LuiCorrectionOutcome`) instead of a flag and a reason: `Corrected` and `NothingNear` (it ran),

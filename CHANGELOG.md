@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A query explains itself on request** (#380, ADR-0085): `Query(text).Explain()` or `LuiQueryOptions.Explain`, and the result carries
   `Explanation` — what the typo correction did (`LuiCorrectionOutcome`: `Corrected`, `NothingNear`, `TooShort`, `SwitchedOff`,
   `FoundAtWordStart`, `DictionaryNotReady`), the correction, its distance (counted on at most the first ten letters of each word) and the
-  corrections that were searched. Without it `Explanation` is `null` and nothing more is made. New types: `LuiExplanation`,
+  corrections that were searched. Without it `Explanation` is `null` and no object or list of it is made. New types: `LuiExplanation`,
   `LuiCorrectionExplanation`, `LuiCorrectionVariant`, `LuiCorrectionOutcome`.
 
 ### Changed

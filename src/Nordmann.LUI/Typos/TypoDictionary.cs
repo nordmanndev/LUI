@@ -256,14 +256,11 @@ internal sealed class TypoDictionary
     /// errors, eight), for a letter left out (issue #381). Empty when the dictionary is not built or nothing is near.
     /// </summary>
     /// <param name="search">The input in search form.</param>
-    internal IReadOnlyList<string> Corrections(string search) => [.. Suggestions(search).Select(item => item.Text)];
-
-    /// <summary>
-    /// The corrections of <see cref="Corrections"/>, each with its distance (ADR-0085): the edits SymSpell counted on the beginning
-    /// of every word it corrected, summed over the words.
-    /// </summary>
-    /// <param name="search">The input in search form.</param>
-    internal IReadOnlyList<(string Text, int Distance)> Suggestions(string search)
+    /// <param name="distances">
+    /// When given, the distance of each correction is added to it, in the same order (ADR-0085): the edits SymSpell counted on the
+    /// beginning of every word it corrected, summed over the words. Without it nothing more is made.
+    /// </param>
+    internal IReadOnlyList<string> Corrections(string search, List<int>? distances = null)
     {
         var words = Words(search);
         if (words.Count == 0)
@@ -279,13 +276,14 @@ internal sealed class TypoDictionary
                 return [];
             }
 
-            var suggestions = new List<(string Term, int Distance)[]?>(words.Count);
+            var suggestions = new List<string[]?>(words.Count);
+            var edits = distances is null ? null : new List<int[]?>(words.Count);
             foreach (var word in words)
             {
-                suggestions.Add(Suggest(symSpell, search.AsSpan(word.Start, word.Length), (int)_distance));
+                suggestions.Add(Suggest(symSpell, search.AsSpan(word.Start, word.Length), (int)_distance, edits));
             }
 
-            return Variants(search, words, suggestions);
+            return Variants(search, words, suggestions, edits, distances);
         }
         finally
         {
@@ -293,8 +291,28 @@ internal sealed class TypoDictionary
         }
     }
 
-    private static (string Term, int Distance)[]? Suggest(SymSpell symSpell, ReadOnlySpan<char> word, int distance)
+    /// <summary>
+    /// The corrections of one word, best first. With <paramref name="edits"/> the distance of each is added to it as one entry
+    /// for the word — <c>null</c> when the word has no correction.
+    /// </summary>
+    private static string[]? Suggest(SymSpell symSpell, ReadOnlySpan<char> word, int distance, List<int[]?>? edits)
     {
+        var terms = Suggest(symSpell, word, distance, out var nearest);
+        edits?.Add(terms is null ? null : Edits(terms, nearest!));
+        return terms;
+    }
+
+    /// <summary>The distance of each term — every term is in the nearest once: two heads never give the same text.</summary>
+    private static int[] Edits(string[] terms, List<(string Term, int Distance, int SameLength, long Count)> nearest) =>
+        [.. terms.Select(term => nearest.Find(item => string.Equals(item.Term, term, StringComparison.Ordinal)).Distance)];
+
+    private static string[]? Suggest(
+        SymSpell symSpell,
+        ReadOnlySpan<char> word,
+        int distance,
+        out List<(string Term, int Distance, int SameLength, long Count)>? nearest)
+    {
+        nearest = null;
         var text = word.ToString();
         var head = CodePointPrefix(text, LongestBeginning);
 
@@ -306,7 +324,7 @@ internal sealed class TypoDictionary
             return null;
         }
 
-        var nearest = new List<(string Term, int Distance, int SameLength, long Count)>(found.Count);
+        nearest = new List<(string Term, int Distance, int SameLength, long Count)>(found.Count);
         Collect(nearest, found, head, text);
 
         // A letter left out of a long word (issue #381): the beginning it should match is one letter longer than the head,
@@ -349,7 +367,7 @@ internal sealed class TypoDictionary
             .ThenByDescending(item => item.Count)
             .ThenBy(item => item.Term, StringComparer.Ordinal)
             .Take(MaxVariants)
-            .Select(item => (item.Term, item.Distance))];
+            .Select(item => item.Term)];
     }
 
     /// <summary>The suggestions of one head, each with the rest of the word that was typed.</summary>
@@ -380,10 +398,14 @@ internal sealed class TypoDictionary
         return count;
     }
 
-    private static List<(string Text, int Distance)> Variants(
-        string search, List<(int Start, int Length)> words, List<(string Term, int Distance)[]?> suggestions)
+    private static List<string> Variants(
+        string search,
+        List<(int Start, int Length)> words,
+        List<string[]?> suggestions,
+        List<int[]?>? edits,
+        List<int>? distances)
     {
-        var variants = new List<(string Text, int Distance)>(MaxVariants);
+        var variants = new List<string>(MaxVariants);
 
         for (var k = 0; k < MaxVariants; k++)
         {
@@ -394,15 +416,16 @@ internal sealed class TypoDictionary
             for (var i = 0; i < words.Count; i++)
             {
                 builder.Append(search, position, words[i].Start - position);
-                if (suggestions[i] is { } options)
+                var options = suggestions[i];
+                if (options is null)
                 {
-                    var (term, edits) = options[Math.Min(k, options.Length - 1)];
-                    builder.Append(term);
-                    distance += edits;
+                    builder.Append(search.AsSpan(words[i].Start, words[i].Length));
                 }
                 else
                 {
-                    builder.Append(search.AsSpan(words[i].Start, words[i].Length));
+                    var pick = Math.Min(k, options.Length - 1);
+                    builder.Append(options[pick]);
+                    distance += edits is null ? 0 : edits[i]![pick];
                 }
 
                 position = words[i].Start + words[i].Length;
@@ -411,9 +434,10 @@ internal sealed class TypoDictionary
             builder.Append(search, position, search.Length - position);
 
             var variant = builder.ToString();
-            if (!string.Equals(variant, search, StringComparison.Ordinal) && !variants.Exists(item => string.Equals(item.Text, variant, StringComparison.Ordinal)))
+            if (!string.Equals(variant, search, StringComparison.Ordinal) && !variants.Contains(variant, StringComparer.Ordinal))
             {
-                variants.Add((variant, distance));
+                variants.Add(variant);
+                distances?.Add(distance);
             }
         }
 
