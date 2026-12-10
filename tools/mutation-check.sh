@@ -765,7 +765,7 @@ expect_caught "the-distance-of-the-index-never-reaches-its-dictionary" "${INTEGR
 #       forgives two errors forgives one. The typo of two errors has to stay uncorrected.
 expect_caught "the-correction-always-forgives-one-error" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~A_typo_of_two_errors_is_corrected_by_the_index_that_forgives_two_and_by_no_other" \
-  "sed -i 's|suggestions.Add(Suggest(symSpell, search.AsSpan(word.Start, word.Length), (int)_distance));|suggestions.Add(Suggest(symSpell, search.AsSpan(word.Start, word.Length), 1));|' src/Nordmann.LUI/Typos/TypoDictionary.cs"
+  "sed -i 's|suggestions.Add(Suggest(symSpell, search.AsSpan(word.Start, word.Length), (int)_distance, edits));|suggestions.Add(Suggest(symSpell, search.AsSpan(word.Start, word.Length), 1, edits));|' src/Nordmann.LUI/Typos/TypoDictionary.cs"
 
 # 26aa. The guard of the distance None sits in the caller that asks, not in the thing that builds
 #       (ADR-0054, review of pull request #126, I1): the guard fires only when the dictionary is already
