@@ -25,7 +25,7 @@ public class PackageIdentityTests
             .FirstOrDefault();
 
         informational.ShouldNotBeNull();
-        informational!.InformationalVersion.ShouldStartWith("0.4.0");
+        informational!.InformationalVersion.ShouldStartWith("0.5.0");
     }
 
     [Fact]

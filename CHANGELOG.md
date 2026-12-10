@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-10
+
+The round of **0.5.0**: a linked index over a table with a text key (#267), a linked sync that writes the changed rows only (#298, ADR-0081), a
+smaller file and a cheaper sync from the performance analysis of 2026-12-07 (#329: #330–#336, ADR-0082, ADR-0083), self-explanatory names of the
+schema objects (#316, ADR-0084), and the sample and the documentation of the typed API (#263). **The LUI format is 3: files of 0.4.0 are refused —
+read the migration note first.** No public member is removed and no signature changes (one member is added, `LuiLinkedSyncReport.Written`). The
+changes the compiler does not see are named below: a connection string passed as a path is refused (#233), the endings `_content` and `_entries`
+of an index name are reserved (#316), `Create` throws `LuiDefinitionMismatchException` where it threw `LuiLinkedTableException` for a changed
+definition (#267), `LuiLinkedSyncReport.Removed` also counts the entries of rows that are gone (#335), and a linked `Sync()` that writes and
+removes nothing no longer rebuilds a built typo dictionary (#335, ADR-0083).
+
 ### Added
 
 - **The sample and the documentation show the typed API end to end** (#263): the sample declares its indexes once
@@ -131,6 +142,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Migration
 
+- **Rebuild the typo dictionary of a linked index yourself where a sync no longer does it** (#335, ADR-0083): a process whose dictionary must
+  learn rows that another catalog or process wrote, or forget a word that `Refresh` removed, calls `RebuildTypoDictionary()`; its own `Sync()`
+  rebuilds only when it wrote or removed a row.
+- **Rename an index whose name ends in `_content` or `_entries`** (#316, ADR-0084): such a name is refused now (an `ArgumentException`, inside a
+  `LuiConfigurationException` where a definition is used — `Create`, `Index` —, bare for maintenance by name and for `LuiInitializeOptions.Indexes`). Choose another name for the definition; the index is created again anyway, because a file of 0.4.0 is
+  refused (below).
 - **Recreate the indexes of a file of 0.4.0** (#298, format 3): `Open`, `OpenReadOnly` and `OpenOrCreate` refuse it, and `DropIndex` is out
   of reach with them. Once, before the first start of 0.5.0: a file that holds only LUI is deleted; in the application's own database a
   migration of the application drops `lui_meta`, the tables `lui_<name>`, `lui_<name>_fts` and, for a linked index, `lui_<name>_pending` of
@@ -1658,7 +1675,8 @@ The sections below are the changes made on the way to it.
   - The package no longer depends on `Microsoft.Extensions.DependencyInjection.Abstractions`,
     `Microsoft.Extensions.Hosting.Abstractions` and `Microsoft.Extensions.Logging.Abstractions`: no code used them.
 
-[Unreleased]: https://github.com/nordmanndev/LUI/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/nordmanndev/LUI/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/nordmanndev/LUI/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/nordmanndev/LUI/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/nordmanndev/LUI/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/nordmanndev/LUI/compare/v0.1.1...v0.2.0
