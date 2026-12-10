@@ -1,6 +1,6 @@
 # 0085 — A query explains itself on request, and its correction fields say what they hold
 
-- **Status:** Accepted (owner, 2026-12-10: the opt-in like the timings, the names `CorrectedTo` and `TypoDictionaryNotReady`, the old names removed without an obsolete step); point 2 is proposed with the pull request of #380
+- **Status:** Accepted (owner, 2026-12-10: the opt-in like the timings, the names `CorrectedTo` and `TypoDictionaryNotReady`, the old names removed without an obsolete step); point 2 accepted by the owner the same day
 - **Date:** 2026-12-10
 - **Builds on:** [0012](./0012-typo-tolerance.md) (the correction), [0021](./0021-a-stale-typo-dictionary-and-a-query-that-does-not-wait.md) (a query does not wait for the dictionary), [0054](./0054-the-typo-distance-is-an-enumeration.md) (the distance belongs to the index), [0071](./0071-the-freeze-comes-with-1-0-0.md) (breaks are allowed before 1.0)
 - **Affects:** `src/Nordmann.LUI/LuiResultOfKey.cs`, `src/Nordmann.LUI/LuiResultOfKeyAndPayload.cs`, `src/Nordmann.LUI/LuiQueryOptions.cs`, the two query builders,
