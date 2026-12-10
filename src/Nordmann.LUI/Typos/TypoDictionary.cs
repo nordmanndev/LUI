@@ -252,7 +252,8 @@ internal sealed class TypoDictionary
     /// The corrected inputs, best first, at most <see cref="MaxVariants"/>, none equal to the input
     /// (ADR-0012): every word of three or more letters is looked up (closest, one edit); the k-th variant takes
     /// the k-th suggestion of every word that has one. A word longer than ten letters is looked up by
-    /// its first ten and keeps the rest. Empty when the dictionary is not built or nothing is near.
+    /// its first ten and keeps the rest; when that finds nothing at one edit, also by its first nine (and, at two
+    /// errors, eight), for a letter left out (issue #381). Empty when the dictionary is not built or nothing is near.
     /// </summary>
     /// <param name="search">The input in search form.</param>
     internal IReadOnlyList<string> Corrections(string search)
@@ -289,26 +290,82 @@ internal sealed class TypoDictionary
     {
         var text = word.ToString();
         var head = CodePointPrefix(text, LongestBeginning);
-        var tail = text[head.Length..];
 
         var found = symSpell.Lookup(head, SymSpell.Verbosity.Closest, distance);
 
-        // the word is a beginning of a word of the index — nothing to correct; or nothing is near
-        if (found.Count == 0 || found[0].distance == 0)
+        // the word is a beginning of a word of the index — nothing to correct
+        if (found.Count > 0 && found[0].distance == 0)
+        {
+            return null;
+        }
+
+        var nearest = new List<(string Term, int Distance, int Head, int SameLength, long Count)>(found.Count);
+        Collect(nearest, found, head, text);
+
+        // A letter left out of a long word (issue #381): the beginning it should match is one letter longer than the head,
+        // and the dictionary stops at ten. When the head finds nothing at one edit, the shorter heads are asked — down to
+        // ten minus the distance — each with the rest of the word kept: `zitrnenku` finds `zitronenku`, and `chen` follows.
+        if (CodePointCount(head) == LongestBeginning && (nearest.Count == 0 || nearest[0].Distance > 1))
+        {
+            for (var length = LongestBeginning - 1; length >= LongestBeginning - distance; length--)
+            {
+                var shorter = CodePointPrefix(text, length);
+                var more = symSpell.Lookup(shorter, SymSpell.Verbosity.Closest, distance);
+
+                // a shorter head that is a beginning as it was typed corrects nothing
+                if (more.Count > 0 && more[0].distance > 0)
+                {
+                    Collect(nearest, more, shorter, text);
+                }
+            }
+        }
+
+        if (nearest.Count == 0)
         {
             return null;
         }
 
         // The beginnings of one word share its frequency, and a shorter beginning is never rarer than a longer one:
         // by frequency alone `apfe` would beat `apfel` for `apfle`. So among the nearest the terms of the length that
-        // was typed come first (two letters swapped, one wrong), then the most frequent.
-        return [.. found
-            .OrderBy(item => item.distance)
-            .ThenBy(item => item.term.Length == head.Length ? 0 : 1)
-            .ThenByDescending(item => item.count)
-            .ThenBy(item => item.term, StringComparer.Ordinal)
-            .Take(MaxVariants)
-            .Select(item => item.term + tail)];
+        // was typed come first (two letters swapped, one wrong), then the most frequent. A longer head comes before a
+        // shorter one of the same distance.
+        return [.. nearest
+            .OrderBy(item => item.Distance)
+            .ThenByDescending(item => item.Head)
+            .ThenBy(item => item.SameLength)
+            .ThenByDescending(item => item.Count)
+            .ThenBy(item => item.Term, StringComparer.Ordinal)
+            .Select(item => item.Term)
+            .Distinct(StringComparer.Ordinal)
+            .Take(MaxVariants)];
+    }
+
+    /// <summary>The suggestions of one head, each with the rest of the word that was typed.</summary>
+    private static void Collect(
+        List<(string Term, int Distance, int Head, int SameLength, long Count)> nearest,
+        List<SymSpell.SuggestItem> found,
+        string head,
+        string text)
+    {
+        var tail = text[head.Length..];
+        foreach (var item in found)
+        {
+            nearest.Add((item.term + tail, item.distance, head.Length, item.term.Length == head.Length ? 0 : 1, item.count));
+        }
+    }
+
+    private static int CodePointCount(string text)
+    {
+        var count = 0;
+        foreach (var c in text)
+        {
+            if (!char.IsLowSurrogate(c))
+            {
+                count++;
+            }
+        }
+
+        return count;
     }
 
     private static List<string> Variants(string search, List<(int Start, int Length)> words, List<string[]?> suggestions)

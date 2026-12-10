@@ -46,6 +46,18 @@ seven letters, and the correction looks a word up by its first ten letters
 (`LongestBeginning`), so a word longer than ten letters is corrected by its
 beginning and keeps the rest.
 
+**What the ten letters mean for an input** (ADR-0012):
+
+- A typo in the first ten letters is corrected; a typo after the tenth is not — the rest of the word is kept as it was
+  typed. `apfelkuchxn` is corrected, `apfelkuchenxbrötchen` is not.
+- A letter left out of a word of ten letters or more is corrected too (issue #381). The beginning it should match is one
+  letter longer than ten, and the dictionary does not hold it; so when the first ten letters find nothing at one edit,
+  the first nine are looked up (and, at `TwoErrors`, the first eight), and the rest of the word follows the correction:
+  `zitrnenkuchen` → `zitronenku` + `chen`. This costs one or two more lookups on the correction path, and no memory.
+- An input of fewer than three letters (in a multi-word index: without its spaces) is never corrected: it is too short
+  for a trigram and takes the prefix path, which answers it from the prefix columns (ADR-0008), and the dictionary holds
+  no beginning shorter than three letters.
+
 **The contract with the package is measured** ([ADR-0064](../.agents/adr/0064-the-dependency-on-symspell-stays.md),
 issue #44): `TypoContractTests` pins the rules above — the beginnings of three to ten letters, the count of a word (its
 weight plus one), the count threshold of one, the order of the corrections and the head of ten letters — and measures the

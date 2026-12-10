@@ -1647,6 +1647,12 @@ expect_caught "a-refresh-decodes-a-utf-16-file-as-utf-8" "${INTEGRATION_PROJECT}
   "FullyQualifiedName~LinkedBatchSyncTests" \
   "sed -i 's#\"UTF-16LE\" => Encoding.Unicode,#\"UTF-16LE\" => Encoding.UTF8,#; s#\"UTF-16BE\" => Encoding.BigEndianUnicode,#\"UTF-16BE\" => Encoding.UTF8,#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
+# 45a. A letter left out of a long word is looked up by the head of ten letters only (#381): the shorter heads are never
+#      asked, and `zitrnenkuchen` finds nothing again.
+expect_caught "a-letter-left-out-of-a-long-word-is-not-corrected" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~A_letter_left_out_of_a_long_word_is_corrected" \
+  "sed -i 's#length >= LongestBeginning - distance; length--#length >= LongestBeginning; length--#' src/Nordmann.LUI/Typos/TypoDictionary.cs"
+
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then
     echo "FAIL  no mutation is called ${only}"

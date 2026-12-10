@@ -13,6 +13,14 @@
 > is `CandidateRead`, the linked overload of `AddIndex` is `AddLinkedIndex`, and `Check()`, `WarmUpTypoDictionary` and
 > `RebuildTypoDictionary` are on the write interfaces, not on `ILuiIndex`. The text below is history.
 
+> **Note (issue #381, 2026-12-10):** the limit *"in a word of ten letters or more a letter left out … is not found"* is
+> lifted for the letter left out. When the head of ten letters finds nothing at one edit, `Suggest` also asks the heads of
+> nine letters (and, at two errors, eight), each with the rest of the word kept: `zitrnenkuchen` finds `zitronenku` +
+> `chen`. A longer head comes before a shorter one of the same distance. The dictionary is unchanged (no memory); the
+> fingerprint of `TypoContractTests` is unchanged. Over 5,000 words of twelve letters or more of the full word list with
+> the fifth letter left out, 4,441 are now corrected to the word (before: 0 at one error, 8 at two). A typo after the
+> tenth letter is still not corrected. The limits below are history where they say otherwise.
+
 > **Note (ADR-0061, 2026-11-13, issue #125):** the specification this record was written against is deleted.
 > Every section of it has a home — the ADR or the page that carries the same rule; the mapping is in
 > [ADR-0061](./0061-the-specification-is-deleted-and-every-section-of-it-has-a-home.md). The sentences below
