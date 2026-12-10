@@ -12,8 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 The round of **0.5.0**: a linked index over a table with a text key (#267), a linked sync that writes the changed rows only (#298, ADR-0081), a
 smaller file and a cheaper sync from the performance analysis of 2026-12-07 (#329: #330–#336, ADR-0082, ADR-0083), self-explanatory names of the
 schema objects (#316, ADR-0084), and the sample and the documentation of the typed API (#263). **The LUI format is 3: files of 0.4.0 are refused —
-read the migration note first.** No public member is removed or changed (one is added, `LuiLinkedSyncReport.Written`); besides the file format, the
-breaks are a connection string passed as a path (#233) and the endings `_content` and `_entries` of an index name, which are now reserved (#316).
+read the migration note first.** No public member is removed and no signature changes (one member is added, `LuiLinkedSyncReport.Written`). The
+changes the compiler does not see are named below: a connection string passed as a path is refused (#233), the endings `_content` and `_entries`
+of an index name are reserved (#316), `Create` throws `LuiDefinitionMismatchException` where it threw `LuiLinkedTableException` for a changed
+definition (#267), and `LuiLinkedSyncReport.Removed` also counts the entries of rows that are gone (#335).
 
 ### Added
 
@@ -139,8 +141,8 @@ breaks are a connection string passed as a path (#233) and the endings `_content
 
 ### Migration
 
-- **Rename an index whose name ends in `_content` or `_entries`** (#316, ADR-0084): such a name is refused now (`ArgumentException`, inside the
-  `LuiConfigurationException` of `Create`). Choose another name for the definition; the index is created again anyway, because a file of 0.4.0 is
+- **Rename an index whose name ends in `_content` or `_entries`** (#316, ADR-0084): such a name is refused now (an `ArgumentException`, inside a
+  `LuiConfigurationException` where a definition is used — `Create`, `Index` —, bare for maintenance by name). Choose another name for the definition; the index is created again anyway, because a file of 0.4.0 is
   refused (below).
 - **Recreate the indexes of a file of 0.4.0** (#298, format 3): `Open`, `OpenReadOnly` and `OpenOrCreate` refuse it, and `DropIndex` is out
   of reach with them. Once, before the first start of 0.5.0: a file that holds only LUI is deleted; in the application's own database a
