@@ -2,7 +2,7 @@ namespace Nordmann.LUI;
 
 /// <summary>
 /// The file was written in another LUI format than this version reads (ADR-0073). The <b>LUI format version</b> — the
-/// <c>schema_version</c> of <c>lui_meta</c>, not SQLite's own schema counter — is 3 in 0.5.0; a file of 0.3.0 has format 1, a file
+/// <c>schema_version</c> of <c>lui_meta</c>, not SQLite's own schema counter — is 3 since 0.5.0; a file of 0.3.0 has format 1, a file
 /// of 0.4.0 format 2, and a file of a newer version a newer one. It is thrown when the catalog is <b>opened</b>
 /// (<see cref="LuiCatalog.Open(string, LuiCatalogOptions?)"/>, <see cref="LuiCatalog.OpenReadOnly(string, LuiCatalogOptions?)"/> and
 /// <see cref="LuiCatalog.OpenOrCreate(string, LuiCatalogOptions?)"/> of a file that has indexes), not when the first index is

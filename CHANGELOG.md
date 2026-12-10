@@ -10,7 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.6.0] — 2026-12-10
 
 The round of **0.6.0**: a query explains itself on request — what the typo correction did, why, and how far its correction is (#380,
-ADR-0085); a letter left out of a long word is corrected (#381); and the documentation says what the probes of 0.5.0 found missing (#382).
+ADR-0085); a letter left out of a long word is corrected (#381); an index that forgives no typo no longer reports a dictionary that is not
+ready (#380); and the documentation says what the probes of 0.5.0 found missing (#382).
 **The two correction fields of the result are renamed — read the migration note.** The LUI format stays 3: files of 0.5.0 are read as
 they are.
 
@@ -43,6 +44,8 @@ they are.
 
 - Rename `result.CorrectedQuery` to `result.CorrectedTo` and `result.CorrectionSkipped` to `result.TypoDictionaryNotReady`. A client of
   the sample reads `correctedTo` and `typoDictionaryNotReady`.
+- On an index of `LuiTypoDistance.None`, a query with `TypoTolerance(true)` had `CorrectionSkipped == true`; its
+  `TypoDictionaryNotReady` is `false`. A caller that waited for that dictionary waits no more: there is none.
 
 ## [0.5.0] — 2026-12-10
 

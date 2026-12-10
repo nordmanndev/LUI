@@ -12,7 +12,7 @@ internal static class Meta
 {
     /// <summary>
     /// The LUI format version — what <c>lui_meta.schema_version</c> holds; not SQLite's own schema counter (<c>PRAGMA
-    /// schema_version</c>). Format 1 is the format of 0.3.0, format 2 the format of 0.4.0 (ADR-0073), format 3 the format of 0.5.0 —
+    /// schema_version</c>). Format 1 is the format of 0.3.0, format 2 the format of 0.4.0 (ADR-0073), format 3 the format of 0.5.0 and 0.6.0 —
     /// the table of a linked index holds the fingerprint of its texts (ADR-0081). A file of another format is rejected when the catalog is
     /// opened, with a <see cref="LuiFormatException"/>: LUI migrates no file.
     /// </summary>
