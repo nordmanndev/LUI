@@ -1657,12 +1657,18 @@ expect_caught "a-letter-left-out-of-a-long-word-is-not-corrected" "${INTEGRATION
 #      the rest, pushes the right correction of the head of ten out.
 expect_caught "a-shorter-head-pushes-the-right-correction-out" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~Two_letters_wrong_in_a_long_word_are_not_pushed_out_by_a_shorter_head" \
-  "sed -i 's#Collect(nearest, more.FindAll(item => CodePointCount(item.term) == LongestBeginning), shorter, text);#Collect(nearest, more, shorter, text);#' src/Nordmann.LUI/Typos/TypoDictionary.cs"
+  "sed -i 's#.FindAll(item => CodePointCount(item.term) == LongestBeginning);#.FindAll(item => item.distance > 0);#' src/Nordmann.LUI/Typos/TypoDictionary.cs"
 
 # 45c. At two errors the head of eight is never asked (review of #386): two letters left out of a long word are not corrected.
 expect_caught "two-letters-left-out-are-not-corrected-at-two-errors" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~At_two_errors_two_letters_left_out_of_a_long_word_are_corrected" \
   "sed -i 's#length >= LongestBeginning - distance; length--#length >= LongestBeginning - 1; length--#' src/Nordmann.LUI/Typos/TypoDictionary.cs"
+
+# 45d. A shorter head keeps only its closest suggestions before the filter (review round 3 of #386): a beginning of another length one
+#      edit away hides the beginning of ten letters two edits away.
+expect_caught "a-nearer-beginning-hides-the-beginning-of-ten" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~At_two_errors_two_letters_left_out_of_a_long_word_are_corrected" \
+  "sed -i 's#symSpell.Lookup(shorter, SymSpell.Verbosity.All, distance)#symSpell.Lookup(shorter, SymSpell.Verbosity.Closest, distance)#' src/Nordmann.LUI/Typos/TypoDictionary.cs"
 
 if [ "${mutations_run}" -eq 0 ]; then
   if [ -n "${only}" ]; then

@@ -100,7 +100,7 @@ public sealed class TypoContractTests(ITestOutputHelper output)
 
         cake.Corrections("zitrnenkuchen")[0].ShouldBe("zitronenkuchen", "a letter left out in the first ten");
         cake.Corrections("zitronnkuchen")[0].ShouldBe("zitronenkuchen", "a letter left out near the end of the head");
-        cake.Corrections("zitrnenkuc")[0].ShouldBe("zitronenkuc", "a word of exactly ten letters");
+        cake.Corrections("zitrnenkuc")[0].ShouldBe("zitronenkuc", "an input of exactly ten letters");
         cake.Corrections("zitronenkuxhen").ShouldBeEmpty("a typo after the tenth letter is still not corrected");
     }
 
@@ -115,6 +115,9 @@ public sealed class TypoContractTests(ITestOutputHelper output)
 
         cake.Corrections("zitnenkuchen")[0].ShouldBe("zitronenkuchen");
         cake.Corrections("ztronnkuchen")[0].ShouldBe("zitronenkuchen");
+
+        // a beginning of another length one edit from the head of eight does not hide the beginning of ten (review round 3 of #386)
+        Dictionary(LuiTypoDistance.TwoErrors, ("Zitronenkuchen", 100), ("Zitenkum", 1)).Corrections("zitnenkuchen")[0].ShouldBe("zitronenkuchen");
     }
 
     /// <summary>
@@ -126,7 +129,7 @@ public sealed class TypoContractTests(ITestOutputHelper output)
     {
         var cake = Dictionary(LuiTypoDistance.TwoErrors, ("Zitronenkuchen", 100));
 
-        cake.Corrections("zitrnenkuchen").ShouldBe(["zitronenkuchen", "zitronenkuhen"], "not `zitronenku` + `hen` first");
+        cake.Corrections("zitrnenkuchen").ShouldBe(["zitronenkuchen", "zitronenkuhen", "zitronenkuuchen"], "not `zitronenku` + `hen` first; the head of eight comes last");
     }
 
     /// <summary>

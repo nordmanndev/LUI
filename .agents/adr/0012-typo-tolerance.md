@@ -14,12 +14,15 @@
 > `RebuildTypoDictionary` are on the write interfaces, not on `ILuiIndex`. The text below is history.
 
 > **Note (issue #381, 2026-12-10):** the limit *"in a word of ten letters or more a letter left out … is not found"* is
-> lifted for a letter left out of the first nine — when the first ten letters find nothing at one edit. `Suggest` then also
+> lifted for a letter left out of the first nine of a word of eleven letters or more (an input of ten or more) — when the
+> first ten letters find nothing at one edit. `Suggest` then also
 > asks the heads of nine letters (and, at two errors, eight), each with the rest of the word kept: `zitrnenkuchen` finds
 > `zitronenku` + `chen`. From a shorter head only beginnings of ten letters count — the ones the head of ten cannot reach; a
 > shorter one would fix one letter in the head, leave a second typo in the rest and push the right correction out (review
-> of #386). The heads are not ranked against each other (measured: ranking the longer head first put the right correction
-> first less often). The dictionary is unchanged (no memory); the fingerprint of `TypoContractTests` is unchanged.
+> of #386). A shorter head is looked up with all its distances, and the filter comes before the nearest are kept: its
+> closest may be a beginning of another length and would hide the beginnings of ten (review round 3). At the same distance
+> a same-length beginning of the head of ten comes first; beyond that the heads are not ranked against each other
+> (measured: ranking the longer head first put the right correction first less often). The dictionary is unchanged (no memory); the fingerprint of `TypoContractTests` is unchanged.
 >
 > Measured over 5,000 words of twelve letters or more of the full word list, the corrections of the dictionary (the word
 > first / among the three / only wrong ones), before → after:
@@ -27,8 +30,8 @@
 > | Typo | One error | Two errors |
 > |---|---|---|
 > | 5th letter left out | 0 / 0 / 581 → **4,374 / 4,395** / 581 | 5 / 5 / 4,971 → **4,374 / 4,395** / 581 |
-> | 3rd and 8th left out | 0 / 0 / 76 → 0 / 0 / 173 | 3 / 3 / 1,364 → **3,471 / 4,235** / 677 |
-> | 4th left out, 8th wrong | unchanged (0 / 0 / 34) | 0 / 0 / 983 → **3,999 / 4,781** / 219 |
+> | 3rd and 8th left out | 0 / 0 / 76 → 0 / 0 / 173 | 3 / 3 / 1,364 → **3,660 / 4,620** / 379 |
+> | 4th left out, 8th wrong | unchanged (0 / 0 / 34) | 0 / 0 / 983 → **4,005 / 4,806** / 194 |
 > | 5th left out, one too many at 8 (a letter moved) | 0 / 0 / 123 → 0 / 0 / **1,581** | 4,514 / 4,860 / 138 → **3,290** / 4,833 / 165 |
 > | 10th letter left out | unchanged (5 / 95 / 4,379) | unchanged |
 > | one wrong, swapped or too many; two wrong | unchanged (± 2) | unchanged (± 2) |

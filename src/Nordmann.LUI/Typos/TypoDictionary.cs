@@ -310,14 +310,17 @@ internal sealed class TypoDictionary
             for (var length = LongestBeginning - 1; length >= LongestBeginning - distance; length--)
             {
                 var shorter = CodePointPrefix(text, length);
-                var more = symSpell.Lookup(shorter, SymSpell.Verbosity.Closest, distance);
-
-                // a shorter head that is a beginning as it was typed corrects nothing; and from a shorter head only the beginnings of
-                // ten letters count — the ones the head of ten cannot reach, a letter left out. A shorter beginning would be a letter
-                // fixed in the head while a second typo stays in the rest, and would push the right correction out (review of #386).
-                if (more.Count > 0 && more[0].distance > 0)
+                // From a shorter head only the beginnings of ten letters count — the ones the head of ten cannot reach, a letter
+                // left out. A shorter beginning would fix a letter in the head while a second typo stays in the rest, and push the
+                // right correction out (review of #386). They are looked up with all their distances and filtered before the
+                // nearest are kept: the closest of the head may be a beginning of another length, or the head itself, and would
+                // hide the beginnings of ten letters (review round 3 of #386). A ten-letter beginning is never at distance 0.
+                var tens = symSpell.Lookup(shorter, SymSpell.Verbosity.All, distance)
+                    .FindAll(item => CodePointCount(item.term) == LongestBeginning);
+                if (tens.Count > 0)
                 {
-                    Collect(nearest, more.FindAll(item => CodePointCount(item.term) == LongestBeginning), shorter, text);
+                    var least = tens.Min(item => item.distance);
+                    Collect(nearest, tens.FindAll(item => item.distance == least), shorter, text);
                 }
             }
         }
@@ -329,9 +332,10 @@ internal sealed class TypoDictionary
 
         // The beginnings of one word share its frequency, and a shorter beginning is never rarer than a longer one:
         // by frequency alone `apfe` would beat `apfel` for `apfle`. So among the nearest the terms of the length that
-        // was typed come first (two letters swapped, one wrong), then the most frequent. The heads are not ranked against each
-        // other: measured over the whole word list, preferring the longer head put the right correction first less often
-        // (review of #386). Two heads never give the same text — their rests differ in length.
+        // was typed come first (two letters swapped, one wrong), then the most frequent. A beginning of a shorter head is never
+        // of the length that was typed, so at the same distance a same-length beginning of the head of ten comes first; beyond
+        // that the heads are not ranked against each other — measured over the whole word list, preferring the longer head put
+        // the right correction first less often (review of #386). Two heads never give the same text: their rests differ in length.
         return [.. nearest
             .OrderBy(item => item.Distance)
             .ThenBy(item => item.SameLength)
