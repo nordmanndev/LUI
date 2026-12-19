@@ -64,7 +64,7 @@ beginning and keeps the rest.
   for a trigram and takes the prefix path, which answers it from the prefix columns (ADR-0008), and the dictionary holds
   no beginning shorter than three letters.
 
-**The contract with the package is measured** ([ADR-0064](../.agents/adr/0064-the-dependency-on-symspell-stays.md),
+**The contract with the package is measured** ([ADR-0064](adr/0064-the-dependency-on-symspell-stays.md),
 issue #44): `TypoContractTests` pins the rules above — the beginnings of three to ten letters, the count of a word (its
 weight plus one), the count threshold of one, the order of the corrections and the head of ten letters — and measures the
 dictionary over the whole word list of `tools/fetch-wordlist.sh`: 685,739 words, **138 MB**, and a fingerprint of the corrections that an own
@@ -78,7 +78,7 @@ index and one database per distance, on the list of `fetch-wordlist.sh` with `Ty
 either way). The budgets of `budgets.json` are measured on the first, the contract test and the first records
 (ADR-0012, ADR-0020, ADR-0054) on the second:
 
-- **the corpus** `tests/TestData/corpora/words.txt.gz` ([ADR-0059](../.agents/adr/0059-the-corpora-are-four-fixed-files-in-the-repository.md),
+- **the corpus** `tests/TestData/corpora/words.txt.gz` ([ADR-0059](adr/0059-the-corpora-are-four-fixed-files-in-the-repository.md),
   its first 685,739 entries; [kkrypt0nn/wordlists](https://github.com/kkrypt0nn/wordlists)), 14.5 letters a word on average;
 - **the list of [`tools/fetch-wordlist.sh`](../tools/fetch-wordlist.sh)** (685,829 words of
   [enz/german-wordlist](https://github.com/enz/german-wordlist); 685,739 of them are used: the words of three letters or more,

@@ -92,6 +92,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # `.agents/` is a local working folder (ADR-0087): git ignores it, and nothing under it may be committed — a file
+      # there is not part of the repository, and the repository is public.
+      - name: Nothing under .agents is tracked
+        run: |
+          tracked="$(git ls-files .agents)"
+          if [ -n "$tracked" ]; then
+            echo "::error::.agents/ is a local working folder (ADR-0087), and git tracks these files in it:"
+            printf '%s\n' "$tracked"
+            exit 1
+          fi
+
       - uses: ./.github/actions/setup
 
       - name: Build

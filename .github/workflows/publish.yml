@@ -9,7 +9,7 @@ name: Publish
 #            at the version of the tag and pushed with a key that nuget.org issues for one hour (Trusted Publishing,
 #            OIDC) — no key is stored in the repository
 #
-# The steps the owner does once are in .agents/release.md.
+# The steps the owner does once are in docs/release.md.
 on:
   push:
     tags: ['v*']

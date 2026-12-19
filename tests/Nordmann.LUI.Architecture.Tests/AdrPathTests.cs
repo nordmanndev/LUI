@@ -19,8 +19,8 @@ namespace Nordmann.LUI.Architecture.Tests;
 /// </summary>
 public sealed class AdrPathTests
 {
-    /// <summary>The papers of the work: the records of the decisions.</summary>
-    private const string RecordsDirectory = ".agents/adr";
+    /// <summary>The records of the decisions.</summary>
+    private const string RecordsDirectory = "docs/adr";
 
     /// <summary>
     /// The record that is the key to the old names (ADR-0049): the records before it name the files as

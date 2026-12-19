@@ -9,7 +9,7 @@ type: Bug
 ---
 
 > A bug is a difference between the code and the **contract**. The contract is
-> the set of the [ADRs](../../.agents/adr/README.md) (ADR-0061). If a decision is
+> the set of the [ADRs](../../docs/adr/README.md) (ADR-0061). If a decision is
 > the wrong one, that is not a bug — that is a new ADR.
 
 ## What happens

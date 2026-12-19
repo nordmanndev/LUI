@@ -52,7 +52,7 @@ esac
 {
   echo "# The latest run of the lane"
   echo
-  echo "Written by the lane of the schedule ([ADR-0041](../.agents/adr/0041-the-budgets-of-16-run-on-a-schedule.md)); not by a person."
+  echo "Written by the lane of the schedule ([ADR-0041](./adr/0041-the-budgets-of-16-run-on-a-schedule.md)); not by a person."
   echo "A number of this file is the number of **this** run — its date, its iteration and its disk stand below."
   echo
   echo "| | |"

@@ -16,6 +16,8 @@ is, and a **record** that says what it costs. The [README](../README.md) is the 
 | [The testing strategy](./testing-strategy.md) | why the tests are built the way they are — the layers, the techniques and their reason, what is deliberately not done | you want to write a test that belongs here |
 | [What applies to a library](./architecture/alignment.md) | the engineering hygiene of a library: the rules that apply here, and the ones that describe an application and do not | you wonder why the library is built the way it is |
 | [The domain](./domain/lui.md) | the language, the invariants, the data model — the context behind the contract | you want the vocabulary |
+| [The decisions](./adr/README.md) | one record per decision, with its reason — the contract of the library (ADR-0061); the index finds them by topic | you want to know why something is the way it is |
+| [The release](./release.md) | how a version reaches nuget.org: what the owner does once, and the steps of every release (ADR-0048) | you cut a release |
 
 ## Who reads what
 
@@ -24,14 +26,14 @@ is, and a **record** that says what it costs. The [README](../README.md) is the 
 | **a user of the package** | the [tutorial](./tutorial/README.md), then the [API](./api.md) for the details |
 | **a contributor** | [`AGENTS.md`](../AGENTS.md) — the rules of the repository — then the [test map](./testing.md), the [testing strategy](./testing-strategy.md) and [what applies to a library](./architecture/alignment.md) |
 | **someone with a number** | the [benchmarks](./benchmarks.md) — a number without a machine is a rumour |
-| **a reviewer** | the [diff of the pull request](https://github.com/nordmanndev/LUI/pulls) — the decisions of the work are papers of the work, not documentation of the package |
+| **a reviewer** | the [diff of the pull request](https://github.com/nordmanndev/LUI/pulls), and the [decisions](./adr/README.md) it changes or relies on |
 
 ## The rules of the map
 
-- **One truth, one place.** A rule is stated once: in the code, or in a paper of the work — not in both, and not in the
-  README.
-- **The documentation of the library is about the library.** The decisions of the work and the delivery plans are
-  papers of the work: they are not part of this documentation, and nothing here links them.
+- **One truth, one place.** A rule is stated once: in the code, or in the record of its decision — not in both, and not
+  in the README.
+- **The documentation of the library is about the library.** The decisions are its history and its reason: a page links
+  the record that carries a rule, and the record is not repeated on the page (ADR-0087).
 - **A document nobody links to is a document nobody reads.** Every file of this directory is reachable from the
   [README](../README.md) or from here — directly or through the index of its own folder.
 

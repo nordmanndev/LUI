@@ -12,9 +12,6 @@ namespace Nordmann.LUI.Architecture.Tests;
 /// </summary>
 public sealed class SpecificationIsGoneTests
 {
-    /// <summary>The papers of the work are dated records: they may name the deleted document to say that it is gone.</summary>
-    private const string PapersDirectory = ".agents";
-
     /// <summary>The section sign, written as an escape — the guard must not carry the sign it looks for.</summary>
     private const char SectionSign = '\u00A7';
 
@@ -24,24 +21,30 @@ public sealed class SpecificationIsGoneTests
     [Fact]
     public void The_specification_is_gone()
     {
-        var path = Path.Combine(Repository.RootPath, ".agents", "spec", "LUI-Spezifikation.md");
+        // It lived in `.agents/spec/`, which is a local working folder now (ADR-0087): the file must not be anywhere in the
+        // repository, and the local folder is not the repository.
+        var copies = Directory
+            .EnumerateFiles(Repository.RootPath, "LUI-Spezifikation.md", SearchOption.AllDirectories)
+            .Where(path => !Repository.IsInLocalFolder(path))
+            .Select(Relative)
+            .ToArray();
 
-        File.Exists(path).ShouldBeFalse(
+        copies.ShouldBeEmpty(
             "the specification is deleted (ADR-0061); every rule of it has an ADR or a page that carries it.");
     }
 
     [Fact]
-    public void No_file_outside_the_papers_names_the_specification()
+    public void No_file_outside_the_records_of_the_decisions_names_the_specification()
     {
         var offenders = TextFiles()
-            .Where(file => !IsPaper(file))
+            .Where(file => !Repository.IsDecisionRecord(file))
             .Where(file => Repository.NormalizedText(file).Contains("LUI-Spezifikation", StringComparison.Ordinal)
                 || Repository.NormalizedText(file).Contains(".agents/spec", StringComparison.Ordinal))
             .Select(Relative)
             .ToArray();
 
         offenders.ShouldBeEmpty(
-            "the papers of the work may name the deleted document; the tree around it may not.");
+            "the records of the decisions may name the deleted document; the tree around them may not.");
     }
 
     [Fact]
@@ -53,7 +56,7 @@ public sealed class SpecificationIsGoneTests
         // same rule (ADR-0061).
         var offenders = new List<string>();
 
-        foreach (var file in TextFiles().Where(file => !IsPaper(file)))
+        foreach (var file in TextFiles().Where(file => !Repository.IsDecisionRecord(file)))
         {
             var text = Repository.NormalizedText(file);
             var index = 0;
@@ -83,12 +86,9 @@ public sealed class SpecificationIsGoneTests
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}artifacts{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .Where(path => !Repository.IsInLocalFolder(path))
             .Where(path => !path.EndsWith("SpecificationIsGoneTests.cs", StringComparison.Ordinal))
             .OrderBy(path => path, StringComparer.Ordinal);
-
-    /// <summary>A file of the papers of the work: a dated record that may name the deleted document.</summary>
-    private static bool IsPaper(string file) =>
-        file.Contains($"{Path.DirectorySeparatorChar}{PapersDirectory}{Path.DirectorySeparatorChar}", StringComparison.Ordinal);
 
     private static string Relative(string file) =>
         Path.GetRelativePath(Repository.RootPath, file).Replace('\\', '/');
