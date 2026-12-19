@@ -1,6 +1,6 @@
-using Nordmann.LUI.Schema;
 using Microsoft.Data.Sqlite;
 using Nordmann.LUI.Normalization;
+using Nordmann.LUI.Schema;
 using Shouldly;
 
 namespace Nordmann.LUI.Integration.Tests.Querying;

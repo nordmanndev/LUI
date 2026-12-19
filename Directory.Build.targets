@@ -1,0 +1,20 @@
+<Project>
+
+  <!--
+    LUI's own build settings beside Directory.Build.props, which is the Nordmann
+    standards' file and stays as they write it (ADR-0088). The metadata of the
+    two packages and of every assembly of the repository: the package-specific
+    values live in the two project files of src/ (ADR-0002, ADR-0018).
+  -->
+  <PropertyGroup>
+    <Product>LUI</Product>
+    <Company>Nordmann</Company>
+    <Authors>Nordmann</Authors>
+    <Copyright>Copyright (c) 2026 Nordmann</Copyright>
+    <RepositoryUrl>https://github.com/nordmanndev/LUI</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/nordmanndev/LUI</PackageProjectUrl>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,33 @@
+# LUI's own settings of the analyzers and the code style, for every C# file of
+# the repository. The root .editorconfig is the Nordmann standards' file, taken
+# with the sync, and stays as they write it; what LUI adds lives here and in the
+# .editorconfig files of tests/ and samples/Lui.Sample.Tests/ (ADR-0088).
+# Where the root .editorconfig sets the same key, the .editorconfig wins.
+is_global = true
+
+# --- language conventions -------------------------------------------------
+csharp_style_var_when_type_is_apparent = true:suggestion
+csharp_style_expression_bodied_methods = when_on_single_line:suggestion
+csharp_style_expression_bodied_properties = true:suggestion
+csharp_style_prefer_primary_constructors = false:suggestion
+
+# --- readability -----------------------------------------------------------
+dotnet_style_readability_rule = error:suggestion
+
+# --- naming ----------------------------------------------------------------
+dotnet_naming_rule.private_fields_underscore.severity = suggestion
+dotnet_naming_rule.private_fields_underscore.symbols = private_fields
+dotnet_naming_rule.private_fields_underscore.style = underscore_prefix
+
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+dotnet_naming_symbols.private_fields.required_modifiers =
+
+dotnet_naming_style.underscore_prefix.capitalization = camel_case
+dotnet_naming_style.underscore_prefix.required_prefix = _
+
+# --- analyzers -------------------------------------------------------------
+# LoggerMessage source generator is used instead
+dotnet_diagnostic.CA1848.severity = none
+# ConfigureAwait in a library is noise
+dotnet_diagnostic.CA2007.severity = none

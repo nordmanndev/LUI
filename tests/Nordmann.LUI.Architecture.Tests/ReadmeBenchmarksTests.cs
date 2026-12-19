@@ -1,8 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
-using Shouldly;
-
 using Nordmann.LUI.Testing;
+using Shouldly;
 
 namespace Nordmann.LUI.Architecture.Tests;
 

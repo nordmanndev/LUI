@@ -69,7 +69,7 @@ is the guard: it checks the 685,829 lines and fails loudly (ADR-0058, D19).
 The lanes of [`ci.yml`](../.github/workflows/ci.yml) are the map above, spread over the runners — and the lane of the
 schedule is a lane of its own ([`performance.yml`](../.github/workflows/performance.yml)). Every job sets itself up the
 same way ([`.github/actions/setup`](../.github/actions/setup/action.yml): the SDK of [`global.json`](../global.json), the
-cache of the packages, the restore), runs on a named image, has a timeout, and stops a test that hangs for ten minutes
+cache of the packages, the restore in locked mode — ADR-0088), runs on a named image, has a timeout, and stops a test that hangs for ten minutes
 with a full dump that is uploaded with the results (ADR-0047, guarded by `WorkflowRulesTests`).
 
 | Lane | What it runs | What it is there for |

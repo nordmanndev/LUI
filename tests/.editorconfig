@@ -1,0 +1,13 @@
+# LUI's own settings for the tests, beside the root .editorconfig of the
+# Nordmann standards (ADR-0088). No `root = true`: the root file applies too.
+#
+# Test projects follow the naming convention for test methods
+# (`Domain_does_not_depend_on_Infrastructure`) — underscore separated reads as
+# a sentence (ADR-0049).
+#
+# xUnit1051 asks for the token of the test at every call that takes a token. Here the optional token of the library
+# would go into some 475 calls of tests whose subject is not cancellation. The token of the test is passed where a test
+# waits — its delays and its polls — the place where a cancelled run would otherwise hang (ADR-0051).
+[*.cs]
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.xUnit1051.severity = none

@@ -1,0 +1,9 @@
+# LUI's own settings for the tests of the sample, beside the root .editorconfig
+# of the Nordmann standards (ADR-0088). No `root = true`: the root file applies too.
+#
+# The tests of the sample sit beside it (issue #76) and follow the convention of
+# the tests (ADR-0049, ADR-0051): names with underscores, and the token of the
+# test only where a test waits.
+[*.cs]
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.xUnit1051.severity = none
