@@ -1,0 +1,39 @@
+## What
+
+Closes #<issue-number>.
+
+<one-paragraph summary of the change, and why>
+
+## What changes, and for whom
+
+- **What changes in substance:** <the behaviour or the rule, not the files>
+- **The public API:** <unchanged, or the members that move — with the `CHANGELOG.md` migration note and `docs/api.md`>
+- **The decision:** <the ADR this pull request writes or relies on, or "none">
+- **Which docs it touches:** <the docs that now say something else, or "none">
+
+## Acceptance criteria
+
+<!-- One row per criterion of the issue, verbatim. A criterion is ticked only when the test or the check that proves it
+is named and green. -->
+
+| Criterion | Test or check | Result |
+|---|---|---|
+| <the criterion, verbatim from the issue> | `<test name>` | green |
+
+## Verification
+
+<!-- The output, not the words "I ran the tests": the gates of ci.yml, as CONTRIBUTING.md lists them. -->
+
+```text
+dotnet build Lui.sln -c Release          0 Warning(s), 0 Error(s)
+Nordmann.LUI.Unit.Tests                  Passed: …, Skipped: …, Total: …
+Nordmann.LUI.Architecture.Tests          Passed: …, Skipped: …, Total: …
+Nordmann.LUI.Integration.Tests           Passed: …, Skipped: …, Total: …
+Lui.Sample.Tests                         Passed: …, Skipped: …, Total: …
+dotnet format Lui.sln --verify-no-changes   clean
+bash tools/package-smoke-test.sh         <the packed version, and the README run against it>
+```
+
+## Notes for the reviewer
+
+<anything the reviewer should know: surprising decisions, things to double-check, a measurement and its machine>
