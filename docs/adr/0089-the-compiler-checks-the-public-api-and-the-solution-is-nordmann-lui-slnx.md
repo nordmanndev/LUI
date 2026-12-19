@@ -81,7 +81,7 @@ The solution file `Lui.sln` was in the old format, and its name was not the name
   member lists that the files now hold — the tables of the typed handles, the registry and the payload variants; the
   member lists of the options, the report, the progress and the exception of `Initialize` and of the outbox options;
   the properties of the key, format and sync-in-progress exceptions and of the linked sync report; the maintenance
-  calls of the catalog and the properties of `LuiIndexInfo`; the names and numbers of `LuiKeyType`, `LuiIndexSource`,
+  calls of the catalog and the typed properties of `LuiIndexInfo` (their names are kept); the names and numbers of `LuiKeyType`, `LuiIndexSource`,
   `LuiInitializeStep` and `LuiInitializationNeeds` — and keeps everything else.
   `PublicApiDocumentationTests` stays as it is: the analyzer knows nothing of `docs/api.md`.
 - **The solution is `Nordmann.LUI.slnx`**, the XML format of the current SDK (`dotnet sln migrate`), named after the

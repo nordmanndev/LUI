@@ -282,10 +282,13 @@ public sealed class PublicApiShapeTests
                 || method.GetParameters().Any(parameter => Mentions(parameter.ParameterType, typeof(LuiEntry<>)) || Mentions(parameter.ParameterType, typeof(LuiEntry<,>))))
             .Select(method => method.Name)
             .ShouldBeEmpty("by name: no definition, no payload type and no entry");
-        // nor a text under another shape: after the name, nothing a call by name takes carries a string or is a collection, so no
-        // Rebuild(name, texts) writes content past the typed handle ("a typed handle is still the only way to write an entry")
-        methods.Where(method => method.GetParameters().Skip(1).Any(parameter => Carries(parameter.ParameterType, typeof(string))
-                || (parameter.ParameterType != typeof(string) && typeof(System.Collections.IEnumerable).IsAssignableFrom(parameter.ParameterType))))
+        // nor content under another shape: after the name, a call by name takes only a value that carries nothing — a number, a
+        // switch, an enum, a span of time or a token. No texts, no stream, no reader and no delegate, so no Rebuild(name, texts) writes
+        // content past the typed handle ("a typed handle is still the only way to write an entry")
+        static bool CarriesNothing(Type type) =>
+            type.IsPrimitive || type.IsEnum || type == typeof(TimeSpan) || type == typeof(CancellationToken)
+            || (Nullable.GetUnderlyingType(type) is { } underlying && CarriesNothing(underlying));
+        methods.Where(method => !method.GetParameters().Skip(1).All(parameter => CarriesNothing(parameter.ParameterType)))
             .Select(method => method.Name)
             .ShouldBeEmpty("by name: the name and nothing that carries content");
 
@@ -295,7 +298,7 @@ public sealed class PublicApiShapeTests
             ["KeyType", "Kind", "Name", "NeedsInitialization", "Source", "TypoDictionaryState", "TypoDistance"],
             "the definition fields, the state of the typo dictionary and what the index needs at its start (#266); the payload type and format only where there is a payload");
         // and its properties are named (ADR-0076, decision 5): a count or the state of the triggers is a rejected alternative — one
-        // statement per index for a list that is called often
+        // statement per index for a list that is called often. A property that joins them is named here in its pull request, with its ADR.
         typeof(LuiIndexInfo).GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
             .Select(property => property.Name).Order(StringComparer.Ordinal).ToArray()
             .ShouldBe(["KeyType", "Kind", "Name", "NeedsInitialization", "PayloadFormat", "PayloadType", "Source", "TypoDictionaryState", "TypoDistance"], "the properties of LuiIndexInfo");
@@ -320,7 +323,8 @@ public sealed class PublicApiShapeTests
         (defaults.InstallTriggers, defaults.InitialSync, defaults.ApplyPending, defaults.WarmUpTypoDictionaries, defaults.Indexes, defaults.Sync, defaults.Progress)
             .ShouldBe((true, true, true, true, null, null, null), "every step on, every index, nothing told");
         // every option switches one step off (ADR-0076, decision 8): a switch that joins them is a bool and on by default as well —
-        // a bool?, an enum or flags that start off would be a step that is off until an option switches it on
+        // a bool?, an enum or flags that start off would be a step that is off until an option switches it on. An option that is no
+        // switch (as Indexes, Sync and Progress) joins the named ones here in its pull request, with its ADR.
         typeof(LuiInitializeOptions).GetProperties(BindingFlags.Public | BindingFlags.Instance)
             .Where(property => property.Name is not ("Indexes" or "Sync" or "Progress" or "EqualityContract"))
             .Where(property => property.PropertyType != typeof(bool) || !(bool)property.GetValue(defaults)!)
@@ -567,9 +571,11 @@ public sealed class PublicApiShapeTests
     {
         // ADR-0072: the serializer is bound to the payload type in the registry of the catalog options. A serializer per index — a
         // parameter of the definition — is the rejected alternative B. So no constructor and no method of a definition takes or hands
-        // out a serializer or the registry, at any depth.
+        // out a serializer or the registry, at any depth — nor what a serializer is made of: a type of System.Text.Json (a context, the
+        // options, a resolver or a converter) is what Use(context) registers.
         static bool Serializer(Type type) =>
             type == typeof(LuiPayloadRegistry)
+            || type.Namespace?.StartsWith("System.Text.Json", StringComparison.Ordinal) == true
             || (type.IsGenericType && !type.IsGenericTypeDefinition && type.GetGenericTypeDefinition() == typeof(ILuiPayloadSerializer<>))
             || (type.HasElementType && Serializer(type.GetElementType()!))
             || (type.IsGenericType && type.GetGenericArguments().Any(Serializer));
@@ -581,6 +587,17 @@ public sealed class PublicApiShapeTests
                 || (method is MethodInfo info && Serializer(info.ReturnType)))
             .Select(method => $"{method.DeclaringType!.Name}.{method.Name}")
             .ShouldBeEmpty("a definition knows no serializer: the registry binds it to the payload type");
+        // and what a definition is made of is its name and its builder: every parameter of a constructor is one of the two, so what
+        // joins it later joins the builder of its kind (ADR-0073, decision 11)
+        LibraryAssembly.GetExportedTypes()
+            .Where(type => type.IsSubclassOf(typeof(LuiIndexDefinitionBase)))
+            .SelectMany(type => type.GetConstructors(all))
+            .Where(constructor => !constructor.GetParameters().All(parameter =>
+                (parameter.ParameterType == typeof(string) && parameter.Name is "name")
+                || (parameter.ParameterType.IsGenericType && parameter.ParameterType.GetGenericTypeDefinition() == typeof(Func<,>)
+                    && parameter.ParameterType.GetGenericArguments()[0] == typeof(LuiIndexKindBuilder))))
+            .Select(constructor => constructor.DeclaringType!.Name)
+            .ShouldBeEmpty("a definition takes its name and its builder, nothing else");
     }
 
     [Fact]
@@ -1127,7 +1144,13 @@ public sealed class PublicApiShapeTests
         registrations.Length.ShouldBe(2, "a context, or a serializer for one type");
         // Use is the only way in. No other method fills the registry or takes a serializer or an object at any depth — an explicit
         // serializer for object is the catch-all registered by hand (ADR-0072, decision 11). The setters of properties count: a
-        // property a serializer is set on is a way in too. A read that asks for a type, or hands a serializer out, is allowed.
+        // property a serializer is set on is a way in too. A read that asks for a type, or hands a serializer out, is allowed — and that
+        // is all another member takes: a Type, or an out parameter. A Fallback(JsonSerializerOptions) is a catch-all by another door.
+        typeof(LuiPayloadRegistry).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
+            .Where(method => !string.Equals(method.Name, nameof(LuiPayloadRegistry.Use), StringComparison.Ordinal))
+            .Where(method => !method.GetParameters().All(parameter => parameter.IsOut || parameter.ParameterType == typeof(Type)))
+            .Select(method => method.Name)
+            .ShouldBeEmpty("a member other than Use takes a Type or an out parameter, nothing else");
         static bool Registers(Type type) =>
             type == typeof(object)
             || (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ILuiPayloadSerializer<>))
