@@ -1,6 +1,6 @@
 # 0060 — The report of a measurement names the hits and the place of the measurement
 
-- **Status:** Accepted
+- **Status:** Accepted; §6 superseded by [0086](./0086-one-long-lived-branch-main.md)
 - **Date:** 2026-11-13
 - **Builds on:** [0022](./0022-the-benchmark-results-in-the-readme.md) (the numbers of the
   documentation come from the benchmarks), [0041](./0041-the-budgets-of-16-run-on-a-schedule.md) (the budgets of ADR-0020 run

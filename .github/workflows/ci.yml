@@ -4,13 +4,11 @@ name: CI
 # gate of its own (issue #75).
 on:
   push:
-    # The pull requests of the series branch from `dev` and target `dev`; `dev` → `main` is the release pull request.
-    # Without `dev` here, not one pull request of the series is checked at all.
-    # The round of 0.4.0 has a branch of its own (`0.4.0`, the run plan of 2026-11-20): its pull requests target `0.4.0`,
-    # and without it here not one of them would be checked either. (The branch of 0.3.0 is released and left out.)
-    branches: [main, dev, '0.4.0']
+    # One long-lived branch, `main` (GitHub Flow, ADR-0086): every change comes to it through a pull request.
+    branches: [main]
   pull_request:
-    branches: [main, dev, '0.4.0']
+    # Every pull request, whatever it targets: `main`, or the branch of a Feature that its Tasks target (ADR-0086).
+    # A pull request whose target is not named here would not be checked at all.
   workflow_dispatch:
     # The probe of the measured window (issue #134): the allocation of the measure landed
     # inside a measured window once, in one run, out of many. A dispatch that asks for the

@@ -13,7 +13,7 @@ namespace Nordmann.LUI.Architecture.Tests;
 /// <para>
 /// The file is written by a job of its own that does nothing but publish that text: the job that runs the code of the
 /// repository has the token to read, the job that has the token to write runs no code of the repository. The file goes to
-/// a branch of its own — never to <c>main</c>, <c>dev</c> or the branch of a release — for a person to look at.
+/// a branch of its own — never to <c>main</c> or the branch of a Feature — for a person to look at.
 /// </para>
 /// </summary>
 public sealed class PerformanceLaneTests

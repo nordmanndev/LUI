@@ -23,7 +23,9 @@
 
 ## For every release
 
-1. **`main` is green**, and the CHANGELOG has the section of the version (`## [0.1.0-alpha] — …`) with its date.
+1. **The release pull request is merged into `main`, and `main` is green.** LUI has one long-lived branch (ADR-0086): the
+   release is a pull request on `main` that stamps the version and gives the CHANGELOG the section of the version
+   (`## [0.1.0-alpha] — …`) with its date.
 2. **The version** in `Directory.Build.props` is the version of the release: `VersionPrefix`, and `-VersionSuffix` while
    it stands (`0.1.0` + `alpha` is `0.1.0-alpha`; ADR-0053). The pipeline refuses a tag that disagrees. For `0.1.0`
    the line `VersionSuffix` goes — the freeze of ADR-0026 begins with that tag.
