@@ -109,6 +109,14 @@ public sealed class PublicApiShapeTests
         LibraryAssembly.GetExportedTypes().Count(type => named.Contains(TypeNames.Of(type), StringComparer.Ordinal)).ShouldBe(named.Length + genericForms);
         LibraryAssembly.GetExportedTypes().Where(type => type.IsGenericTypeDefinition && TypeNames.Of(type) is "LuiHit" or "LuiResult")
             .Select(TypeNames.Of).Order(StringComparer.Ordinal).ShouldBe(["LuiHit", "LuiHit", "LuiResult", "LuiResult"]);
+
+        // An entry is built from its key and its text, but it is no positional record: a Deconstruct would take it apart by position.
+        // PublicAPI.Shipped.txt lists one if it comes, and the line in the file still gives the caller the positions (ADR-0089).
+        foreach (var entry in new[] { typeof(LuiEntry<>), typeof(LuiEntry<,>) })
+        {
+            entry.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
+                .ShouldNotContain(method => string.Equals(method.Name, "Deconstruct", StringComparison.Ordinal), $"{entry.Name} has named properties, not positions");
+        }
     }
 
     [Fact]
@@ -200,7 +208,7 @@ public sealed class PublicApiShapeTests
         // `LuiIndexSource` are the compiler's to check since ADR-0089 (PublicAPI.Shipped.txt); what the file does not record stays here:
         // nothing the maintenance returns is a handle, the record is sealed, and which of its properties a caller has to set.
         string[] maintenance = ["Indexes", "Count", "Check", "Optimize", "Rebuild"];
-        var methods = typeof(LuiCatalog).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+        var methods = typeof(LuiCatalog).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
             .Where(method => maintenance.Contains(method.Name, StringComparer.Ordinal))
             .ToArray();
         methods.Select(method => method.Name).Distinct(StringComparer.Ordinal).Count().ShouldBe(maintenance.Length, "every maintenance call is there");
@@ -209,7 +217,8 @@ public sealed class PublicApiShapeTests
             || IsSubclassOfGeneric(type, typeof(LuiIndex<>)) || IsSubclassOfGeneric(type, typeof(LuiIndex<,>))
             || (type.IsGenericType && type.GetGenericArguments().Any(IsHandle))
             || (type.IsArray && IsHandle(type.GetElementType()!));
-        methods.Where(method => IsHandle(method.ReturnType))
+        methods.Where(method => IsHandle(method.ReturnType)
+                || method.GetParameters().Any(parameter => parameter.ParameterType.IsByRef && IsHandle(parameter.ParameterType.GetElementType()!)))
             .Select(method => method.Name)
             .ShouldBeEmpty("a tool gets a description, never a handle");
 
@@ -224,13 +233,17 @@ public sealed class PublicApiShapeTests
     {
         // ADR-0076, issue #266: `catalog.Initialize()` is the one explicit start call. It is synchronous (there is no InitializeAsync), it takes the
         // options and a token, and it returns the report. The signature of Initialize and the members of its types are the compiler's to
-        // check since ADR-0089 (PublicAPI.Shipped.txt); what the file does not record stays here: sealed, required and the defaults.
+        // check since ADR-0089 (PublicAPI.Shipped.txt); what the file does not record stays here: that there is this one call, sealed,
+        // required and the defaults. A second overload or an InitializeAsync with its line in the file would still be a second start.
+        typeof(LuiCatalog).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
+            .Where(method => method.Name.StartsWith("Initialize", StringComparison.Ordinal))
+            .Select(method => method.Name)
+            .ShouldBe(["Initialize"], "one call, synchronous, no InitializeAsync");
         typeof(LuiInitializeOptions).IsSealed.ShouldBeTrue();
         Required(typeof(LuiInitializeOptions)).ShouldBeEmpty("every option has a default");
         var defaults = new LuiInitializeOptions();
         (defaults.InstallTriggers, defaults.InitialSync, defaults.ApplyPending, defaults.WarmUpTypoDictionaries, defaults.Indexes, defaults.Sync, defaults.Progress)
             .ShouldBe((true, true, true, true, null, null, null), "every step on, every index, nothing told");
-
     }
 
     [Fact]
