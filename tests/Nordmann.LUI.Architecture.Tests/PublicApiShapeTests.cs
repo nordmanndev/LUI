@@ -1156,6 +1156,83 @@ public sealed class PublicApiShapeTests
                 || method.GetParameters().Any(parameter => IsHandleOrCatalog(parameter.ParameterType)))
             .Select(method => $"{method.DeclaringType!.Name}.{method.Name}")
             .ShouldBeEmpty("a definition knows no catalog and opens no handle");
+
+        // nor anywhere else: an extension Open(definition, catalog) or a GetLuiIndex on the container would be a second way, and the
+        // container holds the catalog and nothing else (ADR-0033). Only Create and Index of the catalog hand out a handle.
+        PackageAssemblies.SelectMany(assembly => assembly.GetExportedTypes())
+            .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Where(method => !(method.DeclaringType == typeof(LuiCatalog) && method.Name is "Create" or "Index"))
+            .Where(method => IsHandle(method.ReturnType)
+                || method.GetParameters().Any(parameter => parameter.ParameterType.IsByRef && IsHandle(parameter.ParameterType.GetElementType()!)))
+            .Select(method => $"{method.DeclaringType!.Name}.{method.Name}")
+            .ShouldBeEmpty("the catalog is the only way to a handle: Create(definition) and Index(definition)");
+
+        static bool IsHandle(Type type) =>
+            (type.IsGenericType && (type.GetGenericTypeDefinition() == typeof(LuiIndex<>) || type.GetGenericTypeDefinition() == typeof(LuiIndex<,>)))
+            || IsSubclassOfGeneric(type, typeof(LuiIndex<>)) || IsSubclassOfGeneric(type, typeof(LuiIndex<,>))
+            || (type.HasElementType && IsHandle(type.GetElementType()!))
+            || (type.IsGenericType && type.GetGenericArguments().Any(IsHandle));
+    }
+
+    [Fact]
+    public void A_hit_has_its_named_members_and_nothing_untyped_reaches_a_handle_without_a_payload_type()
+    {
+        // A hit carries what LUI found and nothing else: no found positions under any name (ADR-0028, decision 1), and a hit without a
+        // payload type no payload (ADR-0074, decision 2). So its members are named here, as the read side is; a member that joins them
+        // is named in its pull request, with its ADR. Equals, GetHashCode, ToString and <Clone>$ are the ones a record has.
+        string[] recordMembers = ["<Clone>$", "Equals", "GetHashCode", "ToString"];
+        static string[] Members(Type type) =>
+        [
+            .. type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly).Select(property => property.Name),
+            .. type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly).Where(method => !method.IsSpecialName).Select(method => method.Name),
+            .. type.GetEvents(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly).Select(@event => @event.Name),
+        ];
+        Members(typeof(LuiHit<>)).Except(recordMembers, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray()
+            .ShouldBe(["AtWordStart", "Key", "Priority", "Similarity", "Text", "Weight"], "the members of a hit without a payload type");
+        Members(typeof(LuiHit<,>)).Except(recordMembers, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray()
+            .ShouldBe(["AtWordStart", "Key", "Payload", "Priority", "Similarity", "Text", "Weight"], "the members of a hit with a payload type");
+
+        // ADR-0072, decision 10: "there is no untyped payload — an entry of an index without a declared payload type cannot carry one".
+        // So nothing untyped reaches or leaves the handles without a payload type: no object, no bytes and no type argument of a method.
+        static bool Untyped(Type type) =>
+            type == typeof(object) || type == typeof(byte[]) || type.IsGenericMethodParameter
+            || type == typeof(ReadOnlyMemory<byte>) || type == typeof(Memory<byte>) || type == typeof(ArraySegment<byte>)
+            || type.FullName is "System.ReadOnlySpan`1[[System.Byte, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]"
+            || (type.HasElementType && Untyped(type.GetElementType()!))
+            || (type.IsGenericType && !type.IsGenericTypeDefinition && type.GetGenericArguments().Any(Untyped));
+        new[] { typeof(LuiEmbeddedIndex<>), typeof(LuiLinkedIndex<>), typeof(LuiIndex<>), typeof(LuiQuery<>), typeof(LuiHit<>), typeof(LuiResult<>) }
+            .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Where(method => !(method.Name is "Equals" && method.GetParameters() is [{ ParameterType: var only }] && only == typeof(object)))
+            .Where(method => method.IsGenericMethodDefinition || Untyped(method.ReturnType) || method.GetParameters().Any(parameter => Untyped(parameter.ParameterType)))
+            .Select(method => $"{method.DeclaringType!.Name}.{method.Name}")
+            .ShouldBeEmpty("no untyped payload: a payload is read only through the handle of its definition");
+    }
+
+    [Fact]
+    public void An_entry_gets_its_key_its_text_and_its_payload_once_in_its_constructor()
+    {
+        // docs/api.md: LuiEntry<TKey> has "Key and Text (read-only)"; LuiEntry<TKey, TPayload> "Key, Text and Payload (read-only, no
+        // init)". The text is set once, in the constructor: there is no later place where it could be emptied. An init with its line in
+        // PublicAPI.Unshipped.txt would still build.
+        foreach (var entry in new[] { typeof(LuiEntry<>), typeof(LuiEntry<,>) })
+        {
+            entry.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                .Where(property => property.Name is "Key" or "Text" or "Payload")
+                .Where(property => property.SetMethod is not null)
+                .Select(property => property.Name)
+                .ShouldBeEmpty($"{entry.Name}: key, text and payload come with the constructor");
+        }
+
+        // and no method hands out or takes a tuple that stands for a library type: the positions would come back through it
+        // (ADR-0013). The conversion operators are barred in Nothing_is_set_after_init_and_nothing_is_built_or_taken_apart_by_position.
+        static bool IsTuple(Type type) =>
+            type.IsGenericType && type.GetGenericTypeDefinition().FullName?.StartsWith("System.ValueTuple`", StringComparison.Ordinal) == true;
+        PackageAssemblies.SelectMany(assembly => assembly.GetExportedTypes())
+            .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Where(method => IsTuple(method.ReturnType)
+                || (method.GetParameters().Any(parameter => IsTuple(parameter.ParameterType)) && method.ReturnType.Assembly == LibraryAssembly))
+            .Select(method => $"{method.DeclaringType!.Name}.{method.Name}")
+            .ShouldBeEmpty("named properties, not positions: no tuple in or out");
     }
 
     [Fact]
