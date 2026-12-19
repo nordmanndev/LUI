@@ -19,6 +19,7 @@ dotnet test tests/Nordmann.LUI.Integration.Tests -c Release
 dotnet test samples/Lui.Sample.Tests -c Release
 (cd samples/Lui.Sample && npm test)      # the sample's client
 dotnet format Lui.sln --verify-no-changes
+dotnet list Lui.sln package --vulnerable --include-transitive   # no known vulnerable package
 python3 tools/link-check.py              # every relative link resolves (the CI runs it in LinkCheckTests)
 bash tools/package-smoke-test.sh         # packs the packages and runs the README against them
 python3 tools/tutorial-check.py          # the C# blocks of the tutorial, against the library
@@ -26,7 +27,10 @@ bash tools/load-run.sh --self-test       # the run under load names the test tha
 bash tools/mutation-check.sh             # the guards bite (long; the CI runs it in four shards)
 ```
 
-`git ls-files .agents` must print nothing (the CI fails otherwise). Three gates
+The CI runs the suites in the zone `Asia/Kolkata` and the locale `de_DE.UTF-8`
+(`TZ=Asia/Kolkata LANG=de_DE.UTF-8` before `dotnet test` does the same here):
+what a test asserts must depend on neither. `git ls-files .agents` must print
+nothing (the CI fails otherwise). Three gates
 of the CI need more than the repository: the parity over the whole word list
 (`bash tools/fetch-wordlist.sh` fetches it; the integration tests that need it
 are skipped with a reason until it is there), `actionlint` over the workflows,

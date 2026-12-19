@@ -78,8 +78,13 @@ jobs:
 
       - uses: ./.github/actions/setup
 
+      # The verdict is read from the words of the CLI, so the CLI speaks English whatever the locale of the machine; and a
+      # scan that fails (a feed that does not answer, a restore that is missing) fails the step, it is not a clean scan.
       - name: No known vulnerable package
+        env:
+          DOTNET_CLI_UI_LANGUAGE: en
         run: |
+          set -euo pipefail
           mkdir -p artifacts
           dotnet list Lui.sln package --vulnerable --include-transitive | tee artifacts/dependency-scan.txt
           if grep -q "has the following vulnerable packages" artifacts/dependency-scan.txt; then
