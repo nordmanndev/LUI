@@ -160,13 +160,16 @@ public sealed class PublicApiShapeTests
                 .Any(method => string.Equals(method.Name, "Deconstruct", StringComparison.Ordinal)))
             .Select(type => type.Name)
             .ShouldBeEmpty("named properties, not positions");
-        // nor through a conversion to a tuple: (key, text) = hit would hand out the positions as well
+        // nor through a conversion to or from a tuple: (key, text) = hit would hand out the positions, and five TimeSpans that turn into
+        // timings would swap places without a compiler error (ADR-0013)
+        static bool IsTuple(Type type) =>
+            type.IsGenericType && type.GetGenericTypeDefinition().FullName?.StartsWith("System.ValueTuple`", StringComparison.Ordinal) == true;
         PackageAssemblies.SelectMany(assembly => assembly.GetExportedTypes())
             .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
             .Where(method => method.Name is "op_Implicit" or "op_Explicit"
-                && method.ReturnType.IsGenericType && method.ReturnType.GetGenericTypeDefinition().FullName?.StartsWith("System.ValueTuple`", StringComparison.Ordinal) == true)
+                && (IsTuple(method.ReturnType) || method.GetParameters().Any(parameter => IsTuple(parameter.ParameterType))))
             .Select(method => $"{method.DeclaringType!.Name}.{method.Name}")
-            .ShouldBeEmpty("named properties, not positions: no conversion to a tuple");
+            .ShouldBeEmpty("named properties, not positions: no conversion to or from a tuple");
     }
 
     [Fact]
@@ -575,9 +578,9 @@ public sealed class PublicApiShapeTests
             .Select(property => $"{property.DeclaringType!.Name}.{property.Name}")
             .ShouldBeEmpty("a definition is immutable");
 
-        // The type does the checking (ADR-0073, decision 11): each definition has one constructor, and its builder is the one of its
-        // kind — an embedded definition takes the embedded builder, a linked one the linked builder, and a linked one with a payload only
-        // the builder that ends in that payload type. A second constructor with another builder would undo the compile error.
+        // The type does the checking (ADR-0073, decision 11): the builder of a definition is the one of its kind — an embedded
+        // definition takes the embedded builder, a linked one the linked builder, and a linked one with a payload only the builder that
+        // ends in that payload type. An overload may come (ADR-0026, decision 1), but one with another builder would undo the compile error.
         (Type Definition, Type Builder)[] constructors =
         [
             (typeof(LuiIndexDefinition<>), typeof(LuiEmbeddedIndexBuilder)),
@@ -587,9 +590,16 @@ public sealed class PublicApiShapeTests
         ];
         foreach (var (definition, builder) in constructors)
         {
-            var parameters = definition.GetConstructors().ShouldHaveSingleItem($"{definition.Name} has one constructor").GetParameters();
-            parameters.Select(parameter => parameter.ParameterType)
-                .ShouldBe([typeof(string), typeof(Func<,>).MakeGenericType(typeof(LuiIndexKindBuilder), builder)], definition.Name);
+            definition.GetConstructors().ShouldNotBeEmpty(definition.Name);
+            definition.GetConstructors()
+                .Any(constructor => constructor.GetParameters().Select(parameter => parameter.ParameterType)
+                    .SequenceEqual([typeof(string), typeof(Func<,>).MakeGenericType(typeof(LuiIndexKindBuilder), builder)]))
+                .ShouldBeTrue($"{definition.Name} is made from a name and the builder of its kind");
+            definition.GetConstructors()
+                .SelectMany(constructor => constructor.GetParameters())
+                .Where(parameter => parameter.ParameterType.IsGenericType && parameter.ParameterType.GetGenericTypeDefinition() == typeof(Func<,>)
+                    && parameter.ParameterType.GetGenericArguments()[0] == typeof(LuiIndexKindBuilder))
+                .ShouldAllBe(parameter => parameter.ParameterType.GetGenericArguments()[1] == builder, $"{definition.Name} takes only the builder of its kind");
         }
 
         // the handles are closed in the same way: no constructor of the abstract read side can be called from outside
@@ -1106,6 +1116,46 @@ public sealed class PublicApiShapeTests
         usage.ValidOn.ShouldBe(AttributeTargets.Class | AttributeTargets.Struct | AttributeTargets.Interface | AttributeTargets.Enum);
         usage.AllowMultiple.ShouldBeFalse();
         usage.Inherited.ShouldBeFalse("a derived payload class is another type with its own name");
+    }
+
+    [Fact]
+    public void LUI_delivers_no_found_positions()
+    {
+        // ADR-0028, decision 1: "There is no LuiHit.Highlight, no .Highlight(…) on the query, no property on LuiQueryOptions." The
+        // members are the compiler's to check since ADR-0089; a Highlight with its line in PublicAPI.Unshipped.txt would still build.
+        PackageAssemblies.SelectMany(assembly => assembly.GetExportedTypes())
+            .SelectMany(type => type.GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Where(member => member.Name.Contains("Highlight", StringComparison.Ordinal))
+            .Select(member => $"{member.DeclaringType!.Name}.{member.Name}")
+            .ShouldBeEmpty("no found positions: an application that wants them marks the text itself");
+    }
+
+    [Fact]
+    public void The_catalog_is_the_only_way_to_a_handle()
+    {
+        // ADR-0073, decision 5: "The catalog is the only way to a handle: Create(definition) and Index(definition)"; decision 2 and
+        // docs/api.md: a definition "knows no catalog". So no handle has a public constructor, and no member of a definition takes a
+        // catalog or hands out a handle. The members are the compiler's to check since ADR-0089; a constructor or an Open(catalog)
+        // with its line in PublicAPI.Unshipped.txt would still build.
+        foreach (var handle in new[] { typeof(LuiEmbeddedIndex<>), typeof(LuiEmbeddedIndex<,>), typeof(LuiLinkedIndex<>), typeof(LuiLinkedIndex<,>) })
+        {
+            handle.GetConstructors().ShouldBeEmpty($"{handle.Name} comes from the catalog");
+        }
+
+        static bool IsHandleOrCatalog(Type type) =>
+            type == typeof(LuiCatalog)
+            || (type.IsGenericType && (type.GetGenericTypeDefinition() == typeof(LuiIndex<>) || type.GetGenericTypeDefinition() == typeof(LuiIndex<,>)))
+            || IsSubclassOfGeneric(type, typeof(LuiIndex<>)) || IsSubclassOfGeneric(type, typeof(LuiIndex<,>))
+            || (type.HasElementType && IsHandleOrCatalog(type.GetElementType()!))
+            || (type.IsGenericType && type.GetGenericArguments().Any(IsHandleOrCatalog));
+        var definitions = LibraryAssembly.GetTypes().Where(type => type == typeof(LuiIndexDefinitionBase) || type.IsSubclassOf(typeof(LuiIndexDefinitionBase)));
+        definitions
+            .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly).Cast<MethodBase>()
+                .Concat(type.GetConstructors()))
+            .Where(method => (method is MethodInfo info && IsHandleOrCatalog(info.ReturnType))
+                || method.GetParameters().Any(parameter => IsHandleOrCatalog(parameter.ParameterType)))
+            .Select(method => $"{method.DeclaringType!.Name}.{method.Name}")
+            .ShouldBeEmpty("a definition knows no catalog and opens no handle");
     }
 
     [Fact]
