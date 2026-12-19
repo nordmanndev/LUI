@@ -15,11 +15,12 @@
   - `Directory.Build.targets` (new) — the metadata of the packages and the assemblies
   - every `*.csproj` — `Meziantou.Analyzer` is referenced once, in `Directory.Build.props`
   - every project's `packages.lock.json` (new), `.github/actions/setup/action.yml` — the restore in locked mode
-  - `.github/workflows/publish.yml`, `tools/package-smoke-test.sh`,
+  - `.github/workflows/publish.yml`, `tools/package-smoke-test.sh` (which also packs with the locked restore),
     `tests/Nordmann.LUI.Architecture.Tests/ReadmeProseTests.cs`,
     `tests/Nordmann.LUI.Architecture.Tests/RepositoryLayoutTests.cs`,
     `src/Nordmann.LUI.Hosting/Nordmann.LUI.Hosting.csproj` — the readers of the version and the metadata
-  - `docs/release.md`, `docs/testing.md`, `CONTRIBUTING.md`, `AGENTS.md` — the texts
+  - `docs/release.md`, `docs/testing.md`, `CONTRIBUTING.md`, `AGENTS.md` — the texts; a note in ADR-0018 and ADR-0048
+  - `tools/.editorconfig` (new) — the Python of the tools keeps its indent of four
   - the `using` directives of 30 files of the tests and the sample — `System` first
 - **Issues:** [#396](https://github.com/nordmanndev/LUI/issues/396) (Feature
   [#221](https://github.com/nordmanndev/LUI/issues/221))
@@ -58,16 +59,17 @@ copies differed in four ways:
     differ only in the commit.
 - **`Meziantou.Analyzer` is referenced once**, by `Directory.Build.props`. `Every_Central_PackageVersion_is_referenced_somewhere`
   reads that file as well; its mutation in `tools/mutation-check.sh` still bites.
-- **Every project restores with a committed `packages.lock.json`**, and every job of the CI restores with
-  `--locked-mode`: a reference whose lock file was not updated fails the restore. The lock files carry no runtime
-  identifier, so the Windows lane restores the same ones.
+- **Every project restores with a committed `packages.lock.json`.** Every job that restores through
+  `.github/actions/setup` restores with `--locked-mode`, and the package smoke test packs with `RestoreLockedMode`: a
+  reference whose lock file was not updated fails the restore. The lock files carry no runtime identifier, so the
+  Windows lane restores the same ones. `tools/mutation-check.sh` restores its copies without the lock, on purpose: its
+  mutations change references.
 - **The two files of the project stay LUI's.** The sync treats `global.json` and `Directory.Packages.props` as the
   project's own and does not compare them:
-  - `global.json` keeps the SDK of ADR-0047 (`10.0.403`, `rollForward: latestPatch`, no prerelease). The standards'
-    starter names `10.0.100` with `latestFeature`; ADR-0047 records that `latestFeature` pinned nothing on the runner.
-  - `Directory.Packages.props` keeps LUI's dependency set. Of the packages both name, five have the same version, and
-    LUI's two `Microsoft.Extensions.*.Abstractions` are one patch ahead (`10.0.15`; the runtime family of LUI has one
-    version, guarded by `LtsLineTests`).
+  - `global.json` keeps the SDK of ADR-0047 (`10.0.403`, `rollForward: latestPatch`, no prerelease): the band is
+    LUI's decision, and ADR-0047 records why a roll-forward across bands is not one.
+  - `Directory.Packages.props` keeps LUI's dependency set, the one its ADRs record; the runtime family has one
+    version, guarded by `LtsLineTests`.
 - **The standards' `.editorconfig` sorts `System` directives first.** `dotnet format` moved the `using` directives of 30
   files of the tests and the sample; nothing else changed in them.
 

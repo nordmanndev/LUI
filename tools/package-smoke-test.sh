@@ -46,6 +46,7 @@ for project in Nordmann.LUI Nordmann.LUI.Hosting; do
     --configuration Release \
     --output "${FEED}" \
     --nologo \
+    -p:RestoreLockedMode=true \
     -p:PackageVersion="${VERSION}"
 
   if [ ! -f "${FEED}/${project}.${VERSION}.nupkg" ]; then

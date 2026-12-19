@@ -117,6 +117,13 @@ public sealed class RepositoryLayoutTests
         Repository
             .Elements(Repository.LoadXml(Path.Combine(Repository.RootPath, "Directory.Build.props")), "Version")
             .ShouldHaveSingleItem();
+
+        // Directory.Build.targets is read after the props: a version there would win over the line the tag check reads (ADR-0088)
+        var targets = Path.Combine(Repository.RootPath, "Directory.Build.targets");
+        foreach (var element in new[] { "Version", "VersionPrefix", "VersionSuffix", "PackageVersion" })
+        {
+            Repository.Elements(Repository.LoadXml(targets), element).ShouldBeEmpty(targets);
+        }
     }
 
     [Fact]

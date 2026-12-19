@@ -1,0 +1,4 @@
+# The Python of the tools is indented by four (PEP 8); the root .editorconfig of the Nordmann standards says two for
+# every file it does not name (ADR-0088).
+[*.py]
+indent_size = 4
