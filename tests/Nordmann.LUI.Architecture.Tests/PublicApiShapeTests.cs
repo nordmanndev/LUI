@@ -282,12 +282,23 @@ public sealed class PublicApiShapeTests
                 || method.GetParameters().Any(parameter => Mentions(parameter.ParameterType, typeof(LuiEntry<>)) || Mentions(parameter.ParameterType, typeof(LuiEntry<,>))))
             .Select(method => method.Name)
             .ShouldBeEmpty("by name: no definition, no payload type and no entry");
+        // nor a text under another shape: after the name, nothing a call by name takes carries a string or is a collection, so no
+        // Rebuild(name, texts) writes content past the typed handle ("a typed handle is still the only way to write an entry")
+        methods.Where(method => method.GetParameters().Skip(1).Any(parameter => Carries(parameter.ParameterType, typeof(string))
+                || (parameter.ParameterType != typeof(string) && typeof(System.Collections.IEnumerable).IsAssignableFrom(parameter.ParameterType))))
+            .Select(method => method.Name)
+            .ShouldBeEmpty("by name: the name and nothing that carries content");
 
         typeof(LuiIndexInfo).IsSealed.ShouldBeTrue();
         typeof(LuiIndexInfo).GetMethod("<Clone>$").ShouldNotBeNull("a record: it compares by value");
         Required(typeof(LuiIndexInfo)).ShouldBe(
             ["KeyType", "Kind", "Name", "NeedsInitialization", "Source", "TypoDictionaryState", "TypoDistance"],
             "the definition fields, the state of the typo dictionary and what the index needs at its start (#266); the payload type and format only where there is a payload");
+        // and its properties are named (ADR-0076, decision 5): a count or the state of the triggers is a rejected alternative — one
+        // statement per index for a list that is called often
+        typeof(LuiIndexInfo).GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
+            .Select(property => property.Name).Order(StringComparer.Ordinal).ToArray()
+            .ShouldBe(["KeyType", "Kind", "Name", "NeedsInitialization", "PayloadFormat", "PayloadType", "Source", "TypoDictionaryState", "TypoDistance"], "the properties of LuiIndexInfo");
     }
 
     [Fact]
@@ -308,10 +319,11 @@ public sealed class PublicApiShapeTests
         var defaults = new LuiInitializeOptions();
         (defaults.InstallTriggers, defaults.InitialSync, defaults.ApplyPending, defaults.WarmUpTypoDictionaries, defaults.Indexes, defaults.Sync, defaults.Progress)
             .ShouldBe((true, true, true, true, null, null, null), "every step on, every index, nothing told");
-        // every option switches one step off (ADR-0076, decision 8): a switch that joins them is on by default as well
+        // every option switches one step off (ADR-0076, decision 8): a switch that joins them is a bool and on by default as well —
+        // a bool?, an enum or flags that start off would be a step that is off until an option switches it on
         typeof(LuiInitializeOptions).GetProperties(BindingFlags.Public | BindingFlags.Instance)
-            .Where(property => property.PropertyType == typeof(bool))
-            .Where(property => !(bool)property.GetValue(defaults)!)
+            .Where(property => property.Name is not ("Indexes" or "Sync" or "Progress" or "EqualityContract"))
+            .Where(property => property.PropertyType != typeof(bool) || !(bool)property.GetValue(defaults)!)
             .Select(property => property.Name)
             .ShouldBeEmpty("every step is on until an option switches it off");
     }
@@ -548,6 +560,27 @@ public sealed class PublicApiShapeTests
             .ToArray();
 
         offenders.ShouldBeEmpty("No builder holds a LuiCatalog: the catalog creates from the description.");
+    }
+
+    [Fact]
+    public void A_definition_takes_no_serializer_the_registry_binds_it_to_the_type()
+    {
+        // ADR-0072: the serializer is bound to the payload type in the registry of the catalog options. A serializer per index — a
+        // parameter of the definition — is the rejected alternative B. So no constructor and no method of a definition takes or hands
+        // out a serializer or the registry, at any depth.
+        static bool Serializer(Type type) =>
+            type == typeof(LuiPayloadRegistry)
+            || (type.IsGenericType && !type.IsGenericTypeDefinition && type.GetGenericTypeDefinition() == typeof(ILuiPayloadSerializer<>))
+            || (type.HasElementType && Serializer(type.GetElementType()!))
+            || (type.IsGenericType && type.GetGenericArguments().Any(Serializer));
+        const BindingFlags all = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        LibraryAssembly.GetExportedTypes()
+            .Where(type => type == typeof(LuiIndexDefinitionBase) || type.IsSubclassOf(typeof(LuiIndexDefinitionBase)))
+            .SelectMany(type => type.GetConstructors(all).Cast<MethodBase>().Concat(type.GetMethods(all)))
+            .Where(method => method.GetParameters().Any(parameter => Serializer(parameter.ParameterType))
+                || (method is MethodInfo info && Serializer(info.ReturnType)))
+            .Select(method => $"{method.DeclaringType!.Name}.{method.Name}")
+            .ShouldBeEmpty("a definition knows no serializer: the registry binds it to the payload type");
     }
 
     [Fact]
@@ -1215,13 +1248,14 @@ public sealed class PublicApiShapeTests
         static bool Untyped(Type type) =>
             type == typeof(object) || type == typeof(byte[]) || type.IsGenericMethodParameter
             || type == typeof(ReadOnlyMemory<byte>) || type == typeof(Memory<byte>) || type == typeof(ArraySegment<byte>)
-            || type.FullName is "System.ReadOnlySpan`1[[System.Byte, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]"
+            || type == typeof(ReadOnlySpan<byte>)
             || (type.HasElementType && Untyped(type.GetElementType()!))
             || (type.IsGenericType && !type.IsGenericTypeDefinition && type.GetGenericArguments().Any(Untyped));
         new[]
             {
                 typeof(LuiEmbeddedIndex<>), typeof(LuiLinkedIndex<>), typeof(LuiIndex<>), typeof(LuiQuery<>), typeof(LuiHit<>), typeof(LuiResult<>), typeof(LuiEntry<>),
                 typeof(LuiEmbeddedIndex<,>), typeof(LuiLinkedIndex<,>), typeof(LuiIndex<,>), typeof(LuiQuery<,>), typeof(LuiHit<,>), typeof(LuiResult<,>), typeof(LuiEntry<,>),
+                typeof(LuiPayloadCheck<>), typeof(LuiUnreadablePayload<>), // the report of CheckPayloads names the key and the message, not the bytes (ADR-0074, decision 6)
             }
             .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
             .Where(method => !(method.Name is "Equals" && method.GetParameters() is [{ ParameterType: var only }] && only == typeof(object)))

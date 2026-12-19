@@ -70,7 +70,8 @@ The solution file `Lui.sln` was in the old format, and its name was not the name
   generates. It does not record whether a class is sealed, which properties are `required`, the base type, generic
   constraints, `[Flags]`, the defaults of an option, or the rules of the design (synchronous, no web types, one
   namespace, the exceptions and that only the library throws them, one `Initialize`, no `Deconstruct`, no write on a
-  linked handle, no handle, entry or type argument in the maintenance by name, no catch-all in the payload registry, an
+  linked handle, no handle, entry, type argument or content in the maintenance by name, the named properties of `LuiIndexInfo`, no
+  serializer on a definition, no catch-all in the payload registry, an
   immutable definition, every step of `Initialize` on by default, the one constructor of an entry, `init` and not `set`
   in the whole library, no text on a linked handle and none without its payload on a handle with one, the named members
   of a linked handle, only the builder of its kind for a definition, no conversion by position and no tuple in or out, no found positions and the named members

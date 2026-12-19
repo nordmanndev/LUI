@@ -195,7 +195,7 @@ defaults**; the hosting package keeps only what needs a background loop.
 
 ### Consequences (#266)
 
-- Every new public type is in `docs/api.md` and in the guard `PublicApiShapeTests` with its members unfiltered; `LuiInitializeStep` and `LuiInitializeIndexReport` are the two types the issue implies but does not name
+- Every new public type is in `docs/api.md` and in the guard `PublicApiShapeTests` with its members unfiltered (since ADR-0089 in `PublicAPI.Shipped.txt`, which the compiler checks); `LuiInitializeStep` and `LuiInitializeIndexReport` are the two types the issue implies but does not name
   (the step of a progress, and a line of the report). `LuiIndexInfo` gains a `required` property: a caller that constructs one sets it.
 - `Indexes()` is no longer free of reads for a catalog with linked indexes: one connection and one small snapshot per linked index. A health check that polls it every second has it in its budget; #275 measures it with the
   rest of the release.
