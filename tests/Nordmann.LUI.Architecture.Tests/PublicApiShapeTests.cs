@@ -117,12 +117,12 @@ public sealed class PublicApiShapeTests
         LibraryAssembly.GetExportedTypes().Where(type => type.IsGenericTypeDefinition && TypeNames.Of(type) is "LuiHit" or "LuiResult")
             .Select(TypeNames.Of).Order(StringComparer.Ordinal).ShouldBe(["LuiHit", "LuiHit", "LuiResult", "LuiResult"]);
 
-        // A result, a hit, an option or a report is read and written by name: a property can be set once, with init, and never
-        // again (ADR-0013: "init properties"). The members are the compiler's to check since ADR-0089; a setter with its line in
-        // PublicAPI.Unshipped.txt would still build.
+        // A result, a hit, an entry, an option or a report is read and written by name: a property can be set once, with init, and
+        // never again (ADR-0013: "init properties"; docs/api.md for the types of Initialize and the weight and priority of an entry).
+        // The library has no public setter at all — not on a handle, a catalog or a registry either — so the guard takes every type of
+        // it. The members are the compiler's to check since ADR-0089; a setter with its line in PublicAPI.Unshipped.txt would still build.
         LibraryAssembly.GetExportedTypes()
-            .Where(type => named.Contains(TypeNames.Of(type), StringComparer.Ordinal))
-            .SelectMany(type => type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+            .SelectMany(type => type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
             .Where(property => property.SetMethod is { IsPublic: true } setter
                 && !setter.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(System.Runtime.CompilerServices.IsExternalInit)))
             .Select(property => $"{property.DeclaringType!.Name}.{property.Name}")
@@ -269,8 +269,8 @@ public sealed class PublicApiShapeTests
         // options and a token, and it returns the report. The signature of Initialize and the members of its types are the compiler's to
         // check since ADR-0089 (PublicAPI.Shipped.txt); what the file does not record stays here: that there is this one call, sealed,
         // required and the defaults. A second overload or an InitializeAsync with its line in the file would still be a second start.
-        // Every name that starts with Initialize counts: an InitializeIndexes or an InitializeAsync is a second start call, and a step
-        // of the start is an option of the one call, not a method of its own (ADR-0076, decision 8).
+        // Every name that starts with Initialize counts: an InitializeIndexes or an InitializeAsync is a second start call. The single
+        // steps stay public under their own names (CreateTriggers, Sync, ApplyPending, WarmUpTypoDictionary; docs/api.md).
         typeof(LuiCatalog).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
             .Where(method => method.Name.StartsWith("Initialize", StringComparison.Ordinal))
             .Select(method => method.Name)
@@ -318,7 +318,18 @@ public sealed class PublicApiShapeTests
         exception.GetConstructors().ShouldBeEmpty($"only the library throws {exception.Name}");
         exception.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly).Select(method => method.Name)
             .ShouldBeEmpty($"only the library throws {exception.Name}: no factory either");
+        PackageAssemblies.SelectMany(assembly => assembly.GetExportedTypes())
+            .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Where(method => exception.IsAssignableFrom(method.ReturnType))
+            .Select(method => $"{method.DeclaringType!.Name}.{method.Name}")
+            .ShouldBeEmpty($"only the library throws {exception.Name}: no factory on another type either");
     }
+
+    /// <summary>Whether a type is, or carries at any depth (an element, a type argument, a tuple field), the given type.</summary>
+    private static bool Carries(Type type, Type carried) =>
+        type == carried
+        || (type.HasElementType && Carries(type.GetElementType()!, carried))
+        || (type.IsGenericType && type.GetGenericArguments().Any(argument => Carries(argument, carried)));
 
     /// <summary>The names of the <c>required</c> properties a type declares, sorted — PublicAPI.Shipped.txt does not record the modifier.</summary>
     private static string[] Required(Type type) =>
@@ -606,6 +617,13 @@ public sealed class PublicApiShapeTests
             "every Upsert takes the payload or an entry that has one");
         var upsert = embedded.GetMethods(declared).Single(method => string.Equals(method.Name, "Upsert", StringComparison.Ordinal) && method.GetParameters().Length == 6);
         upsert.GetParameters().Select(parameter => parameter.Name).Take(3).ShouldBe(["key", "text", "payload"], "the payload comes right after the text, in the order of the entry");
+        // any name, not only Upsert: a method that takes a text takes the payload with it, or an entry that has one — a Sync of
+        // keys and texts would be the payload-less Sync of ADR-0073, decision 13
+        embedded.GetMethods(declared)
+            .Where(method => method.GetParameters().Any(parameter => Carries(parameter.ParameterType, typeof(string))))
+            .Where(method => !method.GetParameters().Any(parameter => Carries(parameter.ParameterType, payload) || Mentions(parameter.ParameterType, typeof(LuiEntry<,>))))
+            .Select(method => method.Name)
+            .ShouldBeEmpty("no text reaches an index with a payload without its payload");
         typeof(LuiLinkedIndex<,>).GetMethods(declared).ShouldAllBe(method => !method.GetParameters().Any(parameter => Mentions(parameter.ParameterType, typeof(LuiEntry<>)) || Mentions(parameter.ParameterType, typeof(LuiEntry<,>))),
             "a linked index writes nothing: the application's table is the content");
     }
@@ -637,6 +655,11 @@ public sealed class PublicApiShapeTests
             linked.GetMethods(declared).ShouldAllBe(
                 method => !method.GetParameters().Any(parameter => Mentions(parameter.ParameterType, typeof(LuiEntry<>)) || Mentions(parameter.ParameterType, typeof(LuiEntry<,>))),
                 $"no entry reaches {linked.Name}");
+            // under any name: a text that a caller hands in would be content that is not the application's table
+            linked.GetMethods(declared)
+                .Where(method => method.GetParameters().Any(parameter => Carries(parameter.ParameterType, typeof(string))))
+                .Select(method => method.Name)
+                .ShouldBeEmpty($"no text reaches {linked.Name}: it reads the texts from the application's table");
             linked.GetMethods(declared)
                 .Where(method => method.GetParameters().Any(parameter => parameter.ParameterType == typeof(LuiPriority)
                     || string.Equals(parameter.Name, "weight", StringComparison.Ordinal) || string.Equals(parameter.Name, "priority", StringComparison.Ordinal)))
@@ -989,14 +1012,15 @@ public sealed class PublicApiShapeTests
             .ToArray();
         registrations.Length.ShouldBe(2, "a context, or a serializer for one type");
         // Use is the only way in. No other method fills the registry or takes a serializer or an object at any depth — an explicit
-        // serializer for object is the catch-all registered by hand (ADR-0072, decision 11). A read that asks for a type is allowed.
+        // serializer for object is the catch-all registered by hand (ADR-0072, decision 11). The setters of properties count: a
+        // property a serializer is set on is a way in too. A read that asks for a type is allowed.
         static bool Registers(Type type) =>
             type == typeof(object)
             || (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ILuiPayloadSerializer<>))
             || (type.HasElementType && Registers(type.GetElementType()!))
             || (type.IsGenericType && type.GetGenericArguments().Any(Registers));
         typeof(LuiPayloadRegistry).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
-            .Where(method => !method.IsSpecialName && !string.Equals(method.Name, nameof(LuiPayloadRegistry.Use), StringComparison.Ordinal))
+            .Where(method => !string.Equals(method.Name, nameof(LuiPayloadRegistry.Use), StringComparison.Ordinal))
             .Where(method => method.ReturnType == typeof(LuiPayloadRegistry) || method.GetParameters().Any(parameter => Registers(parameter.ParameterType)))
             .Select(method => method.Name)
             .ShouldBeEmpty("Use is the only way in: no catch-all under another name");
@@ -1009,6 +1033,11 @@ public sealed class PublicApiShapeTests
             .Single(method => method.IsGenericMethodDefinition && string.Equals(method.Name, nameof(LuiPayloadSerializer.Json), StringComparison.Ordinal));
         typedJson.ReturnType.GetGenericTypeDefinition().ShouldBe(typeof(ILuiPayloadSerializer<>));
         HasNotNullConstraint(typedJson.GetGenericArguments().Single()).ShouldBeTrue("where TPayload : notnull");
+        // the untyped Json(context) went with #268 (ADR-0072, decision 2): every factory of a serializer names its payload type
+        typeof(LuiPayloadSerializer).GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
+            .Where(method => !method.IsGenericMethodDefinition)
+            .Select(method => method.Name)
+            .ShouldBeEmpty("a serializer is made for one payload type, never untyped");
 
         var usage = typeof(LuiPayloadNameAttribute).GetCustomAttribute<AttributeUsageAttribute>()!;
         usage.ValidOn.ShouldBe(AttributeTargets.Class | AttributeTargets.Struct | AttributeTargets.Interface | AttributeTargets.Enum);
