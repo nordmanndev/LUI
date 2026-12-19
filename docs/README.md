@@ -24,7 +24,7 @@ is, and a **record** that says what it costs. The [README](../README.md) is the 
 | Reader | Reads |
 |---|---|
 | **a user of the package** | the [tutorial](./tutorial/README.md), then the [API](./api.md) for the details |
-| **a contributor** | [`AGENTS.md`](../AGENTS.md) — the rules of the repository — then the [test map](./testing.md), the [testing strategy](./testing-strategy.md) and [what applies to a library](./architecture/alignment.md) |
+| **a contributor** | [`CONTRIBUTING.md`](../CONTRIBUTING.md) — the rules of the repository — then the [test map](./testing.md), the [testing strategy](./testing-strategy.md) and [what applies to a library](./architecture/alignment.md) |
 | **someone with a number** | the [benchmarks](./benchmarks.md) — a number without a machine is a rumour |
 | **a reviewer** | the [diff of the pull request](https://github.com/nordmanndev/LUI/pulls), and the [decisions](./adr/README.md) it changes or relies on |
 

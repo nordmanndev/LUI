@@ -167,7 +167,7 @@ public sealed class PublicApiShapeTests
     public void The_key_types_are_long_int_string_and_guid()
     {
         // ADR-0073, issue #270: `LuiKeyType` is the key type a definition stores, exactly; `LuiKeyKind` (numbers or texts) went with the old
-        // calls (#268). A renumbered value is a break (AGENTS.md), so the numbers are part of the guard.
+        // calls (#268). A renumbered value is a break (CONTRIBUTING.md), so the numbers are part of the guard.
         Enum.GetNames<LuiKeyType>().ShouldBe(["Long", "Int", "String", "Guid"]);
         Enum.GetValues<LuiKeyType>().Select(value => (int)value).ShouldBe([0, 1, 2, 3]);
 
@@ -366,7 +366,7 @@ public sealed class PublicApiShapeTests
             ["IReadOnlyDictionary<string, Exception> Errors { get; }", "LuiInitializeReport Report { get; }"],
             "the complete report and the error of every failed index by name");
 
-        // the needs are flags, numbered: a renumbered value is a break (AGENTS.md)
+        // the needs are flags, numbered: a renumbered value is a break (CONTRIBUTING.md)
         typeof(LuiInitializationNeeds).GetCustomAttributes(typeof(FlagsAttribute), inherit: false).ShouldNotBeEmpty();
         Enum.GetNames<LuiInitializationNeeds>().ShouldBe(["None", "Triggers", "StaleTriggers", "InitialSync", "InitialSyncRunningElsewhere", "TypoDictionary"]);
         Enum.GetValues<LuiInitializationNeeds>().Select(value => (int)value).ShouldBe([0, 1, 2, 4, 8, 16]);

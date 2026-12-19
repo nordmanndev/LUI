@@ -980,7 +980,7 @@ The performance budget of #258, read once at the end of the release, on the code
 so every number below comes from **one session** and is compared only with a number of that session (the rule of
 [the baseline](#the-ab-rule-for-the-rest-of-the-release)).
 
-**Two of the four budgets are met, two are missed. A missed budget is not lowered here** (AGENTS.md, ADR-0020, ADR-0040): the numbers
+**Two of the four budgets are met, two are missed. A missed budget is not lowered here** (CONTRIBUTING.md, ADR-0020, ADR-0040): the numbers
 stand.
 
 | What | v0.3.0 | 0.4.0 | Allowed | Result |

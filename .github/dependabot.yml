@@ -1,7 +1,7 @@
 # Updates come by themselves, as pull requests of their own (issue #74, ADR-0047): the actions are pinned by their
 # commit, the packages by Directory.Packages.props, the SDK by global.json — and each of the three is moved here, so
 # that a pin does not mean "never again". Every update runs the gates of every pull request; a package of the two
-# shipped packages still needs its ADR before it is merged (AGENTS.md).
+# shipped packages still needs its ADR before it is merged (CONTRIBUTING.md).
 version: 2
 updates:
   - package-ecosystem: github-actions
