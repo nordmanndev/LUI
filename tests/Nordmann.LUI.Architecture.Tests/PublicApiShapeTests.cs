@@ -163,124 +163,68 @@ public sealed class PublicApiShapeTests
     }
 
     [Fact]
-    public void The_key_types_are_long_int_string_and_guid()
+    public void The_key_and_format_exceptions_are_sealed_and_only_the_library_throws_them()
     {
         // ADR-0073, issue #270: `LuiKeyType` is the key type a definition stores, exactly; `LuiKeyKind` (numbers or texts) went with the old
-        // calls (#268). A renumbered value is a break (CONTRIBUTING.md), so the numbers are part of the guard.
-        Enum.GetNames<LuiKeyType>().ShouldBe(["Long", "Int", "String", "Guid"]);
-        Enum.GetValues<LuiKeyType>().Select(value => (int)value).ShouldBe([0, 1, 2, 3]);
-
-        const BindingFlags declared = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-        static string[] Surface(Type type) =>
-            [.. type.GetProperties(declared).Select(property => $"{TypeText(property.PropertyType)} {property.Name} {{ get; }}")
-                .Concat(type.GetConstructors(declared).Select(constructor => $".ctor({Parameters(constructor)})"))
-                .Concat(type.GetMethods(declared).Where(method => !method.IsSpecialName).Select(method => $"{TypeText(method.ReturnType)} {method.Name}({Parameters(method)})"))
-                .Order(StringComparer.Ordinal)];
-
-        // the new exceptions: sealed, derived from LuiException, and they carry what the message names
-        typeof(LuiKeyException).IsSealed.ShouldBeTrue();
-        typeof(LuiKeyException).BaseType.ShouldBe(typeof(LuiException));
-        Surface(typeof(LuiKeyException)).ShouldBe(
-            ["LuiKeyType KeyType { get; }", "string IndexName { get; }", "string StoredKey { get; }"],
-            "the stored key and the index it is in");
-        typeof(LuiFormatException).IsSealed.ShouldBeTrue();
-        typeof(LuiFormatException).BaseType.ShouldBe(typeof(LuiException));
-        Surface(typeof(LuiFormatException)).ShouldBe(
-            ["int FoundFormat { get; }", "int SupportedFormat { get; }", "string Path { get; }"],
-            "the file and the two formats");
-        typeof(LuiFormatException).GetConstructors().ShouldBeEmpty("only the library throws it");
-        typeof(LuiKeyException).GetConstructors().ShouldBeEmpty("only the library throws it");
+        // calls (#268). The names and the numbers of `LuiKeyType` and the properties of the two exceptions (the stored key and its index; the
+        // file and the two formats) are the compiler's to check since ADR-0089 (PublicAPI.Shipped.txt); what the file does not record stays
+        // here: sealed, the base type, and that no constructor is public — a constructor the file lists is still one a caller could use.
+        foreach (var exception in new[] { typeof(LuiKeyException), typeof(LuiFormatException) })
+        {
+            exception.IsSealed.ShouldBeTrue(exception.Name);
+            exception.BaseType.ShouldBe(typeof(LuiException), exception.Name);
+            exception.GetConstructors().ShouldBeEmpty($"only the library throws {exception.Name}");
+        }
     }
 
     [Fact]
-    public void The_linked_sync_reports_what_it_did_and_a_second_sync_is_a_sync_in_progress_exception()
+    public void The_linked_sync_report_is_a_sealed_record_and_only_the_library_throws_the_sync_in_progress_exception()
     {
         // ADR-0077, issue #271: the linked sync works in batches and one sync of an index runs at a time. The report says how many batches
         // it took, how many entries it removed and how long the write lock of the file was held at most; the refusal of a second sync
-        // names the index, the owner of the lease and its expiry — and only the library throws it.
-        const BindingFlags declared = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-        static string[] Surface(Type type) =>
-            [.. type.GetProperties(declared).Select(property => $"{TypeText(property.PropertyType)} {property.Name} {{ get; }}")
-                .Concat(type.GetConstructors(declared).Select(constructor => $".ctor({Parameters(constructor)})"))
-                .Concat(type.GetMethods(declared).Where(method => !method.IsSpecialName).Select(method => $"{TypeText(method.ReturnType)} {method.Name}({Parameters(method)})"))
-                .Order(StringComparer.Ordinal)];
-
+        // names the index, the owner of the lease and its expiry. Those properties are the compiler's to check since ADR-0089
+        // (PublicAPI.Shipped.txt); what the file does not record stays here: sealed, the base type, and that only the library throws it.
         typeof(LuiSyncInProgressException).IsSealed.ShouldBeTrue();
         typeof(LuiSyncInProgressException).BaseType.ShouldBe(typeof(LuiException));
-        Surface(typeof(LuiSyncInProgressException)).ShouldBe(
-            ["Nullable<DateTimeOffset> ExpiresAt { get; }", "string IndexName { get; }", "string Owner { get; }"],
-            "the index, and who holds the lease until when (nothing, when the lease was lost and nobody holds it)");
         typeof(LuiSyncInProgressException).GetConstructors().ShouldBeEmpty("only the library throws it");
 
-        // a record has members of its own beside its properties: the properties are the report
-        typeof(LuiLinkedSyncReport).GetProperties(declared).Select(property => $"{TypeText(property.PropertyType)} {property.Name} {{ get; }}")
-            .Order(StringComparer.Ordinal)
-            .ToArray()
-            .ShouldBe(
-                [
-                    "TimeSpan LongestLock { get; }", "int Batches { get; }", "long Indexed { get; }", "long KeyOutOfRange { get; }",
-                    "long Removed { get; }", "long WithoutText { get; }", "long Written { get; }",
-                ],
-                "what was indexed, what was left out and why, and how the sync worked: the rows it wrote, the batches, the removal and the longest lock");
+        typeof(LuiLinkedSyncReport).IsSealed.ShouldBeTrue();
+        Required(typeof(LuiLinkedSyncReport)).ShouldBeEmpty("the library fills the report");
     }
 
     [Fact]
-    public void The_catalog_maintains_every_index_by_name_and_describes_it_in_a_record_with_named_properties()
+    public void The_catalog_maintains_every_index_by_name_without_a_handle_and_describes_it_in_a_sealed_record()
     {
-        // ADR-0076, issue #273: a tool inspects and maintains every index without its definition and without a payload type. Nothing
-        // that is returned is a handle, the members are exactly the ones of the issue, and none of them is filtered out here.
-        const BindingFlags declared = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-        static string[] Members(Type type, params string[] names) =>
-            [.. type.GetMethods(declared).Where(method => !method.IsSpecialName && names.Contains(method.Name, StringComparer.Ordinal))
-                .Select(method => $"{TypeText(method.ReturnType)} {method.Name}({Parameters(method)})")
-                .Order(StringComparer.Ordinal)];
-
-        Members(typeof(LuiCatalog), "Indexes", "Count", "Check", "Optimize", "Rebuild").ShouldBe(
-            [
-                "IReadOnlyList<LuiIndexInfo> Indexes()",
-                "LuiIntegrityReport Check(string name)",
-                "long Count(string name)",
-                "void Optimize(string name)",
-                "void Rebuild(string name)",
-            ],
-            "the members of the issue, by name, and nothing that returns a handle");
+        // ADR-0076, issue #273: a tool inspects and maintains every index without its definition and without a payload type. The
+        // signatures of `Indexes`, `Count`, `Check`, `Optimize` and `Rebuild`, the properties of `LuiIndexInfo` and the names of
+        // `LuiIndexSource` are the compiler's to check since ADR-0089 (PublicAPI.Shipped.txt); what the file does not record stays here:
+        // nothing the maintenance returns is a handle, the record is sealed, and which of its properties a caller has to set.
+        string[] maintenance = ["Indexes", "Count", "Check", "Optimize", "Rebuild"];
+        var methods = typeof(LuiCatalog).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Where(method => maintenance.Contains(method.Name, StringComparer.Ordinal))
+            .ToArray();
+        methods.Select(method => method.Name).Distinct(StringComparer.Ordinal).Count().ShouldBe(maintenance.Length, "every maintenance call is there");
+        static bool IsHandle(Type type) =>
+            (type.IsGenericType && (type.GetGenericTypeDefinition() == typeof(LuiIndex<>) || type.GetGenericTypeDefinition() == typeof(LuiIndex<,>)))
+            || IsSubclassOfGeneric(type, typeof(LuiIndex<>)) || IsSubclassOfGeneric(type, typeof(LuiIndex<,>))
+            || (type.IsGenericType && type.GetGenericArguments().Any(IsHandle))
+            || (type.IsArray && IsHandle(type.GetElementType()!));
+        methods.Where(method => IsHandle(method.ReturnType))
+            .Select(method => method.Name)
+            .ShouldBeEmpty("a tool gets a description, never a handle");
 
         typeof(LuiIndexInfo).IsSealed.ShouldBeTrue();
-        typeof(LuiIndexInfo).GetMethod("<Clone>$").ShouldNotBeNull("a record: it compares by value");
-        // nothing is hidden: the setter is init-only, and the properties that a caller has to set are required
-        static string Written(PropertyInfo property) =>
-            (property.GetCustomAttributes(typeof(System.Runtime.CompilerServices.RequiredMemberAttribute), inherit: false).Length > 0 ? "required " : string.Empty)
-            + $"{TypeText(property.PropertyType)}{(Nullable.GetUnderlyingType(property.PropertyType) is null && new NullabilityInfoContext().Create(property).WriteState == NullabilityState.Nullable ? "?" : string.Empty)} {property.Name} {{ get; "
-            + (property.SetMethod is null ? string.Empty
-                : property.SetMethod.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(System.Runtime.CompilerServices.IsExternalInit)) ? "init; " : "set; ")
-            + "}";
-        typeof(LuiIndexInfo).GetProperties(declared).Select(Written)
-            .Order(StringComparer.Ordinal)
-            .ToArray()
-            .ShouldBe(
-                [
-                    "required LuiIndexKind Kind { get; init; }",
-                    "required LuiIndexSource Source { get; init; }",
-                    "required LuiInitializationNeeds NeedsInitialization { get; init; }",
-                    "required LuiKeyType KeyType { get; init; }",
-                    "required LuiTypoDictionaryState TypoDictionaryState { get; init; }",
-                    "required LuiTypoDistance TypoDistance { get; init; }",
-                    "required string Name { get; init; }",
-                    "string? PayloadFormat { get; init; }",
-                    "string? PayloadType { get; init; }",
-                ],
-                "the definition fields, the state of the typo dictionary and what the index needs at its start (#266), as the table of the issue lists them");
-        Enum.GetNames<LuiIndexSource>().ShouldBe(["Embedded", "Linked"]);
+        Required(typeof(LuiIndexInfo)).ShouldBe(
+            ["KeyType", "Kind", "Name", "NeedsInitialization", "Source", "TypoDictionaryState", "TypoDistance"],
+            "the definition fields, the state of the typo dictionary and what the index needs at its start (#266); the payload type and format only where there is a payload");
     }
 
     [Fact]
     public void The_options_of_Initialize_are_sealed_and_switch_every_step_on_by_default()
     {
         // ADR-0076, issue #266: `catalog.Initialize()` is the one explicit start call. It is synchronous (there is no InitializeAsync), it takes the
-        // options and a token, and it returns the report; the types around it are exactly the ones of the issue, and none of their members is
-        // filtered out here. A catalog says how it was opened (IsReadOnly) — the way it was opened and no second switch (ADR-0068).
-        // The signature of Initialize and the members of its types are the compiler's to check since ADR-0089
-        // (PublicAPI.Shipped.txt); what the file does not record stays here: sealed, required and the defaults.
+        // options and a token, and it returns the report. The signature of Initialize and the members of its types are the compiler's to
+        // check since ADR-0089 (PublicAPI.Shipped.txt); what the file does not record stays here: sealed, required and the defaults.
         typeof(LuiInitializeOptions).IsSealed.ShouldBeTrue();
         Required(typeof(LuiInitializeOptions)).ShouldBeEmpty("every option has a default");
         var defaults = new LuiInitializeOptions();
@@ -305,6 +249,7 @@ public sealed class PublicApiShapeTests
 
         typeof(LuiInitializeException).IsSealed.ShouldBeTrue();
         typeof(LuiInitializeException).BaseType.ShouldBe(typeof(LuiException));
+        typeof(LuiInitializeException).GetConstructors().ShouldBeEmpty("only the library throws it");
 
         // the needs are flags: a value is a set of steps (CONTRIBUTING.md)
         typeof(LuiInitializationNeeds).GetCustomAttributes(typeof(FlagsAttribute), inherit: false).ShouldNotBeEmpty();
@@ -925,7 +870,7 @@ public sealed class PublicApiShapeTests
     public void The_payload_registry_has_no_catch_all_and_binds_the_serializer_to_the_type()
     {
         // ADR-0072: a serializer is bound to ONE payload type; the registry has no way to register one for every type. The members are
-        // in `The_typed_handles_have_exactly_the_members_of_the_release`; here is what a list of signatures cannot say.
+        // the compiler's to check since ADR-0089 (PublicAPI.Shipped.txt); here is what a list of signatures cannot say.
         typeof(ILuiPayloadSerializer<>).IsInterface.ShouldBeTrue();
         typeof(ILuiPayloadSerializer<>).GetInterfaces().ShouldBeEmpty("the typed serializer has no untyped base: there is no catch-all");
         typeof(LuiPayloadRegistry).IsSealed.ShouldBeTrue();
@@ -977,7 +922,7 @@ public sealed class PublicApiShapeTests
         // ADR-0035: the placeholder of "no payload" and the typed JSON serialiser are gone with the type parameters.
         // `ILuiPayloadSerializer`1` is not in this list any more: ADR-0072 brings the generic serializer back on purpose — one per
         // payload type, with a `Format`, in the registry of the catalog — and its own guard is
-        // `The_typed_handles_have_exactly_the_members_of_the_release` (the members) and `The_payload_registry_has_no_catch_all_and_binds_the_serializer_to_the_type`.
+        // PublicAPI.Shipped.txt (the members, ADR-0089) and `The_payload_registry_has_no_catch_all_and_binds_the_serializer_to_the_type`.
         PackageAssemblies
             .SelectMany(assembly => assembly.GetExportedTypes())
             .Where(type => type.Name is "LuiNoPayload" or "LuiJsonPayloadSerializer`1" or "LuiEmbeddedIndexBuilderExtensions")

@@ -31,7 +31,7 @@ public sealed class AdrPathTests
     /// a class, a member, a version — and not the path of a file.
     /// </summary>
     private static readonly string[] Extensions =
-        [".cs", ".csproj", ".md", ".sh", ".yml", ".yaml", ".txt", ".props", ".json", ".js", ".css", ".html", ".py", ".gz", ".sln"];
+        [".cs", ".csproj", ".md", ".sh", ".yml", ".yaml", ".txt", ".props", ".json", ".js", ".css", ".html", ".py", ".gz", ".sln", ".slnx"];
 
     [Fact]
     public void Every_path_of_a_record_names_a_file_that_exists()

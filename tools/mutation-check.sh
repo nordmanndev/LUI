@@ -91,7 +91,8 @@ failures=0
 # declare_public_api <line>… — inside a copy: the developer who changes the public surface also records it in
 # src/Nordmann.LUI/PublicAPI.Unshipped.txt (ADR-0089), so the compiler lets the change through and the test behind it has to
 # catch it. A removed member is written *REMOVED*<line>. Without it the analyzer refuses the build (RS0016, RS0017) and the test
-# never runs: that would prove the compiler, not the rule of the test.
+# never runs: that would prove the compiler, not the rule of the test. It writes the file of Nordmann.LUI only: no mutation
+# touches the surface of Nordmann.LUI.Hosting yet; one that does needs the file of that package.
 declare_public_api() {
   printf '%s\n' "$@" >> src/Nordmann.LUI/PublicAPI.Unshipped.txt
 }
@@ -133,10 +134,10 @@ expect_caught() {
     failures=$((failures + 1))
   elif echo "${output}" | grep -q "Failed!"; then
     echo "PASS  ${name}: CAUGHT BY TEST"
-  elif echo "${output}" | grep -qE "error (NU|MSB|CS)[0-9]+"; then
+  elif echo "${output}" | grep -qE "error (NU|MSB|CS|RS)[0-9]+"; then
     # The build refused the mutation, and the test of the filter never ran: it proves nothing about the test.
     echo "FAIL  ${name}: REFUSED BY BUILD — the mutation was meant for a test; rewrite it so that it builds"
-    echo "${output}" | grep -E "error (NU|MSB|CS)[0-9]+" | head -3
+    echo "${output}" | grep -E "error (NU|MSB|CS|RS)[0-9]+" | head -3
     failures=$((failures + 1))
   else
     echo "FAIL  ${name}: nothing reacted to the mutation"
@@ -165,9 +166,9 @@ expect_refused() {
 
   if echo "${output}" | grep -qE "error ${code}\b"; then
     echo "PASS  ${name}: REFUSED BY BUILD (${code})"
-  elif echo "${output}" | grep -qE "error (NU|MSB|CS)[0-9]+"; then
+  elif echo "${output}" | grep -qE "error (NU|MSB|CS|RS)[0-9]+"; then
     echo "FAIL  ${name}: refused by the build, but not with ${code} — the guard is not the one the script names"
-    echo "${output}" | grep -E "error (NU|MSB|CS)[0-9]+" | head -3
+    echo "${output}" | grep -E "error (NU|MSB|CS|RS)[0-9]+" | head -3
     failures=$((failures + 1))
   else
     echo "FAIL  ${name}: the build accepted the mutation — the toolchain does not guard this rule"
