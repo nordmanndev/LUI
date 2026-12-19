@@ -6,57 +6,28 @@ end_of_line = lf
 insert_final_newline = true
 trim_trailing_whitespace = true
 indent_style = space
-indent_size = 4
+indent_size = 2
 
-[*.{json,yml,yaml,js,mjs,css,html,md}]
+[*.{cs,csx}]
+indent_size = 4
+csharp_style_namespace_declarations = file_scoped:warning
+csharp_using_directive_placement = outside_namespace:warning
+dotnet_sort_system_directives_first = true
+dotnet_style_qualification_for_field = false:warning
+csharp_style_var_for_built_in_types = true:suggestion
+csharp_prefer_braces = when_multiline:suggestion
+
+[*.{csproj,props,targets}]
 indent_size = 2
 
 [*.md]
 trim_trailing_whitespace = false
 
-[*.cs]
-# --- language conventions -------------------------------------------------
-csharp_style_namespace_declarations = file_scoped:warning
-csharp_style_var_for_built_in_types = false:suggestion
-csharp_style_var_when_type_is_apparent = true:suggestion
-csharp_style_expression_bodied_methods = when_on_single_line:suggestion
-csharp_style_expression_bodied_properties = true:suggestion
-csharp_style_prefer_primary_constructors = false:suggestion
-
-# --- readability -----------------------------------------------------------
-dotnet_style_readability_rule = error:suggestion
-
-# --- naming ----------------------------------------------------------------
-dotnet_naming_rule.private_fields_underscore.severity = suggestion
-dotnet_naming_rule.private_fields_underscore.symbols = private_fields
-dotnet_naming_rule.private_fields_underscore.style = underscore_prefix
-
-dotnet_naming_symbols.private_fields.applicable_kinds = field
-dotnet_naming_symbols.private_fields.applicable_accessibilities = private
-dotnet_naming_symbols.private_fields.required_modifiers =
-
-dotnet_naming_style.underscore_prefix.capitalization = camel_case
-dotnet_naming_style.underscore_prefix.required_prefix = _
-
-# --- analyzers -------------------------------------------------------------
-dotnet_diagnostic.CA1848.severity = none # LoggerMessage source generator is used instead
-dotnet_diagnostic.CA2007.severity = none # ConfigureAwait in a library is noise
-
-[*.{csproj,props,targets}]
-indent_size = 2
-
-# Test projects follow the naming convention for test methods
-# (`Domain_does_not_depend_on_Infrastructure`) — underscore separated reads as
-# a sentence (ADR-0049).
-#
-# xUnit1051 asks for the token of the test at every call that takes a token. Here the optional token of the library
-# would go into some 475 calls of tests whose subject is not cancellation. The token of the test is passed where a test
-# waits — its delays and its polls — the place where a cancelled run would otherwise hang (ADR-0051).
-[tests/**/*.cs]
+# Test method names are the rule they check, with underscores, so CA1707
+# does not apply to tests.
+# xUnit names a collection definition *Collection, so CA1711 does not either.
+# A test has no SynchronizationContext to leave, so ConfigureAwait(false) is noise (MA0004).
+[tests/**.cs]
 dotnet_diagnostic.CA1707.severity = none
-dotnet_diagnostic.xUnit1051.severity = none
-
-# The tests of the sample sit beside it (issue #76) and follow the same convention.
-[samples/Lui.Sample.Tests/**.cs]
-dotnet_diagnostic.CA1707.severity = none
-dotnet_diagnostic.xUnit1051.severity = none
+dotnet_diagnostic.CA1711.severity = none
+dotnet_diagnostic.MA0004.severity = none

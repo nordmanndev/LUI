@@ -27,12 +27,9 @@
 set -euo pipefail
 
 readonly ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# without an argument, the version of the repository: VersionPrefix, and -VersionSuffix when there is one (ADR-0053)
+# without an argument, the version of the repository: Version, with its -suffix when it is a prerelease (ADR-0053)
 props_version() {
-  local prefix suffix
-  prefix="$(grep -oP '(?<=<VersionPrefix>)[^<]+' "${ROOT}/Directory.Build.props")"
-  suffix="$(grep -oP '(?<=<VersionSuffix>)[^<]+' "${ROOT}/Directory.Build.props" || true)"
-  echo "${prefix}${suffix:+-${suffix}}"
+  grep -oP '(?<=<Version>)[^<]+' "${ROOT}/Directory.Build.props"
 }
 readonly VERSION="${1:-$(props_version)}"
 readonly FEED="${ROOT}/artifacts/nuget"

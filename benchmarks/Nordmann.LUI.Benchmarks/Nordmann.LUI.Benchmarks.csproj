@@ -19,8 +19,4 @@
     <ProjectReference Include="../../tests/Nordmann.LUI.Testing/Nordmann.LUI.Testing.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <PackageReference Include="Meziantou.Analyzer" PrivateAssets="all" />
-  </ItemGroup>
-
 </Project>

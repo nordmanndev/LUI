@@ -1,6 +1,5 @@
-using Shouldly;
-
 using Nordmann.LUI.Testing;
+using Shouldly;
 
 namespace Nordmann.LUI.Architecture.Tests;
 

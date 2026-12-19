@@ -1,7 +1,7 @@
 #pragma warning disable MA0048 // the generic form of a name that has a non-generic file: <Name>OfKeyAndPayload.cs (ADR-0073)
-using Nordmann.LUI.Schema;
 using Microsoft.Data.Sqlite;
 using Nordmann.LUI.Indexes;
+using Nordmann.LUI.Schema;
 using Nordmann.LUI.Storage;
 
 namespace Nordmann.LUI;

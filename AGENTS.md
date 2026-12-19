@@ -23,8 +23,10 @@ The full list is in [`CONTRIBUTING.md`](./CONTRIBUTING.md#before-a-pull-request)
 - A change of the public API, the schema or the dependency set needs an ADR in
   the same pull request; a change of the public API also a `CHANGELOG.md`
   migration note and `docs/api.md`.
-- Never lower a budget in passing, never edit `Directory.Build.props` or
-  `Directory.Packages.props` without an ADR. A test that cannot prove its rule
+- Never lower a budget in passing, never edit `Directory.Build.props`,
+  `Directory.Build.targets`, `.globalconfig` or `Directory.Packages.props`
+  without an ADR. `.editorconfig` and `Directory.Build.props` are the
+  standards' files, taken with the sync (ADR-0088). A test that cannot prove its rule
   is skipped with a reason (ADR-0010), never made green.
 - Ask before changing the normalisation rule, the schema of a `Linked` index's host table or
   raising the candidate budget above 500, and before publishing a release.

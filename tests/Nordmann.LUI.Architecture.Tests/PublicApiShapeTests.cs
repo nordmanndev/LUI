@@ -1,10 +1,9 @@
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using NetArchTest.Rules;
-using TestResult = NetArchTest.Rules.TestResult;
-using Shouldly;
-
 using Nordmann.LUI.Testing;
+using Shouldly;
+using TestResult = NetArchTest.Rules.TestResult;
 
 namespace Nordmann.LUI.Architecture.Tests;
 

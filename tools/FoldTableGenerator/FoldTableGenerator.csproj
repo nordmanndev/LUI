@@ -22,8 +22,4 @@
     <PackageReference Include="Microsoft.Data.Sqlite" />
   </ItemGroup>
 
-  <ItemGroup>
-    <PackageReference Include="Meziantou.Analyzer" PrivateAssets="all" />
-  </ItemGroup>
-
 </Project>

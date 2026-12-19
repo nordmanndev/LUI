@@ -1,6 +1,6 @@
-using Nordmann.LUI.Schema;
 using Nordmann.LUI.Normalization;
 using Nordmann.LUI.Querying;
+using Nordmann.LUI.Schema;
 using Shouldly;
 
 namespace Nordmann.LUI.Unit.Tests.Querying;

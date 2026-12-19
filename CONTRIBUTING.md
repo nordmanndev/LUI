@@ -77,9 +77,17 @@ when somebody asks for it, not before every pull request; how is in
 - ✅ Always write a test **red first**: a test that was never seen failing
   proves nothing. The guards of the repository are no exception —
   `tools/mutation-check.sh` mutates them and expects them to bite.
-- ❌ Never edit `Directory.Build.props` or `Directory.Packages.props` without an
-  ADR — here it bites hardest, because the dependency set *is* the package's
-  contract.
+- ❌ Never edit `Directory.Build.props`, `Directory.Build.targets`,
+  `.globalconfig` or `Directory.Packages.props` without an ADR — here it bites
+  hardest, because the dependency set *is* the package's contract.
+- ❌ Never change `.editorconfig` or `Directory.Build.props` by hand: they are
+  the Nordmann standards' files, taken with the sync, and the only line LUI
+  sets in them is the `<Version>` (ADR-0088). LUI's own settings live in
+  `.globalconfig`, `tests/.editorconfig`, `samples/Lui.Sample.Tests/.editorconfig`
+  and `Directory.Build.targets`.
+- ✅ A change of a package reference comes with its `packages.lock.json`:
+  `dotnet restore Lui.sln` writes it, and CI restores with `--locked-mode`, so a
+  stale lock file fails the build (ADR-0088).
 - ❌ Never let the README show an API the code does not have. Every C# block
   in the README is compiled and executed by the package smoke test.
 - ❌ Never break the public API without a new minor version, a migration note in `CHANGELOG.md` and an ADR of its own.

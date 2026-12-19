@@ -1,6 +1,5 @@
-using Shouldly;
-
 using Nordmann.LUI.Testing;
+using Shouldly;
 
 namespace Nordmann.LUI.Architecture.Tests;
 
@@ -65,8 +64,10 @@ public sealed class RepositoryLayoutTests
             .Where(name => name is not null)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+        // Directory.Build.props references the analyzers of every project (ADR-0088): its references count too.
         var referenced = Repository
             .ProjectFiles()
+            .Append(Path.Combine(Repository.RootPath, "Directory.Build.props"))
             .SelectMany(file => Repository.Elements(Repository.LoadXml(file), "PackageReference")
                 .Select(reference => reference.Attribute("Include")?.Value)
                 .Where(name => name is not null))
@@ -114,7 +115,7 @@ public sealed class RepositoryLayoutTests
         }
 
         Repository
-            .Elements(Repository.LoadXml(Path.Combine(Repository.RootPath, "Directory.Build.props")), "VersionPrefix")
+            .Elements(Repository.LoadXml(Path.Combine(Repository.RootPath, "Directory.Build.props")), "Version")
             .ShouldHaveSingleItem();
     }
 
@@ -150,8 +151,9 @@ public sealed class RepositoryLayoutTests
                 .ShouldBe(["README.md"], project);
         }
 
+        // the metadata of the packages is LUI's own, beside the build settings of the standards (ADR-0088)
         var license = Repository
-            .Elements(Repository.LoadXml(Path.Combine(Repository.RootPath, "Directory.Build.props")), "PackageLicenseExpression")
+            .Elements(Repository.LoadXml(Path.Combine(Repository.RootPath, "Directory.Build.targets")), "PackageLicenseExpression")
             .Select(element => element.Value)
             .ShouldHaveSingleItem();
 

@@ -10,7 +10,7 @@
   <!--
     The second package (ADR-0018): LUI in a .NET host — AddLui and AddLuiOutbox (ADR-0076), and nothing else. The container holds the
     catalog and no index (ADR-0033); the application asks the catalog for what it needs. The package knows only the
-    public API of Nordmann.LUI and is released with it, with the same version (VersionPrefix in Directory.Build.props).
+    public API of Nordmann.LUI and is released with it, with the same version (Version in Directory.Build.props).
   -->
   <PropertyGroup>
     <PackageId>Nordmann.LUI.Hosting</PackageId>
@@ -51,7 +51,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Meziantou.Analyzer" PrivateAssets="all" />
     <PackageReference Include="Microsoft.SourceLink.GitHub" PrivateAssets="all" />
   </ItemGroup>
 
