@@ -120,7 +120,8 @@ Which check for what:
 - A tool that opens a file it does not know can list, count, check and maintain every index of it. A health endpoint calls `Check(name)` and
   reads no payload.
 - `LuiIndexInfo` is public API: a new member of it is a break for a caller that constructs one only if it is a `required` property; a
-  caller reads it. The guard `PublicApiShapeTests` lists the members without a filter.
+  caller reads it. The guard `PublicApiShapeTests` lists the members without a filter. (Since ADR-0089 the compiler checks the
+  members against `PublicAPI.Shipped.txt`; `PublicApiShapeTests` keeps what the file does not record.)
 - Each operation by name builds a runtime — the prepared SQL of the index — for the call. The cost is measured with the rest of the
   release (#275); no benchmark is part of this change.
 - `catalog.Initialize()`, the registration of the outbox and the host pattern are decisions 8–16 below.
