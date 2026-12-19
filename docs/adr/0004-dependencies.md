@@ -1,5 +1,10 @@
 # 0004 — The dependency set of the library, and the deviation from the closed list
 
+> **Build note (ADR-0089, 2026-12-19, issue #397):** both packages reference **`Microsoft.CodeAnalysis.PublicApiAnalyzers`**
+> (MIT, Microsoft) at build time only (`PrivateAssets="all"`): the compiler checks the public API against
+> `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt`. It is not shipped; the runtime dependencies do not change.
+> The text below is history and stays as it was written.
+
 > **Dependency note (ADR-0081, 2026-12-06, issue #298):** the runtime dependencies of `Nordmann.LUI` are `Microsoft.Data.Sqlite`,
 > `symspell` and **`System.IO.Hashing`** (10.0.15, MIT, Microsoft) — the fingerprint of the texts of a linked index. It moves with
 > `Microsoft.Data.Sqlite`. The text below is history and stays as it was written.

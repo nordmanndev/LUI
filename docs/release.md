@@ -25,7 +25,9 @@
 
 1. **The release pull request is merged into `main`, and `main` is green.** LUI has one long-lived branch (ADR-0086): the
    release is a pull request on `main` that stamps the version and gives the CHANGELOG the section of the version
-   (`## [0.1.0-alpha] — …`) with its date.
+   (`## [0.1.0-alpha] — …`) with its date. It also ships the public API (ADR-0089): the lines of
+   `PublicAPI.Unshipped.txt` of each package move to its `PublicAPI.Shipped.txt` — a member marked `*REMOVED*` in
+   `Unshipped` takes its line out of `Shipped` — and `Unshipped` keeps only `#nullable enable`.
 2. **The version** in `Directory.Build.props` is the version of the release: the line `<Version>`, with its suffix
    while it is a prerelease (`0.1.0-alpha`; ADR-0053, ADR-0088). The pipeline refuses a tag that disagrees. For
    `0.1.0` the suffix goes — the freeze of ADR-0026 begins with that tag.

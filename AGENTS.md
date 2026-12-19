@@ -8,7 +8,7 @@ anything; this file is the short form for an agent.
 ## Commands
 
 ```bash
-dotnet build Lui.sln -c Release           # warnings are errors
+dotnet build Nordmann.LUI.slnx -c Release  # warnings are errors
 dotnet test tests/Nordmann.LUI.Architecture.Tests -c Release   # and the Unit, Integration and Sample suites
 bash tools/package-smoke-test.sh          # packs and runs the README against the packages
 ```
@@ -22,7 +22,8 @@ The full list is in [`CONTRIBUTING.md`](./CONTRIBUTING.md#before-a-pull-request)
   decision is argued in LUI's own words, in its ADR.
 - A change of the public API, the schema or the dependency set needs an ADR in
   the same pull request; a change of the public API also a `CHANGELOG.md`
-  migration note and `docs/api.md`.
+  migration note, `docs/api.md` and the `PublicAPI.Unshipped.txt` of its
+  package — the build fails until the file says it (ADR-0089).
 - Never lower a budget in passing, never edit `Directory.Build.props`,
   `Directory.Build.targets`, `.globalconfig` or `Directory.Packages.props`
   without an ADR. `.editorconfig` and `Directory.Build.props` are the

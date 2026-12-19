@@ -405,10 +405,10 @@ dotnet test tests/Nordmann.LUI.Integration.Tests
 dotnet test samples/Lui.Sample.Tests
 
 # the whole solution, the measurement layer included
-dotnet test Lui.sln
+dotnet test Nordmann.LUI.slnx
 
 # the fast local loop: everything but the tests that read the clock (ADR-0050) — CI runs those too
-dotnet test Lui.sln --filter "Category!=Timing"
+dotnet test Nordmann.LUI.slnx --filter "Category!=Timing"
 
 # the modules of the sample's client — plain Node, no install, no build (ADR-0027)
 (cd samples/Lui.Sample && npm test)

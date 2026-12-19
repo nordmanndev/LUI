@@ -1,0 +1,31 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/Nordmann.LUI.Benchmarks/Nordmann.LUI.Benchmarks.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/Lui.Sample.Tests/Lui.Sample.Tests.csproj" />
+    <Project Path="samples/Lui.Sample/Lui.Sample.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Nordmann.LUI.Hosting/Nordmann.LUI.Hosting.csproj" />
+    <Project Path="src/Nordmann.LUI/Nordmann.LUI.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Nordmann.LUI.Architecture.Tests/Nordmann.LUI.Architecture.Tests.csproj" />
+    <Project Path="tests/Nordmann.LUI.Integration.Tests/Nordmann.LUI.Integration.Tests.csproj" />
+    <Project Path="tests/Nordmann.LUI.Performance.Tests/Nordmann.LUI.Performance.Tests.csproj">
+      <Platform Solution="*|x64" Project="x64" />
+      <Platform Solution="*|x86" Project="x86" />
+    </Project>
+    <Project Path="tests/Nordmann.LUI.Testing/Nordmann.LUI.Testing.csproj" />
+    <Project Path="tests/Nordmann.LUI.Unit.Tests/Nordmann.LUI.Unit.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/FoldTableGenerator/FoldTableGenerator.csproj" />
+  </Folder>
+</Solution>

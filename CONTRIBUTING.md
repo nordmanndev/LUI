@@ -12,14 +12,14 @@
 The gates of `.github/workflows/ci.yml`, as a contributor runs them:
 
 ```bash
-dotnet build Lui.sln -c Release          # warnings are errors
+dotnet build Nordmann.LUI.slnx -c Release   # warnings are errors
 dotnet test tests/Nordmann.LUI.Unit.Tests -c Release
 dotnet test tests/Nordmann.LUI.Architecture.Tests -c Release
 dotnet test tests/Nordmann.LUI.Integration.Tests -c Release
 dotnet test samples/Lui.Sample.Tests -c Release
 (cd samples/Lui.Sample && npm test)      # the sample's client
-dotnet format Lui.sln --verify-no-changes
-dotnet list Lui.sln package --vulnerable --include-transitive   # no known vulnerable package
+dotnet format Nordmann.LUI.slnx --verify-no-changes
+dotnet list Nordmann.LUI.slnx package --vulnerable --include-transitive   # no known vulnerable package
 python3 tools/link-check.py              # every relative link resolves (the CI runs it in LinkCheckTests)
 bash tools/package-smoke-test.sh         # packs the packages and runs the README against them
 python3 tools/tutorial-check.py          # the C# blocks of the tutorial, against the library
@@ -66,6 +66,12 @@ when somebody asks for it, not before every pull request; how is in
 - ✅ Always update [`docs/api.md`](./docs/api.md) when the public API changes: a
   public type that is not on the page fails the build
   (`PublicApiDocumentationTests`).
+- ✅ Always record a change of the public API in the `PublicAPI.Unshipped.txt`
+  of its package (`src/Nordmann.LUI/`, `src/Nordmann.LUI.Hosting/`): the
+  compiler compares every public member with `PublicAPI.Shipped.txt` and
+  `PublicAPI.Unshipped.txt`, and a member that is not in them, or one that is
+  gone, fails the build (RS0016, RS0017). The release moves the lines of
+  `Unshipped` to `Shipped` (ADR-0089, [`docs/release.md`](./docs/release.md)).
 - ✅ Always measure: a performance claim without a measurement is a rumour. The
   **budgets live in one file** —
   [`tests/Nordmann.LUI.Testing/Budgets/budgets.json`](./tests/Nordmann.LUI.Testing/Budgets/budgets.json)
@@ -86,8 +92,8 @@ when somebody asks for it, not before every pull request; how is in
   `.globalconfig`, `tests/.editorconfig`, `samples/Lui.Sample.Tests/.editorconfig`
   and `Directory.Build.targets`.
 - ✅ A change of a package reference comes with its `packages.lock.json`:
-  `dotnet restore Lui.sln` writes it, and CI restores with `--locked-mode`, so a
-  stale lock file fails the build (ADR-0088).
+  `dotnet restore Nordmann.LUI.slnx` writes it, and CI restores with
+  `--locked-mode`, so a stale lock file fails the build (ADR-0088).
 - ❌ Never let the README show an API the code does not have. Every C# block
   in the README is compiled and executed by the package smoke test.
 - ❌ Never break the public API without a new minor version, a migration note in `CHANGELOG.md` and an ADR of its own.

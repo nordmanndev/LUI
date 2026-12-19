@@ -274,37 +274,15 @@ public sealed class PublicApiShapeTests
     }
 
     [Fact]
-    public void The_catalog_initializes_in_one_synchronous_call_and_its_types_have_exactly_the_members_of_the_issue()
+    public void The_options_of_Initialize_are_sealed_and_switch_every_step_on_by_default()
     {
         // ADR-0076, issue #266: `catalog.Initialize()` is the one explicit start call. It is synchronous (there is no InitializeAsync), it takes the
         // options and a token, and it returns the report; the types around it are exactly the ones of the issue, and none of their members is
         // filtered out here. A catalog says how it was opened (IsReadOnly) — the way it was opened and no second switch (ADR-0068).
-        const BindingFlags declared = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-        typeof(LuiCatalog).GetMethods(declared).Where(method => method.Name.StartsWith("Initialize", StringComparison.Ordinal))
-            .Select(method => $"{TypeText(method.ReturnType)} {method.Name}({Parameters(method)})")
-            .ShouldBe(["LuiInitializeReport Initialize(LuiInitializeOptions options = default, CancellationToken cancellationToken = default)"], "one call, synchronous, no InitializeAsync");
-        typeof(LuiCatalog).GetProperty(nameof(LuiCatalog.IsReadOnly))!.PropertyType.ShouldBe(typeof(bool));
-
-        static string Written(PropertyInfo property) =>
-            (property.GetCustomAttributes(typeof(System.Runtime.CompilerServices.RequiredMemberAttribute), inherit: false).Length > 0 ? "required " : string.Empty)
-            + $"{TypeText(property.PropertyType)}{(Nullable.GetUnderlyingType(property.PropertyType) is null && new NullabilityInfoContext().Create(property).WriteState == NullabilityState.Nullable ? "?" : string.Empty)} {property.Name} {{ get; "
-            + (property.SetMethod is null ? string.Empty
-                : property.SetMethod.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(System.Runtime.CompilerServices.IsExternalInit)) ? "init; " : "set; ")
-            + "}";
-        static string[] Properties(Type type) => [.. type.GetProperties(declared).Select(Written).Order(StringComparer.Ordinal)];
-
+        // The signature of Initialize and the members of its types are the compiler's to check since ADR-0089
+        // (PublicAPI.Shipped.txt); what the file does not record stays here: sealed, required and the defaults.
         typeof(LuiInitializeOptions).IsSealed.ShouldBeTrue();
-        Properties(typeof(LuiInitializeOptions)).ShouldBe(
-            [
-                "IProgress<LuiInitializeProgress>? Progress { get; init; }",
-                "IReadOnlyCollection<LuiIndexDefinitionBase>? Indexes { get; init; }",
-                "LuiSyncOptions? Sync { get; init; }",
-                "bool ApplyPending { get; init; }",
-                "bool InitialSync { get; init; }",
-                "bool InstallTriggers { get; init; }",
-                "bool WarmUpTypoDictionaries { get; init; }",
-            ],
-            "the options of the issue: four steps that can be switched off, the selection, the options of the syncs and the progress");
+        Required(typeof(LuiInitializeOptions)).ShouldBeEmpty("every option has a default");
         var defaults = new LuiInitializeOptions();
         (defaults.InstallTriggers, defaults.InitialSync, defaults.ApplyPending, defaults.WarmUpTypoDictionaries, defaults.Indexes, defaults.Sync, defaults.Progress)
             .ShouldBe((true, true, true, true, null, null, null), "every step on, every index, nothing told");
@@ -312,64 +290,34 @@ public sealed class PublicApiShapeTests
     }
 
     [Fact]
-    public void The_report_the_progress_and_the_exception_of_Initialize_have_exactly_the_members_of_the_issue()
+    public void The_report_the_progress_and_the_exception_of_Initialize_are_sealed_and_say_what_is_required()
     {
-        // ADR-0076, issue #266: what the call tells while it runs, what it returns and what it throws — and the flags that say what an index needs
-        const BindingFlags declared = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-        static string Written(PropertyInfo property) =>
-            (property.GetCustomAttributes(typeof(System.Runtime.CompilerServices.RequiredMemberAttribute), inherit: false).Length > 0 ? "required " : string.Empty)
-            + $"{TypeText(property.PropertyType)}{(Nullable.GetUnderlyingType(property.PropertyType) is null && new NullabilityInfoContext().Create(property).WriteState == NullabilityState.Nullable ? "?" : string.Empty)} {property.Name} {{ get; "
-            + (property.SetMethod is null ? string.Empty
-                : property.SetMethod.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(System.Runtime.CompilerServices.IsExternalInit)) ? "init; " : "set; ")
-            + "}";
-        static string[] Properties(Type type) => [.. type.GetProperties(declared).Select(Written).Order(StringComparer.Ordinal)];
-
+        // ADR-0076, issue #266: what the call tells while it runs, what it returns and what it throws — and the flags that say what an
+        // index needs. Their members, the names and the values of the two enums are the compiler's to check since ADR-0089
+        // (PublicAPI.Shipped.txt); what the file does not record stays here: sealed, required, the base type and the flags.
         typeof(LuiInitializeProgress).IsSealed.ShouldBeTrue();
-        Properties(typeof(LuiInitializeProgress)).ShouldBe(
-            [
-                "LuiSyncReport? Sync { get; init; }",
-                "required LuiInitializeStep Step { get; init; }",
-                "required string IndexName { get; init; }",
-            ],
-            "the index, the step and the progress of the sync");
-        Enum.GetNames<LuiInitializeStep>().ShouldBe(["ReadState", "Triggers", "InitialSync", "Outbox", "TypoDictionary"]);
+        Required(typeof(LuiInitializeProgress)).ShouldBe(["IndexName", "Step"], "the index and the step are always told");
 
         typeof(LuiInitializeReport).IsSealed.ShouldBeTrue();
-        Properties(typeof(LuiInitializeReport)).ShouldBe(
-            [
-                "TimeSpan Elapsed { get; init; }",
-                "bool Failed { get; }",
-                "bool Ready { get; }",
-                "required IReadOnlyList<LuiInitializeIndexReport> Indexes { get; init; }",
-            ],
-            "one line per index and the total");
+        Required(typeof(LuiInitializeReport)).ShouldBe(["Indexes"]);
         typeof(LuiInitializeIndexReport).IsSealed.ShouldBeTrue();
-        Properties(typeof(LuiInitializeIndexReport)).ShouldBe(
-            [
-                "LuiInitializationNeeds Skipped { get; init; }",
-                "LuiLinkedSyncReport? Sync { get; init; }",
-                "Nullable<LuiInitializeStep> FailedStep { get; init; }",
-                "TimeSpan Elapsed { get; init; }",
-                "bool Failed { get; init; }",
-                "bool TriggersInstalled { get; init; }",
-                "bool TypoDictionaryBuilt { get; init; }",
-                "int PendingApplied { get; init; }",
-                "required string Name { get; init; }",
-            ],
-            "what ran for one index, what is left, whether it failed and how long it took");
+        Required(typeof(LuiInitializeIndexReport)).ShouldBe(["Name"]);
 
         typeof(LuiInitializeException).IsSealed.ShouldBeTrue();
         typeof(LuiInitializeException).BaseType.ShouldBe(typeof(LuiException));
-        typeof(LuiInitializeException).GetConstructors().ShouldBeEmpty("only the library throws it");
-        Properties(typeof(LuiInitializeException)).ShouldBe(
-            ["IReadOnlyDictionary<string, Exception> Errors { get; }", "LuiInitializeReport Report { get; }"],
-            "the complete report and the error of every failed index by name");
 
-        // the needs are flags, numbered: a renumbered value is a break (CONTRIBUTING.md)
+        // the needs are flags: a value is a set of steps (CONTRIBUTING.md)
         typeof(LuiInitializationNeeds).GetCustomAttributes(typeof(FlagsAttribute), inherit: false).ShouldNotBeEmpty();
-        Enum.GetNames<LuiInitializationNeeds>().ShouldBe(["None", "Triggers", "StaleTriggers", "InitialSync", "InitialSyncRunningElsewhere", "TypoDictionary"]);
-        Enum.GetValues<LuiInitializationNeeds>().Select(value => (int)value).ShouldBe([0, 1, 2, 4, 8, 16]);
     }
+
+    /// <summary>The names of the <c>required</c> properties a type declares, sorted — PublicAPI.Shipped.txt does not record the modifier.</summary>
+    private static string[] Required(Type type) =>
+    [
+        .. type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Where(property => property.GetCustomAttributes(typeof(System.Runtime.CompilerServices.RequiredMemberAttribute), inherit: false).Length > 0)
+            .Select(property => property.Name)
+            .Order(StringComparer.Ordinal),
+    ];
 
     [Fact]
     public void Every_option_of_a_query_can_be_set_on_the_query_and_every_setting_of_the_query_is_an_option()
@@ -583,25 +531,11 @@ public sealed class PublicApiShapeTests
     }
 
     [Fact]
-    public void The_typed_handles_have_exactly_the_members_of_the_release()
+    public void The_typed_handles_are_sealed_their_equality_is_the_one_of_the_release_and_their_keys_are_not_null()
     {
-        // ADR-0073 and issue #261: the members of the typed handles, as the tables of the issue name them — sorted, one
-        // string each. The target that every later pull request extends (payload variants, CheckPayloads, NeedsInitialSync, …).
-        // A change of the surface is a change of this list, in the same commit.
-        var expected = ExpectedMembers();
-
-        var actual = LibraryAssembly.GetExportedTypes()
-            .Where(type => type.IsGenericTypeDefinition || type.Name is nameof(LuiIndexDefinitionBase) or nameof(LuiPayloadRegistry) or nameof(LuiPayloadNameAttribute) or nameof(LuiPayloadSerializer))
-            .Where(type => expected.ContainsKey(TypeText(type)))
-            .ToDictionary(TypeText, type => MemberSignatures(type).Order(StringComparer.Ordinal).ToArray(), StringComparer.Ordinal);
-
-        actual.Keys.Order(StringComparer.Ordinal).ShouldBe(expected.Keys.Order(StringComparer.Ordinal));
-        foreach (var (name, members) in expected)
-        {
-            actual[name].ShouldBe(members.Order(StringComparer.Ordinal).ToArray(), name);
-        }
-
-        // modifiers and equality (the tables of the issue)
+        // ADR-0073 and issue #261: the modifiers, the equality and the constraints of the typed handles, as the tables of the
+        // issue name them. Their members are the compiler's to check since ADR-0089: PublicAPI.Shipped.txt lists every one,
+        // and a change of the surface fails the build until the file says it. What the file does not record stays here.
         typeof(LuiIndex<>).IsAbstract.ShouldBeTrue();
         typeof(LuiEmbeddedIndex<>).BaseType!.GetGenericTypeDefinition().ShouldBe(typeof(LuiIndex<>));
         typeof(LuiLinkedIndex<>).BaseType!.GetGenericTypeDefinition().ShouldBe(typeof(LuiIndex<>));
@@ -698,303 +632,6 @@ public sealed class PublicApiShapeTests
     private static bool Mentions(Type type, Type generic) =>
         type.IsGenericType && (type.GetGenericTypeDefinition() == generic || type.GetGenericArguments().Any(argument => Mentions(argument, generic)));
 
-    /// <summary>The members of the typed handles of this release (ADR-0073): sorted by the test, listed here as the tables of the issue name them.</summary>
-    private static Dictionary<string, string[]> ExpectedMembers()
-    {
-        return new Dictionary<string, string[]>(StringComparer.Ordinal)
-        {
-            ["LuiIndexDefinitionBase"] =
-            [
-                "LuiIndexSource Source { get; }",
-                "string Name { get; }",
-                "string ToString()",
-                "Type KeyType { get; }",
-                "Type PayloadType { get; }",
-            ],
-            ["LuiIndexDefinition<TKey>"] =
-            [
-                ".ctor(string name, Func<LuiIndexKindBuilder, LuiEmbeddedIndexBuilder> index)",
-            ],
-            ["LuiLinkedIndexDefinition<TKey>"] =
-            [
-                ".ctor(string name, Func<LuiIndexKindBuilder, LuiLinkedIndexBuilder> index)",
-            ],
-            ["LuiEmbeddedIndex<TKey>"] =
-            [
-                "LuiIntegrityReport Check(IEnumerable<LuiEntry<TKey>> entries, CancellationToken cancellationToken = default)",
-                "LuiSyncReport Sync(IAsyncEnumerable<LuiEntry<TKey>> entries, LuiSyncOptions options = default, CancellationToken cancellationToken = default)",
-                "LuiSyncReport Sync(IEnumerable<LuiEntry<TKey>> entries, LuiSyncOptions options = default, CancellationToken cancellationToken = default)",
-                "bool Remove(TKey key, SqliteTransaction transaction = default)",
-                "bool UpdatePriority(TKey key, LuiPriority priority, SqliteTransaction transaction = default)",
-                "bool UpdateWeight(TKey key, int weight, SqliteTransaction transaction = default)",
-                "int UpsertMany(IEnumerable<LuiEntry<TKey>> entries, SqliteTransaction transaction = default, CancellationToken cancellationToken = default)",
-                "void Rebuild()",
-                "void Upsert(LuiEntry<TKey> entry, SqliteTransaction transaction = default)",
-                "void Upsert(TKey key, string text, int weight = default, LuiPriority priority = default, SqliteTransaction transaction = default)",
-            ],
-            ["LuiLinkedIndex<TKey>"] =
-            [
-                "LuiLinkedSyncReport Sync(LuiSyncOptions options = default, CancellationToken cancellationToken = default)",
-                "LuiTriggerState Triggers()",
-                "bool Refresh(TKey key, SqliteTransaction transaction = default)",
-                "int ApplyPending(CancellationToken cancellationToken = default)",
-                "int RefreshMany(IEnumerable<TKey> keys, SqliteTransaction transaction = default, CancellationToken cancellationToken = default)",
-                "long Pending()",
-                "string TriggerScript()",
-                "void CreateTriggers()",
-                "void DropTriggers()",
-                "bool NeedsInitialSync { get; }",
-            ],
-        }
-        .Concat(ExpectedPayloadVariants())
-        .Concat(ExpectedValues())
-        .Concat(ExpectedPayloadValues())
-        .Concat(ExpectedPayloadQuery())
-        .Concat(ExpectedPayloadCheck())
-        .Concat(ExpectedPayloadRegistry())
-        .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
-    }
-
-    /// <summary>
-    /// The payload registry, the generic serializer and the attribute of the payload name (ADR-0072, issue #260): the serializer is
-    /// bound to the payload type, there is no catch-all — no member takes the non-generic <c>ILuiPayloadSerializer</c> — and the
-    /// registry has exactly the two ways to register.
-    /// </summary>
-    private static Dictionary<string, string[]> ExpectedPayloadRegistry()
-    {
-        return new Dictionary<string, string[]>(StringComparer.Ordinal)
-        {
-            ["LuiPayloadRegistry"] =
-            [
-                ".ctor()",
-                "LuiPayloadRegistry Use(JsonSerializerContext context)",
-                "LuiPayloadRegistry Use(ILuiPayloadSerializer<TPayload> serializer)",
-            ],
-            ["ILuiPayloadSerializer<TPayload>"] =
-            [
-                "Byte[] Serialize(TPayload payload)",
-                "TPayload Deserialize(ReadOnlySpan<Byte> bytes)",
-                "string Format { get; }",
-            ],
-            ["LuiPayloadNameAttribute"] =
-            [
-                ".ctor(string name)",
-                "string Name { get; }",
-            ],
-            ["LuiPayloadSerializer"] =
-            [
-                "ILuiPayloadSerializer<TPayload> Json(JsonSerializerContext context)",
-            ],
-        };
-    }
-
-    /// <summary>The entry, the query, the result and the hit of the typed handles (ADR-0073).</summary>
-    private static Dictionary<string, string[]> ExpectedValues()
-    {
-        return new Dictionary<string, string[]>(StringComparer.Ordinal)
-        {
-            ["LuiIndex<TKey>"] =
-            [
-                "LuiIndexKind Kind { get; }",
-                "LuiIntegrityReport Check()",
-                "LuiQuery<TKey> Query(string text)",
-                "LuiResult<TKey> Search(string text, LuiQueryOptions options = default, CancellationToken cancellationToken = default)",
-                "LuiTypoDictionaryState TypoDictionaryState { get; }",
-                "LuiTypoDistance TypoDistance { get; }",
-                "long Count()",
-                "string Name { get; }",
-                "void Optimize()",
-                "void RebuildTypoDictionary(CancellationToken cancellationToken = default)",
-                "void WarmUpTypoDictionary(CancellationToken cancellationToken = default)",
-            ],
-            ["LuiEntry<TKey>"] =
-            [
-                ".ctor(TKey key, string text)",
-                "LuiPriority Priority { get; init; }",
-                "TKey Key { get; }",
-                "int Weight { get; init; }",
-                "string Text { get; }",
-            ],
-            ["LuiQuery<TKey>"] =
-            [
-                "LuiQuery<TKey> Candidates(int candidates)",
-                "LuiQuery<TKey> Explain(bool explain = default)",
-                "LuiQuery<TKey> PriorityMode(LuiPriorityMode mode)",
-                "LuiQuery<TKey> Rank(LuiRankingOrder order)",
-                "LuiQuery<TKey> Similarity(ILuiSimilarity similarity)",
-                "LuiQuery<TKey> Take(int maxResults)",
-                "LuiQuery<TKey> TrackTimings(bool track = default)",
-                "LuiQuery<TKey> TypoTolerance(bool enabled = default)",
-                "LuiResult<TKey> Execute(CancellationToken cancellationToken = default)",
-            ],
-            ["LuiResult<TKey>"] =
-            [
-                ".ctor()",
-                "IReadOnlyList<LuiHit<TKey>> Hits { get; init; }",
-                "LuiExplanation Explanation { get; init; }",
-                "LuiTimings Timings { get; init; }",
-                "bool TypoDictionaryNotReady { get; init; }",
-                "bool Truncated { get; init; }",
-                "int CandidatesConsidered { get; init; }",
-                "string CorrectedTo { get; init; }",
-                "string Query { get; init; }",
-            ],
-            ["LuiHit<TKey>"] =
-            [
-                ".ctor()",
-                "LuiPriority Priority { get; init; }",
-                "TKey Key { get; init; }",
-                "bool AtWordStart { get; init; }",
-                "double Similarity { get; init; }",
-                "int Weight { get; init; }",
-                "string Text { get; init; }",
-            ],
-        };
-    }
-
-    /// <summary>The definitions, the typed builder and the handles with a payload (ADR-0073, issue #269): the members of the tables of the issue.</summary>
-    private static Dictionary<string, string[]> ExpectedPayloadVariants()
-    {
-        return new Dictionary<string, string[]>(StringComparer.Ordinal)
-        {
-            ["LuiIndexDefinition<TKey, TPayload>"] =
-            [
-                ".ctor(string name, Func<LuiIndexKindBuilder, LuiEmbeddedIndexBuilder> index)",
-            ],
-            ["LuiLinkedIndexDefinition<TKey, TPayload>"] =
-            [
-                ".ctor(string name, Func<LuiIndexKindBuilder, LuiLinkedIndexBuilder<TPayload>> index)",
-            ],
-            ["LuiLinkedIndexBuilder<TPayload>"] =
-            [
-                "LuiLinkedIndexBuilder<TPayload> GermanTransliteration(bool enabled)",
-                "LuiLinkedIndexBuilder<TPayload> Similarity(ILuiSimilarity similarity)",
-                "LuiLinkedIndexBuilder<TPayload> TypoTolerance(LuiTypoDistance distance = default)",
-            ],
-            ["LuiEmbeddedIndex<TKey, TPayload>"] =
-            [
-                "LuiIntegrityReport Check(IEnumerable<LuiEntry<TKey, TPayload>> entries, CancellationToken cancellationToken = default)",
-                "LuiPayloadCheck<TKey> CheckPayloads(CancellationToken cancellationToken = default)",
-                "LuiSyncReport Sync(IAsyncEnumerable<LuiEntry<TKey, TPayload>> entries, LuiSyncOptions options = default, CancellationToken cancellationToken = default)",
-                "LuiSyncReport Sync(IEnumerable<LuiEntry<TKey, TPayload>> entries, LuiSyncOptions options = default, CancellationToken cancellationToken = default)",
-                "bool Remove(TKey key, SqliteTransaction transaction = default)",
-                "bool UpdatePriority(TKey key, LuiPriority priority, SqliteTransaction transaction = default)",
-                "bool UpdateWeight(TKey key, int weight, SqliteTransaction transaction = default)",
-                "int UpsertMany(IEnumerable<LuiEntry<TKey, TPayload>> entries, SqliteTransaction transaction = default, CancellationToken cancellationToken = default)",
-                "void Rebuild()",
-                "void Upsert(LuiEntry<TKey, TPayload> entry, SqliteTransaction transaction = default)",
-                "void Upsert(TKey key, string text, TPayload payload, int weight = default, LuiPriority priority = default, SqliteTransaction transaction = default)",
-            ],
-            ["LuiLinkedIndex<TKey, TPayload>"] =
-            [
-                "LuiLinkedSyncReport Sync(LuiSyncOptions options = default, CancellationToken cancellationToken = default)",
-                "LuiTriggerState Triggers()",
-                "bool Refresh(TKey key, SqliteTransaction transaction = default)",
-                "int ApplyPending(CancellationToken cancellationToken = default)",
-                "int RefreshMany(IEnumerable<TKey> keys, SqliteTransaction transaction = default, CancellationToken cancellationToken = default)",
-                "long Pending()",
-                "string TriggerScript()",
-                "void CreateTriggers()",
-                "void DropTriggers()",
-                "bool NeedsInitialSync { get; }",
-            ],
-        };
-    }
-
-    /// <summary>The entry, the query, the result and the hit of the handles with a payload (ADR-0073, issue #269); the hit carries its payload (ADR-0074, issue #262).</summary>
-    private static Dictionary<string, string[]> ExpectedPayloadValues()
-    {
-        return new Dictionary<string, string[]>(StringComparer.Ordinal)
-        {
-            ["LuiIndex<TKey, TPayload>"] =
-            [
-                "LuiIndexKind Kind { get; }",
-                "LuiIntegrityReport Check()",
-                "LuiQuery<TKey, TPayload> Query(string text)",
-                "LuiResult<TKey, TPayload> Search(string text, LuiQueryOptions options = default, CancellationToken cancellationToken = default)",
-                "LuiTypoDictionaryState TypoDictionaryState { get; }",
-                "LuiTypoDistance TypoDistance { get; }",
-                "long Count()",
-                "string Name { get; }",
-                "void Optimize()",
-                "void RebuildTypoDictionary(CancellationToken cancellationToken = default)",
-                "void WarmUpTypoDictionary(CancellationToken cancellationToken = default)",
-            ],
-            ["LuiEntry<TKey, TPayload>"] =
-            [
-                ".ctor(TKey key, string text, TPayload payload)",
-                "LuiPriority Priority { get; init; }",
-                "TKey Key { get; }",
-                "TPayload Payload { get; }",
-                "int Weight { get; init; }",
-                "string Text { get; }",
-            ],
-        };
-    }
-
-    /// <summary>The query, the result and the hit of the handles with a payload (ADR-0073, ADR-0074, ADR-0085).</summary>
-    private static Dictionary<string, string[]> ExpectedPayloadQuery()
-    {
-        return new Dictionary<string, string[]>(StringComparer.Ordinal)
-        {
-            ["LuiQuery<TKey, TPayload>"] =
-            [
-                "LuiQuery<TKey, TPayload> Candidates(int candidates)",
-                "LuiQuery<TKey, TPayload> Explain(bool explain = default)",
-                "LuiQuery<TKey, TPayload> PriorityMode(LuiPriorityMode mode)",
-                "LuiQuery<TKey, TPayload> Rank(LuiRankingOrder order)",
-                "LuiQuery<TKey, TPayload> Similarity(ILuiSimilarity similarity)",
-                "LuiQuery<TKey, TPayload> Take(int maxResults)",
-                "LuiQuery<TKey, TPayload> TrackTimings(bool track = default)",
-                "LuiQuery<TKey, TPayload> TypoTolerance(bool enabled = default)",
-                "LuiResult<TKey, TPayload> Execute(CancellationToken cancellationToken = default)",
-            ],
-            ["LuiResult<TKey, TPayload>"] =
-            [
-                ".ctor()",
-                "IReadOnlyList<LuiHit<TKey, TPayload>> Hits { get; init; }",
-                "LuiExplanation Explanation { get; init; }",
-                "LuiTimings Timings { get; init; }",
-                "bool TypoDictionaryNotReady { get; init; }",
-                "bool Truncated { get; init; }",
-                "int CandidatesConsidered { get; init; }",
-                "string CorrectedTo { get; init; }",
-                "string Query { get; init; }",
-            ],
-            ["LuiHit<TKey, TPayload>"] =
-            [
-                ".ctor()",
-                "LuiPriority Priority { get; init; }",
-                "TKey Key { get; init; }",
-                "TPayload Payload { get; init; }",
-                "bool AtWordStart { get; init; }",
-                "double Similarity { get; init; }",
-                "int Weight { get; init; }",
-                "string Text { get; init; }",
-            ],
-        };
-    }
-
-    /// <summary>The report of <c>CheckPayloads()</c> and the entry it lists (ADR-0074, issue #262).</summary>
-    private static Dictionary<string, string[]> ExpectedPayloadCheck()
-    {
-        return new Dictionary<string, string[]>(StringComparer.Ordinal)
-        {
-            ["LuiPayloadCheck<TKey>"] =
-            [
-                ".ctor()",
-                "IReadOnlyList<LuiUnreadablePayload<TKey>> Unreadable { get; init; }",
-                "bool IsHealthy { get; }",
-            ],
-            ["LuiUnreadablePayload<TKey>"] =
-            [
-                ".ctor()",
-                "TKey Key { get; init; }",
-                "string Message { get; init; }",
-            ],
-        };
-    }
-
     /// <summary>Whether a type is no record and keeps the equality of <see cref="object"/> — two handles are the same only when they are one.</summary>
     private static bool IsReferenceEqual(Type type)
     {
@@ -1022,39 +659,6 @@ public sealed class PublicApiShapeTests
         return own is not null
             ? Is(own, "NullableAttribute", 1)
             : parameter.DeclaringType!.GetCustomAttributesData().Any(attribute => Is(attribute, "NullableContextAttribute", 1));
-    }
-
-    /// <summary>The public members a type declares, one string each: <c>ReturnType Name(Type name, …)</c> or <c>Type Name { get; init; }</c>.</summary>
-    private static IEnumerable<string> MemberSignatures(Type type)
-    {
-        const BindingFlags declared = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-        var generated = new HashSet<string>(StringComparer.Ordinal) { "Equals", "GetHashCode", "<Clone>$" };
-        var isRecord = type.GetMethod("<Clone>$", declared | BindingFlags.NonPublic) is not null;
-
-        foreach (var constructor in type.GetConstructors(declared))
-        {
-            yield return $".ctor({Parameters(constructor)})";
-        }
-
-        foreach (var method in type.GetMethods(declared).Where(method => !method.IsSpecialName))
-        {
-            if (generated.Contains(method.Name) || (isRecord && string.Equals(method.Name, "ToString", StringComparison.Ordinal)))
-            {
-                continue;
-            }
-
-            yield return $"{TypeText(method.ReturnType)} {method.Name}({Parameters(method)})";
-        }
-
-        foreach (var property in type.GetProperties(declared))
-        {
-            var setter = property.SetMethod is null
-                ? string.Empty
-                : property.SetMethod.ReturnParameter.GetRequiredCustomModifiers().Any(modifier => string.Equals(modifier.Name, "IsExternalInit", StringComparison.Ordinal))
-                    ? " init;"
-                    : " set;";
-            yield return $"{TypeText(property.PropertyType)} {property.Name} {{ get;{setter} }}";
-        }
     }
 
     private static string Parameters(MethodBase method) =>
@@ -1433,19 +1037,13 @@ public sealed class PublicApiShapeTests
     }
 
     [Fact]
-    public void The_outbox_options_have_exactly_the_members_of_the_issue()
+    public void The_outbox_options_are_sealed_and_wait_thirty_seconds_and_back_off_five_minutes_at_most()
     {
-        // ADR-0076, issue #266: AddLuiOutbox takes an interval (30 s) and a longest backoff (5 min) — and nothing else. The list is not filtered.
-        const BindingFlags declared = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        // ADR-0076, issue #266: AddLuiOutbox takes an interval (30 s) and a longest backoff (5 min). The members are the
+        // compiler's to check since ADR-0089 (PublicAPI.Shipped.txt of the hosting); sealed and the defaults stay here.
         var type = Assembly.Load("Nordmann.LUI.Hosting").GetType("Nordmann.LUI.LuiOutboxOptions").ShouldNotBeNull();
 
         type.IsSealed.ShouldBeTrue();
-        type.GetProperties(declared).Select(property => $"{TypeText(property.PropertyType)} {property.Name} {{ get; {(property.SetMethod is null ? string.Empty : "set; ")}}}")
-            .Order(StringComparer.Ordinal)
-            .ToArray()
-            .ShouldBe(["TimeSpan Interval { get; set; }", "TimeSpan MaxBackoff { get; set; }"]);
-        type.GetMethods(declared).Where(method => !method.IsSpecialName).ShouldBeEmpty();
-        type.GetFields(declared).ShouldBeEmpty();
         var defaults = Activator.CreateInstance(type)!;
         type.GetProperty("Interval")!.GetValue(defaults).ShouldBe(TimeSpan.FromSeconds(30));
         type.GetProperty("MaxBackoff")!.GetValue(defaults).ShouldBe(TimeSpan.FromMinutes(5));

@@ -1,0 +1,11 @@
+#nullable enable
+Nordmann.LUI.LuiOutboxOptions
+Nordmann.LUI.LuiOutboxOptions.Interval.get -> System.TimeSpan
+Nordmann.LUI.LuiOutboxOptions.Interval.set -> void
+Nordmann.LUI.LuiOutboxOptions.LuiOutboxOptions() -> void
+Nordmann.LUI.LuiOutboxOptions.MaxBackoff.get -> System.TimeSpan
+Nordmann.LUI.LuiOutboxOptions.MaxBackoff.set -> void
+Nordmann.LUI.LuiServiceCollectionExtensions
+static Nordmann.LUI.LuiServiceCollectionExtensions.AddLui(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Func<System.IServiceProvider!, Nordmann.LUI.LuiCatalog!>! open) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Nordmann.LUI.LuiServiceCollectionExtensions.AddLuiOutbox(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Nordmann.LUI.LuiOutboxOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Nordmann.LUI.LuiServiceCollectionExtensions.AddLuiOutbox(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.TimeSpan interval) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

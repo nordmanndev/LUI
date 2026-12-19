@@ -60,11 +60,11 @@ jobs:
 
       # First: a format error is reported in a minute, not after the build.
       - name: Format
-        run: dotnet format Lui.sln --verify-no-changes --no-restore
+        run: dotnet format Nordmann.LUI.slnx --verify-no-changes --no-restore
 
       # The analyzers (Meziantou, the .editorconfig severities, warnings as errors), the whole solution.
       - name: Build with the analyzers
-        run: dotnet build Lui.sln --configuration Release --no-restore
+        run: dotnet build Nordmann.LUI.slnx --configuration Release --no-restore
 
   # NuGet's advisory feed over the whole tree, transitive packages included: any finding fails the job. A finding that
   # cannot be fixed yet is handled where the version is pinned, with its reason — never by skipping this job.
@@ -86,7 +86,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p artifacts
-          dotnet list Lui.sln package --vulnerable --include-transitive | tee artifacts/dependency-scan.txt
+          dotnet list Nordmann.LUI.slnx package --vulnerable --include-transitive | tee artifacts/dependency-scan.txt
           if grep -q "has the following vulnerable packages" artifacts/dependency-scan.txt; then
             echo "::error::a package of the tree has a known vulnerability (the list above)"
             exit 1
@@ -145,7 +145,7 @@ jobs:
       - uses: ./.github/actions/setup
 
       - name: Build
-        run: dotnet build Lui.sln --configuration Release --no-restore
+        run: dotnet build Nordmann.LUI.slnx --configuration Release --no-restore
 
       # The three lanes of the pyramid (ADR-0019). The unit lane is the fast
       # one — the rules of the library, without a database. The architecture
@@ -224,7 +224,7 @@ jobs:
       - uses: ./.github/actions/setup
 
       - name: Build
-        run: dotnet build Lui.sln --configuration Release --no-restore
+        run: dotnet build Nordmann.LUI.slnx --configuration Release --no-restore
 
       # The unit lane of the gate, with the probe switched on. A test that hangs for ten
       # minutes is stopped, and its dump is uploaded.
@@ -383,7 +383,7 @@ jobs:
       - uses: ./.github/actions/setup
 
       - name: Build
-        run: dotnet build Lui.sln --configuration Release --no-restore
+        run: dotnet build Nordmann.LUI.slnx --configuration Release --no-restore
 
       - name: Test · unit
         run: >

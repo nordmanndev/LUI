@@ -31,4 +31,4 @@ runs:
     - name: Restore
       if: inputs.restore == 'true'
       shell: bash
-      run: dotnet restore Lui.sln --locked-mode
+      run: dotnet restore Nordmann.LUI.slnx --locked-mode
