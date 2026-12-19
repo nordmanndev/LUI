@@ -198,9 +198,10 @@ test that hangs with a full dump behind it.
 
 | The lane | What it runs | What it is there for |
 |---|---|---|
-| Format | `dotnet format --verify-no-changes` | a format error is reported in a minute, not after every test |
+| static-analysis | `dotnet format --verify-no-changes`, then the build with the analyzers | a format error is reported in a minute, and a red job names a rule, not a test |
+| dependency-scan | the advisory feed of NuGet over every package of the tree | a package with a known vulnerability fails the pull request |
 | Workflows · actionlint | every workflow of the repository | a mistake in the workflow of the release is found before the release, not in it |
-| Build · Test | the three layers, the tests of the sample, the client of the sample | the whole tree on every pull request |
+| build-and-test | the three layers, the tests of the sample, the client of the sample, on a hostile zone and locale | the whole tree on every pull request |
 | The normalisation parity over the whole word list | the one test that needs the 685,829 words — the fetch before it | the rule of the normalisation exists twice, as SQL and as C#, and the two have to agree |
 | The guards bite | the mutation check, in four shards | a green test proves nothing until it has been seen red |
 | Package · Smoke test | the packed library in a throwaway application | the code of the README is part of the test |
