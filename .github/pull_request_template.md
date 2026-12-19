@@ -36,6 +36,7 @@ dotnet list Lui.sln package --vulnerable --include-transitive   no vulnerable pa
 python3 tools/link-check.py              problems=0
 bash tools/package-smoke-test.sh         <the packed version, and the README run against it>
 python3 tools/tutorial-check.py          <the blocks of the tutorial, run>
+bash tools/load-run.sh --self-test       <a failing test of the run under load is named>
 ```
 
 ## Notes for the reviewer
