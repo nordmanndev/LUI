@@ -96,6 +96,7 @@ public sealed class PublicApiShapeTests
             "LuiHit", "LuiResult", "LuiTimings", "LuiQueryOptions", "LuiCatalogOptions",
             "LuiLinkedSyncReport", "LuiSyncOptions", "LuiSyncReport", "LuiIntegrityReport",
             "LuiIndexInfo", "LuiExplanation", "LuiCorrectionExplanation", "LuiCorrectionVariant",
+            "LuiPayloadCheck", "LuiUnreadablePayload",
         ];
 
         // LuiHit and LuiResult have two generic forms each (ADR-0073: without and with a payload; the non-generic forms went with #268): the guard counts all forms of a name
@@ -115,6 +116,23 @@ public sealed class PublicApiShapeTests
         LibraryAssembly.GetExportedTypes().Count(type => named.Contains(TypeNames.Of(type), StringComparer.Ordinal)).ShouldBe(named.Length + genericForms);
         LibraryAssembly.GetExportedTypes().Where(type => type.IsGenericTypeDefinition && TypeNames.Of(type) is "LuiHit" or "LuiResult")
             .Select(TypeNames.Of).Order(StringComparer.Ordinal).ShouldBe(["LuiHit", "LuiHit", "LuiResult", "LuiResult"]);
+
+        // A result, a hit, an option or a report is read and written by name: a property can be set once, with init, and never
+        // again (ADR-0013: "init properties"). The members are the compiler's to check since ADR-0089; a setter with its line in
+        // PublicAPI.Unshipped.txt would still build.
+        LibraryAssembly.GetExportedTypes()
+            .Where(type => named.Contains(TypeNames.Of(type), StringComparer.Ordinal))
+            .SelectMany(type => type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+            .Where(property => property.SetMethod is { IsPublic: true } setter
+                && !setter.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(System.Runtime.CompilerServices.IsExternalInit)))
+            .Select(property => $"{property.DeclaringType!.Name}.{property.Name}")
+            .ShouldBeEmpty("init, not set");
+
+        // An entry has its one constructor: the key and the text, and the payload where there is one (ADR-0013: `LuiEntry(Key, Text)
+        // { Weight, Priority, Payload }`). The rest is named; a second constructor with a position more would be a new positional
+        // parameter, a break (CONTRIBUTING.md), even with its line in the file.
+        typeof(LuiEntry<>).GetConstructors().ShouldHaveSingleItem().GetParameters().Select(parameter => parameter.Name).ShouldBe(["key", "text"]);
+        typeof(LuiEntry<,>).GetConstructors().ShouldHaveSingleItem().GetParameters().Select(parameter => parameter.Name).ShouldBe(["key", "text", "payload"]);
 
         // No public type is taken apart by position: an entry is built from its key and its text, and a hit, a result or a report is
         // read by name — a Deconstruct would hand the caller the positions. PublicAPI.Shipped.txt lists one if it comes, and its line in
@@ -251,10 +269,12 @@ public sealed class PublicApiShapeTests
         // options and a token, and it returns the report. The signature of Initialize and the members of its types are the compiler's to
         // check since ADR-0089 (PublicAPI.Shipped.txt); what the file does not record stays here: that there is this one call, sealed,
         // required and the defaults. A second overload or an InitializeAsync with its line in the file would still be a second start.
+        // Every name that starts with Initialize counts: an InitializeIndexes or an InitializeAsync is a second start call, and a step
+        // of the start is an option of the one call, not a method of its own (ADR-0076, decision 8).
         typeof(LuiCatalog).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
-            .Where(method => method.Name is "Initialize" or "InitializeAsync")
+            .Where(method => method.Name.StartsWith("Initialize", StringComparison.Ordinal))
             .Select(method => method.Name)
-            .ShouldBe(["Initialize"], "one call, synchronous, no InitializeAsync");
+            .ShouldBe(["Initialize"], "one call, synchronous, no InitializeAsync, no second start under another name");
         typeof(LuiInitializeOptions).IsSealed.ShouldBeTrue();
         Required(typeof(LuiInitializeOptions)).ShouldBeEmpty("every option has a default");
         var defaults = new LuiInitializeOptions();
@@ -593,7 +613,8 @@ public sealed class PublicApiShapeTests
     [Fact]
     public void A_linked_handle_has_none_of_the_writes_of_an_embedded_one()
     {
-        // ADR-0013, ADR-0014, ADR-0016: a linked index reads the application's table; it has no Upsert, no Remove and no weight to set.
+        // ADR-0013, ADR-0014, ADR-0016: a linked index reads the application's table; it has no Upsert, no Remove and no weight or
+        // priority to set — those are columns of the application's table, named in the definition.
         // The write names are the ones of the embedded handles, so a write that joins them later is barred here too. Only Sync is on
         // both: on a linked handle it reads the table, and no entry reaches it (below). Check is on the read side of every handle. A
         // linked index has no Rebuild: it has no content of its own to rebuild from (ADR-0076, decision 6). A read that both handles
@@ -616,6 +637,11 @@ public sealed class PublicApiShapeTests
             linked.GetMethods(declared).ShouldAllBe(
                 method => !method.GetParameters().Any(parameter => Mentions(parameter.ParameterType, typeof(LuiEntry<>)) || Mentions(parameter.ParameterType, typeof(LuiEntry<,>))),
                 $"no entry reaches {linked.Name}");
+            linked.GetMethods(declared)
+                .Where(method => method.GetParameters().Any(parameter => parameter.ParameterType == typeof(LuiPriority)
+                    || string.Equals(parameter.Name, "weight", StringComparison.Ordinal) || string.Equals(parameter.Name, "priority", StringComparison.Ordinal)))
+                .Select(method => method.Name)
+                .ShouldBeEmpty($"{linked.Name} sets no weight and no priority: the application's table holds them");
         }
     }
 
@@ -962,11 +988,18 @@ public sealed class PublicApiShapeTests
             .Where(method => string.Equals(method.Name, nameof(LuiPayloadRegistry.Use), StringComparison.Ordinal))
             .ToArray();
         registrations.Length.ShouldBe(2, "a context, or a serializer for one type");
+        // Use is the only way in. No other method fills the registry or takes a serializer or an object at any depth — an explicit
+        // serializer for object is the catch-all registered by hand (ADR-0072, decision 11). A read that asks for a type is allowed.
+        static bool Registers(Type type) =>
+            type == typeof(object)
+            || (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ILuiPayloadSerializer<>))
+            || (type.HasElementType && Registers(type.GetElementType()!))
+            || (type.IsGenericType && type.GetGenericArguments().Any(Registers));
         typeof(LuiPayloadRegistry).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
-            .Where(method => method.ReturnType == typeof(LuiPayloadRegistry) || method.GetParameters().Any(parameter => parameter.ParameterType == typeof(object) || parameter.ParameterType == typeof(Type)))
-            .Where(method => !string.Equals(method.Name, nameof(LuiPayloadRegistry.Use), StringComparison.Ordinal))
+            .Where(method => !method.IsSpecialName && !string.Equals(method.Name, nameof(LuiPayloadRegistry.Use), StringComparison.Ordinal))
+            .Where(method => method.ReturnType == typeof(LuiPayloadRegistry) || method.GetParameters().Any(parameter => Registers(parameter.ParameterType)))
             .Select(method => method.Name)
-            .ShouldBeEmpty("Use is the only way in, and nothing takes an object or a type: no catch-all under another name");
+            .ShouldBeEmpty("Use is the only way in: no catch-all under another name");
         registrations.ShouldAllBe(method => method.ReturnType == typeof(LuiPayloadRegistry), "the registry is filled by chaining");
         registrations.Where(method => method.IsGenericMethodDefinition).ShouldHaveSingleItem()
             .GetParameters().Single().ParameterType.GetGenericTypeDefinition().ShouldBe(typeof(ILuiPayloadSerializer<>));
