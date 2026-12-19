@@ -20,6 +20,11 @@
     `.github/workflows/performance.yml`, `tools/load-run.sh`, `AGENTS.md`, `CONTRIBUTING.md`,
     `.github/pull_request_template.md`, `docs/testing.md`, `docs/testing-strategy.md` — the new name
   - `docs/release.md` — the release ships the public API
+  - `tools/mutation-check.sh` — a mutation of the public surface records its change (`declare_public_api`), and an `RS`
+    error counts as a refusal of the build
+  - `src/Nordmann.LUI/packages.lock.json`, `src/Nordmann.LUI.Hosting/packages.lock.json`,
+    `tests/Nordmann.LUI.Architecture.Tests/AdrPathTests.cs` (`.slnx`), `docs/adr/README.md`,
+    `docs/architecture/alignment.md`
   - a note in ADR-0004
 - **Issues:** [#397](https://github.com/nordmanndev/LUI/issues/397) (Feature
   [#221](https://github.com/nordmanndev/LUI/issues/221))
@@ -64,7 +69,9 @@ The solution file `Lui.sln` was in the old format, and its name was not the name
   nullability and optional values, `init` accessors, constructors, the values of the enums and the members a record
   generates. It does not record whether a class is sealed, which properties are `required`, the base type, generic
   constraints, `[Flags]`, the defaults of an option, or the rules of the design (synchronous, no web types, one
-  namespace, the exceptions and that only the library throws them, the vocabulary). `PublicApiShapeTests` drops the
+  namespace, the exceptions and that only the library throws them, one `Initialize`, no `Deconstruct`, no write on a
+  linked handle, the vocabulary). A rule of the design is one that a new member breaks even with its line in
+  `PublicAPI.Unshipped.txt`: the file then says the member is there on purpose, and only the test says it must not be. `PublicApiShapeTests` drops the
   member lists that the files now hold — the tables of the typed handles, the registry and the payload variants; the
   member lists of the options, the report, the progress and the exception of `Initialize` and of the outbox options;
   the properties of the key, format and sync-in-progress exceptions and of the linked sync report; the maintenance

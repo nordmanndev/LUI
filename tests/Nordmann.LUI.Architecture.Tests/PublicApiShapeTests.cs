@@ -110,13 +110,14 @@ public sealed class PublicApiShapeTests
         LibraryAssembly.GetExportedTypes().Where(type => type.IsGenericTypeDefinition && TypeNames.Of(type) is "LuiHit" or "LuiResult")
             .Select(TypeNames.Of).Order(StringComparer.Ordinal).ShouldBe(["LuiHit", "LuiHit", "LuiResult", "LuiResult"]);
 
-        // An entry is built from its key and its text, but it is no positional record: a Deconstruct would take it apart by position.
-        // PublicAPI.Shipped.txt lists one if it comes, and the line in the file still gives the caller the positions (ADR-0089).
-        foreach (var entry in new[] { typeof(LuiEntry<>), typeof(LuiEntry<,>) })
-        {
-            entry.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
-                .ShouldNotContain(method => string.Equals(method.Name, "Deconstruct", StringComparison.Ordinal), $"{entry.Name} has named properties, not positions");
-        }
+        // No public type is taken apart by position: an entry is built from its key and its text, and a hit, a result or a report is
+        // read by name — a Deconstruct would hand the caller the positions. PublicAPI.Shipped.txt lists one if it comes, and its line in
+        // the file still hands them out (ADR-0089).
+        PackageAssemblies.SelectMany(assembly => assembly.GetExportedTypes())
+            .Where(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
+                .Any(method => string.Equals(method.Name, "Deconstruct", StringComparison.Ordinal)))
+            .Select(type => type.Name)
+            .ShouldBeEmpty("named properties, not positions");
     }
 
     [Fact]
@@ -197,6 +198,7 @@ public sealed class PublicApiShapeTests
         typeof(LuiSyncInProgressException).GetConstructors().ShouldBeEmpty("only the library throws it");
 
         typeof(LuiLinkedSyncReport).IsSealed.ShouldBeTrue();
+        typeof(LuiLinkedSyncReport).GetMethod("<Clone>$").ShouldNotBeNull("a record: it compares by value");
         Required(typeof(LuiLinkedSyncReport)).ShouldBeEmpty("the library fills the report");
     }
 
@@ -223,6 +225,7 @@ public sealed class PublicApiShapeTests
             .ShouldBeEmpty("a tool gets a description, never a handle");
 
         typeof(LuiIndexInfo).IsSealed.ShouldBeTrue();
+        typeof(LuiIndexInfo).GetMethod("<Clone>$").ShouldNotBeNull("a record: it compares by value");
         Required(typeof(LuiIndexInfo)).ShouldBe(
             ["KeyType", "Kind", "Name", "NeedsInitialization", "Source", "TypoDictionaryState", "TypoDistance"],
             "the definition fields, the state of the typo dictionary and what the index needs at its start (#266); the payload type and format only where there is a payload");
@@ -266,6 +269,8 @@ public sealed class PublicApiShapeTests
 
         // the needs are flags: a value is a set of steps (CONTRIBUTING.md)
         typeof(LuiInitializationNeeds).GetCustomAttributes(typeof(FlagsAttribute), inherit: false).ShouldNotBeEmpty();
+        Enum.GetValues<LuiInitializationNeeds>().Select(value => (int)value).Where(value => value != 0)
+            .ShouldAllBe(value => (value & (value - 1)) == 0, "every need is one step: one bit each");
     }
 
     /// <summary>The names of the <c>required</c> properties a type declares, sorted — PublicAPI.Shipped.txt does not record the modifier.</summary>
@@ -548,6 +553,33 @@ public sealed class PublicApiShapeTests
         upsert.GetParameters().Select(parameter => parameter.Name).Take(3).ShouldBe(["key", "text", "payload"], "the payload comes right after the text, in the order of the entry");
         typeof(LuiLinkedIndex<,>).GetMethods(declared).ShouldAllBe(method => !method.GetParameters().Any(parameter => Mentions(parameter.ParameterType, typeof(LuiEntry<>)) || Mentions(parameter.ParameterType, typeof(LuiEntry<,>))),
             "a linked index writes nothing: the application's table is the content");
+    }
+
+    [Fact]
+    public void A_linked_handle_has_none_of_the_writes_of_an_embedded_one()
+    {
+        // ADR-0013, ADR-0014, ADR-0016: a linked index reads the application's table; it has no Upsert, no Remove and no weight to set.
+        // The write names are the ones of the embedded handles, so a write that joins them later is barred here too. Sync, Check and
+        // Rebuild are on both: on a linked handle they read the table, and the test above makes sure that no entry reaches them. The
+        // members are the compiler's to check since ADR-0089; a write with its line in PublicAPI.Unshipped.txt would still build.
+        const BindingFlags declared = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        string[] readsTheTable = ["Sync", "Check", "Rebuild"];
+        var writes = new[] { typeof(LuiEmbeddedIndex<>), typeof(LuiEmbeddedIndex<,>) }
+            .SelectMany(type => type.GetMethods(declared))
+            .Where(method => !method.IsSpecialName)
+            .Select(method => method.Name)
+            .Except(readsTheTable, StringComparer.Ordinal)
+            .ToHashSet(StringComparer.Ordinal);
+        writes.Contains("Upsert").ShouldBeTrue("the guard reads the writes of the embedded handle");
+
+        foreach (var linked in new[] { typeof(LuiLinkedIndex<>), typeof(LuiLinkedIndex<,>) })
+        {
+            linked.GetMethods(declared).Select(method => method.Name).Where(writes.Contains).Distinct(StringComparer.Ordinal)
+                .ShouldBeEmpty($"{linked.Name} writes nothing: the application's table is the content");
+            linked.GetMethods(declared).ShouldAllBe(
+                method => !method.GetParameters().Any(parameter => Mentions(parameter.ParameterType, typeof(LuiEntry<>)) || Mentions(parameter.ParameterType, typeof(LuiEntry<,>))),
+                $"no entry reaches {linked.Name}");
+        }
     }
 
     [Fact]

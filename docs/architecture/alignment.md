@@ -22,6 +22,7 @@ which describe *application shape* — and therefore do not".
 | Central package management | `Directory.Packages.props` | the only place in the tree with a version | `No_PackageReference_carries_a_Version`, `Every_PackageReference_has_a_Central_PackageVersion`, `Every_Central_PackageVersion_is_referenced_somewhere` |
 | `Meziantou.Analyzer` from day one | the analyzer package | analyzer package, `TreatWarningsAsErrors` | the build itself |
 | The test pyramid | ADR-0019 | unit · architecture · integration, three projects, plus the shared `Nordmann.LUI.Testing` | the test run itself; `TestLandscapeTests` (the map of the tests agrees with the tree) |
+| The public API is declared | ADR-0089 | `Microsoft.CodeAnalysis.PublicApiAnalyzers`; `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt` in both packages | the build itself (RS0016, RS0017) |
 | NetArchTest for architectural rules | `Nordmann.LUI.Architecture.Tests` | the rules of the shape of the library | `PublicApiShapeTests` |
 | ADR discipline | `docs/adr/` | one ADR per decision, in the pull request that makes it | — (review) |
 | The test map is a guard | `CONTRIBUTING.md`, ADR-0019 | `docs/testing.md` says which test holds which rule up | `TestLandscapeTests` |
