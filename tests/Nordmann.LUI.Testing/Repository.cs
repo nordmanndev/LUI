@@ -40,7 +40,10 @@ public static class Repository
     /// <summary>The records of the decisions (ADR-0087): dated records that keep the words they were written with.</summary>
     public static string DecisionsDirectory => Path.Combine(RootPath, "docs", "adr");
 
-    /// <summary>Whether a path lies in the local working folder at the root of the repository.</summary>
+    /// <summary>
+    /// Whether a path lies in the local working folder at the root of the repository. Only the root one is local: git
+    /// ignores a folder of that name at any depth, and none other exists.
+    /// </summary>
     public static bool IsInLocalFolder(string path) =>
         string.Equals(
             Path.GetRelativePath(RootPath, path).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0],

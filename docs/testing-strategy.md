@@ -132,7 +132,7 @@ drift is found by a reader, or never.
 | `TestLandscapeTests` | `docs/testing.md` and the tree | a test file is not listed, a row names a file that does not exist, a row's layer does not match its project, a unit test opens a database |
 | `LinkCheckTests` | every markdown file of the repository | a relative link points at nothing |
 | `ReadmeBenchmarksTests` | the README and the committed reports | the report in the README is not the report of the run |
-| `SpecificationIsGoneTests` | the tree around the papers | the deleted specification is named somewhere |
+| `SpecificationIsGoneTests` | the tree around the records of the decisions | the deleted specification is named somewhere |
 
 The unit of the map is the **file**, not the class: a file holds one test class, and a file is what a reader opens.
 

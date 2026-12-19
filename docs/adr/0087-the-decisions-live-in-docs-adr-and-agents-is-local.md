@@ -33,7 +33,7 @@ Three things changed since then.
    `docs/api.md`, and that page links the records that carry its rules (ADR-0066, ADR-0071, ADR-0074 and others). The
    README links the records of the freeze. The decisions are read by more than the agent that works here; a folder
    whose name says "for the agents" hides them.
-2. **The plans and the state are done.** The thirteen delivery plans and the two state files describe rounds that are
+2. **The plans and the state are done.** The twelve delivery plans, their index and the two state files describe rounds that are
    released. Nothing reads them, and the history of git keeps them.
 3. **LUI aligns with the Nordmann standards (Feature #221).** Their sync writes its own copy into `.agents/` and
    refuses to run while git tracks a file there. The folder becomes a local one: the copy of the standards and the
@@ -43,7 +43,7 @@ Three things changed since then.
 
 1. **The decisions live in `docs/adr/`**, with their index (`docs/adr/README.md`), beside the documentation they carry.
    The records are moved with `git mv`, so the history of every line follows them. Only their paths change, and their
-   links to the deleted plans and state become permalinks to the last commit that held them.
+   links to the deleted plans and state become permalinks to a commit that held them.
 2. **The release lives in `docs/release.md`.**
 3. **`.agents/` is a local working folder.** Git ignores it (`.gitignore`). Nothing in it is committed, and no file of
    the repository links into it. The job `Build · Test` of the CI fails when `git ls-files .agents` lists a file, and
@@ -51,8 +51,8 @@ Three things changed since then.
 4. **A rule that walks the tree does not read `.agents/`.** The link check, the architecture tests and the list of the
    project files leave it out: a local copy of somebody else's files must not turn a check of LUI red on one machine
    and green on another.
-5. **The plans and the state are deleted.** Their history stays in git; the last commit that holds them is
-   `682c54df8c52feec8bf2dfe1d7dd6c30485d3703`.
+5. **The plans and the state are deleted.** Their history stays in git; the permalinks of the records point at
+   `682c54df8c52feec8bf2dfe1d7dd6c30485d3703`, a commit that holds them.
 6. **The records keep the words they were written with**, as before: the guards that treat the decisions as history
    (`SpecificationIsGoneTests`, `RemovedMembersTests`, `ReadmeBenchmarksTests`) read `docs/adr/` as that history.
 
