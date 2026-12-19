@@ -9,17 +9,27 @@
 
 ## Before a pull request
 
+The gates of `.github/workflows/ci.yml`, as a contributor runs them:
+
 ```bash
 dotnet build Lui.sln -c Release          # warnings are errors
 dotnet test tests/Nordmann.LUI.Unit.Tests -c Release
 dotnet test tests/Nordmann.LUI.Architecture.Tests -c Release
 dotnet test tests/Nordmann.LUI.Integration.Tests -c Release
 dotnet test samples/Lui.Sample.Tests -c Release
+(cd samples/Lui.Sample && npm test)      # the sample's client
 dotnet format Lui.sln --verify-no-changes
-python3 tools/link-check.py              # every relative link resolves
+python3 tools/link-check.py              # every relative link resolves (the CI runs it in LinkCheckTests)
 bash tools/package-smoke-test.sh         # packs the packages and runs the README against them
+python3 tools/tutorial-check.py          # the C# blocks of the tutorial, against the library
+bash tools/load-run.sh --self-test       # the run under load names the test that failed
 bash tools/mutation-check.sh             # the guards bite (long; the CI runs it in four shards)
 ```
+
+Two gates of the CI need more than the repository: the parity over the whole
+word list (`bash tools/fetch-wordlist.sh` fetches it; the integration tests that
+need it are skipped with a reason until it is there), and `actionlint` over the
+workflows.
 
 The measurement layer (`tests/Nordmann.LUI.Performance.Tests`, ADR-0058) runs
 when somebody asks for it, not before every pull request; how is in
@@ -57,7 +67,8 @@ when somebody asks for it, not before every pull request; how is in
   (ADR-0056) — and the measured values live in the record,
   [`docs/benchmarks.md`](./docs/benchmarks.md), beside the machine they were
   measured on.
-- ✅ Always run `dotnet test` **and** `dotnet pack` before opening a pull request.
+- ✅ Always run `dotnet test` **and** `dotnet pack` before opening a pull request
+  (the smoke test packs).
 - ✅ Always write a test **red first**: a test that was never seen failing
   proves nothing. The guards of the repository are no exception —
   `tools/mutation-check.sh` mutates them and expects them to bite.

@@ -21,11 +21,13 @@ The full list is in [`CONTRIBUTING.md`](./CONTRIBUTING.md#before-a-pull-request)
   committed file, a commit message, an issue, a pull request or a comment. A
   decision is argued in LUI's own words, in its ADR.
 - A change of the public API, the schema or the dependency set needs an ADR in
-  the same pull request, a `CHANGELOG.md` migration note and `docs/api.md`.
-- Never skip or disable a test, never lower a budget in passing, never edit
-  `Directory.Build.props` or `Directory.Packages.props` without an ADR.
-- Ask before changing the normalisation rule, the schema of a host table or the
-  candidate budget, and before publishing a release.
+  the same pull request; a change of the public API also a `CHANGELOG.md`
+  migration note and `docs/api.md`.
+- Never lower a budget in passing, never edit `Directory.Build.props` or
+  `Directory.Packages.props` without an ADR. A test that cannot prove its rule
+  is skipped with a reason (ADR-0010), never made green.
+- Ask before changing the normalisation rule, the schema of a host table or
+  raising the candidate budget above 500, and before publishing a release.
 
 ## Git workflow
 
@@ -35,15 +37,16 @@ The full list is in [`CONTRIBUTING.md`](./CONTRIBUTING.md#before-a-pull-request)
   its Tasks' pull requests target it.
 - Commits: `<type>(<scope>): <subject> (#<issue>, ADR-<number>)`, the body says
   why; the agent commits as `Claude <noreply@anthropic.com>`.
-- **Who merges:** the owner, or the agent when the owner lets it — only a pull
-  request whose review found nothing to fix and whose CI is green.
+- **Who merges:** the owner, or the agent when the owner lets it and the pull
+  request's review found nothing to fix and its CI is green. Nobody pushes to
+  `main` directly, and nobody merges with a red check.
 
 ## Where things are
 
 | Path | What |
 |---|---|
 | `src/` | the two packages |
-| `tests/`, `samples/` | the four test suites and the sample; the map is [`docs/testing.md`](./docs/testing.md) |
+| `tests/`, `samples/` | the test suites, the measurement layer, the shared test code and the sample; the map is [`docs/testing.md`](./docs/testing.md) |
 | [`docs/adr/`](./docs/adr/README.md) | the decisions — the contract of the library (ADR-0061) |
 | [`docs/`](./docs/README.md) | the documentation, the API page, the benchmarks, the release |
 | `tools/` | the link check, the smoke test, the mutation check, the scripts of the measurement |
@@ -54,4 +57,4 @@ The full list is in [`CONTRIBUTING.md`](./CONTRIBUTING.md#before-a-pull-request)
 ([ADR-0087](./docs/adr/0087-the-decisions-live-in-docs-adr-and-agents-is-local.md)).
 `.agents/standards/` is written by the sync of the Nordmann standards, once
 after every fresh clone, with the target `.`; session notes go to
-`.agents/scratchpad/`. Nothing in it is committed, and nothing links into it.
+`.agents/scratchpad/<session-id>.md`. Nothing in it is committed, and nothing links into it.
