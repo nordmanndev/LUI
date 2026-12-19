@@ -38,7 +38,7 @@ LUI also aligns with the Nordmann standards (Feature #221), which work on one br
    pull requests of its Tasks target that branch, and one pull request brings it to `main`. The branch is deleted after
    that merge.
 3. **A release is a pull request on `main`** that stamps the version and the CHANGELOG. Then the owner tags `vX.Y.Z` on
-   that commit of `main` (`.agents/release.md`); `publish.yml` refuses a tag on any other commit, as before.
+   that commit of `main` (`.agents/release.md`); `publish.yml` refuses a tag on a commit that is not on `main`, as before.
 4. **The CI runs on every pull request**, whatever it targets, and on every push to `main`. A branch needs no line in the
    workflow to be checked.
 
@@ -46,8 +46,8 @@ LUI also aligns with the Nordmann standards (Feature #221), which work on one br
 
 - **`dev` goes.** The owner deletes it after this record is merged. A round never again gets a branch and an exception of
   its own; a large piece of work is a Feature with its branch (point 2).
-- **A pull request is reviewed once**, where it is made. A Feature's pull request into `main` is reviewed as the sum of
-  its Tasks; it brings nothing that was not reviewed in one of them.
+- **A change is reviewed once**, in the pull request of its issue. A Feature's pull request into `main` is reviewed as the
+  sum of its Tasks; it brings nothing that was not reviewed in one of them.
 - **`main` is always releasable.** What is merged into `main` is either a whole issue or a whole Feature.
 - **The schedule of the measurement is unchanged.** It runs on the default branch, `main`, as before. A branch is
   measured by hand.

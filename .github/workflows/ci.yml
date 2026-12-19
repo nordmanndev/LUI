@@ -8,7 +8,7 @@ on:
     branches: [main]
   pull_request:
     # Every pull request, whatever it targets: `main`, or the branch of a Feature that its Tasks target (ADR-0086).
-    # A pull request whose target is not named here would not be checked at all.
+    # A branch filter here would leave the pull requests of every target it does not name unchecked.
   workflow_dispatch:
     # The probe of the measured window (issue #134): the allocation of the measure landed
     # inside a measured window once, in one run, out of many. A dispatch that asks for the
