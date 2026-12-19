@@ -9,8 +9,8 @@
 >
 > **This page describes version 0.6.0.** An
 > index is declared **once**, as a definition object, and the catalog hands out typed handles for it ([the definition](#defining-an-index--the-definition),
-> [the typed handles](#the-typed-handles--what-a-definition-opens), [ADR-0073](../.agents/adr/0073-the-index-definition-and-the-typed-handles.md)).
-> Until 1.0.0 the API may change in any part, whenever a break makes it clearer ([ADR-0071](../.agents/adr/0071-the-freeze-comes-with-1-0-0.md)): the
+> [the typed handles](#the-typed-handles--what-a-definition-opens), [ADR-0073](adr/0073-the-index-definition-and-the-typed-handles.md)).
+> Until 1.0.0 the API may change in any part, whenever a break makes it clearer ([ADR-0071](adr/0071-the-freeze-comes-with-1-0-0.md)): the
 > calls of 0.3.0 that are gone, and what to write instead, are in the migration notes of the changelog — and the before / after example below.
 
 The table at the end is the whole surface. The sections before it explain what the parts are for.
@@ -35,8 +35,8 @@ reads a table of the application. The file of the application becomes a catalogu
 write-ahead logging only when `OpenOrCreate` **creates the file itself**; a file that is already there — with tables or
 empty — keeps its mode: the application decides, and should choose write-ahead logging (in the rollback journal a read
 blocks the writes of the application). LUI never switches the mode of a file again, and `Open` and `OpenReadOnly` write nothing
-([ADR-0066](../.agents/adr/0066-the-catalogue-owns-the-connection.md),
-[ADR-0068](../.agents/adr/0068-three-ways-to-open-a-catalogue.md)).
+([ADR-0066](adr/0066-the-catalogue-owns-the-connection.md),
+[ADR-0068](adr/0068-three-ways-to-open-a-catalogue.md)).
 
 ### `LuiCatalog`
 
@@ -46,7 +46,7 @@ blocks the writes of the application). LUI never switches the mode of a file aga
 | `static LuiCatalog OpenOrCreate(string path, LuiCatalogOptions? options = null)` | opens the catalog and sets the file up: the file is created when it is missing, `lui_meta` is created when the file has none (the database of an application), and a catalog that is there is not written. **LUI sets the write-ahead logging only in a file it creates itself**; a file that is there keeps its journal mode, empty or not (ADR-0066, ADR-0068). |
 | `static LuiCatalog OpenReadOnly(string path, LuiCatalogOptions? options = null)` | opens the catalog of a file that is there, **to read only**: every connection of it is read-only, and SQLite refuses every write, which LUI turns into a `LuiReadOnlyException`. A file that is missing or is no catalog is a `LuiCatalogNotFoundException`. |
 | `LuiEmbeddedIndex<TKey> Create<TKey>(LuiIndexDefinition<TKey> definition)` | creates the index of an **embedded definition**, or opens it if it exists with the same definition — safe on every start — and returns its typed handle. It creates only: it never syncs and never installs triggers. A different stored definition is a `LuiDefinitionMismatchException` that names the fields. The handle is the one `Index(definition)` gives for the same definition object. When two processes create the same index at once, one creates it and the other opens it — see [several processes on one file](#several-processes-on-one-file). |
-| `LuiLinkedIndex<TKey> Create<TKey>(LuiLinkedIndexDefinition<TKey> definition)` | the same for a **linked definition**: LUI's tables are created and the table of the application is checked, every time — after the stored definition: an index that exists with another definition is a `LuiDefinitionMismatchException` first, whatever its table looks like ([ADR-0080](../.agents/adr/0080-a-linked-index-reads-a-table-with-a-text-key-by-its-key.md), decision 10). The table is the application's own schema and has to exist before the call (`LuiLinkedTableException` naming the index otherwise). It syncs nothing and installs no trigger: the new index has `NeedsInitialSync == true` and `Triggers() == None` until the application calls `CreateTriggers()` if it wants them — **first**: a row written between the two calls is then noted in the outbox, which a sync that came first would miss — and `Sync()` (ADR-0077). |
+| `LuiLinkedIndex<TKey> Create<TKey>(LuiLinkedIndexDefinition<TKey> definition)` | the same for a **linked definition**: LUI's tables are created and the table of the application is checked, every time — after the stored definition: an index that exists with another definition is a `LuiDefinitionMismatchException` first, whatever its table looks like ([ADR-0080](adr/0080-a-linked-index-reads-a-table-with-a-text-key-by-its-key.md), decision 10). The table is the application's own schema and has to exist before the call (`LuiLinkedTableException` naming the index otherwise). It syncs nothing and installs no trigger: the new index has `NeedsInitialSync == true` and `Triggers() == None` until the application calls `CreateTriggers()` if it wants them — **first**: a row written between the two calls is then noted in the outbox, which a sync that came first would miss — and `Sync()` (ADR-0077). |
 | `LuiEmbeddedIndex<TKey, TPayload> Create<TKey,TPayload>(LuiIndexDefinition<TKey, TPayload> definition)` | the same for an **embedded definition with a payload**: the handle writes typed payloads with the serializer that the `Payloads` registry of the catalog holds for `TPayload`. The type is looked up **before anything is written**: a type that is not registered is a `LuiConfigurationException` that names the definition, and no index is created for it. The index stores the name of the payload type and the format of its serializer ([the fingerprint](#the-fingerprint-of-a-payload)). |
 | `LuiLinkedIndex<TKey, TPayload> Create<TKey,TPayload>(LuiLinkedIndexDefinition<TKey, TPayload> definition)` | the same for a **linked definition with a payload**: the map of the definition builds the payload from the row. |
 | `void Create(params LuiIndexDefinitionBase[] definitions)` | creates or opens **several** definitions in **one transaction**: all or none. The exception names the definition that failed — a mismatch and a missing index by their `IndexName`, a broken table of a linked index as a `LuiLinkedTableException` whose message starts `Index 'name': …` and whose inner exception is the original, a refused write on a read-only catalog by the index whose write was refused; a name that occurs twice is an `ArgumentException` before anything is written. It **returns nothing**: a variable typed `LuiIndexDefinitionBase` binds here, and the handles come from `Index(definition)`. |
@@ -293,7 +293,7 @@ else, so the overloads of `Create` and `Index` are unambiguous. A variable typed
 - An `int` key of an **embedded** index can only be written through an `int` handle, so it always fits. A **linked** `int` index reads
   the keys of the application's table: a row whose key is outside `0 … 2,147,483,647` is left out by `Sync`, `Refresh` and
   `ApplyPending`, counted in `KeyOutOfRange` of the `Sync` report, and never reaches a query.
-- A **linked** `string` index ([ADR-0080](../.agents/adr/0080-a-linked-index-reads-a-table-with-a-text-key-by-its-key.md)) reads a table
+- A **linked** `string` index ([ADR-0080](adr/0080-a-linked-index-reads-a-table-with-a-text-key-by-its-key.md)) reads a table
   whose primary key is one text column — a ULID, a UUID written as text —, with or without a rowid. The column must be the whole
   primary key, have a text type (`TEXT`, `VARCHAR(…)`, `CHAR(…)`, `CLOB`) and a primary key of the collation `BINARY`; anything else is a
   `LuiLinkedTableException`. A key is a text that is not empty, valid Unicode, and is passed in the form the table holds: a row whose key is `NULL`,
@@ -428,7 +428,7 @@ with a payload is another type than one without, and no payload-less write reach
 **The payload is written with the serializer that the registry of the catalog holds for `TPayload`**
 ([the payload registry](#luipayloadregistry)): it is looked up when the index is created or opened — a type that is not registered is
 a `LuiConfigurationException` at `Create` or `Index`, naming the definition — and the handle holds it, so a write never looks it up.
-**The payload comes back with the hits** ([ADR-0074](../.agents/adr/0074-the-hit-carries-its-payload.md)): `hit.Payload` is a plain value
+**The payload comes back with the hits** ([ADR-0074](adr/0074-the-hit-carries-its-payload.md)): `hit.Payload` is a plain value
 that is set when `Search` or `Execute` returns — see [the payload of a hit](#the-payload-of-a-hit).
 
 #### `LuiIndex<TKey, TPayload>` — the read side
@@ -661,7 +661,7 @@ application's own does (see [the hosting package](#the-hosting-package)).
 
 A catalog is meant to be a singleton of one process, and the file may be open in several processes — a web application and a
 worker, an application and a tool of its operator. The catalogs of the processes share the file and nothing else. What each of
-them holds in memory is **definitions and runtimes only** ([ADR-0075](../.agents/adr/0075-the-catalog-holds-the-definitions-and-the-runtime-of-an-index.md)):
+them holds in memory is **definitions and runtimes only** ([ADR-0075](adr/0075-the-catalog-holds-the-definitions-and-the-runtime-of-an-index.md)):
 the stored definitions of the indexes, read from `lui_meta` when the catalog was opened, and the runtime of each index — its
 statements, its query runner — built once. **Content and state are never cached**: what another process writes is visible at once.
 
@@ -1141,7 +1141,7 @@ and only those.
 The conversion is Microsoft.Data.Sqlite's. A `NULL`:
 - `Get<T>` gives `null` when `T` can hold it — a nullable value type (`Get<long?>`) or a reference type (`Get<string>`);
 - `Get<T>` throws an `InvalidOperationException` when `T` cannot (`Get<long>`): a missing value read as `0` would be a
-  wrong value without a word ([ADR-0052](../.agents/adr/0052-a-null-column-is-null-for-a-type-that-can-hold-it.md));
+  wrong value without a word ([ADR-0052](adr/0052-a-null-column-is-null-for-a-type-that-can-hold-it.md));
 - `GetString`, `GetInt64` and `GetDouble` throw: ask `IsNull` first.
 
 ---

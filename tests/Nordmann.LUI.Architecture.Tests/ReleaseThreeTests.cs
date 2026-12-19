@@ -92,7 +92,7 @@ public sealed class ReleaseThreeTests
     [Fact]
     public void The_record_of_the_freeze_is_superseded_by_the_record_that_lifts_it()
     {
-        var path = Path.Combine(Nordmann.LUI.Testing.Repository.RootPath, ".agents", "adr", "0026-the-public-api-from-0-1-0-on-grows-only-additively.md");
+        var path = Path.Combine(Nordmann.LUI.Testing.Repository.RootPath, "docs", "adr", "0026-the-public-api-from-0-1-0-on-grows-only-additively.md");
         var text = File.ReadAllText(path);
 
         text.ShouldContain("**Status:** Superseded by [0069]");  // with the decision of the owner and its date

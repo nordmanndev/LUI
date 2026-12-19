@@ -10,25 +10,21 @@
 ## Read these next, in order
 
 1. [`README.md`](./README.md) — what LUI is, and what it is not
-2. [`.agents/README.md`](./.agents/README.md) — the index of the **papers of the
-   work**: the decisions, the plans, the state
-3. [`.agents/adr/`](./.agents/adr/) — the decisions, and why. **They are the
+2. [`docs/adr/`](./docs/adr/README.md) — the decisions, and why. **They are the
    contract of the library** (ADR-0061): where the code and a decision disagree,
    the difference becomes a new ADR
-4. [`docs/api.md`](./docs/api.md) — the public API, described member by member;
+3. [`docs/api.md`](./docs/api.md) — the public API, described member by member;
    a test holds it up against the assemblies
-5. [`.agents/plan/2026-11-02-lui-repo-plan.md`](./.agents/plan/2026-11-02-lui-repo-plan.md)
-   — the delivery plan, one pull request per step
-6. [`docs/normalization.md`](./docs/normalization.md) — the normalisation
+4. [`docs/normalization.md`](./docs/normalization.md) — the normalisation
    rule, and what was *measured* about the half of it that lives inside SQLite
-7. [`docs/architecture/alignment.md`](./docs/architecture/alignment.md) — what
+5. [`docs/architecture/alignment.md`](./docs/architecture/alignment.md) — what
    applies to a library, and what does not
-8. [`docs/testing.md`](./docs/testing.md) — the map of the tests: which test
+6. [`docs/testing.md`](./docs/testing.md) — the map of the tests: which test
    holds which rule up. It is a guard, not a document (ADR-0019)
 
 ## Always / Never / Ask
 
-- ✅ Always keep `.agents/adr/` current: a decision that changes the public API,
+- ✅ Always keep `docs/adr/` current: a decision that changes the public API,
   the schema or the dependency set gets an ADR **in the same pull request**.
   Where the code and a decision disagree, the difference becomes an ADR, and
   the ADR is the newer truth (ADR-0061).
@@ -99,7 +95,7 @@ Every pull request has:
 4. a commit whose subject says what the change is, and whose body says **why**:
    `<type>(<scope>): <subject> (#<issue>, ADR-<number>)`.
 
-**One long-lived branch, `main`** (GitHub Flow, [ADR-0086](./.agents/adr/0086-one-long-lived-branch-main.md)):
+**One long-lived branch, `main`** (GitHub Flow, [ADR-0086](./docs/adr/0086-one-long-lived-branch-main.md)):
 
 - every issue branches from `main` as `<type>/<issue>-<slug>` and comes back
   through **one pull request**, merged by squash;
@@ -108,12 +104,12 @@ Every pull request has:
   target that branch, and one pull request brings it to `main`;
 - a release is a pull request on `main` that stamps the version and the
   CHANGELOG, then the tag `vX.Y.Z` on `main`
-  ([the release](./.agents/release.md)).
+  ([the release](./docs/release.md)).
 
 ## The one rule that is specific to this repository
 
 **The truth of this repository is in this repository.** The decisions live in
-[`.agents/adr/`](./.agents/adr/) with their reason, the behaviour of the library
+[`docs/adr/`](./docs/adr/README.md) with their reason, the behaviour of the library
 is written down in the ADR that carries it and on the
 [API page](./docs/api.md), and the budgets live in one file
 ([`tests/Nordmann.LUI.Testing/Budgets/budgets.json`](./tests/Nordmann.LUI.Testing/Budgets/budgets.json),
@@ -126,5 +122,7 @@ stays and says that it was superseded.
 
 ## Session start
 
-Read `.agents/state/active-task.md` and `recently-completed.md` if they exist,
-and this file. The scratchpad goes to `.agents/scratchpad/<session-id>.md`.
+Read this file. `.agents/` is a local working folder that git ignores
+([ADR-0087](./docs/adr/0087-the-decisions-live-in-docs-adr-and-agents-is-local.md)):
+the scratchpad of a session goes to `.agents/scratchpad/<session-id>.md`, and
+nothing in that folder is committed or linked.

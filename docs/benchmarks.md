@@ -342,7 +342,7 @@ code in the history — `git show 0cbc02f:tests/Nordmann.LUI.Integration.Tests/L
 
 ### Text keys of a linked index
 
-A linked index over a table whose key is a text (#267, [ADR-0080](../.agents/adr/0080-a-linked-index-reads-a-table-with-a-text-key-by-its-key.md)):
+A linked index over a table whose key is a text (#267, [ADR-0080](adr/0080-a-linked-index-reads-a-table-with-a-text-key-by-its-key.md)):
 the same rows, the same texts and weights (the word list), once with an `INTEGER PRIMARY KEY` and four times with a text key — a
 ULID (26 characters, in the order the rows are written) and a UUID (36 characters, in random order), each in a table with a rowid
 and in one without. The rows are written in a shuffled order (a fixed seed), so neither the number nor the ULID runs in the order
@@ -797,7 +797,7 @@ test* caught it, without the probe. The file and the line of the runtime are sti
 
 ## The contract with SymSpell (issue #44)
 
-The core keeps `symspell` ([ADR-0064](../.agents/adr/0064-the-dependency-on-symspell-stays.md)) — the owner decided it
+The core keeps `symspell` ([ADR-0064](adr/0064-the-dependency-on-symspell-stays.md)) — the owner decided it
 on 2026-11-14 — and the contract between LUI and the package is measured: the **rules** on a corpus with known weights,
 and the **numbers** over the whole word list.
 
@@ -830,13 +830,13 @@ have to reproduce — and the reason the decision could be made with numbers and
 
 ## The write lock of a linked sync (issue #31)
 
-> **Since 0.4.0 the sync of a linked index works in batches** ([ADR-0077](../.agents/adr/0077-the-state-of-a-linked-index.md), issue #271):
+> **Since 0.4.0 the sync of a linked index works in batches** ([ADR-0077](adr/0077-the-state-of-a-linked-index.md), issue #271):
 > a transaction at a time, not one for the whole sync. This section is the measurement of **0.3.0** — the "before"; the numbers of the batched sync
 > (the total, `LongestLock`, the step of the merge) were measured once, in the session of #275, against `v0.3.0`: see
 > [The budget of 0.4.0](#the-budget-of-040-issue-275), section 4.
 
 The sync of a linked index is **one transaction** (0.3.0): it holds the write lock of the file for as long as it runs, and every
-other writer of the file waits for it ([ADR-0016](../.agents/adr/0016-sync-check-rebuild.md)). The question of ADR-0016 is
+other writer of the file waits for it ([ADR-0016](adr/0016-sync-check-rebuild.md)). The question of ADR-0016 is
 whether that wait is a problem worth a second write path — the shadow build. An application answers it, not a document: a
 writer of the application's table writes while the index syncs, and reports how long it waits.
 
@@ -1276,7 +1276,7 @@ tools/benchmarks.sh       # runs everything, copies the reports, renders the tab
 
 ## The A/B run of the 0.5.0 schema package (issue #333)
 
-The three schema changes of [ADR-0082](../.agents/adr/0082-the-schema-of-0-5-0-drops-what-no-statement-reads.md) — no unique index on the packed rowid (#331), no
+The three schema changes of [ADR-0082](adr/0082-the-schema-of-0-5-0-drops-what-no-statement-reads.md) — no unique index on the packed rowid (#331), no
 `_docsize` table (#332), the text stored once with VIRTUAL normalised columns (#333) — were measured together, by [the A/B rule](#the-ab-rule-for-the-rest-of-the-release) (ADR-0082, decision 5):
 baseline `dev` at `40004e9`, head `dev` at `ac64662` (the range also holds #330, a test seam in `CountingConnection`, inert when no recorder runs), the same session, alternating baseline / head / baseline / head, two runs each, `TMPDIR` on a local disk,
 nothing else running. The reports are not committed.

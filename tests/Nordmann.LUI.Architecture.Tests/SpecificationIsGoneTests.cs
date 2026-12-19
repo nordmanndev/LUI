@@ -12,9 +12,6 @@ namespace Nordmann.LUI.Architecture.Tests;
 /// </summary>
 public sealed class SpecificationIsGoneTests
 {
-    /// <summary>The papers of the work are dated records: they may name the deleted document to say that it is gone.</summary>
-    private const string PapersDirectory = ".agents";
-
     /// <summary>The section sign, written as an escape — the guard must not carry the sign it looks for.</summary>
     private const char SectionSign = '\u00A7';
 
@@ -41,7 +38,7 @@ public sealed class SpecificationIsGoneTests
             .ToArray();
 
         offenders.ShouldBeEmpty(
-            "the papers of the work may name the deleted document; the tree around it may not.");
+            "the records of the decisions may name the deleted document; the tree around them may not.");
     }
 
     [Fact]
@@ -83,12 +80,12 @@ public sealed class SpecificationIsGoneTests
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}artifacts{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .Where(path => !Repository.IsInLocalFolder(path))
             .Where(path => !path.EndsWith("SpecificationIsGoneTests.cs", StringComparison.Ordinal))
             .OrderBy(path => path, StringComparer.Ordinal);
 
-    /// <summary>A file of the papers of the work: a dated record that may name the deleted document.</summary>
-    private static bool IsPaper(string file) =>
-        file.Contains($"{Path.DirectorySeparatorChar}{PapersDirectory}{Path.DirectorySeparatorChar}", StringComparison.Ordinal);
+    /// <summary>A record of a decision: a dated record that may name the deleted document to say that it is gone.</summary>
+    private static bool IsPaper(string file) => Repository.IsDecisionRecord(file);
 
     private static string Relative(string file) =>
         Path.GetRelativePath(Repository.RootPath, file).Replace('\\', '/');

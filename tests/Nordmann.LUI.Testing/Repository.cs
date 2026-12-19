@@ -31,10 +31,31 @@ public static class Repository
     /// <summary>The directories of the two packages, whose sources share the root namespace <c>Nordmann.LUI</c>.</summary>
     public static IReadOnlyList<string> PackageDirectories => [LibraryDirectory, HostingDirectory];
 
-    /// <summary>All project files, excluding build output.</summary>
+    /// <summary>
+    /// The local working folder (ADR-0087): git ignores it, and what it holds — a copy of the standards, the notes of a
+    /// session — is not part of the repository. A rule that walks the tree does not read it.
+    /// </summary>
+    public const string LocalFolder = ".agents";
+
+    /// <summary>The records of the decisions (ADR-0087): dated records that keep the words they were written with.</summary>
+    public static string DecisionsDirectory => Path.Combine(RootPath, "docs", "adr");
+
+    /// <summary>Whether a path lies in the local working folder at the root of the repository.</summary>
+    public static bool IsInLocalFolder(string path) =>
+        string.Equals(
+            Path.GetRelativePath(RootPath, path).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0],
+            LocalFolder,
+            StringComparison.Ordinal);
+
+    /// <summary>Whether a path lies among the records of the decisions.</summary>
+    public static bool IsDecisionRecord(string path) =>
+        Path.GetFullPath(path).StartsWith(DecisionsDirectory + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+
+    /// <summary>All project files, excluding build output and the local working folder.</summary>
     public static IReadOnlyList<string> ProjectFiles() =>
         Directory
             .EnumerateFiles(RootPath, "*.csproj", SearchOption.AllDirectories)
+            .Where(path => !IsInLocalFolder(path))
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .OrderBy(path => path, StringComparer.Ordinal)

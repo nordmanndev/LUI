@@ -287,7 +287,8 @@ public sealed class ReadmeBenchmarksTests
         var documents = Directory.EnumerateFiles(Repository.RootPath, "*.md", SearchOption.AllDirectories)
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                 && !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                && !path.Contains($"{Path.DirectorySeparatorChar}.agents{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                && !Repository.IsInLocalFolder(path)
+                && !Repository.IsDecisionRecord(path)
                 && !path.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                 && !string.Equals(Path.GetFileName(path), "CHANGELOG.md", StringComparison.Ordinal));
         foreach (var document in documents)

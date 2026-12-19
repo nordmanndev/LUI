@@ -21,7 +21,7 @@ public sealed class LtsLineTests
     public void Every_project_targets_net10()
     {
         var projects = Directory.EnumerateFiles(Root, "*.csproj", SearchOption.AllDirectories)
-            .Where(path => !IsBuildOutput(path))
+            .Where(path => !IsBuildOutput(path) && !Repository.IsInLocalFolder(path))
             .Append(Path.Combine(Root, "Directory.Build.props"));
 
         foreach (var project in projects)

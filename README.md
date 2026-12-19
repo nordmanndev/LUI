@@ -140,7 +140,7 @@ The **limits** live in one file — [`tests/Nordmann.LUI.Testing/Budgets/budgets
 values** are the numbers of the last measurement of each row, with its date and its machine: the query, the allocation, the
 build, the file and the dictionary of one error are from the lane of 2026-11-19 (run 9, the entries of the word list — not three million), a write from the CI of
 2026-11-05 (the lane does not report it for the entries it has); a time belongs to the machine it was measured on
-([ADR-0041](.agents/adr/0041-the-budgets-of-16-run-on-a-schedule.md)). The typo dictionary was measured again on
+([ADR-0041](docs/adr/0041-the-budgets-of-16-run-on-a-schedule.md)). The typo dictionary was measured again on
 2026-11-19 — **4.0–5.2 s** for **194 MB** with one error, **10.7–12.2 s** for **388 MB** with two, on the corpus
 `words.txt` the budgets name. The 138 MB and 240 MB that stood here before were measured on another German word list, the one
 of `tools/fetch-wordlist.sh`, whose words are shorter; each number is reproduced on its own list (issue #246,
@@ -671,9 +671,9 @@ How an application tests its search — a real catalog on a temporary file, no m
 
 LUI is at **`0.6.0`**. An index is
 declared once, as a definition, and its keys and payloads are typed. The freeze of the public API (`0.1.0`,
-[ADR-0026](.agents/adr/0026-the-public-api-from-0-1-0-on-grows-only-additively.md)) was lifted for `0.3.0`
-([ADR-0069](.agents/adr/0069-the-freeze-of-0-1-0-is-lifted-for-0-3-0.md)) and **comes with `1.0.0`**
-([ADR-0071](.agents/adr/0071-the-freeze-comes-with-1-0-0.md)): until then a `0.x` minor may break the API in any part,
+[ADR-0026](docs/adr/0026-the-public-api-from-0-1-0-on-grows-only-additively.md)) was lifted for `0.3.0`
+([ADR-0069](docs/adr/0069-the-freeze-of-0-1-0-is-lifted-for-0-3-0.md)) and **comes with `1.0.0`**
+([ADR-0071](docs/adr/0071-the-freeze-comes-with-1-0-0.md)): until then a `0.x` minor may break the API in any part,
 whenever a break makes it clearer. Each break has a reason, a minor version, a migration note in the CHANGELOG and a record
 of its own, and no member is marked `[Obsolete]` first; from `1.0.0` on the API grows and never shrinks. **A file is read
 only by the LUI format it was written in**: `0.5.0` and `0.6.0` write format 3 and reject the files of `0.4.0` (format 2)
