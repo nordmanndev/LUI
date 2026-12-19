@@ -99,30 +99,16 @@ Every pull request has:
 4. a commit whose subject says what the change is, and whose body says **why**:
    `<type>(<scope>): <subject> (#<issue>, ADR-<number>)`.
 
-The branches of the series target `dev`; `dev` → `main` is a release pull
-request with its own review.
+**One long-lived branch, `main`** (GitHub Flow, [ADR-0086](./.agents/adr/0086-one-long-lived-branch-main.md)):
 
-**The round of 0.4.0 is the exception, and it has its own branch** (the owner,
-2026-11-20 — [the run plan](./.agents/plan/milestone-0.4.0.md), the epic
-[#258](https://github.com/nordmanndev/LUI/issues/258)):
-
-- every pull request of the round branches from **`0.4.0`** and targets
-  **`0.4.0`** — not `dev`, not `main`;
-- **one pull request per issue**, in the order of the run plan, and the next one
-  starts when the one before it is merged;
-- **nothing else comes into 0.4.0** — only the issues of the milestone v0.4.0
-  (the sub-issues of #258; #221 and #263 moved to v0.5.0 on 2026-12-04). A finding on the way gets an issue of its
-  own and waits for the next round;
-- **the implementation starts when the owner merges the pull request that
-  brings the run plan into `0.4.0`** — not before. The run plan is the state of
-  the round: `.agents/state/active-task.md` is not;
-- at the end: the pull request `0.4.0` → `dev` is opened and left to the owner,
-  then the release pull request `dev` → `main`
+- every issue branches from `main` as `<type>/<issue>-<slug>` and comes back
+  through **one pull request**, merged by squash;
+- a Feature that takes several pull requests is built on its own branch
+  `feature/<issue>-<slug>`, cut from `main`: the pull requests of its Tasks
+  target that branch, and one pull request brings it to `main`;
+- a release is a pull request on `main` that stamps the version and the
+  CHANGELOG, then the tag `vX.Y.Z` on `main`
   ([the release](./.agents/release.md)).
-
-Until 0.4.0 is released, this rule wins over the line above it. (The round of
-0.3.0 had the same rule on its own branch, [its plan](./.agents/plan/2026-11-15-the-round-of-0-3-0.md);
-it is released.)
 
 ## The one rule that is specific to this repository
 

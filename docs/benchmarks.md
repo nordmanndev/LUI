@@ -177,7 +177,7 @@ repository there first, if it is on a network file system).
 The targets of ADR-0020 run on a schedule of their own
 (`.github/workflows/performance.yml`, ADR-0041): **every week** — Monday at 03:17 UTC — and by hand when
 somebody wants to see it. A number that changes every night is a number nobody reads twice; the schedule runs on the
-default branch, so the number of the week is the stable line of `main`, and `dev` is measured by hand (issue #124,
+default branch, so the number of the week is the stable line of `main`, and a branch is measured by hand (issue #124,
 ADR-0060). The lane writes the scenario of the run into
 `tests/Nordmann.LUI.Performance.Tests/performance.scenario.json` and then runs the budgets of the
 measurement layer (ADR-0058). It fetches nothing: the corpora are files in the repository (ADR-0059), so the lane
@@ -188,7 +188,7 @@ it, and the fetch is the guard that fails loudly when the list is not the one of
 the repository was the one of 2026-11-12 — nobody noticed. Now `tools/perf-record.sh` makes a file of the `[perf]` lines of
 the run, with the **date**, the **iteration** (the number of the run and its attempt), the commit, the machine of the scenario
 and the **disk**, and a job of its own, `record`, puts it in `docs/benchmarks-latest.md` on the branch **`perf/latest`** — a
-branch for a person to look at, not `main`, `dev` or the branch of a release. The job that runs the code of the repository
+branch for a person to look at, not `main` or the branch of a Feature. The job that runs the code of the repository
 can only read; the job that can write runs none of it and takes the text of the run through the environment. A run without a
 single `[perf]` line writes no record (the old one stays), and a test holds all of this. The file is the record of the
 **last** run; the history of the lane is the history of that branch. `docs/benchmarks.md` stays the record of what the numbers
