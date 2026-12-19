@@ -24,11 +24,11 @@ which describe *application shape* — and therefore do not".
 | The test pyramid | ADR-0019 | unit · architecture · integration, three projects, plus the shared `Nordmann.LUI.Testing` | the test run itself; `TestLandscapeTests` (the map of the tests agrees with the tree) |
 | NetArchTest for architectural rules | `Nordmann.LUI.Architecture.Tests` | the rules of the shape of the library | `PublicApiShapeTests` |
 | ADR discipline | `docs/adr/` | one ADR per decision, in the pull request that makes it | — (review) |
-| The test map is a guard | `AGENTS.md`, ADR-0019 | `docs/testing.md` says which test holds which rule up | `TestLandscapeTests` |
-| `CHANGELOG.md` on public API change | `AGENTS.md` | `CHANGELOG.md` | — (review) |
+| The test map is a guard | `CONTRIBUTING.md`, ADR-0019 | `docs/testing.md` says which test holds which rule up | `TestLandscapeTests` |
+| `CHANGELOG.md` on public API change | `CONTRIBUTING.md` | `CHANGELOG.md` | — (review) |
 | A closed dependency list | ADR-0004 | every dependency outside the documented ones gets an ADR | `The_library_references_only_the_documented_dependencies` |
 | The shape of the README | the package smoke test | "what this is / what this is not / install / quick start / layout" | the package smoke test |
-| No push to `main` | `AGENTS.md` | branches and pull requests | — (process) |
+| No push to `main` | `CONTRIBUTING.md` | branches and pull requests | — (process) |
 
 ## Does not apply — with the reason
 

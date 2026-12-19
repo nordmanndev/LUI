@@ -685,7 +685,7 @@ takes `Microsoft.Data.Sqlite`, `symspell` and `System.IO.Hashing` and nothing el
 
 ## Working on LUI
 
-Read [`AGENTS.md`](./AGENTS.md) first — it states the rules of this repository: one issue, one pull request, an ADR
+Read [`CONTRIBUTING.md`](./CONTRIBUTING.md) first — it states the rules of this repository: one issue, one pull request, an ADR
 with every decision that changes the public API, and a test with every rule.
 
 - **One issue, one pull request**, each with its tests, its measurement and — for a decision that changes the public

@@ -78,7 +78,7 @@ public sealed class PublicApiDocumentationTests
             .ToArray();
 
         named.ShouldBeEmpty(
-            "the README shows no type that the code does not have (AGENTS.md): "
+            "the README shows no type that the code does not have (CONTRIBUTING.md): "
             + string.Join(", ", named));
     }
 

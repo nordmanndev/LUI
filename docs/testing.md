@@ -447,8 +447,8 @@ dotnet test tests/Nordmann.LUI.Performance.Tests --filter QueryPerformance
 | The name of a test is a sentence that names the rule, not the method | ADR-0049 |
 | A test that proves nothing is not green — it is skipped with a reason | ADR-0010, the full-word-list gate |
 | A measurement is never a test of behaviour | ADR-0010 |
-| A test names the rule it holds up — the paragraph, the decision or the file it belongs to | `AGENTS.md` |
-| A change to a rule comes with a change to the test that holds it | `AGENTS.md` |
+| A test names the rule it holds up — the paragraph, the decision or the file it belongs to | `CONTRIBUTING.md` |
+| A change to a rule comes with a change to the test that holds it | `CONTRIBUTING.md` |
 | A test asserts the order of magnitude of a time, never its milliseconds: a lower bound is strict (load only makes a wait longer), an upper bound has room and says why in the code. A test whose verdict depends on the clock carries `[Trait("Category", "Timing")]` | ADR-0050, guarded by `TimingTraitTests` |
 | A test waits for the event it needs, not for a fixed window: a deadline only stops a hang | ADR-0050, issue #94 |
 

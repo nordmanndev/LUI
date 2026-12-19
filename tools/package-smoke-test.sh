@@ -16,7 +16,7 @@
 #
 # It also runs every C# block of the README, in order, as one method of the
 # smoke application: a README that shows an API the package does not have
-# fails here (AGENTS.md).
+# fails here (CONTRIBUTING.md).
 #
 # The smoke application runs in an isolated packages folder, so a cached
 # Nordmann.LUI in ~/.nuget/packages can never win over the freshly built one.
