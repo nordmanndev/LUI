@@ -625,6 +625,9 @@ public sealed class PublicApiShapeTests
         new[] { typeof(LuiEntry<>), typeof(LuiHit<>) }.ShouldAllBe(type => type.GetMethod("<Clone>$") != null, "records: value equality");
         new[] { typeof(LuiIndex<>), typeof(LuiEmbeddedIndex<>), typeof(LuiLinkedIndex<>), typeof(LuiQuery<>), typeof(LuiResult<>) }
             .ShouldAllBe(type => IsReferenceEqual(type), "reference equality");
+        // a definition is immutable and has reference equality (ADR-0073, decision 2): no Equals by name
+        new[] { typeof(LuiIndexDefinition<>), typeof(LuiLinkedIndexDefinition<>), typeof(LuiIndexDefinition<,>), typeof(LuiLinkedIndexDefinition<,>), typeof(LuiIndexDefinitionBase) }
+            .ShouldAllBe(type => IsReferenceEqual(type), "a definition has reference equality");
         new[] { typeof(LuiIndex<>), typeof(LuiEmbeddedIndex<>), typeof(LuiLinkedIndex<>), typeof(LuiEntry<>), typeof(LuiQuery<>), typeof(LuiResult<>), typeof(LuiHit<>), typeof(LuiIndexDefinition<>), typeof(LuiLinkedIndexDefinition<>) }
             .ShouldAllBe(type => HasNotNullConstraint(type.GetGenericArguments().Single()), "where TKey : notnull");
 
@@ -670,7 +673,8 @@ public sealed class PublicApiShapeTests
         var upsert = embedded.GetMethods(declared).Single(method => string.Equals(method.Name, "Upsert", StringComparison.Ordinal) && method.GetParameters().Length == 6);
         upsert.GetParameters().Select(parameter => parameter.Name).Take(3).ShouldBe(["key", "text", "payload"], "the payload comes right after the text, in the order of the entry");
         // any name, not only Upsert: a method that takes a text takes the payload with it, or an entry that has one — a Sync of
-        // keys and texts would be the payload-less Sync of ADR-0073, decision 13
+        // keys and texts would be the payload-less Sync of ADR-0073, decision 13. This is wider than the decision: a string that is no
+        // text (a prefix, a name) is refused too, so a member that takes one changes this guard in its pull request, with its ADR.
         embedded.GetMethods(declared)
             .Where(method => method.GetParameters().Any(parameter => Carries(parameter.ParameterType, typeof(string))))
             .Where(method => !method.GetParameters().Any(parameter => Carries(parameter.ParameterType, payload) || Mentions(parameter.ParameterType, typeof(LuiEntry<,>))))
@@ -1066,6 +1070,12 @@ public sealed class PublicApiShapeTests
             .Select(type => type.Name)
             .ToArray();
         withCheck.ShouldBe(["LuiEmbeddedIndex`2"]);
+        // under any name: nothing but the embedded handle with a payload hands out a LuiPayloadCheck (ADR-0074, decisions 2 and 6)
+        PackageAssemblies.SelectMany(assembly => assembly.GetExportedTypes())
+            .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Where(method => method.DeclaringType != typeof(LuiEmbeddedIndex<,>) && Mentions(method.ReturnType, typeof(LuiPayloadCheck<>)))
+            .Select(method => $"{method.DeclaringType!.Name}.{method.Name}")
+            .ShouldBeEmpty("only an embedded index with a payload checks its payloads");
     }
 
     [Fact]
@@ -1191,16 +1201,28 @@ public sealed class PublicApiShapeTests
             .ShouldBe(["AtWordStart", "Key", "Priority", "Similarity", "Text", "Weight"], "the members of a hit without a payload type");
         Members(typeof(LuiHit<,>)).Except(recordMembers, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray()
             .ShouldBe(["AtWordStart", "Key", "Payload", "Priority", "Similarity", "Text", "Weight"], "the members of a hit with a payload type");
+        // and the result around the hits carries no positions either: its members are named the same way
+        foreach (var result in new[] { typeof(LuiResult<>), typeof(LuiResult<,>) })
+        {
+            Members(result).Except(recordMembers, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray()
+                .ShouldBe(["CandidatesConsidered", "CorrectedTo", "Explanation", "Hits", "Query", "Timings", "Truncated", "TypoDictionaryNotReady"], $"the members of {result.Name}");
+        }
 
         // ADR-0072, decision 10: "there is no untyped payload — an entry of an index without a declared payload type cannot carry one".
-        // So nothing untyped reaches or leaves the handles without a payload type: no object, no bytes and no type argument of a method.
+        // So nothing untyped reaches or leaves the handles without a payload type, their entries included: no object, no bytes and no
+        // type argument of a method. Nor the handles with one: their payload is one concrete type (decision 11), and a ReadPayload<T> of
+        // another type would be the untyped payload under another name — "a payload is read only through the handle of its definition".
         static bool Untyped(Type type) =>
             type == typeof(object) || type == typeof(byte[]) || type.IsGenericMethodParameter
             || type == typeof(ReadOnlyMemory<byte>) || type == typeof(Memory<byte>) || type == typeof(ArraySegment<byte>)
             || type.FullName is "System.ReadOnlySpan`1[[System.Byte, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]"
             || (type.HasElementType && Untyped(type.GetElementType()!))
             || (type.IsGenericType && !type.IsGenericTypeDefinition && type.GetGenericArguments().Any(Untyped));
-        new[] { typeof(LuiEmbeddedIndex<>), typeof(LuiLinkedIndex<>), typeof(LuiIndex<>), typeof(LuiQuery<>), typeof(LuiHit<>), typeof(LuiResult<>) }
+        new[]
+            {
+                typeof(LuiEmbeddedIndex<>), typeof(LuiLinkedIndex<>), typeof(LuiIndex<>), typeof(LuiQuery<>), typeof(LuiHit<>), typeof(LuiResult<>), typeof(LuiEntry<>),
+                typeof(LuiEmbeddedIndex<,>), typeof(LuiLinkedIndex<,>), typeof(LuiIndex<,>), typeof(LuiQuery<,>), typeof(LuiHit<,>), typeof(LuiResult<,>), typeof(LuiEntry<,>),
+            }
             .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
             .Where(method => !(method.Name is "Equals" && method.GetParameters() is [{ ParameterType: var only }] && only == typeof(object)))
             .Where(method => method.IsGenericMethodDefinition || Untyped(method.ReturnType) || method.GetParameters().Any(parameter => Untyped(parameter.ParameterType)))
@@ -1277,7 +1299,8 @@ public sealed class PublicApiShapeTests
                 or "LuiWarmupOptions")
             .ShouldBeEmpty("the interfaces, the untyped handles, the typed views, LuiKey and LuiKeyKind, the untyped serializer and the warm-up options are gone");
 
-        // ... and so are their members: the calls by name, the builder's Create() and WithKey, the untyped payload, the serializer option, the warm-up
+        // ... and so are their members: the calls by name, the builder's Create() and WithKey, the untyped payload, the serializer option, the warm-up,
+        // and CheckKeys() under any type (ADR-0073, decision 15: "There is no CheckKeys()")
         var members = PackageAssemblies
             .SelectMany(assembly => assembly.GetExportedTypes())
             .SelectMany(type => type.GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
@@ -1286,7 +1309,7 @@ public sealed class PublicApiShapeTests
                 || (member.Type is "LuiEmbeddedIndexBuilder" or "LuiLinkedIndexBuilder" && member.Name is "Create" or "WithKey")
                 || (member.Type is "LuiHit" && member.Name is "GetPayload" or "TryGetPayload" or "HasPayload")
                 || (member.Type is "LuiCatalogOptions" && member.Name is "PayloadSerializer")
-                || member.Name is "AddLuiWarmup")
+                || member.Name is "AddLuiWarmup" or "CheckKeys")
             .Select(member => $"{member.Type}.{member.Name}")
             .ToArray();
         members.ShouldBeEmpty("the removed members are gone");

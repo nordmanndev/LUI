@@ -74,7 +74,7 @@ The solution file `Lui.sln` was in the old format, and its name was not the name
   immutable definition, every step of `Initialize` on by default, the one constructor of an entry, `init` and not `set`
   in the whole library, no text on a linked handle and none without its payload on a handle with one, the named members
   of a linked handle, only the builder of its kind for a definition, no conversion by position and no tuple in or out, no found positions and the named members
-  of a hit, the catalog as the only way to a handle, no untyped payload without a payload type, the key and text of an
+  of a hit and a result, the catalog as the only way to a handle, no untyped payload, a payload check only on the embedded handle with a payload, a definition with reference equality, the key and text of an
   entry set once in its constructor, the vocabulary). A rule of the design is one that a new member breaks even with its line in
   `PublicAPI.Unshipped.txt`: the file then says the member is there on purpose, and only the test says it must not be. `PublicApiShapeTests` drops the
   member lists that the files now hold — the tables of the typed handles, the registry and the payload variants; the
