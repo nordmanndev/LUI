@@ -26,7 +26,7 @@ The full list is in [`CONTRIBUTING.md`](./CONTRIBUTING.md#before-a-pull-request)
 - Never lower a budget in passing, never edit `Directory.Build.props` or
   `Directory.Packages.props` without an ADR. A test that cannot prove its rule
   is skipped with a reason (ADR-0010), never made green.
-- Ask before changing the normalisation rule, the schema of a host table or
+- Ask before changing the normalisation rule, the schema of a `Linked` index's host table or
   raising the candidate budget above 500, and before publishing a release.
 
 ## Git workflow

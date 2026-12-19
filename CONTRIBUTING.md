@@ -26,10 +26,11 @@ bash tools/load-run.sh --self-test       # the run under load names the test tha
 bash tools/mutation-check.sh             # the guards bite (long; the CI runs it in four shards)
 ```
 
-Two gates of the CI need more than the repository: the parity over the whole
-word list (`bash tools/fetch-wordlist.sh` fetches it; the integration tests that
-need it are skipped with a reason until it is there), and `actionlint` over the
-workflows.
+`git ls-files .agents` must print nothing (the CI fails otherwise). Three gates
+of the CI need more than the repository: the parity over the whole word list
+(`bash tools/fetch-wordlist.sh` fetches it; the integration tests that need it
+are skipped with a reason until it is there), `actionlint` over the workflows,
+and the same suites on Windows.
 
 The measurement layer (`tests/Nordmann.LUI.Performance.Tests`, ADR-0058) runs
 when somebody asks for it, not before every pull request; how is in
@@ -137,6 +138,10 @@ Every pull request has:
 - a release is a pull request on `main` that stamps the version and the
   CHANGELOG, then the tag `vX.Y.Z` on `main`
   ([the release](./docs/release.md)).
+
+**`.agents/` is a local folder** that git ignores
+([ADR-0087](./docs/adr/0087-the-decisions-live-in-docs-adr-and-agents-is-local.md)):
+nothing in it is committed, and nothing links into it.
 
 **Who merges.** The owner merges, or lets the agent merge a pull request whose
 review found nothing to fix and whose CI is green on its last commit. Nobody
