@@ -291,6 +291,11 @@ public sealed class PublicApiShapeTests
         methods.Where(method => !method.GetParameters().Skip(1).All(parameter => CarriesNothing(parameter.ParameterType)))
             .Select(method => method.Name)
             .ShouldBeEmpty("by name: the name and nothing that carries content");
+        // and the first is the name: a Count(definition) would declare a definition, and a call by name declares none (ADR-0076,
+        // decision 3: an index is "used as it is stored")
+        methods.Where(method => method.GetParameters() is [var first, ..] && !(first.ParameterType == typeof(string) && first.Name is "name"))
+            .Select(method => method.Name)
+            .ShouldBeEmpty("by name: the first parameter is the name, never a definition");
 
         typeof(LuiIndexInfo).IsSealed.ShouldBeTrue();
         typeof(LuiIndexInfo).GetMethod("<Clone>$").ShouldNotBeNull("a record: it compares by value");
