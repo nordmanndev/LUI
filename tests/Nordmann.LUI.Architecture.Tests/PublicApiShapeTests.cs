@@ -116,7 +116,11 @@ public sealed class PublicApiShapeTests
         LibraryAssembly.GetExportedTypes().Count(type => named.Contains(TypeNames.Of(type), StringComparer.Ordinal)).ShouldBe(named.Length + genericForms);
         LibraryAssembly.GetExportedTypes().Where(type => type.IsGenericTypeDefinition && TypeNames.Of(type) is "LuiHit" or "LuiResult")
             .Select(TypeNames.Of).Order(StringComparer.Ordinal).ShouldBe(["LuiHit", "LuiHit", "LuiResult", "LuiResult"]);
+    }
 
+    [Fact]
+    public void Nothing_is_set_after_init_and_nothing_is_built_or_taken_apart_by_position()
+    {
         // A result, a hit, an entry, an option or a report is read and written by name: a property can be set once, with init, and
         // never again (ADR-0013: "init properties"; docs/api.md for the types of Initialize and the weight and priority of an entry).
         // The library has no public setter at all — not on a handle, a catalog or a registry either — so the guard takes every type of
@@ -127,12 +131,26 @@ public sealed class PublicApiShapeTests
                 && !setter.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(System.Runtime.CompilerServices.IsExternalInit)))
             .Select(property => $"{property.DeclaringType!.Name}.{property.Name}")
             .ShouldBeEmpty("init, not set");
+        LibraryAssembly.GetExportedTypes()
+            .Where(type => !type.IsEnum)
+            .SelectMany(type => type.GetFields(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Where(field => !field.IsInitOnly && !field.IsLiteral)
+            .Select(field => $"{field.DeclaringType!.Name}.{field.Name}")
+            .ShouldBeEmpty("no field can be written either");
 
         // An entry has its one constructor: the key and the text, and the payload where there is one (ADR-0013: `LuiEntry(Key, Text)
         // { Weight, Priority, Payload }`). The rest is named; a second constructor with a position more would be a new positional
         // parameter, a break (CONTRIBUTING.md), even with its line in the file.
         typeof(LuiEntry<>).GetConstructors().ShouldHaveSingleItem().GetParameters().Select(parameter => parameter.Name).ShouldBe(["key", "text"]);
         typeof(LuiEntry<,>).GetConstructors().ShouldHaveSingleItem().GetParameters().Select(parameter => parameter.Name).ShouldBe(["key", "text", "payload"]);
+        // nor a factory or a conversion that builds one by position: an Of(key, text, weight) or a tuple that turns into an entry
+        foreach (var entry in new[] { typeof(LuiEntry<>), typeof(LuiEntry<,>) })
+        {
+            entry.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
+                .Where(method => method.ReturnType.IsGenericType && method.ReturnType.GetGenericTypeDefinition() == entry)
+                .Select(method => method.Name)
+                .ShouldBeEmpty($"{entry.Name} is made by its one constructor");
+        }
 
         // No public type is taken apart by position: an entry is built from its key and its text, and a hit, a result or a report is
         // read by name — a Deconstruct would hand the caller the positions. PublicAPI.Shipped.txt lists one if it comes, and its line in
@@ -142,6 +160,13 @@ public sealed class PublicApiShapeTests
                 .Any(method => string.Equals(method.Name, "Deconstruct", StringComparison.Ordinal)))
             .Select(type => type.Name)
             .ShouldBeEmpty("named properties, not positions");
+        // nor through a conversion to a tuple: (key, text) = hit would hand out the positions as well
+        PackageAssemblies.SelectMany(assembly => assembly.GetExportedTypes())
+            .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Where(method => method.Name is "op_Implicit" or "op_Explicit"
+                && method.ReturnType.IsGenericType && method.ReturnType.GetGenericTypeDefinition().FullName?.StartsWith("System.ValueTuple`", StringComparison.Ordinal) == true)
+            .Select(method => $"{method.DeclaringType!.Name}.{method.Name}")
+            .ShouldBeEmpty("named properties, not positions: no conversion to a tuple");
     }
 
     [Fact]
@@ -320,9 +345,9 @@ public sealed class PublicApiShapeTests
             .ShouldBeEmpty($"only the library throws {exception.Name}: no factory either");
         PackageAssemblies.SelectMany(assembly => assembly.GetExportedTypes())
             .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
-            .Where(method => exception.IsAssignableFrom(method.ReturnType))
+            .Where(method => !method.IsSpecialName && exception.IsAssignableFrom(method.ReturnType))
             .Select(method => $"{method.DeclaringType!.Name}.{method.Name}")
-            .ShouldBeEmpty($"only the library throws {exception.Name}: no factory on another type either");
+            .ShouldBeEmpty($"only the library throws {exception.Name}: no factory on another type either (a property that hands out one the library made is no factory)");
     }
 
     /// <summary>Whether a type is, or carries at any depth (an element, a type argument, a tuple field), the given type.</summary>
@@ -550,6 +575,23 @@ public sealed class PublicApiShapeTests
             .Select(property => $"{property.DeclaringType!.Name}.{property.Name}")
             .ShouldBeEmpty("a definition is immutable");
 
+        // The type does the checking (ADR-0073, decision 11): each definition has one constructor, and its builder is the one of its
+        // kind — an embedded definition takes the embedded builder, a linked one the linked builder, and a linked one with a payload only
+        // the builder that ends in that payload type. A second constructor with another builder would undo the compile error.
+        (Type Definition, Type Builder)[] constructors =
+        [
+            (typeof(LuiIndexDefinition<>), typeof(LuiEmbeddedIndexBuilder)),
+            (typeof(LuiIndexDefinition<,>), typeof(LuiEmbeddedIndexBuilder)),
+            (typeof(LuiLinkedIndexDefinition<>), typeof(LuiLinkedIndexBuilder)),
+            (typeof(LuiLinkedIndexDefinition<,>), typeof(LuiLinkedIndexBuilder<>).MakeGenericType(typeof(LuiLinkedIndexDefinition<,>).GetGenericArguments()[1])),
+        ];
+        foreach (var (definition, builder) in constructors)
+        {
+            var parameters = definition.GetConstructors().ShouldHaveSingleItem($"{definition.Name} has one constructor").GetParameters();
+            parameters.Select(parameter => parameter.ParameterType)
+                .ShouldBe([typeof(string), typeof(Func<,>).MakeGenericType(typeof(LuiIndexKindBuilder), builder)], definition.Name);
+        }
+
         // the handles are closed in the same way: no constructor of the abstract read side can be called from outside
         typeof(LuiIndex<>).IsAbstract.ShouldBeTrue();
         typeof(LuiIndex<>).GetConstructors(all).ShouldAllBe(
@@ -640,6 +682,25 @@ public sealed class PublicApiShapeTests
         // a write with its line in PublicAPI.Unshipped.txt would still build.
         const BindingFlags declared = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
         string[] readsTheTable = ["Sync", "Check"];
+
+        // A write can look like a read: an Evict(key, transaction) has the signature of Refresh(key, transaction). So the members of the
+        // two linked handles are named here, as the read side is: a member that joins them is named in the same pull request, with
+        // the reason that it reads the table (ADR-0013, ADR-0014: "no write methods"; docs/api.md: "the write path belongs to the
+        // application").
+        string[] linkedMembers =
+        [
+            "ApplyPending", "CreateTriggers", "DropTriggers", "NeedsInitialSync", "Pending", "Refresh", "RefreshMany", "Sync", "TriggerScript",
+            "Triggers",
+        ];
+        foreach (var linked in new[] { typeof(LuiLinkedIndex<>), typeof(LuiLinkedIndex<,>) })
+        {
+            linked.GetProperties(declared).Select(property => property.Name)
+                .Concat(linked.GetMethods(declared).Where(method => !method.IsSpecialName).Select(method => method.Name))
+                .Concat(linked.GetEvents(declared).Select(@event => @event.Name))
+                .Order(StringComparer.Ordinal)
+                .ToArray()
+                .ShouldBe(linkedMembers, $"the members of {linked.Name}: each one reads the application's table or keeps the index in step with it");
+        }
         var writes = new[] { typeof(LuiEmbeddedIndex<>), typeof(LuiEmbeddedIndex<,>) }
             .SelectMany(type => type.GetMethods(declared))
             .Where(method => !method.IsSpecialName)
@@ -1013,7 +1074,7 @@ public sealed class PublicApiShapeTests
         registrations.Length.ShouldBe(2, "a context, or a serializer for one type");
         // Use is the only way in. No other method fills the registry or takes a serializer or an object at any depth — an explicit
         // serializer for object is the catch-all registered by hand (ADR-0072, decision 11). The setters of properties count: a
-        // property a serializer is set on is a way in too. A read that asks for a type is allowed.
+        // property a serializer is set on is a way in too. A read that asks for a type, or hands a serializer out, is allowed.
         static bool Registers(Type type) =>
             type == typeof(object)
             || (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ILuiPayloadSerializer<>))
@@ -1021,7 +1082,7 @@ public sealed class PublicApiShapeTests
             || (type.IsGenericType && type.GetGenericArguments().Any(Registers));
         typeof(LuiPayloadRegistry).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
             .Where(method => !string.Equals(method.Name, nameof(LuiPayloadRegistry.Use), StringComparison.Ordinal))
-            .Where(method => method.ReturnType == typeof(LuiPayloadRegistry) || method.GetParameters().Any(parameter => Registers(parameter.ParameterType)))
+            .Where(method => method.ReturnType == typeof(LuiPayloadRegistry) || method.GetParameters().Any(parameter => !parameter.IsOut && Registers(parameter.ParameterType)))
             .Select(method => method.Name)
             .ShouldBeEmpty("Use is the only way in: no catch-all under another name");
         registrations.ShouldAllBe(method => method.ReturnType == typeof(LuiPayloadRegistry), "the registry is filled by chaining");
@@ -1033,11 +1094,13 @@ public sealed class PublicApiShapeTests
             .Single(method => method.IsGenericMethodDefinition && string.Equals(method.Name, nameof(LuiPayloadSerializer.Json), StringComparison.Ordinal));
         typedJson.ReturnType.GetGenericTypeDefinition().ShouldBe(typeof(ILuiPayloadSerializer<>));
         HasNotNullConstraint(typedJson.GetGenericArguments().Single()).ShouldBeTrue("where TPayload : notnull");
-        // the untyped Json(context) went with #268 (ADR-0072, decision 2): every factory of a serializer names its payload type
+        // the untyped Json(context) went with #268 (ADR-0072, decision 2): every factory of a serializer makes one for exactly one
+        // type (decision 1) — a type parameter or a named type, never object
         typeof(LuiPayloadSerializer).GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
-            .Where(method => !method.IsGenericMethodDefinition)
+            .Where(method => !(method.ReturnType.IsGenericType && method.ReturnType.GetGenericTypeDefinition() == typeof(ILuiPayloadSerializer<>)
+                && method.ReturnType.GetGenericArguments()[0] != typeof(object)))
             .Select(method => method.Name)
-            .ShouldBeEmpty("a serializer is made for one payload type, never untyped");
+            .ShouldBeEmpty("a serializer is made for one payload type, never untyped and never for object");
 
         var usage = typeof(LuiPayloadNameAttribute).GetCustomAttribute<AttributeUsageAttribute>()!;
         usage.ValidOn.ShouldBe(AttributeTargets.Class | AttributeTargets.Struct | AttributeTargets.Interface | AttributeTargets.Enum);

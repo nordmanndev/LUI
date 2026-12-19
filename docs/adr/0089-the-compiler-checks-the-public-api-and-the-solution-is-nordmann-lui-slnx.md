@@ -72,7 +72,9 @@ The solution file `Lui.sln` was in the old format, and its name was not the name
   namespace, the exceptions and that only the library throws them, one `Initialize`, no `Deconstruct`, no write on a
   linked handle, no handle, entry or type argument in the maintenance by name, no catch-all in the payload registry, an
   immutable definition, every step of `Initialize` on by default, the one constructor of an entry, `init` and not `set`
-  in the whole library, no text on a linked handle and none without its payload on a handle with one, the vocabulary). A rule of the design is one that a new member breaks even with its line in
+  in the whole library, no text on a linked handle and none without its payload on a handle with one, the named members
+  of a linked handle, one constructor per definition with the builder of its kind, no conversion by position, the
+  vocabulary). A rule of the design is one that a new member breaks even with its line in
   `PublicAPI.Unshipped.txt`: the file then says the member is there on purpose, and only the test says it must not be. `PublicApiShapeTests` drops the
   member lists that the files now hold — the tables of the typed handles, the registry and the payload variants; the
   member lists of the options, the report, the progress and the exception of `Initialize` and of the outbox options;
