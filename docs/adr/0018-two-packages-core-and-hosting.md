@@ -86,8 +86,8 @@ versions together again. Three places used internals and now do not:
   `LuiCatalog.Index(name)` checks it when the index is ensured — on start: an invalid name stops the start with the rule in
   its message. The registration still refuses an empty name and a name twice.
 
-> **Note (ADR-0088, 2026-12-19):** the version is the line `<Version>` of `Directory.Build.props` since; `VersionPrefix`
-> and `VersionSuffix` are gone. The rule stands: no project sets a version.
+> **Note (ADR-0088, 2026-12-19):** since ADR-0088 the version is the line `<Version>` of `Directory.Build.props`;
+> `VersionPrefix` and `VersionSuffix` are gone. The rule stands: no project sets a version.
 
 **Released together, one version.** `VersionPrefix` lives in `Directory.Build.props` only, no project sets a version (an
 architecture test). The publish pipeline packs both from the same commit, and the smoke test checks that the hosting

@@ -42,7 +42,7 @@ copies differed in four ways:
 
 ## Decision
 
-- **`.editorconfig` and `Directory.Build.props` are the standards' files**, taken with the sync (`--take`), and the sync
+- **`.editorconfig` and `Directory.Build.props` are the standards' files**, taken with the sync, and the sync
   lists them as the same. Nobody edits them by hand: a change comes with a new version of the standards.
 - **The one difference is the version.** `Directory.Build.props` holds `<Version>0.6.0</Version>` where the standards
   hold their placeholder; the release pull request stamps it. A prerelease is still possible: the line carries the
@@ -67,7 +67,7 @@ copies differed in four ways:
 - **The two files of the project stay LUI's.** The sync treats `global.json` and `Directory.Packages.props` as the
   project's own and does not compare them:
   - `global.json` keeps the SDK of ADR-0047 (`10.0.403`, `rollForward: latestPatch`, no prerelease): the band is
-    LUI's decision, and ADR-0047 records why a roll-forward across bands is not one.
+    LUI's decision, and ADR-0047 records why a roll-forward across bands is not a pin.
   - `Directory.Packages.props` keeps LUI's dependency set, the one its ADRs record; the runtime family has one
     version, guarded by `LtsLineTests`.
 - **The standards' `.editorconfig` sorts `System` directives first.** `dotnet format` moved the `using` directives of 30

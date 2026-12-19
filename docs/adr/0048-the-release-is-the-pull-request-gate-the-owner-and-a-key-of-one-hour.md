@@ -28,8 +28,8 @@ the users of the package.
 
 ## Decision
 
-> **Note (ADR-0088, 2026-12-19):** the tag check and the smoke test read the line `<Version>` of
-> `Directory.Build.props` since; a prerelease carries its suffix in that line. `VersionPrefix` and `VersionSuffix` below
+> **Note (ADR-0088, 2026-12-19):** since ADR-0088 the tag check and the smoke test read the line `<Version>` of
+> `Directory.Build.props`; a prerelease carries its suffix in that line. `VersionPrefix` and `VersionSuffix` below
 > are history.
 
 **The release is three jobs, and the push waits for both the gates and the owner.**
