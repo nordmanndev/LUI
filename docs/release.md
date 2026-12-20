@@ -1,15 +1,15 @@
 # The release
 
 > How a version of LUI reaches nuget.org (ADR-0048). The pipeline is `.github/workflows/publish.yml`; the owner does the
-> five steps of the first section **once**, and the four of the second **for every release**.
+> five steps of the first section **once**, and the three of the second **for every release**. The tag is the release
+> (ADR-0090): no one approves the push again.
 
 ## Once
 
-1. **Make the repository public** — *Settings → General → Danger Zone → Change visibility*. The environment with a
-   required reviewer (step 2) needs it on the free plan, and SourceLink needs it so that the users of the package can step
-   into the source.
+1. **Make the repository public** — *Settings → General → Danger Zone → Change visibility*. SourceLink needs it so that
+   the users of the package can step into the source.
 2. **Create the environment `nuget`** — *Settings → Environments → New environment*, name `nuget`:
-   - *Required reviewers*: the owner;
+   - *Required reviewers*: none — the tag is the approval (ADR-0090); the policy of step 3 names the environment;
    - *Deployment branches and tags*: *Selected branches and tags* → add the tag rule `v*`.
 3. **Add the policy on nuget.org** — log in, click the user name → *Trusted Publishing* → *Add policy*:
    - *Repository Owner* `nordmanndev`, *Repository* `LUI`, *Workflow File* `publish.yml` (the name only),
@@ -33,7 +33,8 @@
    `0.1.0` the suffix goes — the freeze of ADR-0026 begins with that tag.
    The lock files name the version of the projects they reference, so the restore in locked mode fails until they
    are written again: `dotnet restore Nordmann.LUI.slnx --force-evaluate`, in the same pull request.
-3. **Tag the commit of `main`** and push the tag:
+3. **Tag the commit of `main`** and push the tag. The tag is the release (ADR-0090): the push to nuget.org follows by
+   itself once the gates of every pull request are green again on the tagged commit (about fifteen minutes):
 
    ```bash
    git switch main && git pull
@@ -41,8 +42,5 @@
    git push origin v0.1.0-alpha
    ```
 
-4. **Approve the push** — *Actions → Publish → the run → Review deployments → nuget → Approve*. It is asked for after
-   the gates of every pull request are green again on the tagged commit (about five minutes).
-
 A tag on a commit that is not on `main` fails at once (*The tag is a release of main*). A failed gate fails the release
-before anyone is asked. The packages of every release stay as an artifact of its run for 90 days.
+before anything is pushed. The packages of every release stay as an artifact of its run for 90 days.
