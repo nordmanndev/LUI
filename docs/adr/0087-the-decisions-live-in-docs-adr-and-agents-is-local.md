@@ -10,7 +10,7 @@
   - `.gitignore`, `.github/workflows/ci.yml` — `.agents/` is ignored, and the CI fails when git tracks a file in it
   - `docs/README.md`, `AGENTS.md`, `README.md`, `CHANGELOG.md`, `docs/api.md`, `docs/benchmarks.md`,
     `docs/typo-dictionary.md`, `docs/tutorial/03-the-payload.md`, `docs/architecture/alignment.md`,
-    `.github/ISSUE_TEMPLATE/adr.md`, `.github/ISSUE_TEMPLATE/bug.md`, `.github/workflows/publish.yml` — the new paths
+    `.github/ISSUE_TEMPLATE/adr.md` (**deleted** with #398: an ADR has no template), `.github/ISSUE_TEMPLATE/bug.md`, `.github/workflows/publish.yml` — the new paths
   - `tests/Nordmann.LUI.Testing/Repository.cs`, `tests/Nordmann.LUI.Architecture.Tests/AdrIndexTests.cs`,
     `tests/Nordmann.LUI.Architecture.Tests/AdrPathTests.cs`, `tests/Nordmann.LUI.Architecture.Tests/ReleaseThreeTests.cs`,
     `tests/Nordmann.LUI.Architecture.Tests/SpecificationIsGoneTests.cs`,
