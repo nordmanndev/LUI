@@ -1,6 +1,7 @@
 name: Publish
 
-# The release (issue #75, ADR-0048). A tag v* on a commit of main starts it — and the tag is the owner's approval (ADR-0090).
+# The release (issue #75, ADR-0048). A tag v* on a commit of main starts it — and the tag is the owner's approval
+# (ADR-0090).
 #
 #   tag      the version of the tag is the version of Directory.Build.props (Version, with its -suffix when it is a
 #            prerelease, ADR-0053), and the tagged commit is on main

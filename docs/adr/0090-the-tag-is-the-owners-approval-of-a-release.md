@@ -12,7 +12,7 @@
   - `docs/testing.md` — the row of the release
   - `tests/Nordmann.LUI.Architecture.Tests/WorkflowRulesTests.cs` — the message of the guard of the release
   - `docs/adr/0048-the-release-is-the-pull-request-gate-the-owner-and-a-key-of-one-hour.md` — the status names this
-    record
+    record, and a note in its decision
   - `docs/adr/README.md` — the index
 - **Issues:** [#411](https://github.com/nordmanndev/LUI/issues/411)
 
@@ -31,6 +31,9 @@ version and the CHANGELOG and is reviewed, `main` is green, and the release runs
 the tagged commit. The tag itself is the owner's own act: a push of `vX.Y.Z` to a commit of `main`, which the workflow
 checks against `<Version>`.
 
+Nothing but the rights on the repository says who may push such a tag: the owner is its only maintainer, and no
+ruleset guards the tags `v*`. A tag ruleset is the lever when a second person gets write access.
+
 ## Decision
 
 **The tag is the owner's approval of a release.** When the owner pushes `vX.Y.Z`, that version is released. The push to
@@ -44,8 +47,8 @@ nuget.org follows once the tag check and the gates of every pull request are gre
 ## Consequences
 
 - **A release is the release pull request, then the tag.** Nobody needs to wait for the run and come back to it. A tag
-  pushed by mistake is a release unless a gate fails; the tag is pushed on purpose, by hand, after the release pull
-  request is merged (`docs/release.md`).
+  pushed by mistake is a release unless the tag check or a gate fails, and a version on nuget.org can be unlisted, not
+  deleted; the tag is pushed on purpose, by hand, after the release pull request is merged (`docs/release.md`).
 - **The documentation says what happens.** `docs/release.md` no longer asks for a required reviewer or an approval,
   and the comments of `publish.yml` and the row of the release in `docs/testing.md` no longer speak of one.
 - **A second look can come back** as a required reviewer on the environment `nuget`, a setting of the repository. It
