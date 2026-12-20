@@ -119,6 +119,30 @@ public sealed class PublicApiShapeTests
     }
 
     [Fact]
+    public void Nothing_is_handed_out_to_be_changed()
+    {
+        // "init, not set" and "a definition is immutable" (ADR-0013; ADR-0073, decision 2) hold for what a getter hands out as well: a
+        // get-only IList is a setter by another door — a definition with Tags.Add, or a registry with Resolvers.Add(_ => serializer),
+        // the catch-all of ADR-0072, decision 1. So no public member of the library hands out an array or a collection that can be
+        // changed; it hands out an IReadOnly* (or an immutable collection).
+        static bool Changeable(Type type) =>
+            !string.Equals(type.Namespace, "System.Collections.Immutable", StringComparison.Ordinal)
+            && (type.IsArray
+                || typeof(System.Collections.IList).IsAssignableFrom(type) || typeof(System.Collections.IDictionary).IsAssignableFrom(type)
+                || (type.IsInterface && type.IsGenericType && IsChangeableCollection(type.GetGenericTypeDefinition()))
+                || type.GetInterfaces().Any(contract => contract.IsGenericType && IsChangeableCollection(contract.GetGenericTypeDefinition())));
+        static bool IsChangeableCollection(Type definition) =>
+            definition == typeof(ICollection<>) || definition == typeof(IList<>) || definition == typeof(IDictionary<,>) || definition == typeof(ISet<>);
+        // An interface the application implements is the other way round: ILuiPayloadSerializer<T>.Serialize hands fresh bytes to LUI.
+        LibraryAssembly.GetExportedTypes()
+            .Where(type => !type.IsInterface)
+            .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Where(method => Changeable(method.ReturnType))
+            .Select(method => $"{method.DeclaringType!.Name}.{method.Name}")
+            .ShouldBeEmpty("nothing is handed out to be changed: an IReadOnly* or an immutable collection");
+    }
+
+    [Fact]
     public void Nothing_is_set_after_init_and_nothing_is_built_or_taken_apart_by_position()
     {
         // A result, a hit, an entry, an option or a report is read and written by name: a property can be set once, with init, and
@@ -293,7 +317,9 @@ public sealed class PublicApiShapeTests
             .ShouldBeEmpty("by name: the name and nothing that carries content");
         // and the first is the name: a Count(definition) would declare a definition, and a call by name declares none (ADR-0076,
         // decision 3: an index is "used as it is stored")
-        methods.Where(method => method.GetParameters() is [var first, ..] && !(first.ParameterType == typeof(string) && first.Name is "name"))
+        // (Indexes takes no name: a filter of it declares no definition either, so the pin is on the four calls by name)
+        methods.Where(method => method.Name is not "Indexes")
+            .Where(method => !(method.GetParameters() is [var first, ..] && first.ParameterType == typeof(string) && first.Name is "name"))
             .Select(method => method.Name)
             .ShouldBeEmpty("by name: the first parameter is the name, never a definition");
 
@@ -1143,7 +1169,8 @@ public sealed class PublicApiShapeTests
         typeof(LuiPayloadRegistry).IsSealed.ShouldBeTrue();
         typeof(LuiPayloadRegistry).GetConstructors().ShouldHaveSingleItem().GetParameters().ShouldBeEmpty();
 
-        var registrations = typeof(LuiPayloadRegistry).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+        // Use counts static as well: a static Use(JsonSerializerOptions) is the catch-all under the name of the way in
+        var registrations = typeof(LuiPayloadRegistry).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
             .Where(method => string.Equals(method.Name, nameof(LuiPayloadRegistry.Use), StringComparison.Ordinal))
             .ToArray();
         registrations.Length.ShouldBe(2, "a context, or a serializer for one type");
@@ -1153,9 +1180,11 @@ public sealed class PublicApiShapeTests
         // is all another member takes: a Type, or an out parameter. A Fallback(JsonSerializerOptions) is a catch-all by another door.
         typeof(LuiPayloadRegistry).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
             .Where(method => !string.Equals(method.Name, nameof(LuiPayloadRegistry.Use), StringComparison.Ordinal))
-            .Where(method => !method.GetParameters().All(parameter => parameter.IsOut || parameter.ParameterType == typeof(Type)))
+            .Where(method => !method.GetParameters().All(parameter => parameter.IsOut || parameter.ParameterType == typeof(Type))
+                || method.ReturnType == typeof(object) || typeof(Delegate).IsAssignableFrom(method.ReturnType))
             .Select(method => method.Name)
-            .ShouldBeEmpty("a member other than Use takes a Type or an out parameter, nothing else");
+            .ShouldBeEmpty("a member other than Use takes a Type or an out parameter, nothing else, and hands out no object and no delegate");
+        registrations.ShouldAllBe(method => !method.IsStatic, "Use is called on the registry of the options");
         static bool Registers(Type type) =>
             type == typeof(object)
             || (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ILuiPayloadSerializer<>))

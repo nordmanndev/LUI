@@ -73,7 +73,7 @@ The solution file `Lui.sln` was in the old format, and its name was not the name
   linked handle, no handle, entry, type argument, definition or content in the maintenance by name, the named properties of `LuiIndexInfo`, no
   serializer on a definition, no catch-all in the payload registry, an
   immutable definition, every step of `Initialize` on by default, the one constructor of an entry, `init` and not `set`
-  in the whole library, no text on a linked handle and none without its payload on a handle with one, the named members
+  in the whole library and no collection handed out to be changed, no text on a linked handle and none without its payload on a handle with one, the named members
   of a linked handle, only the builder of its kind for a definition, no conversion by position and no tuple in or out, no found positions and the named members
   of a hit and a result, the catalog as the only way to a handle, no untyped payload, a payload check only on the embedded handle with a payload, a definition with reference equality, the key and text of an
   entry set once in its constructor, the vocabulary). A rule of the design is one that a new member breaks even with its line in
