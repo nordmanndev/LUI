@@ -137,6 +137,25 @@ when somebody asks for it, not before every pull request; how is in
 
 Work is **issue-driven**, one pull request per issue.
 
+**The issues.** An issue says what it is by its GitHub issue type, and its
+state and priority by four labels:
+
+- a **Feature** is an outcome that takes two or more Tasks; its Tasks hang
+  below it as sub-issues, and an epic is a Feature;
+- a **Task** is one unit of work and exactly one pull request;
+- a **Bug** is a difference between the code and the contract (the ADRs);
+- `ready`: the issue is scoped — its acceptance criteria can be checked — and
+  can be picked up;
+- `blocked`: it waits on something outside it, named in the issue;
+- `prio:high` and `prio:low`: the order within a milestone; an issue without
+  either is in the middle;
+- a milestone is named like the version it ships in (`v0.8.0`).
+
+The templates are `feature.md`, `task.md` and `bug.md`; a blank issue stays
+possible and gets its type in triage. A decision is written as an ADR in the
+pull request of its Task: there is no ADR template. An issue that is being
+worked on has its pull request linked; there is no label for it.
+
 Every pull request has:
 
 1. a **Verification** section with the *test output*, not the words "I ran the
