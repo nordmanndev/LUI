@@ -156,10 +156,11 @@ possible and gets its type in triage. A decision is written as an ADR in the
 pull request of its Task: there is no ADR template. An issue that is being
 worked on has its pull request linked; there is no label for it.
 
-Only these four labels carry the state and the priority of an issue. The
-labels of Dependabot (`dependencies`, `.NET`, `github_actions`,
-`dotnet_sdk_package_manager`) mark its pull requests, and GitHub's default
-labels, like any other label, carry no meaning of their own.
+Only the four labels `ready`, `blocked`, `prio:high` and `prio:low` carry the
+state and the priority of an issue. The labels of Dependabot (`dependencies`,
+`.NET`, `github_actions`, `dotnet_sdk_package_manager`) mark its pull requests,
+and GitHub's default labels, like any other label, carry no meaning of their
+own.
 
 Every pull request has:
 

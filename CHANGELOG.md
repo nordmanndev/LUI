@@ -21,14 +21,15 @@ underneath the packages. Nothing needs to migrate.
   `Nordmann.LUI.slnx`.
 - **The build settings are the standards' files** (#396, ADR-0088): `.editorconfig` and `Directory.Build.props` come with
   the standards, LUI's own settings live beside them (`.globalconfig`, `Directory.Build.targets`), the version is the
-  line `<Version>`, and every restore is locked by the `packages.lock.json` of its project.
+  line `<Version>`, and every project commits its `packages.lock.json`, which the CI restores in locked mode.
 - **The checks of a pull request are the standards' three** (#395): `build-and-test`, `static-analysis` and
   `dependency-scan`, the same steps as `scripts/ci-local.sh` on a developer's machine.
 - **One long-lived branch, `main`** (#392, ADR-0086): an issue branches from `main` and comes back through one squash-merged
   pull request; a release is a pull request on `main` and then the tag.
 - **The decisions live in `docs/adr/`** (#393, ADR-0087) and the working rules in `CONTRIBUTING.md` (#394); `.agents/`
   is local and never tracked.
-- **Issues carry a type** — Feature, Task or Bug — and four labels: `ready`, `blocked`, `prio:high` and `prio:low` (#398).
+- **Issues carry a type** — Feature, Task or Bug — and their state and priority are four labels: `ready`, `blocked`,
+  `prio:high` and `prio:low` (#398).
 
 ## [0.6.0] — 2026-12-10
 
