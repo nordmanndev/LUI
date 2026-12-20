@@ -1,8 +1,6 @@
 using System.Globalization;
-
-using Shouldly;
-
 using Nordmann.LUI.Testing;
+using Shouldly;
 
 namespace Nordmann.LUI.Architecture.Tests;
 
@@ -19,8 +17,8 @@ namespace Nordmann.LUI.Architecture.Tests;
 /// </summary>
 public sealed class AdrPathTests
 {
-    /// <summary>The papers of the work: the records of the decisions.</summary>
-    private const string RecordsDirectory = ".agents/adr";
+    /// <summary>The records of the decisions.</summary>
+    private const string RecordsDirectory = "docs/adr";
 
     /// <summary>
     /// The record that is the key to the old names (ADR-0049): the records before it name the files as
@@ -33,7 +31,7 @@ public sealed class AdrPathTests
     /// a class, a member, a version — and not the path of a file.
     /// </summary>
     private static readonly string[] Extensions =
-        [".cs", ".csproj", ".md", ".sh", ".yml", ".yaml", ".txt", ".props", ".json", ".js", ".css", ".html", ".py", ".gz", ".sln"];
+        [".cs", ".csproj", ".md", ".sh", ".yml", ".yaml", ".txt", ".props", ".json", ".js", ".css", ".html", ".py", ".gz", ".sln", ".slnx"];
 
     [Fact]
     public void Every_path_of_a_record_names_a_file_that_exists()

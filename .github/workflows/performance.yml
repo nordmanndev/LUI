@@ -73,7 +73,7 @@ jobs:
           JSON
 
       - name: Build
-        run: dotnet build Lui.sln --configuration Release --no-restore
+        run: dotnet build Nordmann.LUI.slnx --configuration Release --no-restore
 
       # The machine of this run, written down: a number without a machine is a
       # rumour (docs/benchmarks.md).

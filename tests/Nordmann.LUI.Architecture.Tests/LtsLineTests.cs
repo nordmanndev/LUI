@@ -1,9 +1,8 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
-using Shouldly;
-
 using Nordmann.LUI.Testing;
+using Shouldly;
 
 namespace Nordmann.LUI.Architecture.Tests;
 
@@ -21,7 +20,7 @@ public sealed class LtsLineTests
     public void Every_project_targets_net10()
     {
         var projects = Directory.EnumerateFiles(Root, "*.csproj", SearchOption.AllDirectories)
-            .Where(path => !IsBuildOutput(path))
+            .Where(path => !IsBuildOutput(path) && !Repository.IsInLocalFolder(path))
             .Append(Path.Combine(Root, "Directory.Build.props"));
 
         foreach (var project in projects)
@@ -46,10 +45,13 @@ public sealed class LtsLineTests
     [Fact]
     public void The_packages_of_microsoft_stay_on_their_10_line()
     {
+        // Two packages of Microsoft have versions of their own and are not on the line of .NET: the test SDK (18.x), and the
+        // analyzer of the public API, whose versions are the ones of the compiler (5.x; ADR-0089).
+        string[] ownLine = ["Microsoft.NET.Test.Sdk", "Microsoft.CodeAnalysis.PublicApiAnalyzers"];
         var versions = XDocument.Load(Path.Combine(Root, "Directory.Packages.props")).Descendants()
             .Where(e => string.Equals(e.Name.LocalName, "PackageVersion", StringComparison.Ordinal))
             .Select(e => (Name: (string)e.Attribute("Include")!, Version: (string)e.Attribute("Version")!))
-            .Where(p => p.Name.StartsWith("Microsoft.", StringComparison.Ordinal) && !string.Equals(p.Name, "Microsoft.NET.Test.Sdk", StringComparison.Ordinal))
+            .Where(p => p.Name.StartsWith("Microsoft.", StringComparison.Ordinal) && !ownLine.Contains(p.Name, StringComparer.Ordinal))
             .ToList();
 
         versions.ShouldNotBeEmpty();

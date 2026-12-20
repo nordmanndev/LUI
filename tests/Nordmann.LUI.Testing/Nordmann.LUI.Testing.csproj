@@ -37,8 +37,4 @@
     <ProjectReference Include="../../src/Nordmann.LUI/Nordmann.LUI.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <PackageReference Include="Meziantou.Analyzer" PrivateAssets="all" />
-  </ItemGroup>
-
 </Project>

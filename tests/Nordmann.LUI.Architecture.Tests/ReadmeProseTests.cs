@@ -1,7 +1,6 @@
 using System.Text.RegularExpressions;
-using Shouldly;
-
 using Nordmann.LUI.Testing;
+using Shouldly;
 
 namespace Nordmann.LUI.Architecture.Tests;
 
@@ -75,9 +74,8 @@ public sealed class ReadmeProseTests
     {
         // the badge and the sentence "The version is …" are written by hand — and stood at 0.2.0 on the day 0.3.0 was released
         var props = File.ReadAllText(Path.Combine(Repository.RootPath, "Directory.Build.props"));
-        var prefix = Regex.Match(props, "<VersionPrefix>(?<v>[^<]+)</VersionPrefix>", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1)).Groups["v"].Value;
-        var suffix = Regex.Match(props, "<VersionSuffix>(?<v>[^<]+)</VersionSuffix>", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1)).Groups["v"].Value;
-        var version = suffix.Length == 0 ? prefix : $"{prefix}-{suffix}";
+        var version = Regex.Match(props, "<Version>(?<v>[^<]+)</Version>", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1)).Groups["v"].Value;
+        version.ShouldNotBeEmpty("Directory.Build.props holds the version of the packages");
         var readme = File.ReadAllText(Path.Combine(Repository.RootPath, "README.md"));
 
         Regex.Match(readme, @"img\.shields\.io/badge/version-(?<v>[0-9A-Za-z.]+(?:--[0-9A-Za-z.]+)?)-", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1))

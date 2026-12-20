@@ -1,58 +1,79 @@
 ---
 name: Task
-about: One unit of work — code or docs — produces exactly one PR
-title: "[TASK] <short imperative>"
-labels: status:queued, type:task
-assignees: ''
-
+about: One unit of work — exactly one PR
+title: ""
+type: Task
+labels: []
 ---
-
-> One issue, one PR. The issue body is the contract; the acceptance criteria
-> are what the PR is checked against.
 
 ## Context
 
-<!--
-Why is this task needed now? Link the parent issue. Name the decisions
-(ADRs) it implements, and the ones it touches.
--->
+**Parent:** the Feature this Task is a sub-issue of, or the Bug it fixes (or "none")
 
-**Parent issue:** #<number> (or "none — standalone task")
+<!-- Why now? Which rules and which ADRs of this project apply? -->
 
-**ADRs:** ADR-<number>, ADR-<number> (or "none")
+**ADRs:** ADR-<number> (or "none"). A new decision is written as an ADR in the pull request of this Task: there is no ADR template.
 
 **Affected area(s):**
 - [ ] `src/Nordmann.LUI/`
+- [ ] `src/Nordmann.LUI.Hosting/`
 - [ ] `tests/`
 - [ ] `benchmarks/`
 - [ ] `samples/Lui.Sample/`
 - [ ] `docs/`
 - [ ] CI / build wiring
 
-## Acceptance criteria
+## Task
 
+**Acceptance criteria:**
 <!--
-Concrete and checkable. "The query works" is not a criterion;
-"a query for 'apfelkuch' returns 'Apfelkuchen' first" is.
+One criterion = one check. Behaviour and artefacts are listed apart.
+Delete a heading that has no criterion.
+
+Behaviour: one sentence — "When <trigger>, the <subject> shall <observable outcome>."
+Example: "When the note does not exist, the endpoint shall return 404 with
+errorCode `note.not_found`."
+The other sentence forms: "While <state>, the <subject> shall <outcome>.",
+"If <condition>, then the <subject> shall <outcome>.", "Where <feature> is
+enabled, the <subject> shall <outcome>.", and "The <subject> shall <outcome>."
+(always). The test's name shows the trigger and the outcome; shortened is
+fine, the sentence is not needed word for word.
+
+Artefact: a fact — a file, a record or a state that exists — and the file or
+the step that shows it. Example: "`docs/domain/<context>.md` names the new
+aggregate — check: `docs/domain/<context>.md`".
+
+Never "works correctly": a criterion that cannot name its trigger and its
+outcome is not ready — ask. A criterion is ticked only when the test or the
+check that proves it is named and green.
 -->
 
-- [ ] <criterion>
-- [ ] <criterion>
+### Behaviour
+
+- [ ] When <trigger>, the <subject> shall <observable outcome>. — test: <test name>
+- [ ] If <condition>, then the <subject> shall <observable outcome>. — test: <test name>
+
+### Artefacts
+
+- [ ] <a fact: a file, a record or a state that exists> — check: <the file or the step>
+
+**Out of scope (do NOT do):**
+- <what the agent must not touch>
+
+## Procedure
+
+<!-- The skill or the steps to follow. -->
 
 ## Verification
 
-<!--
-What proves it. Name the test, the measurement, the command. "I ran the tests"
-is not a verification — the output is.
--->
+- [ ] Build and all tests green; the PR shows the commands and the test counts
+- [ ] Architecture tests green
+- [ ] `dotnet pack` and `tools/package-smoke-test.sh` green (if the package changes)
+- [ ] The measurement, before and after (if the Task touches performance)
+- [ ] `CHANGELOG.md` updated (if public API changed)
 
-- [ ] `dotnet test` — <expected result>
-- [ ] `dotnet pack` + `tools/package-smoke-test.sh` — <expected result>
-- [ ] <measurement, if the task touches performance>
+## Risk
 
-## Notes
+**Blast radius:** <low / medium / high>
 
-<!--
-Anything the implementer needs to know and cannot derive from the repository:
-the trap, the edge case, the decision that is already made.
--->
+**Rollback plan:** <one line>

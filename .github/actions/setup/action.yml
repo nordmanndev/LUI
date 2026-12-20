@@ -1,5 +1,5 @@
-# The setup of every job that builds (issue #74, ADR-0047): the SDK that global.json names, the NuGet cache, the restore
-# of the solution — in one place, so that five jobs do not spell it five times.
+# The setup of every job that builds (issue #74, ADR-0047): the SDK that global.json names, the NuGet cache, the locked
+# restore of the solution — in one place, so that five jobs do not spell it five times.
 #
 # A composite action is read from the checked-out tree: the job checks the repository out first, then calls it.
 name: Setup
@@ -22,11 +22,13 @@ runs:
     - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.nuget/packages
-        key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', 'Directory.Build.props', '**/*.csproj') }}
+        key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', 'Directory.Build.props', '**/*.csproj', '**/packages.lock.json') }}
         restore-keys: |
           nuget-${{ runner.os }}-
 
+    # Locked mode (ADR-0088): the restore takes exactly the packages of the committed packages.lock.json files, and a
+    # project whose references no longer match its lock file fails here instead of resolving something new.
     - name: Restore
       if: inputs.restore == 'true'
       shell: bash
-      run: dotnet restore Lui.sln
+      run: dotnet restore Nordmann.LUI.slnx --locked-mode

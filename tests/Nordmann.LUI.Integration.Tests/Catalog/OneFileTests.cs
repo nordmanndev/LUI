@@ -1,8 +1,7 @@
 using System.Security.Cryptography;
 using Microsoft.Data.Sqlite;
-using Shouldly;
-
 using Nordmann.LUI.Integration.Tests.Linked;
+using Shouldly;
 
 namespace Nordmann.LUI.Integration.Tests.Catalog;
 

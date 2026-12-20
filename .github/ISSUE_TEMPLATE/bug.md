@@ -1,44 +1,54 @@
 ---
 name: Bug
-about: Something behaves differently from the contract
-title: "[BUG] <what is wrong>"
-labels: status:queued, type:task
-assignees: ''
+about: A reproducible defect
+title: ""
 type: Bug
-
+labels: []
 ---
 
-> A bug is a difference between the code and the **contract**. The contract is
-> the set of the [ADRs](../../.agents/adr/README.md) (ADR-0061). If a decision is
-> the wrong one, that is not a bug — that is a new ADR.
+## What happened
 
-## What happens
+**Observed:** <error, log line, wrong output>
 
-<!--
-The observed behaviour. Concrete: the input, the output, the error.
--->
+**Expected:** <what should have happened — in the criterion's sentence form: "When <trigger>, the <subject> shall <outcome>.">
 
-## What the contract says
+**Frequency:** <always / intermittent / once>
 
-<!--
-The decision and the sentence. Quote it.
--->
+## How to reproduce
 
-**ADR:** ADR-<number>
+1. <step>
+2. <step>
 
-## Reproduction
+**Environment:** <branch or commit, tenant if any>
+
+## Acceptance criteria
 
 <!--
-The smallest thing that shows it: the test, the query, the call.
+One criterion = one check. Behaviour and artefacts are listed apart.
+Delete a heading that has no criterion.
+
+Behaviour: the first criterion is the Expected sentence above — one sentence
+with a trigger and an outcome ("When <trigger>, the <subject> shall
+<outcome>."; or "While <state>, ...", "If <condition>, then ...", "Where
+<feature> is enabled, ...", "The <subject> shall ..."). The test's name shows
+the trigger and the outcome; shortened is fine.
+
+Artefact: a fact — a file, a record or a state that exists — and the file or
+the step that shows it. The regression test is one.
+
+Each line names its test or its check, so the PR's table can be written from
+the issue. A criterion is ticked only when that test or check is named and
+green.
 -->
 
-```csharp
-// or SQL, or a shell command
-```
+### Behaviour
 
-## Notes
+- [ ] When <trigger>, the <subject> shall <the expected outcome>. — test: <test name>
 
-<!--
-Suspected cause, if you have one. A wrong suspicion is still useful — it
-saves the next person a day.
--->
+### Artefacts
+
+- [ ] A regression test reproduces the bug and is green after the fix — check: <test name>
+
+## Risk
+
+**Blast radius:** <low / medium / high>
