@@ -1,6 +1,6 @@
 # 0048 — The release: the gates of every pull request, the owner's approval, a key of one hour
 
-- **Status:** Accepted
+- **Status:** Accepted; the approval in the run superseded by [0090](./0090-the-tag-is-the-owners-approval-of-a-release.md)
 - **Date:** 2026-11-08
 - **Builds on:** [0018](./0018-two-packages-core-and-hosting.md) (two packages, one version),
   [0026](./0026-the-public-api-from-0-1-0-on-grows-only-additively.md) (the freeze from the tag on),
@@ -31,6 +31,9 @@ the users of the package.
 > **Note (ADR-0088, 2026-12-19):** since ADR-0088 the tag check and the smoke test read the line `<Version>` of
 > `Directory.Build.props`; a prerelease carries its suffix in that line. `VersionPrefix` and `VersionSuffix` below
 > are history.
+
+> **Note (ADR-0090, 2026-12-20):** the environment `nuget` has no required reviewer: the tag is the owner's approval,
+> and the push follows the gates. What this record says of an approval in the run is history.
 
 **The release is three jobs, and the push waits for both the gates and the owner.**
 

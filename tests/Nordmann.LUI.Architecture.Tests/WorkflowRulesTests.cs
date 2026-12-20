@@ -106,7 +106,7 @@ public sealed partial class WorkflowRulesTests
         var needs = NeedsList().Match(body).Groups["needs"].Value.Split(',').Select(need => need.Trim()).ToArray();
         needs.Contains(gate[0], StringComparer.Ordinal)
             .ShouldBeTrue($"The push needs the gates ({gate[0]}) — it does not run before they are green; it needs {string.Join(", ", needs)}.");
-        body.ShouldContain("\n    environment: nuget", Case.Sensitive, "The push runs in the environment the owner approves.");
+        body.ShouldContain("\n    environment: nuget", Case.Sensitive, "The push runs in the environment that the policy of Trusted Publishing names (ADR-0048, ADR-0090).");
         body.ShouldContain("id-token: write", Case.Sensitive, "The push asks GitHub for the OIDC token of Trusted Publishing.");
         body.ShouldContain("uses: NuGet/login@", Case.Sensitive, "The key of the push is the one nuget.org issues for one hour.");
         body.ShouldNotContain("secrets.NUGET_API_KEY", Case.Sensitive, "No key of nuget.org is stored in the repository.");
