@@ -156,7 +156,7 @@ A test that cannot run — the whole word list is not there — is **skipped wit
 
 A test whose verdict depends on the clock carries `[Trait("Category", "Timing")]`: on a loaded runner it can turn red
 without a fault — the most expensive kind of flake, because it costs the trust in the whole suite. The trait makes the
-fast local loop expressible (`dotnet test Lui.sln --filter "Category!=Timing"`), and the guard `TimingTraitTests` finds
+fast local loop expressible (`dotnet test Nordmann.LUI.slnx --filter "Category!=Timing"`), and the guard `TimingTraitTests` finds
 the tests that read the clock — in the body or in a helper of their file — and fails when one of them has no trait.
 
 ## How to write a new test

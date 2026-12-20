@@ -120,7 +120,8 @@ Which check for what:
 - A tool that opens a file it does not know can list, count, check and maintain every index of it. A health endpoint calls `Check(name)` and
   reads no payload.
 - `LuiIndexInfo` is public API: a new member of it is a break for a caller that constructs one only if it is a `required` property; a
-  caller reads it. The guard `PublicApiShapeTests` lists the members without a filter.
+  caller reads it. The guard `PublicApiShapeTests` listed the members without a filter until ADR-0089. (Since then the compiler checks the
+  members against `PublicAPI.Shipped.txt`; `PublicApiShapeTests` keeps what the file does not record.)
 - Each operation by name builds a runtime — the prepared SQL of the index — for the call. The cost is measured with the rest of the
   release (#275); no benchmark is part of this change.
 - `catalog.Initialize()`, the registration of the outbox and the host pattern are decisions 8–16 below.
@@ -194,7 +195,7 @@ defaults**; the hosting package keeps only what needs a background loop.
 
 ### Consequences (#266)
 
-- Every new public type is in `docs/api.md` and in the guard `PublicApiShapeTests` with its members unfiltered; `LuiInitializeStep` and `LuiInitializeIndexReport` are the two types the issue implies but does not name
+- Every new public type is in `docs/api.md` and in the guard `PublicApiShapeTests` with its members unfiltered (since ADR-0089 in `PublicAPI.Shipped.txt`, which the compiler checks); `LuiInitializeStep` and `LuiInitializeIndexReport` are the two types the issue implies but does not name
   (the step of a progress, and a line of the report). `LuiIndexInfo` gains a `required` property: a caller that constructs one sets it.
 - `Indexes()` is no longer free of reads for a catalog with linked indexes: one connection and one small snapshot per linked index. A health check that polls it every second has it in its budget; #275 measures it with the
   rest of the release.

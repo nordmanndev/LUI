@@ -88,6 +88,15 @@ export DOTNET_CLI_TELEMETRY_OPTOUT=1
 
 failures=0
 
+# declare_public_api <line>… — inside a copy: the developer who changes the public surface also records it in
+# src/Nordmann.LUI/PublicAPI.Unshipped.txt (ADR-0089), so the compiler lets the change through and the test behind it has to
+# catch it. A removed member is written *REMOVED*<line>. Without it the analyzer refuses the build (RS0016, RS0017) and the test
+# never runs: that would prove the compiler, not the rule of the test. It writes the file of Nordmann.LUI only: no mutation
+# touches the surface of Nordmann.LUI.Hosting yet; one that does needs the file of that package.
+declare_public_api() {
+  printf '%s\n' "$@" >> src/Nordmann.LUI/PublicAPI.Unshipped.txt
+}
+
 prepare_copy() {
   local name="$1"
   local target="${WORK}/${name}"
@@ -125,10 +134,10 @@ expect_caught() {
     failures=$((failures + 1))
   elif echo "${output}" | grep -q "Failed!"; then
     echo "PASS  ${name}: CAUGHT BY TEST"
-  elif echo "${output}" | grep -qE "error (NU|MSB|CS)[0-9]+"; then
+  elif echo "${output}" | grep -qE "error (NU|MSB|CS|RS)[0-9]+"; then
     # The build refused the mutation, and the test of the filter never ran: it proves nothing about the test.
     echo "FAIL  ${name}: REFUSED BY BUILD — the mutation was meant for a test; rewrite it so that it builds"
-    echo "${output}" | grep -E "error (NU|MSB|CS)[0-9]+" | head -3
+    echo "${output}" | grep -E "error (NU|MSB|CS|RS)[0-9]+" | head -3
     failures=$((failures + 1))
   else
     echo "FAIL  ${name}: nothing reacted to the mutation"
@@ -157,9 +166,9 @@ expect_refused() {
 
   if echo "${output}" | grep -qE "error ${code}\b"; then
     echo "PASS  ${name}: REFUSED BY BUILD (${code})"
-  elif echo "${output}" | grep -qE "error (NU|MSB|CS)[0-9]+"; then
+  elif echo "${output}" | grep -qE "error (NU|MSB|CS|RS)[0-9]+"; then
     echo "FAIL  ${name}: refused by the build, but not with ${code} — the guard is not the one the script names"
-    echo "${output}" | grep -E "error (NU|MSB|CS)[0-9]+" | head -3
+    echo "${output}" | grep -E "error (NU|MSB|CS|RS)[0-9]+" | head -3
     failures=$((failures + 1))
   else
     echo "FAIL  ${name}: the build accepted the mutation — the toolchain does not guard this rule"
@@ -410,29 +419,29 @@ expect_caught "a-report-without-the-first-group-of-its-cases" "${ARCHITECTURE_PR
 #     still builds and only the guard of the vocabulary can react.
 expect_caught "the-old-word-returns-to-the-public-surface" "${ARCHITECTURE_PROJECT}" \
   "FullyQualifiedName~Embedded_and_Linked" \
-  "grep -rl --include=*.cs TypoDictionaryNotReady src tests | xargs sed -i 's/TypoDictionaryNotReady/OwnedSkipped/g'"
+  "grep -rl --include=*.cs --include=PublicAPI.Shipped.txt TypoDictionaryNotReady src tests | xargs sed -i 's/TypoDictionaryNotReady/OwnedSkipped/g'"
 
 # 20. A setting of the query exists only on one side (review of 2026-11-04, B.2):
 #     LuiQueryOptions gets a property that LuiQuery has no method for.
 expect_caught "an-option-without-a-method-on-the-query" "${ARCHITECTURE_PROJECT}" \
   "FullyQualifiedName~Every_option_of_a_query_can_be_set_on_the_query" \
-  "sed -i 's|    public bool TrackTimings { get; init; }|    public bool TrackTimings { get; init; }\n\n    /// <summary>x</summary>\n    public bool Extra { get; init; }|' src/Nordmann.LUI/LuiQueryOptions.cs"
+  "sed -i 's|    public bool TrackTimings { get; init; }|    public bool TrackTimings { get; init; }\n\n    /// <summary>x</summary>\n    public bool Extra { get; init; }|' src/Nordmann.LUI/LuiQueryOptions.cs && declare_public_api 'Nordmann.LUI.LuiQueryOptions.Extra.get -> bool' 'Nordmann.LUI.LuiQueryOptions.Extra.init -> void'"
 
 # 21. A member joins the base of the handles that only reads (B.3, ADR-0073). The tree builds, and only the guard can react.
 expect_caught "a-member-joins-the-read-interface" "${ARCHITECTURE_PROJECT}" \
   "FullyQualifiedName~The_read_side_of_a_handle_only_reads" \
-  "perl -0pi -e 's|(    internal Database Database => _database;)|    /// <summary>x</summary>\n    public void Extra() { }\n\n\$1|' src/Nordmann.LUI/LuiIndexOfKey.cs"
+  "perl -0pi -e 's|(    internal Database Database => _database;)|    /// <summary>x</summary>\n    public void Extra() { }\n\n\$1|' src/Nordmann.LUI/LuiIndexOfKey.cs && declare_public_api 'Nordmann.LUI.LuiIndex<TKey>.Extra() -> void'"
 
 # 22. An event joins the base of the handles that only reads (review of pull request 47, M5): an event
 #     is neither a property nor a method without a special name, so the guard has to ask for events.
 expect_caught "an-event-joins-the-read-interface" "${ARCHITECTURE_PROJECT}" \
   "FullyQualifiedName~The_read_side_of_a_handle_only_reads" \
-  "perl -0pi -e 's|(    internal Database Database => _database;)|    /// <summary>x</summary>\n    public event System.EventHandler? Extra { add { } remove { } }\n\n\$1|' src/Nordmann.LUI/LuiIndexOfKey.cs"
+  "perl -0pi -e 's|(    internal Database Database => _database;)|    /// <summary>x</summary>\n    public event System.EventHandler? Extra { add { } remove { } }\n\n\$1|' src/Nordmann.LUI/LuiIndexOfKey.cs && declare_public_api 'Nordmann.LUI.LuiIndex<TKey>.Extra -> System.EventHandler?'"
 
 # 23. The base of the handles loses a maintenance member (B.3): the engine keeps the method, so the tree builds.
 expect_caught "a-write-interface-loses-a-maintenance-member" "${ARCHITECTURE_PROJECT}" \
   "FullyQualifiedName~The_read_side_of_a_handle_only_reads" \
-  "sed -i 's|    public void Optimize()|    internal void Optimize()|' src/Nordmann.LUI/LuiIndexOfKey.cs"
+  "sed -i 's|    public void Optimize()|    internal void Optimize()|' src/Nordmann.LUI/LuiIndexOfKey.cs && declare_public_api '*REMOVED*Nordmann.LUI.LuiIndex<TKey>.Optimize() -> void'"
 
 # 24. The client of the sample (PR-011, ADR-0027). Each mutation is a thing that would go wrong on a tired day, and the
 #     guard `SampleClientTests` has to notice — the client has no build, so nothing else does.
@@ -467,7 +476,7 @@ expect_caught "the-page-gets-an-inline-script" "${ARCHITECTURE_PROJECT}" \
 #       the type of the payload is declared. It builds; the guard of the public API reacts.
 expect_caught "the-key-hit-gets-a-payload-property" "${ARCHITECTURE_PROJECT}" \
   "FullyQualifiedName~The_hit_carries_its_payload_only_when_the_handle_knows_its_type" \
-  "sed -i 's|    /// <summary>The weight of the entry.</summary>|    /// <summary>x</summary>\n    public object? Payload => null;\n\n    /// <summary>The weight of the entry.</summary>|' src/Nordmann.LUI/LuiHitOfKey.cs"
+  "sed -i 's|    /// <summary>The weight of the entry.</summary>|    /// <summary>x</summary>\n    public object? Payload => null;\n\n    /// <summary>The weight of the entry.</summary>|' src/Nordmann.LUI/LuiHitOfKey.cs && declare_public_api 'Nordmann.LUI.LuiHit<TKey>.Payload.get -> object?'"
 
 # 24b3. The payload is not loaded with the query (ADR-0074): the hit holds the default of its type, where the payload was to
 #       be. It builds; the test that reads the payload of a hit has to see the value.
@@ -988,7 +997,7 @@ expect_caught "an-unreadable-row-thrown-without-a-look-at-the-file" "${INTEGRATI
 #       every type — the owner's rule is that there is none. It builds; only the guard of the shape can react.
 expect_caught "the-registry-gets-a-catch-all" "${ARCHITECTURE_PROJECT}" \
   "FullyQualifiedName~The_payload_registry_has_no_catch_all_and_binds_the_serializer_to_the_type" \
-  "sed -i 's|    /// <summary>The copy the catalog works on: what is registered now, and nothing that is registered later.</summary>|    /// <summary>x</summary>\n    public LuiPayloadRegistry Use(object serializer) => this;\n\n    /// <summary>The copy the catalog works on: what is registered now, and nothing that is registered later.</summary>|' src/Nordmann.LUI/LuiPayloadRegistry.cs"
+  "sed -i 's|    /// <summary>The copy the catalog works on: what is registered now, and nothing that is registered later.</summary>|    /// <summary>x</summary>\n    public LuiPayloadRegistry Use(object serializer) => this;\n\n    /// <summary>The copy the catalog works on: what is registered now, and nothing that is registered later.</summary>|' src/Nordmann.LUI/LuiPayloadRegistry.cs && declare_public_api 'Nordmann.LUI.LuiPayloadRegistry.Use(object! serializer) -> Nordmann.LUI.LuiPayloadRegistry!'"
 
 # 35r. Two contexts that know a type: the first one wins (issue #260, ADR-0072): the order of the Use calls decides — the silent precedence the
 #       registry refuses.
@@ -1014,7 +1023,7 @@ expect_caught "the-format-is-not-part-of-the-fingerprint" "${INTEGRATION_PROJECT
 # 35v. A second way to serialize appears in the options (issue #260, ADR-0072, #268): a catalog has one way to serialize payloads, the registry.
 expect_caught "a-second-serializer-option-appears" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~PayloadFingerprintTests.The_registry_is_the_only_way_to_serialize_payloads" \
-  "sed -i 's|    public LuiPragmas Pragmas { get; init; } = new();|    public LuiPragmas Pragmas { get; init; } = new();\n\n    /// <summary>x</summary>\n    public object? PayloadSerializer { get; init; }|' src/Nordmann.LUI/LuiCatalogOptions.cs"
+  "sed -i 's|    public LuiPragmas Pragmas { get; init; } = new();|    public LuiPragmas Pragmas { get; init; } = new();\n\n    /// <summary>x</summary>\n    public object? PayloadSerializer { get; init; }|' src/Nordmann.LUI/LuiCatalogOptions.cs && declare_public_api 'Nordmann.LUI.LuiCatalogOptions.PayloadSerializer.get -> object?' 'Nordmann.LUI.LuiCatalogOptions.PayloadSerializer.init -> void'"
 
 # 35w. A payload that cannot be read is made a configuration error (issue #260, ADR-0072): a payload error is not a configuration error.
 #      (The other direction — a type the registry does not know wrapped as a payload error — cannot happen any more: the type is

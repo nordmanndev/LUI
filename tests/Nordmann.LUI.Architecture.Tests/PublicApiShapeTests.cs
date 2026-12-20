@@ -38,12 +38,18 @@ public sealed class PublicApiShapeTests
     public void The_public_api_is_synchronous()
     {
         // Microsoft.Data.Sqlite has no async I/O; a Task-returning API would be
-        // a lie about latency (ADR-0016).
+        // a lie about latency (ADR-0016, ADR-0073). A ValueTask or an IAsyncEnumerable that is returned is the same lie in
+        // another type; an IAsyncEnumerable that is taken is the application's stream, and Sync reads it synchronously.
+        static bool Awaitable(Type type) =>
+            typeof(Task).IsAssignableFrom(type)
+            || type == typeof(ValueTask)
+            || (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ValueTask<>))
+            || (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IAsyncEnumerable<>));
         var offenders = PackageAssemblies
             .SelectMany(assembly => assembly.GetExportedTypes())
             .SelectMany(type => type.GetMethods(
                 BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
-            .Where(method => typeof(Task).IsAssignableFrom(method.ReturnType))
+            .Where(method => Awaitable(method.ReturnType) || method.Name.EndsWith("Async", StringComparison.Ordinal))
             .Select(method => $"{method.DeclaringType?.Name}.{method.Name}")
             .OrderBy(name => name, StringComparer.Ordinal)
             .ToArray();
@@ -90,6 +96,7 @@ public sealed class PublicApiShapeTests
             "LuiHit", "LuiResult", "LuiTimings", "LuiQueryOptions", "LuiCatalogOptions",
             "LuiLinkedSyncReport", "LuiSyncOptions", "LuiSyncReport", "LuiIntegrityReport",
             "LuiIndexInfo", "LuiExplanation", "LuiCorrectionExplanation", "LuiCorrectionVariant",
+            "LuiPayloadCheck", "LuiUnreadablePayload",
         ];
 
         // LuiHit and LuiResult have two generic forms each (ADR-0073: without and with a payload; the non-generic forms went with #268): the guard counts all forms of a name
@@ -109,6 +116,84 @@ public sealed class PublicApiShapeTests
         LibraryAssembly.GetExportedTypes().Count(type => named.Contains(TypeNames.Of(type), StringComparer.Ordinal)).ShouldBe(named.Length + genericForms);
         LibraryAssembly.GetExportedTypes().Where(type => type.IsGenericTypeDefinition && TypeNames.Of(type) is "LuiHit" or "LuiResult")
             .Select(TypeNames.Of).Order(StringComparer.Ordinal).ShouldBe(["LuiHit", "LuiHit", "LuiResult", "LuiResult"]);
+    }
+
+    [Fact]
+    public void Nothing_is_handed_out_to_be_changed()
+    {
+        // "init, not set" and "a definition is immutable" (ADR-0013; ADR-0073, decision 2) hold for what a getter hands out as well: a
+        // get-only IList is a setter by another door — a definition with Tags.Add, or a registry with Resolvers.Add(_ => serializer),
+        // the catch-all of ADR-0072, decision 1. So no public member of the library hands out an array or a collection that can be
+        // changed; it hands out an IReadOnly* (or an immutable collection).
+        static bool Changeable(Type type) =>
+            !string.Equals(type.Namespace, "System.Collections.Immutable", StringComparison.Ordinal)
+            && (type.IsArray
+                || typeof(System.Collections.IList).IsAssignableFrom(type) || typeof(System.Collections.IDictionary).IsAssignableFrom(type)
+                || (type.IsInterface && type.IsGenericType && IsChangeableCollection(type.GetGenericTypeDefinition()))
+                || type.GetInterfaces().Any(contract => contract.IsGenericType && IsChangeableCollection(contract.GetGenericTypeDefinition())));
+        static bool IsChangeableCollection(Type definition) =>
+            definition == typeof(ICollection<>) || definition == typeof(IList<>) || definition == typeof(IDictionary<,>) || definition == typeof(ISet<>);
+        // An interface the application implements is the other way round: ILuiPayloadSerializer<T>.Serialize hands fresh bytes to LUI.
+        LibraryAssembly.GetExportedTypes()
+            .Where(type => !type.IsInterface)
+            .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Where(method => Changeable(method.ReturnType))
+            .Select(method => $"{method.DeclaringType!.Name}.{method.Name}")
+            .ShouldBeEmpty("nothing is handed out to be changed: an IReadOnly* or an immutable collection");
+    }
+
+    [Fact]
+    public void Nothing_is_set_after_init_and_nothing_is_built_or_taken_apart_by_position()
+    {
+        // A result, a hit, an entry, an option or a report is read and written by name: a property can be set once, with init, and
+        // never again (ADR-0013: "init properties"; docs/api.md for the types of Initialize and the weight and priority of an entry).
+        // The library has no public setter at all — not on a handle, a catalog or a registry either — so the guard takes every type of
+        // it. The members are the compiler's to check since ADR-0089; a setter with its line in PublicAPI.Unshipped.txt would still build.
+        LibraryAssembly.GetExportedTypes()
+            .SelectMany(type => type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Where(property => property.SetMethod is { IsPublic: true } setter
+                && !setter.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(System.Runtime.CompilerServices.IsExternalInit)))
+            .Select(property => $"{property.DeclaringType!.Name}.{property.Name}")
+            .ShouldBeEmpty("init, not set");
+        LibraryAssembly.GetExportedTypes()
+            .Where(type => !type.IsEnum)
+            .SelectMany(type => type.GetFields(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Where(field => !field.IsInitOnly && !field.IsLiteral)
+            .Select(field => $"{field.DeclaringType!.Name}.{field.Name}")
+            .ShouldBeEmpty("no field can be written either");
+
+        // An entry has its one constructor: the key and the text, and the payload where there is one (ADR-0013: `LuiEntry(Key, Text)
+        // { Weight, Priority, Payload }`). The rest is named; a second constructor with a position more would be a new positional
+        // parameter, a break (CONTRIBUTING.md), even with its line in the file.
+        typeof(LuiEntry<>).GetConstructors().ShouldHaveSingleItem().GetParameters().Select(parameter => parameter.Name).ShouldBe(["key", "text"]);
+        typeof(LuiEntry<,>).GetConstructors().ShouldHaveSingleItem().GetParameters().Select(parameter => parameter.Name).ShouldBe(["key", "text", "payload"]);
+        // nor a factory or a conversion that builds one by position: an Of(key, text, weight) or a tuple that turns into an entry
+        foreach (var entry in new[] { typeof(LuiEntry<>), typeof(LuiEntry<,>) })
+        {
+            entry.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
+                .Where(method => method.ReturnType.IsGenericType && method.ReturnType.GetGenericTypeDefinition() == entry)
+                .Select(method => method.Name)
+                .ShouldBeEmpty($"{entry.Name} is made by its one constructor");
+        }
+
+        // No public type is taken apart by position: an entry is built from its key and its text, and a hit, a result or a report is
+        // read by name — a Deconstruct would hand the caller the positions. PublicAPI.Shipped.txt lists one if it comes, and its line in
+        // the file still hands them out (ADR-0089).
+        PackageAssemblies.SelectMany(assembly => assembly.GetExportedTypes())
+            .Where(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
+                .Any(method => string.Equals(method.Name, "Deconstruct", StringComparison.Ordinal)))
+            .Select(type => type.Name)
+            .ShouldBeEmpty("named properties, not positions");
+        // nor through a conversion to or from a tuple: (key, text) = hit would hand out the positions, and five TimeSpans that turn into
+        // timings would swap places without a compiler error (ADR-0013)
+        static bool IsTuple(Type type) =>
+            type.IsGenericType && type.GetGenericTypeDefinition().FullName?.StartsWith("System.ValueTuple`", StringComparison.Ordinal) == true;
+        PackageAssemblies.SelectMany(assembly => assembly.GetExportedTypes())
+            .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Where(method => method.Name is "op_Implicit" or "op_Explicit"
+                && (IsTuple(method.ReturnType) || method.GetParameters().Any(parameter => IsTuple(parameter.ParameterType))))
+            .Select(method => $"{method.DeclaringType!.Name}.{method.Name}")
+            .ShouldBeEmpty("named properties, not positions: no conversion to or from a tuple");
     }
 
     [Fact]
@@ -163,213 +248,172 @@ public sealed class PublicApiShapeTests
     }
 
     [Fact]
-    public void The_key_types_are_long_int_string_and_guid()
+    public void The_key_and_format_exceptions_are_sealed_and_only_the_library_throws_them()
     {
         // ADR-0073, issue #270: `LuiKeyType` is the key type a definition stores, exactly; `LuiKeyKind` (numbers or texts) went with the old
-        // calls (#268). A renumbered value is a break (CONTRIBUTING.md), so the numbers are part of the guard.
-        Enum.GetNames<LuiKeyType>().ShouldBe(["Long", "Int", "String", "Guid"]);
-        Enum.GetValues<LuiKeyType>().Select(value => (int)value).ShouldBe([0, 1, 2, 3]);
-
-        const BindingFlags declared = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-        static string[] Surface(Type type) =>
-            [.. type.GetProperties(declared).Select(property => $"{TypeText(property.PropertyType)} {property.Name} {{ get; }}")
-                .Concat(type.GetConstructors(declared).Select(constructor => $".ctor({Parameters(constructor)})"))
-                .Concat(type.GetMethods(declared).Where(method => !method.IsSpecialName).Select(method => $"{TypeText(method.ReturnType)} {method.Name}({Parameters(method)})"))
-                .Order(StringComparer.Ordinal)];
-
-        // the new exceptions: sealed, derived from LuiException, and they carry what the message names
-        typeof(LuiKeyException).IsSealed.ShouldBeTrue();
-        typeof(LuiKeyException).BaseType.ShouldBe(typeof(LuiException));
-        Surface(typeof(LuiKeyException)).ShouldBe(
-            ["LuiKeyType KeyType { get; }", "string IndexName { get; }", "string StoredKey { get; }"],
-            "the stored key and the index it is in");
-        typeof(LuiFormatException).IsSealed.ShouldBeTrue();
-        typeof(LuiFormatException).BaseType.ShouldBe(typeof(LuiException));
-        Surface(typeof(LuiFormatException)).ShouldBe(
-            ["int FoundFormat { get; }", "int SupportedFormat { get; }", "string Path { get; }"],
-            "the file and the two formats");
-        typeof(LuiFormatException).GetConstructors().ShouldBeEmpty("only the library throws it");
-        typeof(LuiKeyException).GetConstructors().ShouldBeEmpty("only the library throws it");
+        // calls (#268). The names and the numbers of `LuiKeyType` and the properties of the two exceptions (the stored key and its index; the
+        // file and the two formats) are the compiler's to check since ADR-0089 (PublicAPI.Shipped.txt); what the file does not record stays
+        // here: sealed, the base type, and that no constructor and no static factory is public — one the file lists is still one a caller
+        // could use.
+        foreach (var exception in new[] { typeof(LuiKeyException), typeof(LuiFormatException) })
+        {
+            exception.IsSealed.ShouldBeTrue(exception.Name);
+            exception.BaseType.ShouldBe(typeof(LuiException), exception.Name);
+            OnlyTheLibraryThrows(exception);
+        }
     }
 
     [Fact]
-    public void The_linked_sync_reports_what_it_did_and_a_second_sync_is_a_sync_in_progress_exception()
+    public void The_linked_sync_report_is_a_sealed_record_and_only_the_library_throws_the_sync_in_progress_exception()
     {
         // ADR-0077, issue #271: the linked sync works in batches and one sync of an index runs at a time. The report says how many batches
         // it took, how many entries it removed and how long the write lock of the file was held at most; the refusal of a second sync
-        // names the index, the owner of the lease and its expiry — and only the library throws it.
-        const BindingFlags declared = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-        static string[] Surface(Type type) =>
-            [.. type.GetProperties(declared).Select(property => $"{TypeText(property.PropertyType)} {property.Name} {{ get; }}")
-                .Concat(type.GetConstructors(declared).Select(constructor => $".ctor({Parameters(constructor)})"))
-                .Concat(type.GetMethods(declared).Where(method => !method.IsSpecialName).Select(method => $"{TypeText(method.ReturnType)} {method.Name}({Parameters(method)})"))
-                .Order(StringComparer.Ordinal)];
-
+        // names the index, the owner of the lease and its expiry. Those properties are the compiler's to check since ADR-0089
+        // (PublicAPI.Shipped.txt); what the file does not record stays here: sealed, the base type, and that only the library throws it.
         typeof(LuiSyncInProgressException).IsSealed.ShouldBeTrue();
         typeof(LuiSyncInProgressException).BaseType.ShouldBe(typeof(LuiException));
-        Surface(typeof(LuiSyncInProgressException)).ShouldBe(
-            ["Nullable<DateTimeOffset> ExpiresAt { get; }", "string IndexName { get; }", "string Owner { get; }"],
-            "the index, and who holds the lease until when (nothing, when the lease was lost and nobody holds it)");
-        typeof(LuiSyncInProgressException).GetConstructors().ShouldBeEmpty("only the library throws it");
+        OnlyTheLibraryThrows(typeof(LuiSyncInProgressException));
 
-        // a record has members of its own beside its properties: the properties are the report
-        typeof(LuiLinkedSyncReport).GetProperties(declared).Select(property => $"{TypeText(property.PropertyType)} {property.Name} {{ get; }}")
-            .Order(StringComparer.Ordinal)
-            .ToArray()
-            .ShouldBe(
-                [
-                    "TimeSpan LongestLock { get; }", "int Batches { get; }", "long Indexed { get; }", "long KeyOutOfRange { get; }",
-                    "long Removed { get; }", "long WithoutText { get; }", "long Written { get; }",
-                ],
-                "what was indexed, what was left out and why, and how the sync worked: the rows it wrote, the batches, the removal and the longest lock");
+        typeof(LuiLinkedSyncReport).IsSealed.ShouldBeTrue();
+        typeof(LuiLinkedSyncReport).GetMethod("<Clone>$").ShouldNotBeNull("a record: it compares by value");
+        Required(typeof(LuiLinkedSyncReport)).ShouldBeEmpty("the library fills the report");
     }
 
     [Fact]
-    public void The_catalog_maintains_every_index_by_name_and_describes_it_in_a_record_with_named_properties()
+    public void The_catalog_maintains_every_index_by_name_without_a_handle_and_describes_it_in_a_sealed_record()
     {
-        // ADR-0076, issue #273: a tool inspects and maintains every index without its definition and without a payload type. Nothing
-        // that is returned is a handle, the members are exactly the ones of the issue, and none of them is filtered out here.
-        const BindingFlags declared = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-        static string[] Members(Type type, params string[] names) =>
-            [.. type.GetMethods(declared).Where(method => !method.IsSpecialName && names.Contains(method.Name, StringComparer.Ordinal))
-                .Select(method => $"{TypeText(method.ReturnType)} {method.Name}({Parameters(method)})")
-                .Order(StringComparer.Ordinal)];
-
-        Members(typeof(LuiCatalog), "Indexes", "Count", "Check", "Optimize", "Rebuild").ShouldBe(
-            [
-                "IReadOnlyList<LuiIndexInfo> Indexes()",
-                "LuiIntegrityReport Check(string name)",
-                "long Count(string name)",
-                "void Optimize(string name)",
-                "void Rebuild(string name)",
-            ],
-            "the members of the issue, by name, and nothing that returns a handle");
+        // ADR-0076, issue #273: a tool inspects and maintains every index without its definition and without a payload type. The
+        // signatures of `Indexes`, `Count`, `Check`, `Optimize` and `Rebuild`, the properties of `LuiIndexInfo` and the names of
+        // `LuiIndexSource` are the compiler's to check since ADR-0089 (PublicAPI.Shipped.txt); what the file does not record stays here:
+        // nothing the maintenance returns is a handle, no entry reaches it, it takes no type argument (neither a key type nor a payload
+        // type), the record is sealed, and which of its properties a caller has to set (docs/api.md: "None of them returns a handle or
+        // can write an entry").
+        string[] maintenance = ["Indexes", "Count", "Check", "Optimize", "Rebuild"];
+        var methods = typeof(LuiCatalog).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
+            .Where(method => maintenance.Contains(method.Name, StringComparer.Ordinal))
+            .ToArray();
+        methods.Select(method => method.Name).Distinct(StringComparer.Ordinal).Count().ShouldBe(maintenance.Length, "every maintenance call is there");
+        static bool IsHandle(Type type) =>
+            (type.IsGenericType && (type.GetGenericTypeDefinition() == typeof(LuiIndex<>) || type.GetGenericTypeDefinition() == typeof(LuiIndex<,>)))
+            || IsSubclassOfGeneric(type, typeof(LuiIndex<>)) || IsSubclassOfGeneric(type, typeof(LuiIndex<,>))
+            || (type.IsGenericType && type.GetGenericArguments().Any(IsHandle))
+            || (type.IsArray && IsHandle(type.GetElementType()!));
+        methods.Where(method => IsHandle(method.ReturnType)
+                || method.GetParameters().Any(parameter => parameter.ParameterType.IsByRef && IsHandle(parameter.ParameterType.GetElementType()!)))
+            .Select(method => method.Name)
+            .ShouldBeEmpty("a tool gets a description, never a handle");
+        methods.Where(method => method.IsGenericMethodDefinition
+                || method.GetParameters().Any(parameter => Mentions(parameter.ParameterType, typeof(LuiEntry<>)) || Mentions(parameter.ParameterType, typeof(LuiEntry<,>))))
+            .Select(method => method.Name)
+            .ShouldBeEmpty("by name: no definition, no payload type and no entry");
+        // nor content under another shape: after the name, a call by name takes only a value that carries nothing — a number, a
+        // switch, an enum, a span of time or a token. No texts, no stream, no reader and no delegate, so no Rebuild(name, texts) writes
+        // content past the typed handle ("a typed handle is still the only way to write an entry")
+        static bool CarriesNothing(Type type) =>
+            type.IsPrimitive || type.IsEnum || type == typeof(TimeSpan) || type == typeof(CancellationToken)
+            || (Nullable.GetUnderlyingType(type) is { } underlying && CarriesNothing(underlying));
+        methods.Where(method => !method.GetParameters().Skip(1).All(parameter => CarriesNothing(parameter.ParameterType)))
+            .Select(method => method.Name)
+            .ShouldBeEmpty("by name: the name and nothing that carries content");
+        // and the first is the name: a Count(definition) would declare a definition, and a call by name declares none (ADR-0076,
+        // decision 3: an index is "used as it is stored")
+        // (Indexes takes no name: a filter of it declares no definition either, so the pin is on the four calls by name)
+        methods.Where(method => method.Name is not "Indexes")
+            .Where(method => !(method.GetParameters() is [var first, ..] && first.ParameterType == typeof(string) && first.Name is "name"))
+            .Select(method => method.Name)
+            .ShouldBeEmpty("by name: the first parameter is the name, never a definition");
 
         typeof(LuiIndexInfo).IsSealed.ShouldBeTrue();
         typeof(LuiIndexInfo).GetMethod("<Clone>$").ShouldNotBeNull("a record: it compares by value");
-        // nothing is hidden: the setter is init-only, and the properties that a caller has to set are required
-        static string Written(PropertyInfo property) =>
-            (property.GetCustomAttributes(typeof(System.Runtime.CompilerServices.RequiredMemberAttribute), inherit: false).Length > 0 ? "required " : string.Empty)
-            + $"{TypeText(property.PropertyType)}{(Nullable.GetUnderlyingType(property.PropertyType) is null && new NullabilityInfoContext().Create(property).WriteState == NullabilityState.Nullable ? "?" : string.Empty)} {property.Name} {{ get; "
-            + (property.SetMethod is null ? string.Empty
-                : property.SetMethod.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(System.Runtime.CompilerServices.IsExternalInit)) ? "init; " : "set; ")
-            + "}";
-        typeof(LuiIndexInfo).GetProperties(declared).Select(Written)
-            .Order(StringComparer.Ordinal)
-            .ToArray()
-            .ShouldBe(
-                [
-                    "required LuiIndexKind Kind { get; init; }",
-                    "required LuiIndexSource Source { get; init; }",
-                    "required LuiInitializationNeeds NeedsInitialization { get; init; }",
-                    "required LuiKeyType KeyType { get; init; }",
-                    "required LuiTypoDictionaryState TypoDictionaryState { get; init; }",
-                    "required LuiTypoDistance TypoDistance { get; init; }",
-                    "required string Name { get; init; }",
-                    "string? PayloadFormat { get; init; }",
-                    "string? PayloadType { get; init; }",
-                ],
-                "the definition fields, the state of the typo dictionary and what the index needs at its start (#266), as the table of the issue lists them");
-        Enum.GetNames<LuiIndexSource>().ShouldBe(["Embedded", "Linked"]);
+        Required(typeof(LuiIndexInfo)).ShouldBe(
+            ["KeyType", "Kind", "Name", "NeedsInitialization", "Source", "TypoDictionaryState", "TypoDistance"],
+            "the definition fields, the state of the typo dictionary and what the index needs at its start (#266); the payload type and format only where there is a payload");
+        // and its properties are named (ADR-0076, decision 5): a count or the state of the triggers is a rejected alternative — one
+        // statement per index for a list that is called often. A property that joins them is named here in its pull request, with its ADR.
+        typeof(LuiIndexInfo).GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
+            .Select(property => property.Name).Order(StringComparer.Ordinal).ToArray()
+            .ShouldBe(["KeyType", "Kind", "Name", "NeedsInitialization", "PayloadFormat", "PayloadType", "Source", "TypoDictionaryState", "TypoDistance"], "the properties of LuiIndexInfo");
     }
 
     [Fact]
-    public void The_catalog_initializes_in_one_synchronous_call_and_its_types_have_exactly_the_members_of_the_issue()
+    public void The_options_of_Initialize_are_sealed_and_switch_every_step_on_by_default()
     {
         // ADR-0076, issue #266: `catalog.Initialize()` is the one explicit start call. It is synchronous (there is no InitializeAsync), it takes the
-        // options and a token, and it returns the report; the types around it are exactly the ones of the issue, and none of their members is
-        // filtered out here. A catalog says how it was opened (IsReadOnly) — the way it was opened and no second switch (ADR-0068).
-        const BindingFlags declared = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-        typeof(LuiCatalog).GetMethods(declared).Where(method => method.Name.StartsWith("Initialize", StringComparison.Ordinal))
-            .Select(method => $"{TypeText(method.ReturnType)} {method.Name}({Parameters(method)})")
-            .ShouldBe(["LuiInitializeReport Initialize(LuiInitializeOptions options = default, CancellationToken cancellationToken = default)"], "one call, synchronous, no InitializeAsync");
-        typeof(LuiCatalog).GetProperty(nameof(LuiCatalog.IsReadOnly))!.PropertyType.ShouldBe(typeof(bool));
-
-        static string Written(PropertyInfo property) =>
-            (property.GetCustomAttributes(typeof(System.Runtime.CompilerServices.RequiredMemberAttribute), inherit: false).Length > 0 ? "required " : string.Empty)
-            + $"{TypeText(property.PropertyType)}{(Nullable.GetUnderlyingType(property.PropertyType) is null && new NullabilityInfoContext().Create(property).WriteState == NullabilityState.Nullable ? "?" : string.Empty)} {property.Name} {{ get; "
-            + (property.SetMethod is null ? string.Empty
-                : property.SetMethod.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(System.Runtime.CompilerServices.IsExternalInit)) ? "init; " : "set; ")
-            + "}";
-        static string[] Properties(Type type) => [.. type.GetProperties(declared).Select(Written).Order(StringComparer.Ordinal)];
-
+        // options and a token, and it returns the report. The signature of Initialize and the members of its types are the compiler's to
+        // check since ADR-0089 (PublicAPI.Shipped.txt); what the file does not record stays here: that there is this one call, sealed,
+        // required and the defaults. A second overload or an InitializeAsync with its line in the file would still be a second start.
+        // Every name that starts with Initialize counts: an InitializeIndexes or an InitializeAsync is a second start call. The single
+        // steps stay public under their own names (CreateTriggers, Sync, ApplyPending, WarmUpTypoDictionary; docs/api.md).
+        typeof(LuiCatalog).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
+            .Where(method => method.Name.StartsWith("Initialize", StringComparison.Ordinal))
+            .Select(method => method.Name)
+            .ShouldBe(["Initialize"], "one call, synchronous, no InitializeAsync, no second start under another name");
         typeof(LuiInitializeOptions).IsSealed.ShouldBeTrue();
-        Properties(typeof(LuiInitializeOptions)).ShouldBe(
-            [
-                "IProgress<LuiInitializeProgress>? Progress { get; init; }",
-                "IReadOnlyCollection<LuiIndexDefinitionBase>? Indexes { get; init; }",
-                "LuiSyncOptions? Sync { get; init; }",
-                "bool ApplyPending { get; init; }",
-                "bool InitialSync { get; init; }",
-                "bool InstallTriggers { get; init; }",
-                "bool WarmUpTypoDictionaries { get; init; }",
-            ],
-            "the options of the issue: four steps that can be switched off, the selection, the options of the syncs and the progress");
+        Required(typeof(LuiInitializeOptions)).ShouldBeEmpty("every option has a default");
         var defaults = new LuiInitializeOptions();
         (defaults.InstallTriggers, defaults.InitialSync, defaults.ApplyPending, defaults.WarmUpTypoDictionaries, defaults.Indexes, defaults.Sync, defaults.Progress)
             .ShouldBe((true, true, true, true, null, null, null), "every step on, every index, nothing told");
-
+        // every option switches one step off (ADR-0076, decision 8): a switch that joins them is a bool and on by default as well —
+        // a bool?, an enum or flags that start off would be a step that is off until an option switches it on. An option that is no
+        // switch (as Indexes, Sync and Progress) joins the named ones here in its pull request, with its ADR.
+        typeof(LuiInitializeOptions).GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(property => property.Name is not ("Indexes" or "Sync" or "Progress" or "EqualityContract"))
+            .Where(property => property.PropertyType != typeof(bool) || !(bool)property.GetValue(defaults)!)
+            .Select(property => property.Name)
+            .ShouldBeEmpty("every step is on until an option switches it off");
     }
 
     [Fact]
-    public void The_report_the_progress_and_the_exception_of_Initialize_have_exactly_the_members_of_the_issue()
+    public void The_report_the_progress_and_the_exception_of_Initialize_are_sealed_and_say_what_is_required()
     {
-        // ADR-0076, issue #266: what the call tells while it runs, what it returns and what it throws — and the flags that say what an index needs
-        const BindingFlags declared = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-        static string Written(PropertyInfo property) =>
-            (property.GetCustomAttributes(typeof(System.Runtime.CompilerServices.RequiredMemberAttribute), inherit: false).Length > 0 ? "required " : string.Empty)
-            + $"{TypeText(property.PropertyType)}{(Nullable.GetUnderlyingType(property.PropertyType) is null && new NullabilityInfoContext().Create(property).WriteState == NullabilityState.Nullable ? "?" : string.Empty)} {property.Name} {{ get; "
-            + (property.SetMethod is null ? string.Empty
-                : property.SetMethod.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(System.Runtime.CompilerServices.IsExternalInit)) ? "init; " : "set; ")
-            + "}";
-        static string[] Properties(Type type) => [.. type.GetProperties(declared).Select(Written).Order(StringComparer.Ordinal)];
-
+        // ADR-0076, issue #266: what the call tells while it runs, what it returns and what it throws — and the flags that say what an
+        // index needs. Their members, the names and the values of the two enums are the compiler's to check since ADR-0089
+        // (PublicAPI.Shipped.txt); what the file does not record stays here: sealed, required, the base type and the flags.
         typeof(LuiInitializeProgress).IsSealed.ShouldBeTrue();
-        Properties(typeof(LuiInitializeProgress)).ShouldBe(
-            [
-                "LuiSyncReport? Sync { get; init; }",
-                "required LuiInitializeStep Step { get; init; }",
-                "required string IndexName { get; init; }",
-            ],
-            "the index, the step and the progress of the sync");
-        Enum.GetNames<LuiInitializeStep>().ShouldBe(["ReadState", "Triggers", "InitialSync", "Outbox", "TypoDictionary"]);
+        Required(typeof(LuiInitializeProgress)).ShouldBe(["IndexName", "Step"], "the index and the step are always told");
 
         typeof(LuiInitializeReport).IsSealed.ShouldBeTrue();
-        Properties(typeof(LuiInitializeReport)).ShouldBe(
-            [
-                "TimeSpan Elapsed { get; init; }",
-                "bool Failed { get; }",
-                "bool Ready { get; }",
-                "required IReadOnlyList<LuiInitializeIndexReport> Indexes { get; init; }",
-            ],
-            "one line per index and the total");
+        Required(typeof(LuiInitializeReport)).ShouldBe(["Indexes"]);
         typeof(LuiInitializeIndexReport).IsSealed.ShouldBeTrue();
-        Properties(typeof(LuiInitializeIndexReport)).ShouldBe(
-            [
-                "LuiInitializationNeeds Skipped { get; init; }",
-                "LuiLinkedSyncReport? Sync { get; init; }",
-                "Nullable<LuiInitializeStep> FailedStep { get; init; }",
-                "TimeSpan Elapsed { get; init; }",
-                "bool Failed { get; init; }",
-                "bool TriggersInstalled { get; init; }",
-                "bool TypoDictionaryBuilt { get; init; }",
-                "int PendingApplied { get; init; }",
-                "required string Name { get; init; }",
-            ],
-            "what ran for one index, what is left, whether it failed and how long it took");
+        Required(typeof(LuiInitializeIndexReport)).ShouldBe(["Name"]);
 
         typeof(LuiInitializeException).IsSealed.ShouldBeTrue();
         typeof(LuiInitializeException).BaseType.ShouldBe(typeof(LuiException));
-        typeof(LuiInitializeException).GetConstructors().ShouldBeEmpty("only the library throws it");
-        Properties(typeof(LuiInitializeException)).ShouldBe(
-            ["IReadOnlyDictionary<string, Exception> Errors { get; }", "LuiInitializeReport Report { get; }"],
-            "the complete report and the error of every failed index by name");
+        OnlyTheLibraryThrows(typeof(LuiInitializeException));
 
-        // the needs are flags, numbered: a renumbered value is a break (CONTRIBUTING.md)
+        // the needs are flags: a value is a set of steps (CONTRIBUTING.md)
         typeof(LuiInitializationNeeds).GetCustomAttributes(typeof(FlagsAttribute), inherit: false).ShouldNotBeEmpty();
-        Enum.GetNames<LuiInitializationNeeds>().ShouldBe(["None", "Triggers", "StaleTriggers", "InitialSync", "InitialSyncRunningElsewhere", "TypoDictionary"]);
-        Enum.GetValues<LuiInitializationNeeds>().Select(value => (int)value).ShouldBe([0, 1, 2, 4, 8, 16]);
+        Enum.GetValues<LuiInitializationNeeds>().Select(value => (int)value).Where(value => value != 0)
+            .ShouldAllBe(value => (value & (value - 1)) == 0, "every need is one step: one bit each");
     }
+
+    /// <summary>Only the library makes the exception: no public constructor and no public static method.</summary>
+    private static void OnlyTheLibraryThrows(Type exception)
+    {
+        exception.GetConstructors().ShouldBeEmpty($"only the library throws {exception.Name}");
+        exception.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly).Select(method => method.Name)
+            .ShouldBeEmpty($"only the library throws {exception.Name}: no factory either");
+        PackageAssemblies.SelectMany(assembly => assembly.GetExportedTypes())
+            .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Where(method => !method.IsSpecialName && exception.IsAssignableFrom(method.ReturnType))
+            .Select(method => $"{method.DeclaringType!.Name}.{method.Name}")
+            .ShouldBeEmpty($"only the library throws {exception.Name}: no factory on another type either (a property that hands out one the library made is no factory)");
+    }
+
+    /// <summary>Whether a type is, or carries at any depth (an element, a type argument, a tuple field), the given type.</summary>
+    private static bool Carries(Type type, Type carried) =>
+        type == carried
+        || (type.HasElementType && Carries(type.GetElementType()!, carried))
+        || (type.IsGenericType && type.GetGenericArguments().Any(argument => Carries(argument, carried)));
+
+    /// <summary>The names of the <c>required</c> properties a type declares, sorted — PublicAPI.Shipped.txt does not record the modifier.</summary>
+    private static string[] Required(Type type) =>
+    [
+        .. type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Where(property => property.GetCustomAttributes(typeof(System.Runtime.CompilerServices.RequiredMemberAttribute), inherit: false).Length > 0)
+            .Select(property => property.Name)
+            .Order(StringComparer.Ordinal),
+    ];
 
     [Fact]
     public void Every_option_of_a_query_can_be_set_on_the_query_and_every_setting_of_the_query_is_an_option()
@@ -554,6 +598,40 @@ public sealed class PublicApiShapeTests
     }
 
     [Fact]
+    public void A_definition_takes_no_serializer_the_registry_binds_it_to_the_type()
+    {
+        // ADR-0072: the serializer is bound to the payload type in the registry of the catalog options. A serializer per index — a
+        // parameter of the definition — is the rejected alternative B. So no constructor and no method of a definition takes or hands
+        // out a serializer or the registry, at any depth — nor what a serializer is made of: a type of System.Text.Json (a context, the
+        // options, a resolver or a converter) is what Use(context) registers.
+        static bool Serializer(Type type) =>
+            type == typeof(LuiPayloadRegistry)
+            || type.Namespace?.StartsWith("System.Text.Json", StringComparison.Ordinal) == true
+            || (type.IsGenericType && !type.IsGenericTypeDefinition && type.GetGenericTypeDefinition() == typeof(ILuiPayloadSerializer<>))
+            || (type.HasElementType && Serializer(type.GetElementType()!))
+            || (type.IsGenericType && type.GetGenericArguments().Any(Serializer));
+        const BindingFlags all = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        LibraryAssembly.GetExportedTypes()
+            .Where(type => type == typeof(LuiIndexDefinitionBase) || type.IsSubclassOf(typeof(LuiIndexDefinitionBase)))
+            .SelectMany(type => type.GetConstructors(all).Cast<MethodBase>().Concat(type.GetMethods(all)))
+            .Where(method => method.GetParameters().Any(parameter => Serializer(parameter.ParameterType))
+                || (method is MethodInfo info && Serializer(info.ReturnType)))
+            .Select(method => $"{method.DeclaringType!.Name}.{method.Name}")
+            .ShouldBeEmpty("a definition knows no serializer: the registry binds it to the payload type");
+        // and what a definition is made of is its name and its builder: every parameter of a constructor is one of the two, so what
+        // joins it later joins the builder of its kind (ADR-0073, decision 11)
+        LibraryAssembly.GetExportedTypes()
+            .Where(type => type.IsSubclassOf(typeof(LuiIndexDefinitionBase)))
+            .SelectMany(type => type.GetConstructors(all))
+            .Where(constructor => !constructor.GetParameters().All(parameter =>
+                (parameter.ParameterType == typeof(string) && parameter.Name is "name")
+                || (parameter.ParameterType.IsGenericType && parameter.ParameterType.GetGenericTypeDefinition() == typeof(Func<,>)
+                    && parameter.ParameterType.GetGenericArguments()[0] == typeof(LuiIndexKindBuilder))))
+            .Select(constructor => constructor.DeclaringType!.Name)
+            .ShouldBeEmpty("a definition takes its name and its builder, nothing else");
+    }
+
+    [Fact]
     public void No_type_outside_LUI_can_derive_from_the_definition_base()
     {
         // ADR-0073: the two kinds of definition are the whole family — the overloads of Create and Index rely on it
@@ -573,6 +651,38 @@ public sealed class PublicApiShapeTests
             .ShouldBe(["LuiIndexDefinition`1", "LuiIndexDefinition`2", "LuiLinkedIndexDefinition`1", "LuiLinkedIndexDefinition`2"]);
         LibraryAssembly.GetTypes().Where(type => type.IsSubclassOf(@base)).ShouldAllBe(type => type.IsSealed, "a definition type does not derive from another");
 
+        // a definition is immutable (ADR-0073, decision 2): no property of the base or of a definition type can be set, not even once
+        // with init — the members are the compiler's to check since ADR-0089, and a setter with its line in the file would still build
+        LibraryAssembly.GetTypes().Where(type => type == @base || type.IsSubclassOf(@base))
+            .SelectMany(type => type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Where(property => property.SetMethod is { IsPublic: true } or { IsFamily: true } or { IsFamilyOrAssembly: true })
+            .Select(property => $"{property.DeclaringType!.Name}.{property.Name}")
+            .ShouldBeEmpty("a definition is immutable");
+
+        // The type does the checking (ADR-0073, decision 11): the builder of a definition is the one of its kind — an embedded
+        // definition takes the embedded builder, a linked one the linked builder, and a linked one with a payload only the builder that
+        // ends in that payload type. An overload may come (ADR-0026, decision 1), but one with another builder would undo the compile error.
+        (Type Definition, Type Builder)[] constructors =
+        [
+            (typeof(LuiIndexDefinition<>), typeof(LuiEmbeddedIndexBuilder)),
+            (typeof(LuiIndexDefinition<,>), typeof(LuiEmbeddedIndexBuilder)),
+            (typeof(LuiLinkedIndexDefinition<>), typeof(LuiLinkedIndexBuilder)),
+            (typeof(LuiLinkedIndexDefinition<,>), typeof(LuiLinkedIndexBuilder<>).MakeGenericType(typeof(LuiLinkedIndexDefinition<,>).GetGenericArguments()[1])),
+        ];
+        foreach (var (definition, builder) in constructors)
+        {
+            definition.GetConstructors().ShouldNotBeEmpty(definition.Name);
+            definition.GetConstructors()
+                .Any(constructor => constructor.GetParameters().Select(parameter => parameter.ParameterType)
+                    .SequenceEqual([typeof(string), typeof(Func<,>).MakeGenericType(typeof(LuiIndexKindBuilder), builder)]))
+                .ShouldBeTrue($"{definition.Name} is made from a name and the builder of its kind");
+            definition.GetConstructors()
+                .SelectMany(constructor => constructor.GetParameters())
+                .Where(parameter => parameter.ParameterType.IsGenericType && parameter.ParameterType.GetGenericTypeDefinition() == typeof(Func<,>)
+                    && parameter.ParameterType.GetGenericArguments()[0] == typeof(LuiIndexKindBuilder))
+                .ShouldAllBe(parameter => parameter.ParameterType.GetGenericArguments()[1] == builder, $"{definition.Name} takes only the builder of its kind");
+        }
+
         // the handles are closed in the same way: no constructor of the abstract read side can be called from outside
         typeof(LuiIndex<>).IsAbstract.ShouldBeTrue();
         typeof(LuiIndex<>).GetConstructors(all).ShouldAllBe(
@@ -583,25 +693,11 @@ public sealed class PublicApiShapeTests
     }
 
     [Fact]
-    public void The_typed_handles_have_exactly_the_members_of_the_release()
+    public void The_typed_handles_are_sealed_their_equality_is_the_one_of_the_release_and_their_keys_are_not_null()
     {
-        // ADR-0073 and issue #261: the members of the typed handles, as the tables of the issue name them — sorted, one
-        // string each. The target that every later pull request extends (payload variants, CheckPayloads, NeedsInitialSync, …).
-        // A change of the surface is a change of this list, in the same commit.
-        var expected = ExpectedMembers();
-
-        var actual = LibraryAssembly.GetExportedTypes()
-            .Where(type => type.IsGenericTypeDefinition || type.Name is nameof(LuiIndexDefinitionBase) or nameof(LuiPayloadRegistry) or nameof(LuiPayloadNameAttribute) or nameof(LuiPayloadSerializer))
-            .Where(type => expected.ContainsKey(TypeText(type)))
-            .ToDictionary(TypeText, type => MemberSignatures(type).Order(StringComparer.Ordinal).ToArray(), StringComparer.Ordinal);
-
-        actual.Keys.Order(StringComparer.Ordinal).ShouldBe(expected.Keys.Order(StringComparer.Ordinal));
-        foreach (var (name, members) in expected)
-        {
-            actual[name].ShouldBe(members.Order(StringComparer.Ordinal).ToArray(), name);
-        }
-
-        // modifiers and equality (the tables of the issue)
+        // ADR-0073 and issue #261: the modifiers, the equality and the constraints of the typed handles, as the tables of the
+        // issue name them. Their members are the compiler's to check since ADR-0089: PublicAPI.Shipped.txt lists every one,
+        // and a change of the surface fails the build until the file says it. What the file does not record stays here.
         typeof(LuiIndex<>).IsAbstract.ShouldBeTrue();
         typeof(LuiEmbeddedIndex<>).BaseType!.GetGenericTypeDefinition().ShouldBe(typeof(LuiIndex<>));
         typeof(LuiLinkedIndex<>).BaseType!.GetGenericTypeDefinition().ShouldBe(typeof(LuiIndex<>));
@@ -610,6 +706,9 @@ public sealed class PublicApiShapeTests
         new[] { typeof(LuiEntry<>), typeof(LuiHit<>) }.ShouldAllBe(type => type.GetMethod("<Clone>$") != null, "records: value equality");
         new[] { typeof(LuiIndex<>), typeof(LuiEmbeddedIndex<>), typeof(LuiLinkedIndex<>), typeof(LuiQuery<>), typeof(LuiResult<>) }
             .ShouldAllBe(type => IsReferenceEqual(type), "reference equality");
+        // a definition is immutable and has reference equality (ADR-0073, decision 2): no Equals by name
+        new[] { typeof(LuiIndexDefinition<>), typeof(LuiLinkedIndexDefinition<>), typeof(LuiIndexDefinition<,>), typeof(LuiLinkedIndexDefinition<,>), typeof(LuiIndexDefinitionBase) }
+            .ShouldAllBe(type => IsReferenceEqual(type), "a definition has reference equality");
         new[] { typeof(LuiIndex<>), typeof(LuiEmbeddedIndex<>), typeof(LuiLinkedIndex<>), typeof(LuiEntry<>), typeof(LuiQuery<>), typeof(LuiResult<>), typeof(LuiHit<>), typeof(LuiIndexDefinition<>), typeof(LuiLinkedIndexDefinition<>) }
             .ShouldAllBe(type => HasNotNullConstraint(type.GetGenericArguments().Single()), "where TKey : notnull");
 
@@ -654,8 +753,75 @@ public sealed class PublicApiShapeTests
             "every Upsert takes the payload or an entry that has one");
         var upsert = embedded.GetMethods(declared).Single(method => string.Equals(method.Name, "Upsert", StringComparison.Ordinal) && method.GetParameters().Length == 6);
         upsert.GetParameters().Select(parameter => parameter.Name).Take(3).ShouldBe(["key", "text", "payload"], "the payload comes right after the text, in the order of the entry");
+        // any name, not only Upsert: a method that takes a text takes the payload with it, or an entry that has one — a Sync of
+        // keys and texts would be the payload-less Sync of ADR-0073, decision 13. This is wider than the decision: a string that is no
+        // text (a prefix, a name) is refused too, so a member that takes one changes this guard in its pull request, with its ADR.
+        embedded.GetMethods(declared)
+            .Where(method => method.GetParameters().Any(parameter => Carries(parameter.ParameterType, typeof(string))))
+            .Where(method => !method.GetParameters().Any(parameter => Carries(parameter.ParameterType, payload) || Mentions(parameter.ParameterType, typeof(LuiEntry<,>))))
+            .Select(method => method.Name)
+            .ShouldBeEmpty("no text reaches an index with a payload without its payload");
         typeof(LuiLinkedIndex<,>).GetMethods(declared).ShouldAllBe(method => !method.GetParameters().Any(parameter => Mentions(parameter.ParameterType, typeof(LuiEntry<>)) || Mentions(parameter.ParameterType, typeof(LuiEntry<,>))),
             "a linked index writes nothing: the application's table is the content");
+    }
+
+    [Fact]
+    public void A_linked_handle_has_none_of_the_writes_of_an_embedded_one()
+    {
+        // ADR-0013, ADR-0014, ADR-0016: a linked index reads the application's table; it has no Upsert, no Remove and no weight or
+        // priority to set — those are columns of the application's table, named in the definition.
+        // The write names are the ones of the embedded handles, so a write that joins them later is barred here too. Only Sync is on
+        // both: on a linked handle it reads the table, and no entry reaches it (below). Check is on the read side of every handle. A
+        // linked index has no Rebuild: it has no content of its own to rebuild from (ADR-0076, decision 6). A read that both handles
+        // get later is named here in the same pull request, with its reason. The members are the compiler's to check since ADR-0089;
+        // a write with its line in PublicAPI.Unshipped.txt would still build.
+        const BindingFlags declared = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        string[] readsTheTable = ["Sync", "Check"];
+
+        // A write can look like a read: an Evict(key, transaction) has the signature of Refresh(key, transaction). So the members of the
+        // two linked handles are named here, as the read side is: a member that joins them is named in the same pull request, with
+        // the reason that it reads the table (ADR-0013, ADR-0014: "no write methods"; docs/api.md: "the write path belongs to the
+        // application").
+        string[] linkedMembers =
+        [
+            "ApplyPending", "CreateTriggers", "DropTriggers", "NeedsInitialSync", "Pending", "Refresh", "RefreshMany", "Sync", "TriggerScript",
+            "Triggers",
+        ];
+        foreach (var linked in new[] { typeof(LuiLinkedIndex<>), typeof(LuiLinkedIndex<,>) })
+        {
+            linked.GetProperties(declared).Select(property => property.Name)
+                .Concat(linked.GetMethods(declared).Where(method => !method.IsSpecialName).Select(method => method.Name))
+                .Concat(linked.GetEvents(declared).Select(@event => @event.Name))
+                .Order(StringComparer.Ordinal)
+                .ToArray()
+                .ShouldBe(linkedMembers, $"the members of {linked.Name}: each one reads the application's table or keeps the index in step with it");
+        }
+        var writes = new[] { typeof(LuiEmbeddedIndex<>), typeof(LuiEmbeddedIndex<,>) }
+            .SelectMany(type => type.GetMethods(declared))
+            .Where(method => !method.IsSpecialName)
+            .Select(method => method.Name)
+            .Except(readsTheTable, StringComparer.Ordinal)
+            .ToHashSet(StringComparer.Ordinal);
+        writes.Contains("Upsert").ShouldBeTrue("the guard reads the writes of the embedded handle");
+
+        foreach (var linked in new[] { typeof(LuiLinkedIndex<>), typeof(LuiLinkedIndex<,>) })
+        {
+            linked.GetMethods(declared).Select(method => method.Name).Where(writes.Contains).Distinct(StringComparer.Ordinal)
+                .ShouldBeEmpty($"{linked.Name} has a method of the embedded handle: a write (the application's table is the content), or a read that belongs in readsTheTable");
+            linked.GetMethods(declared).ShouldAllBe(
+                method => !method.GetParameters().Any(parameter => Mentions(parameter.ParameterType, typeof(LuiEntry<>)) || Mentions(parameter.ParameterType, typeof(LuiEntry<,>))),
+                $"no entry reaches {linked.Name}");
+            // under any name: a text that a caller hands in would be content that is not the application's table
+            linked.GetMethods(declared)
+                .Where(method => method.GetParameters().Any(parameter => Carries(parameter.ParameterType, typeof(string))))
+                .Select(method => method.Name)
+                .ShouldBeEmpty($"no text reaches {linked.Name}: it reads the texts from the application's table");
+            linked.GetMethods(declared)
+                .Where(method => method.GetParameters().Any(parameter => parameter.ParameterType == typeof(LuiPriority)
+                    || string.Equals(parameter.Name, "weight", StringComparison.Ordinal) || string.Equals(parameter.Name, "priority", StringComparison.Ordinal)))
+                .Select(method => method.Name)
+                .ShouldBeEmpty($"{linked.Name} sets no weight and no priority: the application's table holds them");
+        }
     }
 
     [Fact]
@@ -698,303 +864,6 @@ public sealed class PublicApiShapeTests
     private static bool Mentions(Type type, Type generic) =>
         type.IsGenericType && (type.GetGenericTypeDefinition() == generic || type.GetGenericArguments().Any(argument => Mentions(argument, generic)));
 
-    /// <summary>The members of the typed handles of this release (ADR-0073): sorted by the test, listed here as the tables of the issue name them.</summary>
-    private static Dictionary<string, string[]> ExpectedMembers()
-    {
-        return new Dictionary<string, string[]>(StringComparer.Ordinal)
-        {
-            ["LuiIndexDefinitionBase"] =
-            [
-                "LuiIndexSource Source { get; }",
-                "string Name { get; }",
-                "string ToString()",
-                "Type KeyType { get; }",
-                "Type PayloadType { get; }",
-            ],
-            ["LuiIndexDefinition<TKey>"] =
-            [
-                ".ctor(string name, Func<LuiIndexKindBuilder, LuiEmbeddedIndexBuilder> index)",
-            ],
-            ["LuiLinkedIndexDefinition<TKey>"] =
-            [
-                ".ctor(string name, Func<LuiIndexKindBuilder, LuiLinkedIndexBuilder> index)",
-            ],
-            ["LuiEmbeddedIndex<TKey>"] =
-            [
-                "LuiIntegrityReport Check(IEnumerable<LuiEntry<TKey>> entries, CancellationToken cancellationToken = default)",
-                "LuiSyncReport Sync(IAsyncEnumerable<LuiEntry<TKey>> entries, LuiSyncOptions options = default, CancellationToken cancellationToken = default)",
-                "LuiSyncReport Sync(IEnumerable<LuiEntry<TKey>> entries, LuiSyncOptions options = default, CancellationToken cancellationToken = default)",
-                "bool Remove(TKey key, SqliteTransaction transaction = default)",
-                "bool UpdatePriority(TKey key, LuiPriority priority, SqliteTransaction transaction = default)",
-                "bool UpdateWeight(TKey key, int weight, SqliteTransaction transaction = default)",
-                "int UpsertMany(IEnumerable<LuiEntry<TKey>> entries, SqliteTransaction transaction = default, CancellationToken cancellationToken = default)",
-                "void Rebuild()",
-                "void Upsert(LuiEntry<TKey> entry, SqliteTransaction transaction = default)",
-                "void Upsert(TKey key, string text, int weight = default, LuiPriority priority = default, SqliteTransaction transaction = default)",
-            ],
-            ["LuiLinkedIndex<TKey>"] =
-            [
-                "LuiLinkedSyncReport Sync(LuiSyncOptions options = default, CancellationToken cancellationToken = default)",
-                "LuiTriggerState Triggers()",
-                "bool Refresh(TKey key, SqliteTransaction transaction = default)",
-                "int ApplyPending(CancellationToken cancellationToken = default)",
-                "int RefreshMany(IEnumerable<TKey> keys, SqliteTransaction transaction = default, CancellationToken cancellationToken = default)",
-                "long Pending()",
-                "string TriggerScript()",
-                "void CreateTriggers()",
-                "void DropTriggers()",
-                "bool NeedsInitialSync { get; }",
-            ],
-        }
-        .Concat(ExpectedPayloadVariants())
-        .Concat(ExpectedValues())
-        .Concat(ExpectedPayloadValues())
-        .Concat(ExpectedPayloadQuery())
-        .Concat(ExpectedPayloadCheck())
-        .Concat(ExpectedPayloadRegistry())
-        .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
-    }
-
-    /// <summary>
-    /// The payload registry, the generic serializer and the attribute of the payload name (ADR-0072, issue #260): the serializer is
-    /// bound to the payload type, there is no catch-all — no member takes the non-generic <c>ILuiPayloadSerializer</c> — and the
-    /// registry has exactly the two ways to register.
-    /// </summary>
-    private static Dictionary<string, string[]> ExpectedPayloadRegistry()
-    {
-        return new Dictionary<string, string[]>(StringComparer.Ordinal)
-        {
-            ["LuiPayloadRegistry"] =
-            [
-                ".ctor()",
-                "LuiPayloadRegistry Use(JsonSerializerContext context)",
-                "LuiPayloadRegistry Use(ILuiPayloadSerializer<TPayload> serializer)",
-            ],
-            ["ILuiPayloadSerializer<TPayload>"] =
-            [
-                "Byte[] Serialize(TPayload payload)",
-                "TPayload Deserialize(ReadOnlySpan<Byte> bytes)",
-                "string Format { get; }",
-            ],
-            ["LuiPayloadNameAttribute"] =
-            [
-                ".ctor(string name)",
-                "string Name { get; }",
-            ],
-            ["LuiPayloadSerializer"] =
-            [
-                "ILuiPayloadSerializer<TPayload> Json(JsonSerializerContext context)",
-            ],
-        };
-    }
-
-    /// <summary>The entry, the query, the result and the hit of the typed handles (ADR-0073).</summary>
-    private static Dictionary<string, string[]> ExpectedValues()
-    {
-        return new Dictionary<string, string[]>(StringComparer.Ordinal)
-        {
-            ["LuiIndex<TKey>"] =
-            [
-                "LuiIndexKind Kind { get; }",
-                "LuiIntegrityReport Check()",
-                "LuiQuery<TKey> Query(string text)",
-                "LuiResult<TKey> Search(string text, LuiQueryOptions options = default, CancellationToken cancellationToken = default)",
-                "LuiTypoDictionaryState TypoDictionaryState { get; }",
-                "LuiTypoDistance TypoDistance { get; }",
-                "long Count()",
-                "string Name { get; }",
-                "void Optimize()",
-                "void RebuildTypoDictionary(CancellationToken cancellationToken = default)",
-                "void WarmUpTypoDictionary(CancellationToken cancellationToken = default)",
-            ],
-            ["LuiEntry<TKey>"] =
-            [
-                ".ctor(TKey key, string text)",
-                "LuiPriority Priority { get; init; }",
-                "TKey Key { get; }",
-                "int Weight { get; init; }",
-                "string Text { get; }",
-            ],
-            ["LuiQuery<TKey>"] =
-            [
-                "LuiQuery<TKey> Candidates(int candidates)",
-                "LuiQuery<TKey> Explain(bool explain = default)",
-                "LuiQuery<TKey> PriorityMode(LuiPriorityMode mode)",
-                "LuiQuery<TKey> Rank(LuiRankingOrder order)",
-                "LuiQuery<TKey> Similarity(ILuiSimilarity similarity)",
-                "LuiQuery<TKey> Take(int maxResults)",
-                "LuiQuery<TKey> TrackTimings(bool track = default)",
-                "LuiQuery<TKey> TypoTolerance(bool enabled = default)",
-                "LuiResult<TKey> Execute(CancellationToken cancellationToken = default)",
-            ],
-            ["LuiResult<TKey>"] =
-            [
-                ".ctor()",
-                "IReadOnlyList<LuiHit<TKey>> Hits { get; init; }",
-                "LuiExplanation Explanation { get; init; }",
-                "LuiTimings Timings { get; init; }",
-                "bool TypoDictionaryNotReady { get; init; }",
-                "bool Truncated { get; init; }",
-                "int CandidatesConsidered { get; init; }",
-                "string CorrectedTo { get; init; }",
-                "string Query { get; init; }",
-            ],
-            ["LuiHit<TKey>"] =
-            [
-                ".ctor()",
-                "LuiPriority Priority { get; init; }",
-                "TKey Key { get; init; }",
-                "bool AtWordStart { get; init; }",
-                "double Similarity { get; init; }",
-                "int Weight { get; init; }",
-                "string Text { get; init; }",
-            ],
-        };
-    }
-
-    /// <summary>The definitions, the typed builder and the handles with a payload (ADR-0073, issue #269): the members of the tables of the issue.</summary>
-    private static Dictionary<string, string[]> ExpectedPayloadVariants()
-    {
-        return new Dictionary<string, string[]>(StringComparer.Ordinal)
-        {
-            ["LuiIndexDefinition<TKey, TPayload>"] =
-            [
-                ".ctor(string name, Func<LuiIndexKindBuilder, LuiEmbeddedIndexBuilder> index)",
-            ],
-            ["LuiLinkedIndexDefinition<TKey, TPayload>"] =
-            [
-                ".ctor(string name, Func<LuiIndexKindBuilder, LuiLinkedIndexBuilder<TPayload>> index)",
-            ],
-            ["LuiLinkedIndexBuilder<TPayload>"] =
-            [
-                "LuiLinkedIndexBuilder<TPayload> GermanTransliteration(bool enabled)",
-                "LuiLinkedIndexBuilder<TPayload> Similarity(ILuiSimilarity similarity)",
-                "LuiLinkedIndexBuilder<TPayload> TypoTolerance(LuiTypoDistance distance = default)",
-            ],
-            ["LuiEmbeddedIndex<TKey, TPayload>"] =
-            [
-                "LuiIntegrityReport Check(IEnumerable<LuiEntry<TKey, TPayload>> entries, CancellationToken cancellationToken = default)",
-                "LuiPayloadCheck<TKey> CheckPayloads(CancellationToken cancellationToken = default)",
-                "LuiSyncReport Sync(IAsyncEnumerable<LuiEntry<TKey, TPayload>> entries, LuiSyncOptions options = default, CancellationToken cancellationToken = default)",
-                "LuiSyncReport Sync(IEnumerable<LuiEntry<TKey, TPayload>> entries, LuiSyncOptions options = default, CancellationToken cancellationToken = default)",
-                "bool Remove(TKey key, SqliteTransaction transaction = default)",
-                "bool UpdatePriority(TKey key, LuiPriority priority, SqliteTransaction transaction = default)",
-                "bool UpdateWeight(TKey key, int weight, SqliteTransaction transaction = default)",
-                "int UpsertMany(IEnumerable<LuiEntry<TKey, TPayload>> entries, SqliteTransaction transaction = default, CancellationToken cancellationToken = default)",
-                "void Rebuild()",
-                "void Upsert(LuiEntry<TKey, TPayload> entry, SqliteTransaction transaction = default)",
-                "void Upsert(TKey key, string text, TPayload payload, int weight = default, LuiPriority priority = default, SqliteTransaction transaction = default)",
-            ],
-            ["LuiLinkedIndex<TKey, TPayload>"] =
-            [
-                "LuiLinkedSyncReport Sync(LuiSyncOptions options = default, CancellationToken cancellationToken = default)",
-                "LuiTriggerState Triggers()",
-                "bool Refresh(TKey key, SqliteTransaction transaction = default)",
-                "int ApplyPending(CancellationToken cancellationToken = default)",
-                "int RefreshMany(IEnumerable<TKey> keys, SqliteTransaction transaction = default, CancellationToken cancellationToken = default)",
-                "long Pending()",
-                "string TriggerScript()",
-                "void CreateTriggers()",
-                "void DropTriggers()",
-                "bool NeedsInitialSync { get; }",
-            ],
-        };
-    }
-
-    /// <summary>The entry, the query, the result and the hit of the handles with a payload (ADR-0073, issue #269); the hit carries its payload (ADR-0074, issue #262).</summary>
-    private static Dictionary<string, string[]> ExpectedPayloadValues()
-    {
-        return new Dictionary<string, string[]>(StringComparer.Ordinal)
-        {
-            ["LuiIndex<TKey, TPayload>"] =
-            [
-                "LuiIndexKind Kind { get; }",
-                "LuiIntegrityReport Check()",
-                "LuiQuery<TKey, TPayload> Query(string text)",
-                "LuiResult<TKey, TPayload> Search(string text, LuiQueryOptions options = default, CancellationToken cancellationToken = default)",
-                "LuiTypoDictionaryState TypoDictionaryState { get; }",
-                "LuiTypoDistance TypoDistance { get; }",
-                "long Count()",
-                "string Name { get; }",
-                "void Optimize()",
-                "void RebuildTypoDictionary(CancellationToken cancellationToken = default)",
-                "void WarmUpTypoDictionary(CancellationToken cancellationToken = default)",
-            ],
-            ["LuiEntry<TKey, TPayload>"] =
-            [
-                ".ctor(TKey key, string text, TPayload payload)",
-                "LuiPriority Priority { get; init; }",
-                "TKey Key { get; }",
-                "TPayload Payload { get; }",
-                "int Weight { get; init; }",
-                "string Text { get; }",
-            ],
-        };
-    }
-
-    /// <summary>The query, the result and the hit of the handles with a payload (ADR-0073, ADR-0074, ADR-0085).</summary>
-    private static Dictionary<string, string[]> ExpectedPayloadQuery()
-    {
-        return new Dictionary<string, string[]>(StringComparer.Ordinal)
-        {
-            ["LuiQuery<TKey, TPayload>"] =
-            [
-                "LuiQuery<TKey, TPayload> Candidates(int candidates)",
-                "LuiQuery<TKey, TPayload> Explain(bool explain = default)",
-                "LuiQuery<TKey, TPayload> PriorityMode(LuiPriorityMode mode)",
-                "LuiQuery<TKey, TPayload> Rank(LuiRankingOrder order)",
-                "LuiQuery<TKey, TPayload> Similarity(ILuiSimilarity similarity)",
-                "LuiQuery<TKey, TPayload> Take(int maxResults)",
-                "LuiQuery<TKey, TPayload> TrackTimings(bool track = default)",
-                "LuiQuery<TKey, TPayload> TypoTolerance(bool enabled = default)",
-                "LuiResult<TKey, TPayload> Execute(CancellationToken cancellationToken = default)",
-            ],
-            ["LuiResult<TKey, TPayload>"] =
-            [
-                ".ctor()",
-                "IReadOnlyList<LuiHit<TKey, TPayload>> Hits { get; init; }",
-                "LuiExplanation Explanation { get; init; }",
-                "LuiTimings Timings { get; init; }",
-                "bool TypoDictionaryNotReady { get; init; }",
-                "bool Truncated { get; init; }",
-                "int CandidatesConsidered { get; init; }",
-                "string CorrectedTo { get; init; }",
-                "string Query { get; init; }",
-            ],
-            ["LuiHit<TKey, TPayload>"] =
-            [
-                ".ctor()",
-                "LuiPriority Priority { get; init; }",
-                "TKey Key { get; init; }",
-                "TPayload Payload { get; init; }",
-                "bool AtWordStart { get; init; }",
-                "double Similarity { get; init; }",
-                "int Weight { get; init; }",
-                "string Text { get; init; }",
-            ],
-        };
-    }
-
-    /// <summary>The report of <c>CheckPayloads()</c> and the entry it lists (ADR-0074, issue #262).</summary>
-    private static Dictionary<string, string[]> ExpectedPayloadCheck()
-    {
-        return new Dictionary<string, string[]>(StringComparer.Ordinal)
-        {
-            ["LuiPayloadCheck<TKey>"] =
-            [
-                ".ctor()",
-                "IReadOnlyList<LuiUnreadablePayload<TKey>> Unreadable { get; init; }",
-                "bool IsHealthy { get; }",
-            ],
-            ["LuiUnreadablePayload<TKey>"] =
-            [
-                ".ctor()",
-                "TKey Key { get; init; }",
-                "string Message { get; init; }",
-            ],
-        };
-    }
-
     /// <summary>Whether a type is no record and keeps the equality of <see cref="object"/> — two handles are the same only when they are one.</summary>
     private static bool IsReferenceEqual(Type type)
     {
@@ -1022,39 +891,6 @@ public sealed class PublicApiShapeTests
         return own is not null
             ? Is(own, "NullableAttribute", 1)
             : parameter.DeclaringType!.GetCustomAttributesData().Any(attribute => Is(attribute, "NullableContextAttribute", 1));
-    }
-
-    /// <summary>The public members a type declares, one string each: <c>ReturnType Name(Type name, …)</c> or <c>Type Name { get; init; }</c>.</summary>
-    private static IEnumerable<string> MemberSignatures(Type type)
-    {
-        const BindingFlags declared = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-        var generated = new HashSet<string>(StringComparer.Ordinal) { "Equals", "GetHashCode", "<Clone>$" };
-        var isRecord = type.GetMethod("<Clone>$", declared | BindingFlags.NonPublic) is not null;
-
-        foreach (var constructor in type.GetConstructors(declared))
-        {
-            yield return $".ctor({Parameters(constructor)})";
-        }
-
-        foreach (var method in type.GetMethods(declared).Where(method => !method.IsSpecialName))
-        {
-            if (generated.Contains(method.Name) || (isRecord && string.Equals(method.Name, "ToString", StringComparison.Ordinal)))
-            {
-                continue;
-            }
-
-            yield return $"{TypeText(method.ReturnType)} {method.Name}({Parameters(method)})";
-        }
-
-        foreach (var property in type.GetProperties(declared))
-        {
-            var setter = property.SetMethod is null
-                ? string.Empty
-                : property.SetMethod.ReturnParameter.GetRequiredCustomModifiers().Any(modifier => string.Equals(modifier.Name, "IsExternalInit", StringComparison.Ordinal))
-                    ? " init;"
-                    : " set;";
-            yield return $"{TypeText(property.PropertyType)} {property.Name} {{ get;{setter} }}";
-        }
     }
 
     private static string Parameters(MethodBase method) =>
@@ -1315,22 +1151,50 @@ public sealed class PublicApiShapeTests
             .Select(type => type.Name)
             .ToArray();
         withCheck.ShouldBe(["LuiEmbeddedIndex`2"]);
+        // under any name: nothing but the embedded handle with a payload hands out a LuiPayloadCheck (ADR-0074, decisions 2 and 6)
+        PackageAssemblies.SelectMany(assembly => assembly.GetExportedTypes())
+            .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Where(method => method.DeclaringType != typeof(LuiEmbeddedIndex<,>) && Mentions(method.ReturnType, typeof(LuiPayloadCheck<>)))
+            .Select(method => $"{method.DeclaringType!.Name}.{method.Name}")
+            .ShouldBeEmpty("only an embedded index with a payload checks its payloads");
     }
 
     [Fact]
     public void The_payload_registry_has_no_catch_all_and_binds_the_serializer_to_the_type()
     {
         // ADR-0072: a serializer is bound to ONE payload type; the registry has no way to register one for every type. The members are
-        // in `The_typed_handles_have_exactly_the_members_of_the_release`; here is what a list of signatures cannot say.
+        // the compiler's to check since ADR-0089 (PublicAPI.Shipped.txt); here is what a list of signatures cannot say.
         typeof(ILuiPayloadSerializer<>).IsInterface.ShouldBeTrue();
         typeof(ILuiPayloadSerializer<>).GetInterfaces().ShouldBeEmpty("the typed serializer has no untyped base: there is no catch-all");
         typeof(LuiPayloadRegistry).IsSealed.ShouldBeTrue();
         typeof(LuiPayloadRegistry).GetConstructors().ShouldHaveSingleItem().GetParameters().ShouldBeEmpty();
 
-        var registrations = typeof(LuiPayloadRegistry).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+        // Use counts static as well: a static Use(JsonSerializerOptions) is the catch-all under the name of the way in
+        var registrations = typeof(LuiPayloadRegistry).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
             .Where(method => string.Equals(method.Name, nameof(LuiPayloadRegistry.Use), StringComparison.Ordinal))
             .ToArray();
         registrations.Length.ShouldBe(2, "a context, or a serializer for one type");
+        // Use is the only way in. No other method fills the registry or takes a serializer or an object at any depth — an explicit
+        // serializer for object is the catch-all registered by hand (ADR-0072, decision 11). The setters of properties count: a
+        // property a serializer is set on is a way in too. A read that asks for a type, or hands a serializer out, is allowed — and that
+        // is all another member takes: a Type, or an out parameter. A Fallback(JsonSerializerOptions) is a catch-all by another door.
+        typeof(LuiPayloadRegistry).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
+            .Where(method => !string.Equals(method.Name, nameof(LuiPayloadRegistry.Use), StringComparison.Ordinal))
+            .Where(method => !method.GetParameters().All(parameter => parameter.IsOut || parameter.ParameterType == typeof(Type))
+                || method.ReturnType == typeof(object) || typeof(Delegate).IsAssignableFrom(method.ReturnType))
+            .Select(method => method.Name)
+            .ShouldBeEmpty("a member other than Use takes a Type or an out parameter, nothing else, and hands out no object and no delegate");
+        registrations.ShouldAllBe(method => !method.IsStatic, "Use is called on the registry of the options");
+        static bool Registers(Type type) =>
+            type == typeof(object)
+            || (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ILuiPayloadSerializer<>))
+            || (type.HasElementType && Registers(type.GetElementType()!))
+            || (type.IsGenericType && type.GetGenericArguments().Any(Registers));
+        typeof(LuiPayloadRegistry).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
+            .Where(method => !string.Equals(method.Name, nameof(LuiPayloadRegistry.Use), StringComparison.Ordinal))
+            .Where(method => method.ReturnType == typeof(LuiPayloadRegistry) || method.GetParameters().Any(parameter => !parameter.IsOut && Registers(parameter.ParameterType)))
+            .Select(method => method.Name)
+            .ShouldBeEmpty("Use is the only way in: no catch-all under another name");
         registrations.ShouldAllBe(method => method.ReturnType == typeof(LuiPayloadRegistry), "the registry is filled by chaining");
         registrations.Where(method => method.IsGenericMethodDefinition).ShouldHaveSingleItem()
             .GetParameters().Single().ParameterType.GetGenericTypeDefinition().ShouldBe(typeof(ILuiPayloadSerializer<>));
@@ -1340,11 +1204,148 @@ public sealed class PublicApiShapeTests
             .Single(method => method.IsGenericMethodDefinition && string.Equals(method.Name, nameof(LuiPayloadSerializer.Json), StringComparison.Ordinal));
         typedJson.ReturnType.GetGenericTypeDefinition().ShouldBe(typeof(ILuiPayloadSerializer<>));
         HasNotNullConstraint(typedJson.GetGenericArguments().Single()).ShouldBeTrue("where TPayload : notnull");
+        // the untyped Json(context) went with #268 (ADR-0072, decision 2): every factory of a serializer makes one for exactly one
+        // type (decision 1) — a type parameter or a named type, never object
+        typeof(LuiPayloadSerializer).GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
+            .Where(method => !(method.ReturnType.IsGenericType && method.ReturnType.GetGenericTypeDefinition() == typeof(ILuiPayloadSerializer<>)
+                && method.ReturnType.GetGenericArguments()[0] != typeof(object)))
+            .Select(method => method.Name)
+            .ShouldBeEmpty("a serializer is made for one payload type, never untyped and never for object");
 
         var usage = typeof(LuiPayloadNameAttribute).GetCustomAttribute<AttributeUsageAttribute>()!;
         usage.ValidOn.ShouldBe(AttributeTargets.Class | AttributeTargets.Struct | AttributeTargets.Interface | AttributeTargets.Enum);
         usage.AllowMultiple.ShouldBeFalse();
         usage.Inherited.ShouldBeFalse("a derived payload class is another type with its own name");
+    }
+
+    [Fact]
+    public void LUI_delivers_no_found_positions()
+    {
+        // ADR-0028, decision 1: "There is no LuiHit.Highlight, no .Highlight(…) on the query, no property on LuiQueryOptions." The
+        // members are the compiler's to check since ADR-0089; a Highlight with its line in PublicAPI.Unshipped.txt would still build.
+        PackageAssemblies.SelectMany(assembly => assembly.GetExportedTypes())
+            .SelectMany(type => type.GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Where(member => member.Name.Contains("Highlight", StringComparison.Ordinal))
+            .Select(member => $"{member.DeclaringType!.Name}.{member.Name}")
+            .ShouldBeEmpty("no found positions: an application that wants them marks the text itself");
+    }
+
+    [Fact]
+    public void The_catalog_is_the_only_way_to_a_handle()
+    {
+        // ADR-0073, decision 5: "The catalog is the only way to a handle: Create(definition) and Index(definition)"; decision 2 and
+        // docs/api.md: a definition "knows no catalog". So no handle has a public constructor, and no member of a definition takes a
+        // catalog or hands out a handle. The members are the compiler's to check since ADR-0089; a constructor or an Open(catalog)
+        // with its line in PublicAPI.Unshipped.txt would still build.
+        foreach (var handle in new[] { typeof(LuiEmbeddedIndex<>), typeof(LuiEmbeddedIndex<,>), typeof(LuiLinkedIndex<>), typeof(LuiLinkedIndex<,>) })
+        {
+            handle.GetConstructors().ShouldBeEmpty($"{handle.Name} comes from the catalog");
+        }
+
+        static bool IsHandleOrCatalog(Type type) =>
+            type == typeof(LuiCatalog)
+            || (type.IsGenericType && (type.GetGenericTypeDefinition() == typeof(LuiIndex<>) || type.GetGenericTypeDefinition() == typeof(LuiIndex<,>)))
+            || IsSubclassOfGeneric(type, typeof(LuiIndex<>)) || IsSubclassOfGeneric(type, typeof(LuiIndex<,>))
+            || (type.HasElementType && IsHandleOrCatalog(type.GetElementType()!))
+            || (type.IsGenericType && type.GetGenericArguments().Any(IsHandleOrCatalog));
+        var definitions = LibraryAssembly.GetTypes().Where(type => type == typeof(LuiIndexDefinitionBase) || type.IsSubclassOf(typeof(LuiIndexDefinitionBase)));
+        definitions
+            .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly).Cast<MethodBase>()
+                .Concat(type.GetConstructors()))
+            .Where(method => (method is MethodInfo info && IsHandleOrCatalog(info.ReturnType))
+                || method.GetParameters().Any(parameter => IsHandleOrCatalog(parameter.ParameterType)))
+            .Select(method => $"{method.DeclaringType!.Name}.{method.Name}")
+            .ShouldBeEmpty("a definition knows no catalog and opens no handle");
+
+        // nor anywhere else: an extension Open(definition, catalog) or a GetLuiIndex on the container would be a second way, and the
+        // container holds the catalog and nothing else (ADR-0033). Only Create and Index of the catalog hand out a handle.
+        PackageAssemblies.SelectMany(assembly => assembly.GetExportedTypes())
+            .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Where(method => !(method.DeclaringType == typeof(LuiCatalog) && method.Name is "Create" or "Index"))
+            .Where(method => IsHandle(method.ReturnType)
+                || method.GetParameters().Any(parameter => parameter.ParameterType.IsByRef && IsHandle(parameter.ParameterType.GetElementType()!)))
+            .Select(method => $"{method.DeclaringType!.Name}.{method.Name}")
+            .ShouldBeEmpty("the catalog is the only way to a handle: Create(definition) and Index(definition)");
+
+        static bool IsHandle(Type type) =>
+            (type.IsGenericType && (type.GetGenericTypeDefinition() == typeof(LuiIndex<>) || type.GetGenericTypeDefinition() == typeof(LuiIndex<,>)))
+            || IsSubclassOfGeneric(type, typeof(LuiIndex<>)) || IsSubclassOfGeneric(type, typeof(LuiIndex<,>))
+            || (type.HasElementType && IsHandle(type.GetElementType()!))
+            || (type.IsGenericType && type.GetGenericArguments().Any(IsHandle));
+    }
+
+    [Fact]
+    public void A_hit_has_its_named_members_and_nothing_untyped_reaches_a_handle_without_a_payload_type()
+    {
+        // A hit carries what LUI found and nothing else: no found positions under any name (ADR-0028, decision 1), and a hit without a
+        // payload type no payload (ADR-0074, decision 2). So its members are named here, as the read side is; a member that joins them
+        // is named in its pull request, with its ADR. Equals, GetHashCode, ToString and <Clone>$ are the ones a record has.
+        string[] recordMembers = ["<Clone>$", "Equals", "GetHashCode", "ToString"];
+        static string[] Members(Type type) =>
+        [
+            .. type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly).Select(property => property.Name),
+            .. type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly).Where(method => !method.IsSpecialName).Select(method => method.Name),
+            .. type.GetEvents(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly).Select(@event => @event.Name),
+        ];
+        Members(typeof(LuiHit<>)).Except(recordMembers, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray()
+            .ShouldBe(["AtWordStart", "Key", "Priority", "Similarity", "Text", "Weight"], "the members of a hit without a payload type");
+        Members(typeof(LuiHit<,>)).Except(recordMembers, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray()
+            .ShouldBe(["AtWordStart", "Key", "Payload", "Priority", "Similarity", "Text", "Weight"], "the members of a hit with a payload type");
+        // and the result around the hits carries no positions either: its members are named the same way
+        foreach (var result in new[] { typeof(LuiResult<>), typeof(LuiResult<,>) })
+        {
+            Members(result).Except(recordMembers, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray()
+                .ShouldBe(["CandidatesConsidered", "CorrectedTo", "Explanation", "Hits", "Query", "Timings", "Truncated", "TypoDictionaryNotReady"], $"the members of {result.Name}");
+        }
+
+        // ADR-0072, decision 10: "there is no untyped payload — an entry of an index without a declared payload type cannot carry one".
+        // So nothing untyped reaches or leaves the handles without a payload type, their entries included: no object, no bytes and no
+        // type argument of a method. Nor the handles with one: their payload is one concrete type (decision 11), and a ReadPayload<T> of
+        // another type would be the untyped payload under another name — "a payload is read only through the handle of its definition".
+        static bool Untyped(Type type) =>
+            type == typeof(object) || type == typeof(byte[]) || type.IsGenericMethodParameter
+            || type == typeof(ReadOnlyMemory<byte>) || type == typeof(Memory<byte>) || type == typeof(ArraySegment<byte>)
+            || type == typeof(ReadOnlySpan<byte>)
+            || (type.HasElementType && Untyped(type.GetElementType()!))
+            || (type.IsGenericType && !type.IsGenericTypeDefinition && type.GetGenericArguments().Any(Untyped));
+        new[]
+            {
+                typeof(LuiEmbeddedIndex<>), typeof(LuiLinkedIndex<>), typeof(LuiIndex<>), typeof(LuiQuery<>), typeof(LuiHit<>), typeof(LuiResult<>), typeof(LuiEntry<>),
+                typeof(LuiEmbeddedIndex<,>), typeof(LuiLinkedIndex<,>), typeof(LuiIndex<,>), typeof(LuiQuery<,>), typeof(LuiHit<,>), typeof(LuiResult<,>), typeof(LuiEntry<,>),
+                typeof(LuiPayloadCheck<>), typeof(LuiUnreadablePayload<>), // the report of CheckPayloads names the key and the message, not the bytes (ADR-0074, decision 6)
+            }
+            .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Where(method => !(method.Name is "Equals" && method.GetParameters() is [{ ParameterType: var only }] && only == typeof(object)))
+            .Where(method => method.IsGenericMethodDefinition || Untyped(method.ReturnType) || method.GetParameters().Any(parameter => Untyped(parameter.ParameterType)))
+            .Select(method => $"{method.DeclaringType!.Name}.{method.Name}")
+            .ShouldBeEmpty("no untyped payload: a payload is read only through the handle of its definition");
+    }
+
+    [Fact]
+    public void An_entry_gets_its_key_its_text_and_its_payload_once_in_its_constructor()
+    {
+        // docs/api.md: LuiEntry<TKey> has "Key and Text (read-only)"; LuiEntry<TKey, TPayload> "Key, Text and Payload (read-only, no
+        // init)". The text is set once, in the constructor: there is no later place where it could be emptied. An init with its line in
+        // PublicAPI.Unshipped.txt would still build.
+        foreach (var entry in new[] { typeof(LuiEntry<>), typeof(LuiEntry<,>) })
+        {
+            entry.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                .Where(property => property.Name is "Key" or "Text" or "Payload")
+                .Where(property => property.SetMethod is not null)
+                .Select(property => property.Name)
+                .ShouldBeEmpty($"{entry.Name}: key, text and payload come with the constructor");
+        }
+
+        // and no method hands out or takes a tuple that stands for a library type: the positions would come back through it
+        // (ADR-0013). The conversion operators are barred in Nothing_is_set_after_init_and_nothing_is_built_or_taken_apart_by_position.
+        static bool IsTuple(Type type) =>
+            type.IsGenericType && type.GetGenericTypeDefinition().FullName?.StartsWith("System.ValueTuple`", StringComparison.Ordinal) == true;
+        PackageAssemblies.SelectMany(assembly => assembly.GetExportedTypes())
+            .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Where(method => IsTuple(method.ReturnType)
+                || (method.GetParameters().Any(parameter => IsTuple(parameter.ParameterType)) && method.ReturnType.Assembly == LibraryAssembly))
+            .Select(method => $"{method.DeclaringType!.Name}.{method.Name}")
+            .ShouldBeEmpty("named properties, not positions: no tuple in or out");
     }
 
     [Fact]
@@ -1373,7 +1374,7 @@ public sealed class PublicApiShapeTests
         // ADR-0035: the placeholder of "no payload" and the typed JSON serialiser are gone with the type parameters.
         // `ILuiPayloadSerializer`1` is not in this list any more: ADR-0072 brings the generic serializer back on purpose — one per
         // payload type, with a `Format`, in the registry of the catalog — and its own guard is
-        // `The_typed_handles_have_exactly_the_members_of_the_release` (the members) and `The_payload_registry_has_no_catch_all_and_binds_the_serializer_to_the_type`.
+        // PublicAPI.Shipped.txt (the members, ADR-0089) and `The_payload_registry_has_no_catch_all_and_binds_the_serializer_to_the_type`.
         PackageAssemblies
             .SelectMany(assembly => assembly.GetExportedTypes())
             .Where(type => type.Name is "LuiNoPayload" or "LuiJsonPayloadSerializer`1" or "LuiEmbeddedIndexBuilderExtensions")
@@ -1389,7 +1390,8 @@ public sealed class PublicApiShapeTests
                 or "LuiWarmupOptions")
             .ShouldBeEmpty("the interfaces, the untyped handles, the typed views, LuiKey and LuiKeyKind, the untyped serializer and the warm-up options are gone");
 
-        // ... and so are their members: the calls by name, the builder's Create() and WithKey, the untyped payload, the serializer option, the warm-up
+        // ... and so are their members: the calls by name, the builder's Create() and WithKey, the untyped payload, the serializer option, the warm-up,
+        // and CheckKeys() under any type (ADR-0073, decision 15: "There is no CheckKeys()")
         var members = PackageAssemblies
             .SelectMany(assembly => assembly.GetExportedTypes())
             .SelectMany(type => type.GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
@@ -1398,7 +1400,7 @@ public sealed class PublicApiShapeTests
                 || (member.Type is "LuiEmbeddedIndexBuilder" or "LuiLinkedIndexBuilder" && member.Name is "Create" or "WithKey")
                 || (member.Type is "LuiHit" && member.Name is "GetPayload" or "TryGetPayload" or "HasPayload")
                 || (member.Type is "LuiCatalogOptions" && member.Name is "PayloadSerializer")
-                || member.Name is "AddLuiWarmup")
+                || member.Name is "AddLuiWarmup" or "CheckKeys")
             .Select(member => $"{member.Type}.{member.Name}")
             .ToArray();
         members.ShouldBeEmpty("the removed members are gone");
@@ -1433,19 +1435,13 @@ public sealed class PublicApiShapeTests
     }
 
     [Fact]
-    public void The_outbox_options_have_exactly_the_members_of_the_issue()
+    public void The_outbox_options_are_sealed_and_wait_thirty_seconds_and_back_off_five_minutes_at_most()
     {
-        // ADR-0076, issue #266: AddLuiOutbox takes an interval (30 s) and a longest backoff (5 min) — and nothing else. The list is not filtered.
-        const BindingFlags declared = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        // ADR-0076, issue #266: AddLuiOutbox takes an interval (30 s) and a longest backoff (5 min). The members are the
+        // compiler's to check since ADR-0089 (PublicAPI.Shipped.txt of the hosting); sealed and the defaults stay here.
         var type = Assembly.Load("Nordmann.LUI.Hosting").GetType("Nordmann.LUI.LuiOutboxOptions").ShouldNotBeNull();
 
         type.IsSealed.ShouldBeTrue();
-        type.GetProperties(declared).Select(property => $"{TypeText(property.PropertyType)} {property.Name} {{ get; {(property.SetMethod is null ? string.Empty : "set; ")}}}")
-            .Order(StringComparer.Ordinal)
-            .ToArray()
-            .ShouldBe(["TimeSpan Interval { get; set; }", "TimeSpan MaxBackoff { get; set; }"]);
-        type.GetMethods(declared).Where(method => !method.IsSpecialName).ShouldBeEmpty();
-        type.GetFields(declared).ShouldBeEmpty();
         var defaults = Activator.CreateInstance(type)!;
         type.GetProperty("Interval")!.GetValue(defaults).ShouldBe(TimeSpan.FromSeconds(30));
         type.GetProperty("MaxBackoff")!.GetValue(defaults).ShouldBe(TimeSpan.FromMinutes(5));

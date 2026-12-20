@@ -289,7 +289,7 @@ fi
 # The build: the lanes run without a build of their own, so that the load beside them is the only
 # thing on the machine.
 echo "=== the build ==="
-dotnet build Lui.sln --configuration Release --nologo || exit 1
+dotnet build Nordmann.LUI.slnx --configuration Release --nologo || exit 1
 
 if [ -z "${folder}" ]; then
   folder="artifacts/load-run/$(date +%Y%m%d-%H%M%S)"

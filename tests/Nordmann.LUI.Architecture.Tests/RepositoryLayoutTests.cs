@@ -175,6 +175,7 @@ public sealed class RepositoryLayoutTests
         var documented = new[]
         {
             "Meziantou.Analyzer",
+            "Microsoft.CodeAnalysis.PublicApiAnalyzers",   // the public API, checked by the compiler; build time only (ADR-0089)
             "Microsoft.Data.Sqlite",
             "Microsoft.SourceLink.GitHub",
             "symspell",
