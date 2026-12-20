@@ -159,7 +159,7 @@ worked on has its pull request linked; there is no label for it.
 Only these four labels carry the state and the priority of an issue. The
 labels of Dependabot (`dependencies`, `.NET`, `github_actions`,
 `dotnet_sdk_package_manager`) mark its pull requests, and GitHub's default
-labels carry no meaning of their own.
+labels, like any other label, carry no meaning of their own.
 
 Every pull request has:
 
