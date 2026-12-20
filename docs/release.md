@@ -31,6 +31,8 @@
 2. **The version** in `Directory.Build.props` is the version of the release: the line `<Version>`, with its suffix
    while it is a prerelease (`0.1.0-alpha`; ADR-0053, ADR-0088). The pipeline refuses a tag that disagrees. For
    `0.1.0` the suffix goes — the freeze of ADR-0026 begins with that tag.
+   The lock files name the version of the projects they reference, so the restore in locked mode fails until they
+   are written again: `dotnet restore Nordmann.LUI.slnx --force-evaluate`, in the same pull request.
 3. **Tag the commit of `main`** and push the tag:
 
    ```bash

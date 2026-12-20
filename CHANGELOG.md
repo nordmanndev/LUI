@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-12-20
+
+The round of **0.7.0**: the repository follows the Nordmann standards (#221). **The public API does not change**, the two
+packages carry the same dependencies and the same files as in 0.6.0, and the LUI format stays 3: files of 0.5.0 and 0.6.0 are
+read as they are. It is a minor and not a patch because the build, the checks and the way a change reaches `main` changed
+underneath the packages. Nothing needs to migrate.
+
+### Changed
+
+- **The compiler checks the public API** (#397, ADR-0089): both packages carry `PublicAPI.Shipped.txt`, which holds the API of
+  0.6.0, and `PublicAPI.Unshipped.txt`. A public member that changes fails the build until the file says so. The solution is
+  `Nordmann.LUI.slnx`.
+- **The build settings are the standards' files** (#396, ADR-0088): `.editorconfig` and `Directory.Build.props` come with
+  the standards, LUI's own settings live beside them (`.globalconfig`, `Directory.Build.targets`), the version is the
+  line `<Version>`, and every project commits its `packages.lock.json`, which the CI restores in locked mode.
+- **The checks of a pull request are the standards' three** (#395): `build-and-test`, `static-analysis` and
+  `dependency-scan`, the same steps as `scripts/ci-local.sh` on a developer's machine.
+- **One long-lived branch, `main`** (#392, ADR-0086): an issue branches from `main` and comes back through one squash-merged
+  pull request; a release is a pull request on `main` and then the tag.
+- **The decisions live in `docs/adr/`** (#393, ADR-0087) and the working rules in `CONTRIBUTING.md` (#394); `.agents/`
+  is local and never tracked.
+- **Issues carry a type** — Feature, Task or Bug — and their state and priority are four labels: `ready`, `blocked`,
+  `prio:high` and `prio:low` (#398).
+
 ## [0.6.0] — 2026-12-10
 
 The round of **0.6.0**: a query explains itself on request — what the typo correction did, why, and how far its correction is (#380,
@@ -1718,7 +1742,8 @@ The sections below are the changes made on the way to it.
   - The package no longer depends on `Microsoft.Extensions.DependencyInjection.Abstractions`,
     `Microsoft.Extensions.Hosting.Abstractions` and `Microsoft.Extensions.Logging.Abstractions`: no code used them.
 
-[Unreleased]: https://github.com/nordmanndev/LUI/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/nordmanndev/LUI/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/nordmanndev/LUI/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/nordmanndev/LUI/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/nordmanndev/LUI/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/nordmanndev/LUI/compare/v0.3.0...v0.4.0
