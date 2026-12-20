@@ -3,7 +3,7 @@
   <PropertyGroup>
     <!-- The release's version: the release PR stamps it, and the tag vX.Y.Z must equal it.
          The build adds the commit: the informational version is X.Y.Z+<sha>. -->
-    <Version>0.6.0</Version>
+    <Version>0.7.0</Version>
     <TargetFramework>net10.0</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
