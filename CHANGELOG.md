@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A catalog opens with `Microsoft.Data.Sqlite` 10.0.16** (#416, ADR-0091). It brings SQLite 3.54.0, whose tokenizer no longer folds the
+  noncharacters U+FFFE and U+FFFF, and LUI refused it with a `LuiEnvironmentException`. LUI folds the two itself now and works with both
+  versions of SQLite. Existing indexes stay as they are, and the LUI format stays 3. **One limit:** an embedded index that 0.7.0 or an
+  earlier version created and that holds a text with one of the two characters reports a finding in `Check()` under SQLite 3.54; drop and
+  create such an index again.
+
 ## [0.7.0] — 2026-12-20
 
 The round of **0.7.0**: the repository follows the Nordmann standards (#221). **The public API does not change**, the two

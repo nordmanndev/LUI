@@ -4,7 +4,8 @@
 # (SQLite 3.53.3). Every entry is one code point and the
 # single character the tokenizer makes of it. A code point that is not
 # listed is passed through unchanged. A '-' means the tokenizer drops
-# the character entirely (the combining marks).
+# the character entirely (the combining marks). FFFE and FFFF are not
+# measured: LUI folds them itself (ADR-0091).
 #
 # Regenerate:  dotnet run --project tools/FoldTableGenerator
 # Verify:      the parity test re-measures the tokenizer and compares.

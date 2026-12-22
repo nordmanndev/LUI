@@ -1418,6 +1418,18 @@ expect_caught "dependabot-proposes-a-new-band-of-the-sdk" "${ARCHITECTURE_PROJEC
   "Dependabot_proposes_no_new_band_of_the_sdk" \
   "sed -i \"s|versions: \\['>= 10.0.500'\\]|versions: ['>= 11.0.100']|\" .github/dependabot.yml"
 
+# The noncharacters U+FFFE and U+FFFF (issue #416, ADR-0091): the SQL side leaves them to the tokenizer again, the probe asks for them again,
+# and the table loses one of them — its fingerprint would refuse every index that exists.
+expect_caught "the-sql-side-leaves-the-noncharacters-to-the-tokenizer" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~NoncharacterTests.The_sql_side_and_the_normalizer_fold_them_to_the_replacement_character" \
+  "sed -i 's|var folded = .*;|var folded = expression;|' src/Nordmann.LUI/Normalization/SqlNormalizer.cs"
+expect_caught "the-probe-asks-for-the-noncharacters" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~NoncharacterTests.The_probe_does_not_ask_the_tokenizer_for_them" \
+  "sed -i '/probes.RemoveWhere(TokenizerFold.IsFoldedByLui);/d' src/Nordmann.LUI/Normalization/FoldProbe.cs"
+expect_caught "the-fold-table-loses-a-noncharacter" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~NoncharacterTests.The_fingerprint_of_the_table_is_the_one_the_files_since_0_5_0_hold" \
+  "sed -i '/^FFFE FFFD\$/d' src/Nordmann.LUI/Normalization/tokenizer-fold.txt"
+
 # 37. The text keys of a linked index (issue #267, ADR-0080).
 # 37a. A refresh removes the entry and writes it again: the row would take a new document id with every refresh, and the ids of an index are finite.
 expect_caught "a-refresh-of-a-text-key-takes-a-new-document-id" "${INTEGRATION_PROJECT}" \

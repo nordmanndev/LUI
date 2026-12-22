@@ -63,7 +63,8 @@ internal static class FoldProbe
     /// <summary>
     /// Compares the folding of the loaded SQLite with a table. Every listed
     /// code point is checked, plus a spread of code points the table does not
-    /// list (they must come out unchanged).
+    /// list (they must come out unchanged). What LUI folds itself is not asked
+    /// (<see cref="TokenizerFold.IsFoldedByLui"/>).
     /// </summary>
     /// <returns>The code points on which the two disagree; empty when they agree.</returns>
     internal static IReadOnlyList<Mismatch> Verify(IReadOnlyList<(int From, char To)> table)
@@ -89,6 +90,10 @@ internal static class FoldProbe
         {
             probes.Add(codePoint);
         }
+
+        // the two noncharacters never reach the tokenizer, the character LUI makes of them does (ADR-0091)
+        probes.RemoveWhere(TokenizerFold.IsFoldedByLui);
+        probes.Add(0xFFFD);
 
         var observed = Fold(probes);
         var mismatches = new List<Mismatch>();
