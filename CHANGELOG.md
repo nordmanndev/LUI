@@ -7,13 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.1] — 2026-12-22
+
+A patch for one fault: **LUI opens a catalog with SQLite 3.54**, which `Microsoft.Data.Sqlite` 10.0.16 brings. The public API, the
+dependencies and the LUI format do not change, and files of 0.5.0, 0.6.0 and 0.7.0 are read as they are.
+
 ### Fixed
 
 - **A catalog opens with `Microsoft.Data.Sqlite` 10.0.16** (#416, ADR-0091). It brings SQLite 3.54.0, whose tokenizer no longer folds the
   noncharacters U+FFFE and U+FFFF, and LUI refused it with a `LuiEnvironmentException`. LUI folds the two itself now and works with both
   versions of SQLite. No index has to be built again, and the LUI format stays 3. Only an index that 0.7.0 or an earlier version created
-  **and** that holds a text with one of the two characters needs a look: `Sync()` a linked one, drop an embedded one, create it again and load its entries. ADR-0091
-  says what happens without it.
+  **and** that holds a text with one of the two characters needs a look: `Sync()` a linked one; drop an embedded one,
+  create it again and load its entries. ADR-0091 says what happens without it.
 
 ## [0.7.0] — 2026-12-20
 
@@ -1750,7 +1755,8 @@ The sections below are the changes made on the way to it.
   - The package no longer depends on `Microsoft.Extensions.DependencyInjection.Abstractions`,
     `Microsoft.Extensions.Hosting.Abstractions` and `Microsoft.Extensions.Logging.Abstractions`: no code used them.
 
-[Unreleased]: https://github.com/nordmanndev/LUI/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/nordmanndev/LUI/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/nordmanndev/LUI/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/nordmanndev/LUI/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/nordmanndev/LUI/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/nordmanndev/LUI/compare/v0.4.0...v0.5.0

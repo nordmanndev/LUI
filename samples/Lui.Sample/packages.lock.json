@@ -60,7 +60,7 @@
       "nordmann.lui.hosting": {
         "type": "Project",
         "dependencies": {
-          "Nordmann.LUI": "[0.7.0, )"
+          "Nordmann.LUI": "[0.7.1, )"
         }
       },
       "Microsoft.Data.Sqlite": {
