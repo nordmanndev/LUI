@@ -1,5 +1,8 @@
 # 0005 — The normalisation rule is measured, not derived
 
+> **Note (ADR-0091, 2026-12-22, issue #416):** two entries of the table are LUI's own and not measured: U+FFFE and U+FFFF become
+> U+FFFD on both sides, because SQLite 3.53 and 3.54 differ on them. See [ADR-0091](./0091-lui-folds-the-noncharacters-itself.md).
+
 > **Version note (ADR-0047, 2026-12-06, issue #223):** the pin of `Microsoft.Data.Sqlite` and of the
 > `Microsoft.Extensions.*` packages moved from 10.0.14 to **10.0.15** — a patch of the LTS line; the SQLite engine is the
 > same (`SQLitePCLRaw` 2.1.13 under both). The version below is history and stays as it was written.

@@ -54,7 +54,8 @@ internal static class Program
         lines.Append(CultureInfo.InvariantCulture, $"# (SQLite {sqliteVersion}). Every entry is one code point and the\n");
         lines.Append("# single character the tokenizer makes of it. A code point that is not\n");
         lines.Append("# listed is passed through unchanged. A '-' means the tokenizer drops\n");
-        lines.Append("# the character entirely (the combining marks).\n");
+        lines.Append("# the character entirely (the combining marks). FFFE and FFFF are not\n");
+        lines.Append("# measured: LUI folds them itself (ADR-0091).\n");
         lines.Append("#\n");
         lines.Append("# Regenerate:  dotnet run --project tools/FoldTableGenerator\n");
         lines.Append("# Verify:      the parity test re-measures the tokenizer and compares.\n");
@@ -119,6 +120,11 @@ internal static class Program
                 mappings[codePoints[i]] = mapped.Value;
             }
         }
+
+        // LUI folds the two noncharacters itself, whatever this SQLite does with them (ADR-0091): the fingerprint of the
+        // table is in every file, and it must not change with them.
+        mappings[0xFFFE] = '\uFFFD';
+        mappings[0xFFFF] = '\uFFFD';
 
         return new Measurement(mappings, dropped, SqliteVersion());
     }

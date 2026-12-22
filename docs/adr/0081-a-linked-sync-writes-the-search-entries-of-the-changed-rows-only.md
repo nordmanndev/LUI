@@ -1,5 +1,9 @@
 # 0081 — A linked sync writes the search entries of the changed rows only
 
+> **Note (ADR-0091, 2026-12-22, issue #416):** a sync also writes an entry again whose prefix keys are the ones of 0.7.0 or an earlier
+> version for a text that begins with U+FFFE or U+FFFF (decision 4), and that change of the normalisation keeps format 3 (decision 3).
+> See [ADR-0091](./0091-lui-folds-the-noncharacters-itself.md).
+
 - **Status:** Accepted (owner, 2026-12-06)
 - **Date:** 2026-12-06
 - **Builds on:** [0015](./0015-the-linked-index-is-loosely-coupled.md) (the content source `Linked`: the text stays in the application's table),
