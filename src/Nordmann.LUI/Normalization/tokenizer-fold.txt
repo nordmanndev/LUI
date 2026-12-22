@@ -1,7 +1,7 @@
 # LUI tokenizer fold table — generated, do not edit by hand.
 #
 # Measured from FTS5's trigram tokenizer with `remove_diacritics 1`
-# (SQLite 3.53.3). Every entry is one code point and the
+# (SQLite 3.54.0). Every entry is one code point and the
 # single character the tokenizer makes of it. A code point that is not
 # listed is passed through unchanged. A '-' means the tokenizer drops
 # the character entirely (the combining marks).
@@ -10,9 +10,9 @@
 # Verify:      the parity test re-measures the tokenizer and compares.
 #
 # Of the 63487 code points of the Basic Multilingual Plane,
-# 697 are folded differently than
+# 695 are folded differently than
 # char.ToLowerInvariant, and
-# 681 differently than
+# 679 differently than
 # char.ToLowerInvariant plus "strip the diacritic of the precomposed
 # character" (the decomposition of the folded character is exactly one
 # base character and one non-spacing mark -> the base character).
@@ -1281,8 +1281,6 @@ FF37 FF57
 FF38 FF58
 FF39 FF59
 FF3A FF5A
-FFFE FFFD
-FFFF FFFD
 0300 -
 0301 -
 0302 -

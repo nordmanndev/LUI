@@ -25,6 +25,14 @@ updates:
       interval: weekly
       day: monday
     groups:
+      # the runtime family has one version (LtsLineTests, issue #415): one of them alone cannot be green
+      runtime:
+        patterns:
+          - 'Microsoft.Data.Sqlite'
+          - 'System.IO.Hashing'
+          - 'Microsoft.Extensions.*'
+        exclude-patterns:
+          - 'Microsoft.Extensions.TimeProvider.Testing'
       # the tooling of the tests and the build — no consumer of the packages sees it
       test-and-build:
         patterns:

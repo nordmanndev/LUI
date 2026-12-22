@@ -59,8 +59,9 @@ U+0308 and skips the mark; the SQL side replaces the same six sequences.
 ## 2. What the tokenizer actually does (measured, not assumed)
 
 Everything below was measured against FTS5's trigram tokenizer with
-`remove_diacritics 1` in SQLite 3.53.3 — the version `Microsoft.Data.Sqlite`
-10.0.14 ships, and 10.0.15 ships the same (`SQLitePCLRaw` 2.1.13 under both, issue #223). The measurement is in `src/Nordmann.LUI/Normalization/tokenizer-fold.txt`
+`remove_diacritics 1` in SQLite 3.54.0 — the version `Microsoft.Data.Sqlite`
+10.0.16 ships (`SQLitePCLRaw` 2.1.14, issue #415). SQLite 3.53.3, which 10.0.14 and 10.0.15 ship, folds
+U+FFFE and U+FFFF to U+FFFD, and 3.54.0 leaves them as they are; every other entry is the same (issue #416). The measurement is in `src/Nordmann.LUI/Normalization/tokenizer-fold.txt`
 and is re-measured by the parity test on every build.
 
 ### The folding is per character

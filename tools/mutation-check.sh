@@ -1418,6 +1418,11 @@ expect_caught "dependabot-proposes-a-new-band-of-the-sdk" "${ARCHITECTURE_PROJEC
   "Dependabot_proposes_no_new_band_of_the_sdk" \
   "sed -i \"s|versions: \\['>= 10.0.500'\\]|versions: ['>= 11.0.100']|\" .github/dependabot.yml"
 
+# Dependabot moves the runtime family in parts again (issue #415, ADR-0047): the family has one version, so no part can be green.
+expect_caught "dependabot-moves-the-runtime-family-in-parts" "${ARCHITECTURE_PROJECT}" \
+  "Dependabot_moves_the_runtime_family_in_one_pull_request" \
+  "sed -i \"/^          - 'System.IO.Hashing'\$/d\" .github/dependabot.yml"
+
 # 37. The text keys of a linked index (issue #267, ADR-0080).
 # 37a. A refresh removes the entry and writes it again: the row would take a new document id with every refresh, and the ids of an index are finite.
 expect_caught "a-refresh-of-a-text-key-takes-a-new-document-id" "${INTEGRATION_PROJECT}" \

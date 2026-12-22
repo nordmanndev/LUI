@@ -163,3 +163,20 @@ record, not an update of the week. Dependabot proposed the 11.0 packages anyway 
   `dependabot-proposes-a-new-band-of-the-sdk` show that the two rules bite.
 
 To leave the line is a decision of the owner and a record of its own; the rules and the guard move with it.
+
+## Note (2026-12-22, issue #415: the runtime family in one group)
+
+The packages of the runtime family have one version, and Dependabot proposed each patch in parts: one for
+`Microsoft.Data.Sqlite` (#376), one for two of the `Microsoft.Extensions.*` packages (#378), and `System.IO.Hashing`
+among the tools of the tests (#409). None of them could be green.
+
+- **One group:** `runtime` in `.github/dependabot.yml` holds `Microsoft.Data.Sqlite`, `System.IO.Hashing` and
+  `Microsoft.Extensions.*`, without `Microsoft.Extensions.TimeProvider.Testing`, which has versions of its own. The
+  test `Dependabot_moves_the_runtime_family_in_one_pull_request` holds it, and the mutation
+  `dependabot-moves-the-runtime-family-in-parts` shows that it bites.
+- **The patch of the line:** the family moves from 10.0.15 to 10.0.16.
+- **A patch can bring another SQLite.** 10.0.16 resolves `SQLitePCLRaw.*` 2.1.14 instead of 2.1.13, and with it SQLite
+  3.54.0 instead of 3.53.3. `tools/FoldTableGenerator` measured the tokenizer again: the
+  noncharacters U+FFFE and U+FFFF are no longer folded to U+FFFD, and every other entry of the fold table of ADR-0005 is the
+  same. That changes the fingerprint of the table, and an index of 0.7.0 would be refused: issue #416 comes first. A pull request of this group says which
+  SQLite it brings and measures the table again when that version is another one.

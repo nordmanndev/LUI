@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The runtime family moves to the patch 10.0.16** (#415): `Microsoft.Data.Sqlite`, `System.IO.Hashing` and the `Microsoft.Extensions`
+  packages, together. **The bundled SQLite moves with it, from 3.53.3 to 3.54.0** (`SQLitePCLRaw` 2.1.13 to 2.1.14). Its tokenizer leaves the
+  noncharacters U+FFFE and U+FFFF as they are and folds every other character as before (#416). The public API does not move.
+
 ## [0.7.0] — 2026-12-20
 
 The round of **0.7.0**: the repository follows the Nordmann standards (#221). **The public API does not change**, the two
