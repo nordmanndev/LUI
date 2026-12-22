@@ -237,8 +237,8 @@
         "type": "Project",
         "dependencies": {
           "Bogus": "[35.6.5, )",
-          "Nordmann.LUI": "[0.7.0, )",
-          "Nordmann.LUI.Hosting": "[0.7.0, )"
+          "Nordmann.LUI": "[0.7.1, )",
+          "Nordmann.LUI.Hosting": "[0.7.1, )"
         }
       },
       "nordmann.lui": {
@@ -252,14 +252,14 @@
       "nordmann.lui.hosting": {
         "type": "Project",
         "dependencies": {
-          "Nordmann.LUI": "[0.7.0, )"
+          "Nordmann.LUI": "[0.7.1, )"
         }
       },
       "nordmann.lui.testing": {
         "type": "Project",
         "dependencies": {
           "Microsoft.Data.Sqlite": "[10.0.16, )",
-          "Nordmann.LUI": "[0.7.0, )",
+          "Nordmann.LUI": "[0.7.1, )",
           "xunit.v3.extensibility.core": "[4.0.3, )"
         }
       },

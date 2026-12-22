@@ -26,7 +26,11 @@ public sealed class NormalizationParityTests
                 continue;
             }
 
-            var row = probe.Add("aaa" + char.ConvertFromUtf32(codePoint) + "aaa");
+            // LUI folds the two noncharacters before the tokenizer reads them (ADR-0091)
+            var text = "aaa" + char.ConvertFromUtf32(codePoint) + "aaa";
+            var row = probe.Add(TokenizerFold.IsFoldedByLui(codePoint)
+                ? probe.Scalar(SqlNormalizer.Transliteration("$value"), text)
+                : text);
             expected[row] = char.ConvertFromUtf32(codePoint).ToString();
         }
 
@@ -321,5 +325,6 @@ public sealed class NormalizationParityTests
     private sealed record EdgeCase(string Input, string ExpectedSearchForm, string ExpectedCompactForm);
 
     private static string Describe(char value) =>
-        value == TokenizerFold.Removed ? "(removed)" : value.ToString(CultureInfo.InvariantCulture);
+        // the code point and not the character: a result whose message holds a noncharacter is lost, and the run reports green
+        value == TokenizerFold.Removed ? "(removed)" : $"U+{((int)value).ToString("X4", CultureInfo.InvariantCulture)}";
 }

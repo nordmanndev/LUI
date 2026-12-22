@@ -1,5 +1,8 @@
 # 0007 — The catalog checks the SQLite it runs on
 
+> **Note (ADR-0091, 2026-12-22, issue #416):** the probe does not ask for U+FFFE and U+FFFF, which LUI folds itself, and asks for
+> U+FFFD instead. See [ADR-0091](./0091-lui-folds-the-noncharacters-itself.md).
+
 - **Status:** Accepted
 - **Date:** 2026-11-02
 - **Supersedes:** —

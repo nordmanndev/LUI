@@ -176,7 +176,6 @@ among the tools of the tests (#409). None of them could be green.
   `dependabot-moves-the-runtime-family-in-parts` shows that it bites.
 - **The patch of the line:** the family moves from 10.0.15 to 10.0.16.
 - **A patch can bring another SQLite.** 10.0.16 resolves `SQLitePCLRaw.*` 2.1.14 instead of 2.1.13, and with it SQLite
-  3.54.0 instead of 3.53.3. `tools/FoldTableGenerator` measured the tokenizer again: the
-  noncharacters U+FFFE and U+FFFF are no longer folded to U+FFFD, and every other entry of the fold table of ADR-0005 is the
-  same. That changes the fingerprint of the table, and an index of 0.7.0 would be refused: issue #416 comes first. A pull request of this group says which
-  SQLite it brings and measures the table again when that version is another one.
+  3.54.0 instead of 3.53.3, whose tokenizer no longer folds the noncharacters U+FFFE and U+FFFF. LUI folds the two itself
+  since 0.7.1 (ADR-0091, issue #416), so the fold table and its fingerprint stay as they are. A pull request of this group
+  says which SQLite it brings, and runs `tools/FoldTableGenerator` again when that version is another one.
