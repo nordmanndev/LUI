@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A catalog opens with `Microsoft.Data.Sqlite` 10.0.16** (#416, ADR-0091). It brings SQLite 3.54.0, whose tokenizer no longer folds the
   noncharacters U+FFFE and U+FFFF, and LUI refused it with a `LuiEnvironmentException`. LUI folds the two itself now and works with both
   versions of SQLite. No index has to be built again, and the LUI format stays 3. Only an index that 0.7.0 or an earlier version created
-  **and** that holds a text with one of the two characters needs a look: `Sync()` a linked one, drop and create an embedded one. ADR-0091
+  **and** that holds a text with one of the two characters needs a look: `Sync()` a linked one, drop an embedded one, create it again and load its entries. ADR-0091
   says what happens without it.
 
 ## [0.7.0] — 2026-12-20

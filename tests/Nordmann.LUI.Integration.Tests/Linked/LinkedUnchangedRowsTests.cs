@@ -216,6 +216,23 @@ public sealed class LinkedUnchangedRowsTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public void A_sync_of_a_broken_text_whose_prefix_becomes_a_noncharacter_writes_it_once(bool textKeys)
+    {
+        // no UTF-8: the bytes of U+FFFE with a '#' between them. The folding does not see the character, and it is there when the
+        // separator is gone: the key the sync wrote is the key the row gives, whatever it holds
+        using var database = new TestDatabase();
+        using var items = Items.Create(database, textKeys, rows: 5);
+        items.Run($"UPDATE item SET name = CAST(x'EF23BFBE616263' AS TEXT) WHERE id = {items.Id(2)};");
+        items.Sync(batchSize: 10).Written.ShouldBe(5);
+
+        items.Sync(batchSize: 10).Written.ShouldBe(0, "the table did not change");
+
+        items.Check().ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void A_row_that_is_gone_or_has_no_text_any_more_leaves_the_index_beside_unchanged_ones(bool textKeys)
     {
         using var database = new TestDatabase();

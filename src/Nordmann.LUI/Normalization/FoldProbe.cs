@@ -216,7 +216,8 @@ internal static class FoldProbe
         command.ExecuteNonQuery();
     }
 
-    private static string Describe(IReadOnlyList<Mismatch> mismatches)
+    /// <summary>The message of a SQLite that folds differently: the first differences, and the way out.</summary>
+    internal static string Describe(IReadOnlyList<Mismatch> mismatches)
     {
         var shown = string.Join(
             "; ",
