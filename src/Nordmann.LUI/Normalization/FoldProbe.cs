@@ -75,7 +75,28 @@ internal static class FoldProbe
             expected[from] = to;
         }
 
-        var probes = new SortedSet<int>(expected.Keys);
+        var probes = CodePoints(expected.Keys);
+        var observed = Fold(probes);
+        var mismatches = new List<Mismatch>();
+
+        foreach (var codePoint in probes)
+        {
+            var wanted = expected.TryGetValue(codePoint, out var to) ? ToText(to) : ((char)codePoint).ToString();
+            if (!observed.TryGetValue(codePoint, out var actual) || !string.Equals(actual, wanted, StringComparison.Ordinal))
+            {
+                mismatches.Add(new Mismatch(codePoint, wanted, observed.GetValueOrDefault(codePoint)));
+            }
+        }
+
+        return mismatches;
+    }
+
+    /// <summary>The code points the probe asks for: the listed ones, the ranges, the spread — and not what LUI folds itself.</summary>
+    /// <param name="listed">The code points the table lists.</param>
+    /// <returns>The code points.</returns>
+    internal static SortedSet<int> CodePoints(IEnumerable<int> listed)
+    {
+        var probes = new SortedSet<int>(listed);
 
         foreach (var (from, to) in Ranges)
         {
@@ -95,19 +116,7 @@ internal static class FoldProbe
         probes.RemoveWhere(TokenizerFold.IsFoldedByLui);
         probes.Add(0xFFFD);
 
-        var observed = Fold(probes);
-        var mismatches = new List<Mismatch>();
-
-        foreach (var codePoint in probes)
-        {
-            var wanted = expected.TryGetValue(codePoint, out var to) ? ToText(to) : ((char)codePoint).ToString();
-            if (!observed.TryGetValue(codePoint, out var actual) || !string.Equals(actual, wanted, StringComparison.Ordinal))
-            {
-                mismatches.Add(new Mismatch(codePoint, wanted, observed.GetValueOrDefault(codePoint)));
-            }
-        }
-
-        return mismatches;
+        return probes;
     }
 
     private static string ToText(char folded) => folded == TokenizerFold.Removed ? string.Empty : folded.ToString();
@@ -213,13 +222,22 @@ internal static class FoldProbe
             "; ",
             mismatches.Take(5).Select(m => string.Create(
                 CultureInfo.InvariantCulture,
-                $"U+{m.CodePoint:X4} folds to '{m.Actual ?? "<nothing>"}', the table says '{m.Expected}'")));
+                $"U+{m.CodePoint:X4} folds to {Spell(m.Actual)}, the table says {Spell(m.Expected)}")));
 
         return $"The SQLite that is loaded folds text differently from the table LUI was measured with "
             + $"({mismatches.Count} code points differ: {shown}). An index stored with one folding is invisible "
             + "to queries that use the other. Use the SQLite that Microsoft.Data.Sqlite bundles, or regenerate "
             + "the table (docs/normalization.md) and build the indexes again.";
     }
+
+    /// <summary>
+    /// The code points of a text. A message holds no character that a log or a report cannot: a test platform lost the results
+    /// whose message held U+FFFE (ADR-0091).
+    /// </summary>
+    private static string Spell(string? text) =>
+        string.IsNullOrEmpty(text)
+            ? "nothing"
+            : string.Join(' ', text.Select(c => string.Create(CultureInfo.InvariantCulture, $"U+{(int)c:X4}")));
 
     /// <summary>A code point on which the loaded SQLite and the table disagree.</summary>
     internal readonly record struct Mismatch(int CodePoint, string Expected, string? Actual);

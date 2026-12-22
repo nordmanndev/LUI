@@ -42,10 +42,13 @@ public sealed class NoncharacterTests
     [Fact]
     public void The_probe_asks_for_the_replacement_character()
     {
-        // what LUI makes of the two reaches the tokenizer, so the tokenizer has to leave it alone
-        (int From, char To)[] wrong = [.. TokenizerFold.Listed, (0xFFFD, 'x')];
+        // what LUI makes of the two reaches the tokenizer, so the tokenizer has to leave it alone; the table does not list it
+        var probed = FoldProbe.CodePoints(TokenizerFold.Listed.Select(e => e.From));
 
-        FoldProbe.Verify(wrong).Select(m => m.CodePoint).ShouldBe([0xFFFD]);
+        TokenizerFold.Listed.Select(e => e.From).ShouldNotContain(0xFFFD);
+        probed.ShouldContain(0xFFFD);
+        probed.ShouldNotContain(0xFFFE);
+        probed.ShouldNotContain(0xFFFF);
     }
 
     [Fact]

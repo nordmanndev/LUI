@@ -12,7 +12,7 @@ public sealed class FoldProbeTests
     [Fact]
     public void The_sqlite_of_the_package_folds_exactly_like_the_table()
     {
-        FoldProbe.Verify(TokenizerFold.Listed).ShouldBeEmpty();
+        FoldProbe.Verify(TokenizerFold.Listed).Select(m => m.CodePoint).ShouldBeEmpty();
     }
 
     [Fact]

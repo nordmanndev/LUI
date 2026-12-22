@@ -7,8 +7,10 @@
 - **Amends:** 0005, decision 1, and 0007, check 2, for these two characters
 - **Affects:**
   - `src/Nordmann.LUI/Normalization/SqlNormalizer.cs`, `TokenizerFold.cs`, `FoldProbe.cs`, `tokenizer-fold.txt` (its comment)
-  - `tools/FoldTableGenerator/Program.cs`, `tools/mutation-check.sh` (three mutations)
-  - `tests/Nordmann.LUI.Integration.Tests/Normalization/` (`NoncharacterTests.cs`, new; `NormalizationParityTests.cs`),
+  - `src/Nordmann.LUI/Schema/LinkedSource.cs`, `LinkedTextSource.cs`
+  - `tools/FoldTableGenerator/Program.cs`, `tools/mutation-check.sh` (six mutations)
+  - `tests/Nordmann.LUI.Integration.Tests/Normalization/` (`NoncharacterTests.cs`, new; `NormalizationParityTests.cs`, `FoldProbeTests.cs`),
+    `tests/Nordmann.LUI.Integration.Tests/Linked/LinkedUnchangedRowsTests.cs`,
     `tests/Nordmann.LUI.Integration.Tests/Statements/Recorded/`, `tests/TestData/golden/embedded-schema.txt`
   - `docs/normalization.md`, `docs/testing.md`, `docs/adr/README.md`, `CHANGELOG.md`
 - **Issues:** [#416](https://github.com/nordmanndev/LUI/issues/416)
@@ -48,14 +50,20 @@ The LUI format stays 3: the columns and their meaning are the same, and 0.7.0 re
 
 ## Consequences
 
-- LUI runs with SQLite 3.53.3 and 3.54.0, and a file moves between the two in both directions. Checked by hand with 0.7.0 of
-  nuget.org on 3.53.3 and with this version on both, in all nine combinations of who writes and who reads; an automated run has only
-  the SQLite the repository pins.
-- **One limit.** The SQL of an **embedded** index is in the file, so an index that 0.7.0 or an earlier version created keeps the old
-  expression. When it holds a text with one of the two characters **and** is read with 3.54, `Check()` reports the search index as
-  not in step with its content, and a change or a removal of that entry leaves trigrams behind. `Rebuild()` brings the search index
-  in step; after that, a query that itself holds one of the characters does not find such a text. Dropping and creating the index
-  again removes the limit. A linked index has no such limit: its SQL comes from the library.
-- Two more `replace()` run for every text that is written.
+- LUI runs with SQLite 3.53.3 and 3.54.0. This was checked by hand with 0.7.0 of nuget.org on 3.53.3 and with this version on both,
+  for all nine combinations of who writes and who reads: every file opens, and every query without one of the two characters answers
+  as before. An automated run has only the SQLite the repository pins.
+- **Linked indexes of 0.7.0 and earlier: one `Sync()`.** They stored the character itself in the prefix keys of a text that begins with
+  it (its first two letters). `Check()` reports such an entry, and `Sync()` or `Refresh(key)` writes it again: the sync asks the stored
+  key, because the fingerprint of the text (ADR-0081) is the same. 0.7.0 reports the same finding for such an entry of this version.
+- **Embedded indexes of 0.7.0 and earlier: a limit that stays.** The SQL of an embedded index is in the file, so such an index keeps the
+  old expression, also for the texts this version writes into it. Under 3.53 nothing changes. Under 3.54, for a text with one of the two
+  characters: a query that itself holds one may not find it, and nothing reports that when the text was written under 3.54; `Check()`
+  reports a search index that was written under the other version of SQLite, in both directions; and a change or a removal of the text
+  can leave trigrams behind. `Rebuild()` ends the finding and not the first point. Dropping the index and creating it again ends all.
+- Two more `replace()` run for every text that is written, and a sync reads the two letters of every stored prefix key. A sync of
+  200,000 unchanged rows took 1,098 and 1,103 ms with 0.7.0 and 1,196 and 1,116 ms with this version (medians of seven, two runs each):
+  within the spread of the runs.
 - **A test result can get lost.** A result whose message holds U+FFFE or U+FFFF does not reach the report of the test platform,
-  and the summary counts the run without it. The tests of the folding therefore write code points and not characters.
+  and the summary counts the run without it. The tests of the folding and the message of the probe
+  therefore write code points and not characters.

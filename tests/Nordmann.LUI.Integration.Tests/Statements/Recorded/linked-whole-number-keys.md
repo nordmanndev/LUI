@@ -423,7 +423,7 @@ DELETE FROM temp.lui_changed_rows;
 Runs 8 times.
 
 ```sql
-INSERT INTO temp.lui_changed_rows(doc_id, text_hash) SELECT h."id", lui_text_hash(CAST(h."name" AS BLOB)) FROM "tag" h LEFT JOIN lui_tags_entries s ON s.doc_id = h."id" WHERE h."id" > $from AND h."id" <= $to AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295 AND (s.doc_id IS NULL OR s.fts_rowid IS NOT (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id" OR s.text_hash IS NOT lui_text_hash(CAST(h."name" AS BLOB)));
+INSERT INTO temp.lui_changed_rows(doc_id, text_hash) SELECT h."id", lui_text_hash(CAST(h."name" AS BLOB)) FROM "tag" h LEFT JOIN lui_tags_entries s ON s.doc_id = h."id" WHERE h."id" > $from AND h."id" <= $to AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295 AND (s.doc_id IS NULL OR s.fts_rowid IS NOT (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id" OR instr(s.prefix_2, char(65534)) > 0 OR instr(s.prefix_2, char(65535)) > 0 OR s.text_hash IS NOT lui_text_hash(CAST(h."name" AS BLOB)));
 ```
 
 Runs 4 times.
@@ -712,7 +712,7 @@ DELETE FROM temp.lui_changed_rows;
 Runs 8 times.
 
 ```sql
-INSERT INTO temp.lui_changed_rows(doc_id, text_hash) SELECT h."id", lui_text_hash(CAST(h."name" AS BLOB)) FROM "tag" h LEFT JOIN lui_tags_entries s ON s.doc_id = h."id" WHERE h."id" > $from AND h."id" <= $to AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295 AND (s.doc_id IS NULL OR s.fts_rowid IS NOT (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id" OR s.text_hash IS NOT lui_text_hash(CAST(h."name" AS BLOB)));
+INSERT INTO temp.lui_changed_rows(doc_id, text_hash) SELECT h."id", lui_text_hash(CAST(h."name" AS BLOB)) FROM "tag" h LEFT JOIN lui_tags_entries s ON s.doc_id = h."id" WHERE h."id" > $from AND h."id" <= $to AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295 AND (s.doc_id IS NULL OR s.fts_rowid IS NOT (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id" OR instr(s.prefix_2, char(65534)) > 0 OR instr(s.prefix_2, char(65535)) > 0 OR s.text_hash IS NOT lui_text_hash(CAST(h."name" AS BLOB)));
 ```
 
 Runs 4 times.
@@ -989,7 +989,7 @@ DELETE FROM temp.lui_changed_rows;
 Runs 8 times.
 
 ```sql
-INSERT INTO temp.lui_changed_rows(doc_id, text_hash) SELECT h."id", lui_text_hash(CAST(h."name" AS BLOB)) FROM "tag" h LEFT JOIN lui_tags_entries s ON s.doc_id = h."id" WHERE h."id" > $from AND h."id" <= $to AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295 AND (s.doc_id IS NULL OR s.fts_rowid IS NOT (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id" OR s.text_hash IS NOT lui_text_hash(CAST(h."name" AS BLOB)));
+INSERT INTO temp.lui_changed_rows(doc_id, text_hash) SELECT h."id", lui_text_hash(CAST(h."name" AS BLOB)) FROM "tag" h LEFT JOIN lui_tags_entries s ON s.doc_id = h."id" WHERE h."id" > $from AND h."id" <= $to AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295 AND (s.doc_id IS NULL OR s.fts_rowid IS NOT (CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32) | h."id" OR instr(s.prefix_2, char(65534)) > 0 OR instr(s.prefix_2, char(65535)) > 0 OR s.text_hash IS NOT lui_text_hash(CAST(h."name" AS BLOB)));
 ```
 
 Runs 4 times.

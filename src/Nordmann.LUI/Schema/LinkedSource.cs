@@ -204,16 +204,23 @@ internal class LinkedSource : ContentSource
         + $"AND NOT EXISTS (SELECT 1 FROM {ContentTable} h WHERE {_key} = {EntryTable}.doc_id AND {Indexable});";
 
     /// <summary>
+    /// Whether the prefix keys of the entry <c>s</c> hold U+FFFE or U+FFFF: LUI 0.7.0 and earlier versions stored them, this one stores
+    /// U+FFFD (ADR-0091). The fingerprint of the text does not tell, so the sync asks — of the stored key alone, which is two letters.
+    /// </summary>
+    private protected const string BeginsWithANoncharacter = "instr(s.prefix_2, char(65534)) > 0 OR instr(s.prefix_2, char(65535)) > 0";
+
+    /// <summary>
     /// A statement of a batch after the drops of the unreached entries (issue #298, ADR-0081): the rows of <c>($from, $to]</c> that the batch
     /// writes — an indexable row without an entry, or whose packed rowid or text fingerprint is another one than its entry holds — go into
     /// a temporary table of the connection, <c>(doc_id, text_hash)</c>. Every other indexable row of the batch is in the index as it is
     /// now, and <see cref="BatchKeepSql"/> only marks its entry. The table is emptied first: it lives on with the connection.
+    /// An entry that LUI 0.7.0 wrote with a noncharacter in its prefix keys counts as changed (<see cref="BeginsWithANoncharacter"/>).
     /// </summary>
     internal virtual string BatchChangedSql =>
         $"CREATE TEMP TABLE IF NOT EXISTS {ChangedRows} (doc_id INTEGER PRIMARY KEY, text_hash INTEGER NOT NULL); DELETE FROM {ChangedRows}; "
         + $"INSERT INTO {ChangedRows}(doc_id, text_hash) SELECT {_key}, {TextHash.Of(_text)} FROM {ContentTable} h "
         + $"LEFT JOIN {EntryTable} s ON s.doc_id = {_key} WHERE {_key} > $from AND {_key} <= $to AND {Indexable} "
-        + $"AND (s.doc_id IS NULL OR s.fts_rowid IS NOT {RowIdValue} OR s.text_hash IS NOT {TextHash.Of(_text)});";
+        + $"AND (s.doc_id IS NULL OR s.fts_rowid IS NOT {RowIdValue} OR {BeginsWithANoncharacter} OR s.text_hash IS NOT {TextHash.Of(_text)});";
 
     /// <summary>
     /// The search entries of the rows that <see cref="BatchChangedSql"/> found changed and that have an entry leave the search index. An
