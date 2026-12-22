@@ -1159,6 +1159,9 @@ public sealed class LuiCatalog : IDisposable
     /// <summary>A seam of the tests (ADR-0075): runs in <c>DropIndex</c>, under the lock of the handles, after the handles are marked and before the definitions are read again.</summary>
     internal Action? AfterHandlesMarked { get; set; }
 
+    /// <summary>A seam of the tests (ADR-0075, #413): whether the calling thread holds the lock of the handles.</summary>
+    internal bool HoldsHandleLock => _handleGate.IsHeldByCurrentThread;
+
     /// <summary>
     /// The first call of a definition, and the call after its handle failed: the stored definition is found in memory, compared
     /// with the declared one, and the runtime is built. The handles are made and replaced under one lock, and a handle that failed
