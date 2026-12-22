@@ -205,9 +205,12 @@ internal class LinkedSource : ContentSource
 
     /// <summary>
     /// Whether the prefix keys of the entry <c>s</c> hold U+FFFE or U+FFFF: LUI 0.7.0 and earlier versions stored them, this one stores
-    /// U+FFFD (ADR-0091). The fingerprint of the text does not tell, so the sync asks — of the stored key alone, which is two letters.
+    /// U+FFFD (ADR-0091). The fingerprint of the text does not tell, so the sync asks — of the stored key alone, which is two letters. It
+    /// asks whether the folding changes the key and not for the character: in a UTF-16 file SQLite 3.53 makes U+FFFD of
+    /// <c>char(65534)</c>, and the question would find every key the sync itself wrote.
     /// </summary>
-    private protected const string BeginsWithANoncharacter = "instr(s.prefix_2, char(65534)) > 0 OR instr(s.prefix_2, char(65535)) > 0";
+    private protected static readonly string BeginsWithANoncharacter =
+        $"s.prefix_2 IS NOT {SqlNormalizer.Transliteration("s.prefix_2", germanTransliteration: false)}";
 
     /// <summary>
     /// A statement of a batch after the drops of the unreached entries (issue #298, ADR-0081): the rows of <c>($from, $to]</c> that the batch

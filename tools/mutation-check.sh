@@ -1435,6 +1435,9 @@ expect_caught "a-sync-keeps-a-noncharacter-in-the-prefix-keys" "${INTEGRATION_PR
 expect_caught "a-sync-of-text-keys-keeps-a-noncharacter-in-the-prefix-keys" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedUnchangedRowsTests.An_entry_of_0_7_0_that_begins_with_a_noncharacter_is_written_again_once" \
   "sed -i 's| OR {BeginsWithANoncharacter}||' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+expect_caught "a-sync-asks-for-the-character-and-not-whether-the-folding-changes-the-key" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedUnchangedRowsTests.A_sync_of_texts_that_begin_with_the_replacement_character_or_a_noncharacter_writes_them_once" \
+  "sed -i 's/s.prefix_2 IS NOT {SqlNormalizer.Transliteration(\"s.prefix_2\", germanTransliteration: false)}/instr(s.prefix_2, char(65533)) > 0/' src/Nordmann.LUI/Schema/LinkedSource.cs"
 expect_caught "the-fold-table-loses-a-noncharacter" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~NoncharacterTests.The_fingerprint_of_the_table_is_the_one_the_files_since_0_5_0_hold" \
   "sed -i '/^FFFE FFFD\$/d' src/Nordmann.LUI/Normalization/tokenizer-fold.txt"

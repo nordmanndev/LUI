@@ -8,7 +8,7 @@
 - **Affects:**
   - `src/Nordmann.LUI/Normalization/SqlNormalizer.cs`, `TokenizerFold.cs`, `FoldProbe.cs`, `tokenizer-fold.txt` (its comment)
   - `src/Nordmann.LUI/Schema/LinkedSource.cs`, `LinkedTextSource.cs`
-  - `tools/FoldTableGenerator/Program.cs`, `tools/mutation-check.sh` (six mutations)
+  - `tools/FoldTableGenerator/Program.cs`, `tools/mutation-check.sh` (seven mutations)
   - `tests/Nordmann.LUI.Integration.Tests/Normalization/` (`NoncharacterTests.cs`, new; `NormalizationParityTests.cs`, `FoldProbeTests.cs`),
     `tests/Nordmann.LUI.Integration.Tests/Linked/LinkedUnchangedRowsTests.cs`,
     `tests/Nordmann.LUI.Integration.Tests/Statements/Recorded/`, `tests/TestData/golden/embedded-schema.txt`
@@ -51,19 +51,20 @@ The LUI format stays 3: the columns and their meaning are the same, and 0.7.0 re
 ## Consequences
 
 - LUI runs with SQLite 3.53.3 and 3.54.0. This was checked by hand with 0.7.0 of nuget.org on 3.53.3 and with this version on both,
-  for all nine combinations of who writes and who reads: every file opens, and every query without one of the two characters answers
-  as before. An automated run has only the SQLite the repository pins.
+  for all nine combinations of who writes and who reads: every file opens, and every query without one of the two characters or
+  U+FFFD answers as before. An automated run has only the SQLite the repository pins.
 - **Linked indexes of 0.7.0 and earlier: one `Sync()`.** They stored the character itself in the prefix keys of a text that begins with
   it (its first two letters). `Check()` reports such an entry, and `Sync()` or `Refresh(key)` writes it again: the sync asks the stored
-  key, because the fingerprint of the text (ADR-0081) is the same. 0.7.0 reports the same finding for such an entry of this version.
+  key, because the fingerprint of the text (ADR-0081) is the same. It asks whether the folding changes the key, not for the
+  character: in a UTF-16 file SQLite 3.53 makes U+FFFD of `char(65534)`. 0.7.0 reports the same finding for such an entry of this version.
 - **Embedded indexes of 0.7.0 and earlier: a limit that stays.** The SQL of an embedded index is in the file, so such an index keeps the
   old expression, also for the texts this version writes into it. Under 3.53 nothing changes. Under 3.54, for a text with one of the two
-  characters: a query that itself holds one may not find it, and nothing reports that when the text was written under 3.54; `Check()`
+  characters: a query that itself holds one, or U+FFFD, may not find it, and nothing reports that when the text was written under 3.54; `Check()`
   reports a search index that was written under the other version of SQLite, in both directions; and a change or a removal of the text
   can leave trigrams behind. `Rebuild()` ends the finding and not the first point. Dropping the index and creating it again ends all.
-- Two more `replace()` run for every text that is written, and a sync reads the two letters of every stored prefix key. A sync of
-  200,000 unchanged rows took 1,098 and 1,103 ms with 0.7.0 and 1,196 and 1,116 ms with this version (medians of seven, two runs each):
-  within the spread of the runs.
+- Two more `replace()` run for every text that is written, and a sync reads the two letters of every stored prefix key. An unchanged
+  sync of 200,000 rows took 1,038 ms with 0.7.0 and 1,063 ms with this version (the middle of seven runs each, which lie between 843 and
+  1,158 ms): the difference is smaller than the spread.
 - **A test result can get lost.** A result whose message holds U+FFFE or U+FFFF does not reach the report of the test platform,
   and the summary counts the run without it. The tests of the folding and the message of the probe
   therefore write code points and not characters.

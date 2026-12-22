@@ -411,7 +411,7 @@ DELETE FROM temp.lui_changed_keys;
 Runs 8 times.
 
 ```sql
-INSERT INTO temp.lui_changed_keys(key, text_hash) SELECT h."id" COLLATE BINARY, lui_text_hash(CAST(h."name" AS BLOB)) FROM "tag" h LEFT JOIN lui_tags_entries s ON s.key = h."id" COLLATE BINARY WHERE h."id" COLLATE BINARY > $from AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <= $to AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '' AND (s.key IS NULL OR s.sort_rank IS NOT ((CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32)) OR instr(s.prefix_2, char(65534)) > 0 OR instr(s.prefix_2, char(65535)) > 0 OR s.text_hash IS NOT lui_text_hash(CAST(h."name" AS BLOB)));
+INSERT INTO temp.lui_changed_keys(key, text_hash) SELECT h."id" COLLATE BINARY, lui_text_hash(CAST(h."name" AS BLOB)) FROM "tag" h LEFT JOIN lui_tags_entries s ON s.key = h."id" COLLATE BINARY WHERE h."id" COLLATE BINARY > $from AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <= $to AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '' AND (s.key IS NULL OR s.sort_rank IS NOT ((CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32)) OR s.prefix_2 IS NOT replace(replace(s.prefix_2, char(65534), char(65533)), char(65535), char(65533)) OR s.text_hash IS NOT lui_text_hash(CAST(h."name" AS BLOB)));
 ```
 
 Runs 4 times.
@@ -717,7 +717,7 @@ DELETE FROM temp.lui_changed_keys;
 Runs 8 times.
 
 ```sql
-INSERT INTO temp.lui_changed_keys(key, text_hash) SELECT h."id" COLLATE BINARY, lui_text_hash(CAST(h."name" AS BLOB)) FROM "tag" h LEFT JOIN lui_tags_entries s ON s.key = h."id" COLLATE BINARY WHERE h."id" COLLATE BINARY > $from AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <= $to AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '' AND (s.key IS NULL OR s.sort_rank IS NOT ((CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32)) OR instr(s.prefix_2, char(65534)) > 0 OR instr(s.prefix_2, char(65535)) > 0 OR s.text_hash IS NOT lui_text_hash(CAST(h."name" AS BLOB)));
+INSERT INTO temp.lui_changed_keys(key, text_hash) SELECT h."id" COLLATE BINARY, lui_text_hash(CAST(h."name" AS BLOB)) FROM "tag" h LEFT JOIN lui_tags_entries s ON s.key = h."id" COLLATE BINARY WHERE h."id" COLLATE BINARY > $from AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <= $to AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '' AND (s.key IS NULL OR s.sort_rank IS NOT ((CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32)) OR s.prefix_2 IS NOT replace(replace(s.prefix_2, char(65534), char(65533)), char(65535), char(65533)) OR s.text_hash IS NOT lui_text_hash(CAST(h."name" AS BLOB)));
 ```
 
 Runs 4 times.
@@ -1011,7 +1011,7 @@ DELETE FROM temp.lui_changed_keys;
 Runs 8 times.
 
 ```sql
-INSERT INTO temp.lui_changed_keys(key, text_hash) SELECT h."id" COLLATE BINARY, lui_text_hash(CAST(h."name" AS BLOB)) FROM "tag" h LEFT JOIN lui_tags_entries s ON s.key = h."id" COLLATE BINARY WHERE h."id" COLLATE BINARY > $from AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <= $to AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '' AND (s.key IS NULL OR s.sort_rank IS NOT ((CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32)) OR instr(s.prefix_2, char(65534)) > 0 OR instr(s.prefix_2, char(65535)) > 0 OR s.text_hash IS NOT lui_text_hash(CAST(h."name" AS BLOB)));
+INSERT INTO temp.lui_changed_keys(key, text_hash) SELECT h."id" COLLATE BINARY, lui_text_hash(CAST(h."name" AS BLOB)) FROM "tag" h LEFT JOIN lui_tags_entries s ON s.key = h."id" COLLATE BINARY WHERE h."id" COLLATE BINARY > $from AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <= $to AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '' AND (s.key IS NULL OR s.sort_rank IS NOT ((CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32)) OR s.prefix_2 IS NOT replace(replace(s.prefix_2, char(65534), char(65533)), char(65535), char(65533)) OR s.text_hash IS NOT lui_text_hash(CAST(h."name" AS BLOB)));
 ```
 
 Runs 4 times.

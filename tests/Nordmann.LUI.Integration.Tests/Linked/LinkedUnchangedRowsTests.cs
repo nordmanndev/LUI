@@ -189,6 +189,31 @@ public sealed class LinkedUnchangedRowsTests
     }
 
     [Theory]
+    [InlineData(false, "UTF-8")]
+    [InlineData(false, "UTF-16le")]
+    [InlineData(false, "UTF-16be")]
+    [InlineData(true, "UTF-8")]
+    [InlineData(true, "UTF-16le")]
+    [InlineData(true, "UTF-16be")]
+    public void A_sync_of_texts_that_begin_with_the_replacement_character_or_a_noncharacter_writes_them_once(bool textKeys, string encoding)
+    {
+        // in a UTF-16 file SQLite 3.53 makes U+FFFD of char(65534): a question for that character finds what the sync itself wrote
+        using var database = new TestDatabase();
+        LinkedTable.Run(database, $"PRAGMA encoding = '{encoding}';");
+        using var items = Items.Create(database, textKeys, rows: 5);
+        items.Run(
+            $"UPDATE item SET name = char(65533) || 'apfel' WHERE id = {items.Id(1)}; "
+            + $"UPDATE item SET name = char(65534) || 'apfel' WHERE id = {items.Id(2)}; "
+            + $"UPDATE item SET name = 'x' || char(65535) || 'apfel' WHERE id = {items.Id(3)};");
+        items.Sync(batchSize: 10).Written.ShouldBe(5);
+
+        items.Sync(batchSize: 10).Written.ShouldBe(0, "the table did not change");
+
+        items.Check().ShouldBeEmpty();
+        database.Scalar<string>("PRAGMA encoding;").ShouldBe(encoding);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void A_row_that_is_gone_or_has_no_text_any_more_leaves_the_index_beside_unchanged_ones(bool textKeys)
