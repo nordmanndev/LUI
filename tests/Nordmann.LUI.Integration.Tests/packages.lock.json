@@ -535,14 +535,14 @@
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.15, )",
           "Microsoft.Extensions.Hosting.Abstractions": "[10.0.15, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, )",
-          "Nordmann.LUI": "[0.7.0, )"
+          "Nordmann.LUI": "[0.7.1, )"
         }
       },
       "nordmann.lui.testing": {
         "type": "Project",
         "dependencies": {
           "Microsoft.Data.Sqlite": "[10.0.15, )",
-          "Nordmann.LUI": "[0.7.0, )",
+          "Nordmann.LUI": "[0.7.1, )",
           "xunit.v3.extensibility.core": "[4.0.3, )"
         }
       },
