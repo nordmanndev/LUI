@@ -74,13 +74,16 @@ public sealed class LtsLineTests
     [Fact]
     public void Dependabot_moves_the_runtime_family_in_one_pull_request()
     {
-        // a member of the family outside the group comes in a pull request of its own, and the test above keeps it red (issue #415)
+        // a member of the family outside the group comes in a pull request of its own, and the test above keeps it red (issue #415);
+        // the group is the first, because a package goes to the first group that names it, and it has no key that narrows it
+        var section = Section("nuget");
+        Regex.Count(section, "^    groups:", RegexOptions.Multiline, TimeSpan.FromSeconds(1)).ShouldBe(1, "a second key would replace the first");
         var group = Regex.Match(
-            Section("nuget"),
-            @"^      runtime:\n        patterns:\n(?<in>(?:          - '.*'\n)+)        exclude-patterns:\n(?<out>(?:          - '.*'\n)+)",
+            section,
+            @"^    groups:\n(?:      #.*\n)*      runtime:\n        patterns:\n(?<in>(?:          - '.*'\n)+)        exclude-patterns:\n(?<out>(?:          - '.*'\n)+)(?!        )",
             RegexOptions.Multiline | RegexOptions.ExplicitCapture,
             TimeSpan.FromSeconds(1));
-        group.Success.ShouldBeTrue("the section nuget has the group runtime");
+        group.Success.ShouldBeTrue("the first group of the section nuget is runtime, with patterns and exclude-patterns only");
 
         foreach (var (name, _) in RuntimeFamily())
         {
@@ -88,7 +91,9 @@ public sealed class LtsLineTests
             Names(group.Groups["out"].Value, name).ShouldBeFalse($"{name} is not excluded from the group runtime");
         }
 
+        Names(group.Groups["in"].Value, "Microsoft.SourceLink.GitHub").ShouldBeTrue("it asks for System.IO.Hashing, a member of the family");
         Names(group.Groups["out"].Value, "Microsoft.Extensions.TimeProvider.Testing").ShouldBeTrue("it has versions of its own");
+        section[(group.Index + group.Length)..].ShouldContain("          - 'Microsoft.Extensions.TimeProvider.Testing'\n", Case.Sensitive, "it moves with the tools of the tests");
     }
 
     [Theory]

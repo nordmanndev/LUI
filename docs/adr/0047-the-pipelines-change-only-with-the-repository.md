@@ -168,10 +168,13 @@ To leave the line is a decision of the owner and a record of its own; the rules 
 
 The packages of the runtime family have one version, and Dependabot proposed each patch in parts: one for
 `Microsoft.Data.Sqlite` (#376), one for two of the `Microsoft.Extensions.*` packages (#378), and `System.IO.Hashing`
-among the tools of the tests (#409). None of them could be green.
+among the tools of the tests (#409), because a newer `Microsoft.SourceLink.GitHub` asks for it. None of them could be green.
 
 - **One group:** `runtime` in `.github/dependabot.yml` holds `Microsoft.Data.Sqlite`, `System.IO.Hashing` and
-  `Microsoft.Extensions.*`, without `Microsoft.Extensions.TimeProvider.Testing`, which has versions of its own. The
+  `Microsoft.Extensions.*`, without `Microsoft.Extensions.TimeProvider.Testing`, which has versions of its own, and with
+  `Microsoft.SourceLink.GitHub`, which has a version of its own but pulls `System.IO.Hashing` with it. It is the first
+  group, because a package goes to the first one that names it. It covers version updates; Dependabot's security updates
+  are not grouped, and one of a member of the family has to move the others by hand. The
   test `Dependabot_moves_the_runtime_family_in_one_pull_request` holds it, and the mutation
   `dependabot-moves-the-runtime-family-in-parts` shows that it bites.
 - **The patch of the line:** the family moves from 10.0.15 to 10.0.16.

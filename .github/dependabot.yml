@@ -25,12 +25,15 @@ updates:
       interval: weekly
       day: monday
     groups:
-      # the runtime family has one version (LtsLineTests, issue #415): one of them alone cannot be green
+      # the runtime family has one version (LtsLineTests, issue #415): one of them alone cannot be green. SourceLink has a version
+      # of its own but asks for System.IO.Hashing, so a newer one can bring a newer family. The group is the first: a package
+      # goes to the first group that names it.
       runtime:
         patterns:
           - 'Microsoft.Data.Sqlite'
           - 'System.IO.Hashing'
           - 'Microsoft.Extensions.*'
+          - 'Microsoft.SourceLink.GitHub'
         exclude-patterns:
           - 'Microsoft.Extensions.TimeProvider.Testing'
       # the tooling of the tests and the build — no consumer of the packages sees it
@@ -43,7 +46,6 @@ updates:
           - 'Bogus'
           - 'BenchmarkDotNet'
           - 'Meziantou.Analyzer'
-          - 'Microsoft.SourceLink.GitHub'
           - 'Microsoft.CodeAnalysis.PublicApiAnalyzers'
           - 'Microsoft.Extensions.TimeProvider.Testing'
     # the LTS line (issue #223, ADR-0047 note of 2026-12-06): the packages of the line of .NET move inside their major —
