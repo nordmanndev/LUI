@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The runtime family moves to the patch 10.0.16** (#415): `Microsoft.Data.Sqlite`, `System.IO.Hashing` and the `Microsoft.Extensions`
+  packages, together. **The bundled SQLite moves with it, from 3.53.3 to 3.54.0** (`SQLitePCLRaw` 2.1.13 to 2.1.14). LUI folds the
+  characters as before (ADR-0091), and no index has to be built again, except as 0.7.1 says. The public API does not move.
+
 ## [0.7.1] — 2026-12-22
 
 A patch for one fault: **LUI opens a catalog with SQLite 3.54**, which `Microsoft.Data.Sqlite` 10.0.16 brings. The public API, the

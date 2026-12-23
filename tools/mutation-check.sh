@@ -1418,6 +1418,11 @@ expect_caught "dependabot-proposes-a-new-band-of-the-sdk" "${ARCHITECTURE_PROJEC
   "Dependabot_proposes_no_new_band_of_the_sdk" \
   "sed -i \"s|versions: \\['>= 10.0.500'\\]|versions: ['>= 11.0.100']|\" .github/dependabot.yml"
 
+# Dependabot moves the runtime family in parts again (issue #415, ADR-0047): the family has one version, so no part can be green.
+expect_caught "dependabot-moves-the-runtime-family-in-parts" "${ARCHITECTURE_PROJECT}" \
+  "Dependabot_moves_the_runtime_family_in_one_pull_request" \
+  "sed -i \"/^          - 'System.IO.Hashing'\$/d\" .github/dependabot.yml"
+
 # The noncharacters U+FFFE and U+FFFF (issue #416, ADR-0091): the SQL side leaves them to the tokenizer again, the probe asks for them again
 # or forgets U+FFFD, a sync keeps the prefix keys of 0.7.0, and the table loses one of them — its fingerprint would refuse every index that exists.
 expect_caught "the-sql-side-leaves-the-noncharacters-to-the-tokenizer" "${INTEGRATION_PROJECT}" \
