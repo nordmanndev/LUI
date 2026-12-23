@@ -39,6 +39,12 @@ internal static class TokenizerFold
     /// </summary>
     internal static string Version { get; } = ComputeVersion();
 
+    /// <summary>
+    /// Whether LUI folds the character itself, on both sides, and no tokenizer decides it: the noncharacters U+FFFE and
+    /// U+FFFF, which become U+FFFD (issue #416, ADR-0091).
+    /// </summary>
+    internal static bool IsFoldedByLui(int codePoint) => codePoint is 0xFFFE or 0xFFFF;
+
     /// <summary>The entries of the table, as listed in the resource.</summary>
     internal static IReadOnlyList<(int From, char To)> Listed { get; } = [.. Entries()];
 

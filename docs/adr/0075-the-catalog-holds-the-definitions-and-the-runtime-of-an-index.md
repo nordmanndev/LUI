@@ -148,8 +148,9 @@ handle of an index that was dropped and created again under the same name worked
 - The seams of the tests are internal: `Database.CommandCounter` (counts the commands the connections of LUI create),
   `Database.AfterSchemaCheck` (runs between the check and the work — the tests swap the index there), `StoredIndexes.Reloads`
   (counts the reads of `lui_meta`), `LuiCatalog.CachedHandles` (the handles that are alive), `StoredIndexes.BeforeCounterCheck`, `StoredIndexes.BeforeSwap`,
-  `LuiCatalog.AfterSlowPathStarted`, `LuiCatalog.BeforeHandleLock`, `LuiCatalog.AfterHandlesMarked` and `TypoDictionaries.BeforeReplace`
-  (each runs at the place where another thread can come in, so that a test makes the interleaving and does not hope for it).
+  `LuiCatalog.AfterSlowPathStarted`, `LuiCatalog.BeforeHandleLock`, `LuiCatalog.AfterHandlesMarked`, `LuiCatalog.HoldsHandleLock` and `TypoDictionaries.BeforeReplace`
+  (each runs at the place where another thread can come in, so that a test makes the interleaving and does not hope for it;
+  `HoldsHandleLock` only says whether the calling thread has the lock of the handles).
 
 ## Alternatives rejected
 
