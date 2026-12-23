@@ -489,6 +489,36 @@ dotnet test tests/Nordmann.LUI.Performance.Tests --filter SyncPerformance --logg
 dotnet test tests/Nordmann.LUI.Performance.Tests --filter A_delta_sync_with_a_built_typo_dictionary --logger "console;verbosity=detailed"
 ```
 
+#### The table of the run stores a key once (issue #338)
+
+An embedded sync notes the keys of the index in a temporary table and crosses off each one the source has. Two things were
+measured, each against `main` in one session (the container of this round, 4 cores, Release; the two sides alternating, two
+runs each): the German word list, repeated from 685,829 entries on, single-word, `long` keys, batch 10,000.
+
+**The table without a rowid** (`WITHOUT ROWID`): with a rowid SQLite stored every key twice, in the table and in the index of
+its primary key. A million keys of a `long` take 30 MB with a rowid and 12 MB without, a million keys of 36 characters 95 MB
+and 46 MB (the same statements on a file, by its size). Seconds, base / head, both runs:
+
+| Sync | 200,000, base | 200,000, head | 1,000,000, base | 1,000,000, head |
+|---|---:|---:|---:|---:|
+| first, into an empty index | 7.46 / 7.82 | 7.16 / 7.27 | 38.0 / 44.1 | 37.4 / 38.8 |
+| the same source again | 1.22 / 1.15 | 0.92 / 0.90 | 5.99 / 7.06 | 5.04 / 4.94 |
+| the same source a third time | 1.12 / 1.25 | 1.03 / 1.03 | 5.97 / 6.74 | 5.14 / 5.03 |
+| 1 % of the weights changed | 1.57 / 1.59 | 1.33 / 1.35 | 7.80 / 8.20 | 6.89 / 6.68 |
+| 1 % of the entries gone | 1.33 / 1.33 | 1.20 / 1.18 | 7.72 / 7.64 | 6.22 / 6.05 |
+| half of the entries gone | 3.86 / 3.89 | 3.69 / 3.65 | 22.2 / 23.2 | 20.8 / 20.5 |
+| every entry gone | 2.92 / 3.00 | 2.99 / 2.91 | 16.7 / 17.0 | 15.7 / 15.8 |
+
+A sync that changes little is 10 to 20 per cent faster — about a second of six at a million entries —, and none is slower
+beyond the difference between two runs of one side. The first sync does not gain: its table is empty.
+
+**Compare and cross off in one statement** — `DELETE FROM <table> WHERE key = $key RETURNING (<the compare as a subquery>)`,
+with the compare alone for a key that was not in the table — **saves nothing and is not taken.** With it, beside the table
+without a rowid, the same source again took 1.16–1.44 s at 200,000 and 6.00–6.43 s at a million (four runs each): no faster
+than `main`, and a second slower at a million than the table without a rowid alone. The time of an unchanged entry is not the
+round trip: of the 1.2 s at 200,000, the compare is 0.6 s and the cross-off 0.4 s (measured around each statement), and one
+statement that does both does the work of both.
+
 ### Opening a catalog
 
 `LuiCatalog.Open` probes the folding of the loaded SQLite once per process

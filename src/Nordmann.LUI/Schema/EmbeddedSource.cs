@@ -74,7 +74,11 @@ internal sealed class EmbeddedSource : ContentSource
     /// has not found in the source yet. What is left at the end is removed — by key, so the outcome does not depend on
     /// the document ids: a key the application adds meanwhile stays, a key that was there and is not in the source goes.
     /// </summary>
-    internal static string CreateStartSql(string start) => $"CREATE TEMP TABLE {start} (key TEXT PRIMARY KEY);";
+    /// <remarks>
+    /// Without a rowid: the table is its primary key, so a key is stored once. With a rowid it was stored twice, in the table and in
+    /// the index of its primary key (issue #338).
+    /// </remarks>
+    internal static string CreateStartSql(string start) => $"CREATE TEMP TABLE {start} (key TEXT PRIMARY KEY) WITHOUT ROWID;";
 
     /// <summary>Notes every key of the index in the table of a sync.</summary>
     internal string SnapshotSql(string start) => $"INSERT INTO {start}(key) SELECT key FROM {ContentTable};";
@@ -85,10 +89,14 @@ internal sealed class EmbeddedSource : ContentSource
     internal static string DropTempSql(string table) => $"DROP TABLE IF EXISTS temp.{table};";
 
     /// <summary>
-    /// The next <c>$n</c> keys the source did not have, after the row <c>$after</c> of the table: <c>(rowid, key)</c> — by
-    /// the rowid of the table, not by the key, so that the empty text key is not passed over.
+    /// The next <c>$n</c> keys the source did not have, in the order of the keys: the first ones of the table, or those after the key
+    /// <c>$after</c>. Two statements and not one with <c>$after IS NULL OR …</c>, which SQLite answers by reading the table from its
+    /// beginning every time; and the first ones without a bound, so that the empty text key is not passed over.
     /// </summary>
-    internal static string NotFoundSql(string start) => $"SELECT rowid, key FROM {start} WHERE rowid > $after ORDER BY rowid LIMIT $n;";
+    internal static string NotFoundSql(string start, bool first) =>
+        first
+            ? $"SELECT key FROM {start} ORDER BY key LIMIT $n;"
+            : $"SELECT key FROM {start} WHERE key > $after ORDER BY key LIMIT $n;";
 
     /// <summary>Removes the entry of the key <c>$key</c>, if it is still there.</summary>
     internal string RemoveNotFoundSql => $"DELETE FROM {ContentTable} WHERE key = $key;";

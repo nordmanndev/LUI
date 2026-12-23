@@ -19,6 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   entries at the same time therefore take turns and write fewer entries per second than before (ADR-0092 has the numbers); one
   thread loses nothing, and many entries at once belong in `UpsertMany`. The public API does not move.
 
+- **An embedded sync that changes little is 10 to 20 per cent faster** (#338). The temporary table in which a sync notes the
+  keys of the index stored every key twice; it stores it once now (a table without a rowid). Measured at a million entries: a
+  sync of an unchanged source 6.0 s before, 5.0 s after. The first sync into an empty index takes the time it took. The keys the
+  source does not have are removed in the order of the keys now, not in the order in which the index held them; the report and
+  the state of the index after the sync are the same. The file format and the public API do not move.
+
 - **A linked sync over a table with text keys no longer gets slower with every batch** (#321). The last statement of a batch,
   which takes the keys the batch brought in step out of the outbox, read every entry that the sync had reached so far — half
   of the time of a sync of a million rows that changed nothing (measured: 9.0 s before, 4.5 s after). It now reads the keys of

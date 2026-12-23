@@ -277,6 +277,60 @@ public sealed class SyncCheckRebuildTests
     }
 
     [Fact]
+    public void The_keys_the_source_did_not_have_are_removed_a_batch_at_a_time_in_the_order_of_the_keys()
+    {
+        // the table of the run has no rowid (issue #338): the removal goes through it by the key, from no key at all — the empty
+        // key is the first of them — and each batch goes on after the last key of the one before
+        using var database = new TestDatabase();
+        using var catalog = database.Open();
+        var slugs = catalog.Create(new LuiIndexDefinition<string>("slugs", index => index.SingleWord()));
+        string[] gone = [string.Empty, "B", "a", "z", "ä", "\uD83D\uDE00", "10", "9"];
+        slugs.UpsertMany([.. gone.Select(key => new LuiEntry<string>(key, "weg")), new LuiEntry<string>("bleibt", "bleibt")]);
+
+        var report = slugs.Sync([new LuiEntry<string>("bleibt", "bleibt")], new LuiSyncOptions { BatchSize = 3 });
+
+        report.Removed.ShouldBe(gone.Length);
+        report.Unchanged.ShouldBe(1);
+        slugs.Count().ShouldBe(1);
+        slugs.Search("weg").Hits.ShouldBeEmpty();
+        slugs.Search("bleibt").Hits.ShouldHaveSingleItem().Key.ShouldBe("bleibt");
+        slugs.Check([new LuiEntry<string>("bleibt", "bleibt")]).IsHealthy.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void A_batch_of_the_removal_starts_at_its_first_key_and_does_not_read_the_keys_before_it()
+    {
+        // every batch of the removal is one statement on the table of the run. One that read the table from its beginning
+        // each time would read the keys of every batch before it again: a removal of many keys would grow with their square
+        using var database = new TestDatabase();
+        using var connection = database.Connect();
+        using (var create = connection.CreateCommand())
+        {
+            create.CommandText = Nordmann.LUI.Schema.EmbeddedSource.CreateStartSql("lui_sync_0");
+            create.ExecuteNonQuery();
+        }
+
+        foreach (var (first, plan) in new[] { (true, "SCAN lui_sync_0"), (false, "SEARCH lui_sync_0 USING PRIMARY KEY (key>?)") })
+        {
+            using var explain = connection.CreateCommand();
+            explain.CommandText = "EXPLAIN QUERY PLAN " + Nordmann.LUI.Schema.EmbeddedSource.NotFoundSql("lui_sync_0", first);
+            explain.Parameters.AddWithValue("$after", "a");
+            explain.Parameters.AddWithValue("$n", 10);
+            var lines = new List<string>();
+            using (var reader = explain.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    lines.Add(reader.GetString(3).Trim());
+                }
+            }
+
+            // the first batch reads from the beginning in the order of the keys, up to its limit — no sorting step
+            lines.ShouldBe([plan]);
+        }
+    }
+
+    [Fact]
     public void A_built_typo_dictionary_follows_the_sync()
     {
         using var database = new TestDatabase();
