@@ -131,9 +131,21 @@ internal sealed class LinkedSync
     /// The first transaction: the lease and the generation. A lease that is held and not expired is refused — the sync does not wait, and
     /// it has written nothing; one that is free, or expired, is taken, and the generation of this run is the next one.
     /// </summary>
-    private void Take(SqliteConnection writer, bool onlyWhenNeeded) =>
+    private void Take(SqliteConnection writer, bool onlyWhenNeeded)
+    {
+        // a sync of this catalog that ended and could not give its lease back (the write lock was busy, ADR-0092): its run is over, so
+        // its lease is given back here, in the transaction that takes the new one — the index is not closed until the lease expires
+        var abandoned = _database.AbandonedLeases(_name);
         InTransaction(writer, "lease", ownsTheLease: false, (connection, transaction) =>
         {
+            foreach (var owner in abandoned)
+            {
+                using var release = Command(connection, transaction, SyncLease.ReleaseSql);
+                release.Parameters.AddWithValue("$name", _name);
+                release.Parameters.AddWithValue("$owner", owner);
+                release.ExecuteNonQuery();
+            }
+
             // the first sync of Initialize(): nothing is due any more — another sync completed it since the state was read — and nothing is taken
             if (onlyWhenNeeded && !(IndexStore.ReadNeedsInitialSync(connection, transaction, _name) ?? throw new LuiIndexNotFoundException(_name)))
             {
@@ -161,6 +173,10 @@ internal sealed class LinkedSync
             generation.Parameters.AddWithValue("$name", _name);
             _generation = (long)generation.ExecuteScalar()!;
         });
+
+        // committed: they are given back
+        _database.ForgetLeases(_name, abandoned);
+    }
 
     /// <summary>
     /// Runs <paramref name="work"/> in a write transaction on the connection of the run, under the write lock of LUI's own writes, and
@@ -315,7 +331,8 @@ internal sealed class LinkedSync
         }
         catch (Exception exception) when (exception is SqliteException or InvalidOperationException or ObjectDisposedException)
         {
-            // it expires: a sync that does not renew it loses it after LeaseDuration
+            // it expires: a sync that does not renew it loses it after LeaseDuration — and the next sync of this catalog gives it back first
+            _database.AbandonLease(_name, _owner);
         }
     }
 

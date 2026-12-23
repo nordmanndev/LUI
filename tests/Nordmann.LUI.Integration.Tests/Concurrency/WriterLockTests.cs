@@ -15,6 +15,8 @@ public sealed class WriterLockTests(ITestOutputHelper output)
 {
     private const string Table = "CREATE TABLE tag (id INTEGER PRIMARY KEY, name TEXT NOT NULL, usage_count INTEGER NOT NULL DEFAULT 0);";
 
+    private const string Leases = "SELECT count(*) FROM lui_meta WHERE index_name = 'linked' AND sync_lease_owner IS NOT NULL;";
+
     private static readonly LuiIndexDefinition<long> Tags = new("tags", index => index.SingleWord());
 
     private static readonly LuiIndexDefinition<long> Words = new("words", index => index.SingleWord());
@@ -24,8 +26,9 @@ public sealed class WriterLockTests(ITestOutputHelper output)
 
     private static readonly LuiCatalogOptions OneSecond = new() { Pragmas = new LuiPragmas { BusyTimeout = TimeSpan.FromSeconds(1) } };
 
-    // The bounds, as BusyTimeoutTests has them (issue #78): the lower bound is the claim, the upper bound proves the order
+    // The bounds, in the way of BusyTimeoutTests (issue #78): the lower bound is the claim, the upper bound proves the order
     // of magnitude on a loaded runner — and it is far below the wait of the batch, which ends only when the test lets it.
+    // The lower bound leaves fifty milliseconds: the wait is the timer of the runtime, and the watch starts on another thread.
     private static readonly TimeSpan AtLeast = TimeSpan.FromMilliseconds(950);
 
     private static readonly TimeSpan Below = TimeSpan.FromSeconds(6);
@@ -102,7 +105,9 @@ public sealed class WriterLockTests(ITestOutputHelper output)
         {
             var (failure, waited) = Attempt(write, batch);
             output.WriteLine($"[writer lock] {name}: {failure?.GetType().Name ?? "no exception"} after {waited.TotalMilliseconds:F0} ms");
-            failure.ShouldBeOfType<SqliteException>($"{name} gave up").SqliteErrorCode.ShouldBe(5, $"{name}: SQLITE_BUSY");
+            var busy = failure.ShouldBeOfType<SqliteException>($"{name} gave up");
+            busy.SqliteErrorCode.ShouldBe(5, $"{name}: SQLITE_BUSY");
+            busy.Message.ShouldContain("of this process", Case.Sensitive, $"{name} waited for the lock of the process, not for the file");
             waited.ShouldBeGreaterThanOrEqualTo(AtLeast, $"{name} waited the busy timeout");
             waited.ShouldBeLessThan(Below, $"{name} did not wait longer");
         }
@@ -117,8 +122,54 @@ public sealed class WriterLockTests(ITestOutputHelper output)
         tags.Check().IsHealthy.ShouldBeTrue();
         linked.Check().IsHealthy.ShouldBeTrue();
 
-        // and the sync that gave up left no lease: the next one runs
+        // and the sync that gave up before it had a lease left none: the next one runs
         linked.Sync().Indexed.ShouldBe(2);
+    }
+
+    [Fact]
+    public void A_sync_that_gives_up_half_way_does_not_keep_the_next_one_out()
+    {
+        using var database = new TestDatabase();
+        using (var connection = database.Connect())
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = Table + " INSERT INTO tag (id, name) VALUES (1, 'kuchen'), (2, 'torte');";
+            command.ExecuteNonQuery();
+        }
+
+        using var catalog = database.Open(OneSecond);
+        var tags = catalog.Create(Tags);
+        var linked = catalog.Create(Linked);
+
+        // the sync has its lease; then a batch of the process takes the write lock, and holds it while the sync waits for its
+        // first batch and again while it tries to give the lease back
+        HeldBatch? batch = null;
+        catalog.Database.AfterSyncTransaction = phase =>
+        {
+            if (string.Equals(phase, "lease", StringComparison.Ordinal))
+            {
+                batch = new HeldBatch(tags);
+            }
+        };
+
+        try
+        {
+            Should.Throw<SqliteException>(() => linked.Sync()).SqliteErrorCode.ShouldBe(5, "the sync gave up at its first batch");
+            catalog.Database.AfterSyncTransaction = null;
+            database.Scalar<long>(Leases).ShouldBe(1, "the lease could not be given back: the batch held the write lock");
+
+            batch.ShouldNotBeNull().Finish().ShouldBe(2);
+
+            // the run that held the lease is over: the next sync of the catalog gives it back and takes its own — it does not
+            // wait the sixty seconds until the lease expires
+            linked.Sync().Indexed.ShouldBe(2);
+            database.Scalar<long>(Leases).ShouldBe(0);
+            linked.Check().IsHealthy.ShouldBeTrue();
+        }
+        finally
+        {
+            batch?.Dispose();
+        }
     }
 
     [Fact]

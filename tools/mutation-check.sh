@@ -625,13 +625,17 @@ expect_caught "the-provider-retries-for-thirty-seconds" "${INTEGRATION_PROJECT}"
   "sed -i '/connection.DefaultTimeout = ProviderRetrySeconds;/d' src/Nordmann.LUI/Storage/Database.cs"
 
 # 26c-2. The write lock of a process has no limit again, or its wait ends with another result code than a busy file's
-#        (issue #340, ADR-0092): a single write waits as long as a batch of its process runs.
+#        (issue #340, ADR-0092): a single write waits as long as a batch of its process runs. And a sync that gave up
+#        and could not give its lease back keeps the next sync out until the lease expires.
 expect_caught "the-write-lock-of-a-process-waits-without-a-limit" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~WriterLockTests.A_single_write_gives_up_while_a_batch_of_its_process_holds_the_lock" \
   "sed -i 's/_writerGate.TryEnter(_options.Pragmas.BusyTimeout)/_writerGate.TryEnter(Timeout.InfiniteTimeSpan)/' src/Nordmann.LUI/Storage/Database.cs"
 expect_caught "a-write-that-gives-up-is-not-a-busy-file" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~WriterLockTests.A_single_write_gives_up_while_a_batch_of_its_process_holds_the_lock" \
   "sed -i 's/internal const int SqliteBusy = 5;/internal const int SqliteBusy = 6;/' src/Nordmann.LUI/Storage/Database.cs"
+expect_caught "a-sync-that-gave-up-keeps-the-next-one-out-with-its-lease" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~WriterLockTests.A_sync_that_gives_up_half_way_does_not_keep_the_next_one_out" \
+  "sed -i '/            _database.AbandonLease(_name, _owner);/d' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # 26d. An action is used by its tag again (issue #74, ADR-0047): a tag can be moved by whoever owns the action, a
 #      commit cannot. The guard of the workflows has to name it. The pattern names no commit and no version: the pins

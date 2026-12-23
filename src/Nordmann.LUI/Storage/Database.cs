@@ -234,6 +234,43 @@ internal sealed class Database : IDisposable
     internal int? MergePages { get; set; }
 
     /// <summary>
+    /// The leases that a sync of this catalog could not give back when it ended — the file or the write lock was busy (ADR-0092): the index
+    /// and the owner. The run that held one is over, so the next sync of that index in this process gives it back before it takes its
+    /// own, and does not wait for it to expire.
+    /// </summary>
+    private readonly HashSet<(string Index, string Owner)> _abandonedLeases = [];
+
+    /// <summary>Remembers the lease of a sync that ended and could not give it back.</summary>
+    internal void AbandonLease(string index, string owner)
+    {
+        lock (_abandonedLeases)
+        {
+            _abandonedLeases.Add((index, owner));
+        }
+    }
+
+    /// <summary>The owners of the leases of an index that syncs of this catalog left behind.</summary>
+    internal string[] AbandonedLeases(string index)
+    {
+        lock (_abandonedLeases)
+        {
+            return [.. _abandonedLeases.Where(lease => string.Equals(lease.Index, index, StringComparison.Ordinal)).Select(lease => lease.Owner)];
+        }
+    }
+
+    /// <summary>Forgets leases that were given back.</summary>
+    internal void ForgetLeases(string index, string[] owners)
+    {
+        lock (_abandonedLeases)
+        {
+            foreach (var owner in owners)
+            {
+                _abandonedLeases.Remove((index, owner));
+            }
+        }
+    }
+
+    /// <summary>
     /// Runs after each transaction of a linked sync has committed, with the phase it was — <c>lease</c>, <c>batch</c>, <c>removal</c>,
     /// <c>merge</c> — outside the write lock, on the thread of the sync. A seam of the tests (ADR-0077); <see langword="null"/> in production.
     /// </summary>
