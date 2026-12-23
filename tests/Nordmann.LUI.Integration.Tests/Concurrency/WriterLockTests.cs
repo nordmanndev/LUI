@@ -261,9 +261,11 @@ public sealed class WriterLockTests(ITestOutputHelper output)
         output.WriteLine($"[writer lock] {Writers} writers wrote {written} entries in 4 s; while one write waited, the others wrote at most {mostOvertaken}");
         failures.ShouldBeEmpty();
 
-        // in order, the others write once each while a write waits; the count is read a moment before the write joins the queue
-        // and a moment after it left, so writes on either side of its turn are counted too: three rounds are the bound
-        mostOvertaken.ShouldBeLessThanOrEqualTo(3 * Writers, "no write waited while the others wrote again and again");
+        // in order, the others write once each while a write waits. The count is read a moment before the write joins the queue
+        // and a moment after it left; a thread that loses its processor in one of these moments is charged what the others
+        // write meanwhile. Measured: 15 to 33 in order, on one to four processors; 1,100 to 11,400 with the lock of the runtime.
+        // Ten rounds are the bound, far from both.
+        mostOvertaken.ShouldBeLessThanOrEqualTo(10 * Writers, "no write waited while the others wrote again and again");
         tags.Check().IsHealthy.ShouldBeTrue();
     }
 

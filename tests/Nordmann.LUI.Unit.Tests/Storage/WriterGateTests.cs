@@ -24,7 +24,10 @@ public sealed class WriterGateTests
         {
             got = gate.TryEnter(Long);
             mayLeave.Wait(Long);
-            gate.Exit();
+            if (got)
+            {
+                gate.Exit();
+            }
         })
         { IsBackground = true };
         waiting.Start();
@@ -80,15 +83,18 @@ public sealed class WriterGateTests
         gate.TryEnter(Long).ShouldBeTrue();
 
         var gaveUp = false;
+        // nothing waits for the moment in which the first thread is in the queue: this thread holds the lock, so it queues and gives up
         var first = new Thread(() => gaveUp = !gate.TryEnter(TimeSpan.FromMilliseconds(200))) { IsBackground = true };
         first.Start();
-        Queued(gate, 1);
 
         var got = false;
         var second = new Thread(() =>
         {
             got = gate.TryEnter(Long);
-            gate.Exit();
+            if (got)
+            {
+                gate.Exit();
+            }
         })
         { IsBackground = true };
         second.Start();
