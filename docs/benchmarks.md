@@ -405,7 +405,7 @@ and looks each one up by its key. A table of 1,000,000 rows with a text key (`k0
 batches), the triggers created; the time of the statement is taken around its execution. One session, the container of this
 round, 4 cores, Release, two runs each (before / after):
 
-| Sync | Keys in the outbox | Sync, before | Sync, after | The statement over all batches, before | after | Its first · middle · last batch, before | after |
+| Sync | Keys in the outbox | Sync, before | Sync, after | The statement over all batches, before | The statement, after | Its first · middle · last batch, before | Its batches, after |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | first | 1,000,000 | 20.4 / 21.0 s | 16.8 / 17.3 s | 4.7 / 5.1 s | 1.0 / 1.1 s | 9 · 44 · 74 ms | 9 · 10 · 9 ms |
 | nothing changed | 0 | 8.8 / 9.2 s | 4.5 / 4.5 s | 4.3 / 4.5 s | 0.005 / 0.005 s | 4 · 39 · 78 ms | 0.05 · 0.08 · 0.04 ms |

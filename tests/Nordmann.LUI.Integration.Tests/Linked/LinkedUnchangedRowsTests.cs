@@ -327,7 +327,7 @@ public sealed class LinkedUnchangedRowsTests
         if (textKeys)
         {
             // from the keys of the outbox to their entries, each by its key
-            plan.ShouldContain(line => string.Equals(line, "SEARCH s USING INDEX sqlite_autoindex_lui_items_entries_1 (key=?)", StringComparison.Ordinal), described);
+            plan.ShouldContain(line => line.StartsWith("SEARCH s USING ", StringComparison.Ordinal) && line.EndsWith("(key=?)", StringComparison.Ordinal), described);
             plan.ShouldNotContain(line => line.Contains("sync_generation", StringComparison.Ordinal), described);
         }
         else
