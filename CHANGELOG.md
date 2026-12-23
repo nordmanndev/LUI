@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **A write waits for another write of its own process no longer than `LuiPragmas.BusyTimeout`** (#340, ADR-0092). It waited
+  without a limit before: a single `Upsert` waited as long as an `UpsertMany`, a `Rebuild` or a batch of a sync of the same
+  process ran. It now gives up after the busy timeout (five seconds by default) with the `SqliteException` `SQLITE_BUSY`, the
+  exception a writer of another process causes, and it has written nothing. **An application whose writes waited longer than
+  that and then succeeded now sees the exception:** repeat the write, or set a longer `BusyTimeout` (up to ten minutes). A sync
+  whose batch waits that long ends the same way: run it again; a lease it could not give back does not keep the next sync of
+  the same catalog out. The writes of a process get the lock in the order in which they asked. Threads that write single
+  entries at the same time therefore take turns and write fewer entries per second than before (ADR-0092 has the numbers); one
+  thread loses nothing, and many entries at once belong in `UpsertMany`. The public API does not move.
+
 - **The runtime family moves to the patch 10.0.16** (#415): `Microsoft.Data.Sqlite`, `System.IO.Hashing` and the `Microsoft.Extensions`
   packages, together. **The bundled SQLite moves with it, from 3.53.3 to 3.54.0** (`SQLitePCLRaw` 2.1.13 to 2.1.14). LUI folds the
   characters as before (ADR-0091), and no index has to be built again, except as 0.7.1 says. The public API does not move.

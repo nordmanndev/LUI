@@ -156,7 +156,7 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
         List<(string Text, int Weight)> written,
         CancellationToken cancellationToken)
     {
-        lock (_database.WriterGate)
+        using (_database.EnterWriter())
         {
             using var connection = _database.OpenConnection();
             using var transaction = connection.BeginTransaction(deferred: false);
@@ -419,21 +419,21 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
     /// </summary>
     private OwnWrite BeginOwnWrite()
     {
-        if (_guard is null)
-        {
-            return new OwnWrite(_database.OpenConnection(), null, null);
-        }
-
         // a handle that failed says so without taking the write lock
-        _guard.ThrowIfFailed();
+        _guard?.ThrowIfFailed();
 
-        // the lock of the writes first, as a batch has it: two writers of one process do not wait for each other in SQLite
-        var gate = _database.WriterGate;
-        gate.Enter();
+        // the lock of the writes first, as a batch has it: two writers of one process do not wait for each other in SQLite —
+        // they wait here, and no longer than the busy timeout (ADR-0092)
+        var gate = _database.EnterWriter();
         SqliteConnection? connection = null;
         try
         {
             connection = _database.OpenConnection();
+            if (_guard is null)
+            {
+                return new OwnWrite(connection, null, gate);
+            }
+
             var transaction = connection.BeginTransaction(deferred: false);
             try
             {
@@ -450,7 +450,7 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
         catch
         {
             connection?.Dispose();
-            gate.Exit();
+            gate.Dispose();
             throw;
         }
     }
@@ -492,7 +492,7 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
     }
 
     /// <summary>A connection and, with a guard, the transaction of a write that was checked.</summary>
-    private readonly struct OwnWrite(SqliteConnection connection, SqliteTransaction? transaction, Lock? gate) : IDisposable
+    private readonly struct OwnWrite(SqliteConnection connection, SqliteTransaction? transaction, Database.WriterScope gate) : IDisposable
     {
         internal SqliteConnection Connection => connection;
 
@@ -502,9 +502,16 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
 
         public void Dispose()
         {
-            transaction?.Dispose();
-            connection.Dispose();
-            gate?.Exit();
+            // the lock of the writes is given back whatever the transaction and the connection do when they are let go
+            try
+            {
+                transaction?.Dispose();
+                connection.Dispose();
+            }
+            finally
+            {
+                gate.Dispose();
+            }
         }
     }
 
@@ -532,7 +539,7 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
     /// no compiled statement once the connection goes back to the pool (issue #248, the note on ADR-0070). The lock of the writes is
     /// the lock of the catalogue: two indexes of one catalogue write one after the other.
     /// </summary>
-    private WriteStatements OwnStatements(SqliteConnection connection) => new(connection, _source, _database.WriterGate);
+    private WriteStatements OwnStatements(SqliteConnection connection) => new(connection, _source, _database.HeldWriterGate);
 
     /// <summary>
     /// The statements for a connection of the application. The first use on a connection checks that

@@ -125,7 +125,10 @@ internal sealed class LinkedIndex : IMaintainedIndex
             running = lease.Read()
                 && !lease.IsDBNull(0)
                 && !lease.IsDBNull(1)
-                && lease.GetInt64(1) > _database.TimeProvider.GetUtcNow().ToUnixTimeMilliseconds();
+                && lease.GetInt64(1) > _database.TimeProvider.GetUtcNow().ToUnixTimeMilliseconds()
+
+                // the lease of a sync of this catalog that ended and could not give it back is no sync that runs: the next one takes it (ADR-0092)
+                && !_database.AbandonedLeases(Name).Contains(lease.GetString(0), StringComparer.Ordinal);
         }
 
         return new LinkedInitialization(triggers, due, running);
@@ -442,7 +445,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
         var fits = false;
         try
         {
-            lock (_database.WriterGate)
+            using (_database.EnterWriter())
             {
                 // the integrity check of FTS5 is an insert: it runs on a connection that may write, and the transaction is rolled back
                 using var writer = _database.OpenConnection();
@@ -595,7 +598,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
                 return;
             }
 
-            lock (_database.WriterGate)
+            using (_database.EnterWriter())
             {
                 using var connection = _database.OpenConnection();
                 using var own = connection.BeginTransaction(deferred: false);

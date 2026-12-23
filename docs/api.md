@@ -145,7 +145,7 @@ to configure, and the application never holds one.
 
 | Member | Default | What it is for |
 |---|---|---|
-| `TimeSpan BusyTimeout` | 5 s | how long a connection waits for the lock of the file — then `SqliteException` with `SQLITE_BUSY`. At least one second, at most ten minutes. It is checked when the catalog is opened. |
+| `TimeSpan BusyTimeout` | 5 s | how long a connection waits for the lock of the file — then `SqliteException` with `SQLITE_BUSY`. At least one second, at most ten minutes. It is checked when the catalog is opened. A write of LUI's own waits as long for another write of its own process, and gives up with the same exception (ADR-0092). |
 | `LuiSynchronous Synchronous` | `LuiSynchronous.Normal` | how the connections write: `Normal` or `Full` |
 | `int? CacheSizeMegabytes` | the SQLite default | the page cache of **every** connection, in megabytes; 1 to 1024. It holds per connection: the upper bound of the read path is the number of parallel queries times this value. |
 
@@ -684,6 +684,15 @@ statements, its query runner — built once. **Content and state are never cache
   index, another definition is a `LuiDefinitionMismatchException` in the one that comes second.
 - **Writes from several processes** work as they do from several threads: one writer at a time, and LUI waits for the lock for the
   busy timeout of the catalog ([`LuiPragmas.BusyTimeout`](#luipragmas)).
+- **A write waits for another write no longer than the busy timeout, wherever the other one runs** (ADR-0092). A batch
+  (`UpsertMany`), `Rebuild`, `Optimize` and `Check` keep the other writes of their process out for their whole call, a sync for
+  one batch at a time. The writes of a process get the lock in the order in which they asked, so a write waits only for those
+  before it. A write that waits longer gives up with the `SqliteException` `SQLITE_BUSY` (`SqliteErrorCode` 5), the
+  one a writer of another process causes, and it has written nothing. Repeat it, or set a longer `BusyTimeout`. Many threads that write single entries at once take turns,
+  one change of thread per write: many entries at once belong in `UpsertMany`. A single write can wait
+  twice the busy timeout: once for a write of its own process and then once for the file. A sync that gives up waits once more
+  while it tidies up. A write in a transaction of the
+  application is not part of this: it waits what its own connection says.
 - **The typo dictionary of a process learns only its own writes.** The writes of other processes reach it with
   `RebuildTypoDictionary()`.
 
@@ -982,11 +991,14 @@ The report of a `Sync` of a linked index:
   `NeedsInitialSync`. A built typo dictionary is rebuilt once, after it — when the sync wrote or removed a row, or an earlier sync ended half way (ADR-0083).
 - **One sync at a time.** A sync takes a **lease** on its index — the owner and the time it expires (60 seconds, in UTC, from the clock of
   the catalog) in `lui_meta` — and renews it in every transaction. A second `Sync()` of the same index — in this process or another —
-  while the lease is valid throws a `LuiSyncInProgressException` that names the owner and the expiry; it does not wait for the lease. (A sync that cannot get the **write lock of the file** within the busy timeout — a writer of the application that holds it — fails like any write of LUI with the `SqliteException` `SQLITE_BUSY` of ADR-0046; run it again.) The lease of a
+  while the lease is valid throws a `LuiSyncInProgressException` that names the owner and the expiry; it does not wait for the lease. (A sync that cannot get the **write lock of the file** within the busy timeout — a writer of the application that holds it, or a batch, a `Rebuild` or another long write of LUI in the same process (ADR-0092) — fails like any write of LUI with the `SqliteException` `SQLITE_BUSY` of ADR-0046; run it again.) The lease of a
   process that stopped expires, and the next sync takes it over; a sync that finds at its next batch that it lost its lease stops with the
   same exception and writes nothing more.
 - **Cancellation and failure.** A sync that is cancelled or fails keeps the batches it committed, removes nothing that was not removed yet,
-  does not finish the merge, leaves `NeedsInitialSync` as it was, and releases its lease. Running it again is always correct.
+  does not finish the merge, leaves `NeedsInitialSync` as it was, and releases its lease. Running it again is always correct. A sync
+  that cannot release its lease, because the file or the write lock is still busy at that moment, leaves it: the next sync of the
+  index through the same catalog, a `Sync()` or the first sync of `Initialize()`, gives it back first and runs; another process, and
+  another catalog object on the same file, sees it until it expires, after 60 seconds at most.
 - **The cost, and what is not promised.** Other writers wait for the file for one transaction of the sync at a time — `LongestLock` of the
   report says how long that was at most — instead of for the whole sync, and the write-ahead log grows by one transaction at a time and not by the whole index (a few tens of megabytes at a million rows: 42 MB for a database of 322 MB, measured; a reader of the application that holds a snapshot for long still stops the log from starting over). **A writer can still
   starve.** SQLite has no queue for its one write lock: a waiting writer polls (at most every 100 ms), and the sync takes the lock again
