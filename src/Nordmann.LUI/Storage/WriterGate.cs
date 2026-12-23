@@ -65,29 +65,85 @@ internal sealed class WriterGate
 
         using (waiter)
         {
-            if (waiter.Handed.Wait(timeout))
+            try
+            {
+                if (waiter.Handed.Wait(timeout))
+                {
+                    return true;
+                }
+            }
+            catch
+            {
+                // the wait ended with an exception (the thread was interrupted): this thread leaves the queue, or gives back the lock
+                // that was handed to it in that moment — a thread that has left is never handed the lock, nobody would give it back
+                if (LeaveTheQueue(waiter, place))
+                {
+                    Exit();
+                }
+
+                throw;
+            }
+
+            // handed over between the end of the wait and this line: the lock is this thread's
+            return LeaveTheQueue(waiter, place);
+        }
+    }
+
+    /// <summary>Takes a thread that stops waiting out of the queue; whether the lock was handed to it before that.</summary>
+    private bool LeaveTheQueue(Waiter waiter, LinkedListNode<Waiter> place)
+    {
+        var interrupted = EnterState();
+        try
+        {
+            if (waiter.Handed.IsSet)
             {
                 return true;
             }
 
-            lock (_state)
-            {
-                // handed over between the end of the wait and this line: the lock is this thread's
-                if (waiter.Handed.IsSet)
-                {
-                    return true;
-                }
+            _waiting.Remove(place);
+            return false;
+        }
+        finally
+        {
+            ExitState(interrupted);
+        }
+    }
 
-                _waiting.Remove(place);
-                return false;
+    /// <summary>
+    /// Takes the lock of the state where a thread must not be thrown out: an interrupt of the thread that arrives here is kept and
+    /// delivered again by <see cref="ExitState"/>. A thread that left here would leave the lock of the writes held, or itself in the queue.
+    /// </summary>
+    private bool EnterState()
+    {
+        var interrupted = false;
+        while (true)
+        {
+            try
+            {
+                _state.Enter();
+                return interrupted;
             }
+            catch (ThreadInterruptedException)
+            {
+                interrupted = true;
+            }
+        }
+    }
+
+    private void ExitState(bool interrupted)
+    {
+        _state.Exit();
+        if (interrupted)
+        {
+            Thread.CurrentThread.Interrupt();
         }
     }
 
     /// <summary>Gives the lock back, and hands it to the thread that has waited longest.</summary>
     internal void Exit()
     {
-        lock (_state)
+        var interrupted = EnterState();
+        try
         {
             if (_owner != Environment.CurrentManagedThreadId)
             {
@@ -109,6 +165,10 @@ internal sealed class WriterGate
             _owner = next.Value.Thread;
             _depth = 1;
             next.Value.Handed.Set();
+        }
+        finally
+        {
+            ExitState(interrupted);
         }
     }
 

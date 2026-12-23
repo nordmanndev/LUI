@@ -55,9 +55,12 @@ public sealed class WriterGateTests
             var number = i;
             var thread = new Thread(() =>
             {
-                gate.TryEnter(Long).ShouldBeTrue();
-                order.Add(number);
-                gate.Exit();
+                // a thread that does not get the lock is missing in the order: the assertion is the one of the test's thread
+                if (gate.TryEnter(Long))
+                {
+                    order.Add(number);
+                    gate.Exit();
+                }
             })
             { IsBackground = true };
             thread.Start();
@@ -98,6 +101,50 @@ public sealed class WriterGateTests
         gate.Exit();
         second.Join(Long).ShouldBeTrue();
         got.ShouldBeTrue("the lock was not handed to the thread that had left");
+    }
+
+    [Fact]
+    public void A_thread_that_is_interrupted_while_it_waits_leaves_the_queue()
+    {
+        // a thread that left with an exception and stayed in the queue would be handed the lock, and nobody would ever give it back
+        var gate = new WriterGate();
+        gate.TryEnter(Long).ShouldBeTrue();
+
+        Exception? thrown = null;
+        var waiting = new Thread(() =>
+        {
+            try
+            {
+                gate.TryEnter(Long);
+            }
+            catch (ThreadInterruptedException exception)
+            {
+                thrown = exception;
+            }
+        })
+        { IsBackground = true };
+        waiting.Start();
+        Queued(gate, 1);
+
+        waiting.Interrupt();
+        waiting.Join(Long).ShouldBeTrue();
+        thrown.ShouldNotBeNull("the interrupt ended the wait");
+        gate.Waiting.ShouldBe(0, "the thread does not wait any more");
+
+        gate.Exit();
+        var got = false;
+        var next = new Thread(() =>
+        {
+            got = gate.TryEnter(TimeSpan.Zero);
+            if (got)
+            {
+                gate.Exit();
+            }
+        })
+        { IsBackground = true };
+        next.Start();
+        next.Join(Long).ShouldBeTrue();
+        got.ShouldBeTrue("the lock is free: it was not handed to the thread that had left");
     }
 
     [Fact]

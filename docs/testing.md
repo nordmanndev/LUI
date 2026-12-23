@@ -143,7 +143,7 @@ as in the library (`NamespaceConventionTests`). `Support/` holds the types the t
 | Test file | Layer | Proves | The rule |
 |---|---|---|---|
 | [`CorpusFileTests`](../tests/Nordmann.LUI.Unit.Tests/Corpora/CorpusFileTests.cs) | Unit | the corpora of the repository: four of them, each with more than 100,000 entries; the header names the source, the licence, the snapshot and the kind; a title that begins with `#` is an entry and not a comment; the weight of a place is its population; a prefix is sorted by the hash of its text and holds words beyond the letter f; the derived weight follows the rule of ADR-0059; the format that the header names is checked against the columns of the entries | ADR-0059, issue #123 |
-| [`WriterGateTests`](../tests/Nordmann.LUI.Unit.Tests/Storage/WriterGateTests.cs) | Unit | the lock of the writes is handed on in the order the threads asked: a thread that asks again at once does not overtake one that waits, a thread that gives up leaves the queue, and the holder takes it again and gives it back as often | issue #340, ADR-0092 |
+| [`WriterGateTests`](../tests/Nordmann.LUI.Unit.Tests/Storage/WriterGateTests.cs) | Unit | the lock of the writes is handed on in the order the threads asked: a thread that asks again at once does not overtake one that waits, a thread that gives up or is interrupted leaves the queue, and the holder takes it again and gives it back as often | issue #340, ADR-0092 |
 
 ## Integration — the library against SQLite
 

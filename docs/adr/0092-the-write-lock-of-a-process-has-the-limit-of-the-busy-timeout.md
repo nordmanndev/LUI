@@ -10,7 +10,7 @@
   - `src/Nordmann.LUI/Indexes/` (`EmbeddedIndex.cs`, `EmbeddedCheck.cs`, `EmbeddedSync.cs`, `LinkedIndex.cs`, `LinkedSync.cs`: every write;
     `LinkedSync.cs` and `LinkedIndex.cs`: the lease that was not given back)
   - `tests/Nordmann.LUI.Integration.Tests/Concurrency/WriterLockTests.cs` and
-    `tests/Nordmann.LUI.Unit.Tests/Storage/WriterGateTests.cs` (new), `tools/mutation-check.sh` (five mutations)
+    `tests/Nordmann.LUI.Unit.Tests/Storage/WriterGateTests.cs` (new), `tools/mutation-check.sh` (six mutations)
   - `docs/api.md`, the CHANGELOG
 - **Issue:** #340
 

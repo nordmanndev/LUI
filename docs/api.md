@@ -688,8 +688,8 @@ statements, its query runner — built once. **Content and state are never cache
   (`UpsertMany`), `Rebuild`, `Optimize` and `Check` keep the other writes of their process out for their whole call, a sync for
   one batch at a time. The writes of a process get the lock in the order in which they asked, so a write waits only for those
   before it. A write that waits longer gives up with the `SqliteException` `SQLITE_BUSY` (`SqliteErrorCode` 5), the
-  one a writer of another process causes, and it has written nothing. Many threads that write single entries at once take turns,
-  one change of thread per write: many entries at once belong in `UpsertMany`. Repeat it, or set a longer `BusyTimeout`. A single write can wait
+  one a writer of another process causes, and it has written nothing. Repeat it, or set a longer `BusyTimeout`. Many threads that write single entries at once take turns,
+  one change of thread per write: many entries at once belong in `UpsertMany`. A single write can wait
   twice the busy timeout: once for a write of its own process and then once for the file. A sync that gives up waits once more
   while it tidies up. A write in a transaction of the
   application is not part of this: it waits what its own connection says.

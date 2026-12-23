@@ -637,6 +637,9 @@ expect_caught "a-write-that-gives-up-is-not-a-busy-file" "${INTEGRATION_PROJECT}
 expect_caught "the-write-lock-goes-to-the-thread-that-asked-last" "${UNIT_PROJECT}" \
   "FullyQualifiedName~WriterGateTests.The_lock_goes_to_the_threads_in_the_order_they_asked" \
   "sed -i 's/place = _waiting.AddLast(waiter);/place = _waiting.AddFirst(waiter);/' src/Nordmann.LUI/Storage/WriterGate.cs"
+expect_caught "a-thread-that-left-the-queue-with-an-exception-is-handed-the-lock" "${UNIT_PROJECT}" \
+  "FullyQualifiedName~WriterGateTests.A_thread_that_is_interrupted_while_it_waits_leaves_the_queue" \
+  "sed -i '/^                if (LeaveTheQueue(waiter, place))\$/,/^                }\$/d' src/Nordmann.LUI/Storage/WriterGate.cs"
 expect_caught "a-sync-that-gave-up-keeps-the-next-one-out-with-its-lease" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~WriterLockTests.A_sync_that_gives_up_half_way_does_not_keep_the_next_one_out" \
   "sed -i '/            _database.AbandonLease(_name, _owner);/d' src/Nordmann.LUI/Indexes/LinkedSync.cs"

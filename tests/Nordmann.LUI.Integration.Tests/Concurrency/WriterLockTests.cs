@@ -221,6 +221,7 @@ public sealed class WriterLockTests(ITestOutputHelper output)
     {
         // sixteen threads that write again at once, each write a fraction of a millisecond: none of them waits a second for the
         // others. With a lock that lets the thread that asks again overtake the ones that wait, some of them gave up (review of #340).
+        // The margin: a turn of sixteen writes took about 75 ms on two loaded cores, against the second a write may wait.
         using var database = new TestDatabase();
         using var catalog = database.Open(OneSecond);
         var tags = catalog.Create(Tags);
