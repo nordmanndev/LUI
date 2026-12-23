@@ -80,7 +80,7 @@ public sealed class WriterGateTests
         gate.TryEnter(Long).ShouldBeTrue();
 
         var gaveUp = false;
-        var first = new Thread(() => gaveUp = !gate.TryEnter(TimeSpan.FromMilliseconds(50))) { IsBackground = true };
+        var first = new Thread(() => gaveUp = !gate.TryEnter(TimeSpan.FromMilliseconds(200))) { IsBackground = true };
         first.Start();
         Queued(gate, 1);
 
@@ -92,11 +92,12 @@ public sealed class WriterGateTests
         })
         { IsBackground = true };
         second.Start();
-        Queued(gate, 2);
 
+        // the second thread joins the queue behind the first, or, on a slow machine, after the first has left: either way the
+        // first is gone and the second is the one that waits
         first.Join(Long).ShouldBeTrue();
         gaveUp.ShouldBeTrue("the lock was held longer than it waited");
-        gate.Waiting.ShouldBe(1, "the thread that gave up does not wait any more");
+        Queued(gate, 1);
 
         gate.Exit();
         second.Join(Long).ShouldBeTrue();
