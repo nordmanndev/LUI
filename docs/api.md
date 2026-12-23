@@ -954,7 +954,7 @@ Console.WriteLine($"{report.Added} added, {report.Changed} changed, {report.Remo
 | `long Read` | how many entries were read |
 | `long Added` / `long Changed` / `long Unchanged` / `long Removed` | what happened to them |
 | `int Batches` | how many transactions it took |
-| `bool Merged` | whether the sync merged the search index into one segment at its end. An embedded sync merges when it changed anything (`Added + Changed + Removed > 0`), whatever the size of the index, and it merges in steps ([the merge of an embedded index](#the-merge-of-an-embedded-index)): `Merged` is `true` in the report of a sync that returned, so the merge is through. A linked sync always merges, and its last progress report has `Merged = true` |
+| `bool Merged` | whether the sync merged the search index into one segment at its end. An embedded sync merges when it changed anything (`Added + Changed + Removed > 0`), whatever the size of the index, and it merges in steps ([the merge of an embedded index](#the-merge-of-an-embedded-index)): `Merged` is `true` in the report of a sync that returned, so the merge has ended — with one segment, and beside writes that came during it with the few small segments they left. A linked sync always merges, and its last progress report has `Merged = true` |
 
 #### The merge of an embedded index
 
@@ -977,9 +977,9 @@ index into one segment at its end, and `Optimize()` does the same on request.
   than one segment. `Optimize()` goes on with the merge, and so does the next sync that changes something. A sync that changes
   nothing merges nothing.
 - **Writes beside it** — an `Upsert` between two steps — are in the index and do not start the merge over. They can leave a few
-  small segments of their own beside the merged index, and under writes without a pause the merge can leave the segment of the
-  sync beside it too; the next merge takes them in. A merge always ends: after the steps that the pages of the whole file take, at
-  the latest.
+  small segments of their own beside the merged index; the next merge takes them in. A merge always ends: beside threads that
+  write without a pause it ends after the steps that the size of the whole file sets (its bytes over the 4 MB of a step, and
+  sixteen more), so beside such writers a small index in a large file is merged in more steps than it needs, each of them short.
 
 ### `LuiLinkedSyncReport`
 

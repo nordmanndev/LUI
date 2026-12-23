@@ -10,7 +10,7 @@
 - **Affects:**
   - `src/Nordmann.LUI/Indexes/EmbeddedMerge.cs` (new: the merge in steps), `EmbeddedSync.cs` (the end of a sync), `EmbeddedCheck.cs` (`Optimize`)
   - `tests/Nordmann.LUI.Integration.Tests/Embedded/EmbeddedMergeTests.cs` (new), the recorded statements of the embedded indexes,
-    `tools/mutation-check.sh` (eight mutations)
+    `tools/mutation-check.sh` (ten mutations)
   - `docs/api.md`, the CHANGELOG
 - **Issue:** #337
 
@@ -92,13 +92,16 @@ pages is 16 MB, and a search index of 14 MB is merged in one of them — one tra
    into one merge; every later one a positive number, which goes on with that merge, with `usermerge` 2. A segment that another
    writer commits between two steps neither starts the merge over nor ends it early. The step that finds nothing left is the last.
    The result is one segment, as `optimize` leaves it.
-3. **A merge ends after the steps that the pages of the whole file take, and sixteen more, at the latest.** With `usermerge` 2 a
+3. **A merge ends after the steps that the bytes of the whole file take, and sixteen more, at the latest.** With `usermerge` 2 a
    step has work as often as two small segments are on a level. The write lock is handed on in order (ADR-0092), so two threads
    that write single entries commit two segments between any two steps: a merge that waited for a step with nothing left did not
-   end while they wrote (the review of #337: 239,291 steps in 387 seconds, where one `optimize` took 30 ms). A step merges about
-   its pages, and the merge of a search index writes no more pages than the index has, which are fewer than the file has: after
-   that many steps the merge the first step began is through. What writers left beside the merged index stays — a few small
-   segments, which the next merge takes in.
+   end while they wrote (the review of #337: 239,291 steps in 387 seconds, where one `optimize` took 30 ms). What FTS5 calls a
+   page is a leaf of a segment, about 4,050 bytes, whatever the page size of the file; a step writes at least its number of them,
+   and the merge of a search index writes no more than the index holds, which is a part of the file. So the most steps are the
+   bytes of the file over 4,000 bytes and over the leaves of a step, and sixteen more: after them the merge the first step began
+   is through. What writers left beside the merged index stays — a few small segments, which the next merge takes in. (The first
+   form counted the pages of the file. In a file with pages of 16 KB a merge then ended before it was through with no writer
+   beside it — 26 segments after a first sync of 250,000 entries, round 2 of the review.)
 4. **A step is 1,024 pages**, about 4 MB: the size from which SQLite checkpoints the log on its own. Smaller steps do not make the
    log smaller; larger ones make it larger.
 5. **An embedded sync merges when it changed anything** (`Added + Changed + Removed > 0`), **as before, and down to one segment.**
@@ -127,9 +130,13 @@ pages is 16 MB, and a search index of 14 MB is merged in one of them — one tra
 - **The query times do not move**: the index a sync leaves is the same one segment.
 - **A sync is less atomic at its end than it was**: one `optimize` was through or was not; a merge in steps can fail between
   two steps (decision 7). Nothing of the content depends on it.
-- **Beside writers the result is not always one segment.** Writes between two steps leave small segments of their own; and beside
-  four threads that wrote without a pause a merge was seen to end after three steps, with the segment of the sync still beside the
-  merged index, until the next merge. One `optimize` kept every writer out and left one segment.
+- **Beside writers the result is not always one segment.** Writes between two steps leave small segments of their own (in the
+  review: one to seven of one leaf each beside the merged index, a few more with the small steps of the tests), until the next merge. One `optimize` kept every writer out and left one segment.
+- **Beside writers without a pause, the steps of a merge are set by the file, not by the search index.** A small index in a large
+  file is then merged in more steps than it needs: measured in the review, an index of 50,000 entries in a file of 1 GB, beside
+  two writers, 274 steps in half a second where one step was the merge. Each step is a short transaction; at 100 GB it would be
+  some 25,000 of them, about a minute. Without such writers a merge ends with the step that finds nothing left. A closer bound
+  needs the size of the search index, which FTS5 gives only in its own record or for a read of the whole index.
 - **The log stays small as long as SQLite can checkpoint it between two steps**: a reader that holds a snapshot open for the length
   of the merge keeps the log from being given back, as it does with every way of writing.
 - **`usermerge` 2 is stored in the configuration of the search index** by the first step, as a linked sync stores it. Only FTS5's

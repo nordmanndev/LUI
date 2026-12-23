@@ -173,6 +173,63 @@ public sealed class EmbeddedMergeTests
         words.Search("torte1").Hits.Select(hit => hit.Key).ShouldContain(100_001L);
     }
 
+    [Theory]
+    [InlineData(1_024)]
+    [InlineData(8_192)]
+    [InlineData(65_536)]
+    public void A_merge_goes_to_its_end_in_a_file_of_any_page_size(int pageSize)
+    {
+        // the file is the application's, and so is its page size. What FTS5 counts in a step are leaves of a segment of about 4,050
+        // bytes, not pages of the file: a page of 64 KB holds sixteen of them, and a merge that gave itself the steps of the pages
+        // of the file ended before it was through, with no writer beside it (review of #337, round 2)
+        using var database = new TestDatabase();
+        using (var connection = database.Connect())
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = $"PRAGMA page_size = {pageSize}; CREATE TABLE app(id INTEGER PRIMARY KEY);";
+            command.ExecuteNonQuery();
+        }
+
+        database.Scalar<long>("PRAGMA page_size").ShouldBe(pageSize);
+        using var catalog = database.Open();
+        catalog.Database.MergePages = 16;
+        var words = Words(catalog);
+        var source = Source(30_000);
+
+        words.Sync(source, new LuiSyncOptions { BatchSize = 1_000 }).Merged.ShouldBeTrue();
+
+        database.Scalar<long>(Segments).ShouldBe(1, "the merge of thirty batches went to its end");
+        source[6] = new LuiEntry<long>(7, "torte");
+        words.Sync(source, new LuiSyncOptions { BatchSize = 1_000 }).Merged.ShouldBeTrue();
+        database.Scalar<long>(Segments).ShouldBe(1, "and so did the merge of one changed entry");
+        words.Check(source).IsHealthy.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void A_merge_goes_to_its_end_when_the_search_index_is_a_large_part_of_the_file()
+    {
+        // the most steps of a merge are those of the bytes of the whole file. A multi-word index is where that is closest to what
+        // the merge needs: its search index, with a position for every word, is nearly half of the file
+        using var database = new TestDatabase();
+        using var catalog = database.Open();
+        catalog.Database.MergePages = 4;
+        var steps = 0;
+        catalog.Database.AfterSyncTransaction = phase => steps += string.Equals(phase, Nordmann.LUI.Indexes.EmbeddedMerge.Phase, StringComparison.Ordinal) ? 1 : 0;
+        var titles = catalog.Create(new LuiIndexDefinition<long>("words", index => index.MultiWord()));
+        var words = Source(4_000);
+        List<LuiEntry<long>> source =
+        [
+            .. Enumerable.Range(1, 6_000).Select(i => new LuiEntry<long>(i, string.Join(' ', Enumerable.Range(0, 12).Select(w => words[((i * 31) + (w * 977)) % words.Count].Text)))),
+        ];
+
+        titles.Sync(source, new LuiSyncOptions { BatchSize = 500 }).Merged.ShouldBeTrue();
+
+        database.Scalar<long>(Segments).ShouldBe(1, "the merge went to its end");
+        var file = database.Scalar<long>("PRAGMA page_count");
+        database.Scalar<long>(SearchIndexPages).ShouldBeGreaterThan(file / 3, "the search index is a large part of the file");
+        steps.ShouldBeGreaterThan((int)(file / 4 / 4) + 16, "and the merge took more than a quarter of the steps that the file allows");
+    }
+
     [Fact]
     public void A_sync_that_is_cancelled_while_it_merges_ends_merged()
     {
@@ -269,19 +326,16 @@ public sealed class EmbeddedMergeTests
             TestContext.Current.CancellationToken)).ToArray();
         try
         {
-            while (Volatile.Read(ref written) < writers * 4)
-            {
-                await Task.Delay(1, TestContext.Current.CancellationToken);
-            }
+            await Written(() => Volatile.Read(ref written) >= writers * 4, writing);
 
             source[6] = new LuiEntry<long>(7, "torte");
             var sync = Task.Run(() => words.Sync(source, new LuiSyncOptions { BatchSize = 2_000 }), TestContext.Current.CancellationToken);
             (await sync.WaitAsync(TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken)).Merged.ShouldBeTrue();
             var afterSync = Volatile.Read(ref steps);
 
-            // a step merges about its pages, and the merge of the search index writes no more pages than the index has: after the
-            // steps that the pages of the whole file take, and sixteen more, the merge is through — the number does not grow with the
-            // time the writers write
+            // a step writes at least its number of leaves of about 4,050 bytes, and the merge of the search index writes no more of
+            // them than the index holds: after the steps that the bytes of the whole file take, and sixteen more, the merge is
+            // through — the number does not grow with the time the writers write (the pages of this file are 4,096 bytes)
             afterSync.ShouldBeLessThanOrEqualTo((int)(2 * file / 16) + 16, $"the merge beside a file of {file} pages ended");
 
             var optimize = Task.Run(() => words.Optimize(), TestContext.Current.CancellationToken);
@@ -290,9 +344,12 @@ public sealed class EmbeddedMergeTests
         }
         finally
         {
+            // a writer that failed is not allowed to cover what the test found: its exception is looked at after the assertions
             await stop.CancelAsync();
-            await Task.WhenAll(writing);
+            await Task.WhenAll(writing).ContinueWith(_ => { }, TestContext.Current.CancellationToken, TaskContinuationOptions.None, TaskScheduler.Default);
         }
+
+        writing.ShouldAllBe(writer => writer.IsCompletedSuccessfully, "every writer wrote until it was told to stop");
 
         words.Search("torte").Hits.Select(hit => hit.Key).ShouldContain(7L);
         words.Check().IsHealthy.ShouldBeTrue();
@@ -366,10 +423,7 @@ public sealed class EmbeddedMergeTests
             TestContext.Current.CancellationToken)).ToArray();
         try
         {
-            while (Volatile.Read(ref written) < 8)
-            {
-                await Task.Delay(1, TestContext.Current.CancellationToken);
-            }
+            await Written(() => Volatile.Read(ref written) >= 8, writing);
 
             var before = Volatile.Read(ref steps);
             var optimize = Task.Run(() => words.Optimize(), TestContext.Current.CancellationToken);
@@ -378,14 +432,29 @@ public sealed class EmbeddedMergeTests
         }
         finally
         {
+            // a writer that failed is not allowed to cover what the test found: its exception is looked at after the assertions
             await stop.CancelAsync();
-            await Task.WhenAll(writing);
+            await Task.WhenAll(writing).ContinueWith(_ => { }, TestContext.Current.CancellationToken, TaskContinuationOptions.None, TaskScheduler.Default);
         }
+
+        writing.ShouldAllBe(writer => writer.IsCompletedSuccessfully, "every writer wrote until it was told to stop");
 
         words.Check().IsHealthy.ShouldBeTrue();
         catalog.Database.AfterSyncTransaction = null;
         words.Optimize();
         database.Scalar<long>(Segments).ShouldBe(1, "with the writers gone the merge leaves one segment");
+    }
+
+    /// <summary>Waits until the writers have written enough, and not for ever: a writer that failed ends the wait.</summary>
+    private static async Task Written(Func<bool> enough, Task[] writing)
+    {
+        var deadline = DateTime.UtcNow.AddMinutes(1);
+        while (!enough())
+        {
+            writing.ShouldAllBe(writer => !writer.IsCompleted, "the writers write");
+            DateTime.UtcNow.ShouldBeLessThan(deadline, "the writers get to write");
+            await Task.Delay(1, TestContext.Current.CancellationToken);
+        }
     }
 
     private static LuiEmbeddedIndex<long> Words(LuiCatalog catalog) =>

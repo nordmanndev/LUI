@@ -673,6 +673,14 @@ expect_caught "the-embedded-merge-starts-over-on-every-step" "${INTEGRATION_PROJ
 expect_caught "the-embedded-merge-leaves-usermerge-as-it-is" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~EmbeddedMergeTests.A_merge_of_two_segments_that_two_writes_come_beside_is_gone_on_with_to_its_end" \
   "sed -i '/                    Execute(writer, transaction, LinkedSource.UserMergeSql(source.FtsTable));/d' src/Nordmann.LUI/Indexes/EmbeddedMerge.cs"
+expect_caught "the-embedded-merge-counts-its-steps-by-the-pages-of-the-file" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~EmbeddedMergeTests.A_merge_goes_to_its_end_in_a_file_of_any_page_size" \
+  "sed -i 's/\"PRAGMA page_count;\") \* Scalar(connection, transaction, \"PRAGMA page_size;\");/\"PRAGMA page_count;\") * LeafBytes;/' src/Nordmann.LUI/Indexes/EmbeddedMerge.cs"
+
+expect_caught "the-embedded-merge-takes-a-quarter-of-its-steps" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~EmbeddedMergeTests.A_merge_goes_to_its_end_when_the_search_index_is_a_large_part_of_the_file" \
+  "sed -i 's|return (bytes / LeafBytes / pages) + StepsBeside;|return (bytes / LeafBytes / pages / 4) + StepsBeside;|' src/Nordmann.LUI/Indexes/EmbeddedMerge.cs"
+
 expect_caught "the-embedded-merge-ends-only-with-a-step-that-finds-nothing-left" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~EmbeddedMergeTests.A_merge_ends_while_threads_write_single_entries_without_a_pause" \
   "sed -i 's/|| ++steps >= most;/|| ++steps >= long.MaxValue;/' src/Nordmann.LUI/Indexes/EmbeddedMerge.cs"
