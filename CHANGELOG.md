@@ -19,6 +19,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   entries at the same time therefore take turns and write fewer entries per second than before (ADR-0092 has the numbers); one
   thread loses nothing, and many entries at once belong in `UpsertMany`. The public API does not move.
 
+- **A query that the weight alone orders takes about half the time on an embedded index** (#344). With
+  `LuiRankingOrder.WeightOnly` and no typo correction (the index forgives none, or the query says `TypoTolerance = false`) the
+  query uses no text of a candidate, and no longer reads it: it reads the search index alone and the text of the hits with the
+  hits. Measured at 200,000 entries: 0.46 ms before, 0.21 ms after, and half the memory. The result is the same, field by field,
+  the count of the candidates included. Every other order, a query with a correction and a linked index are unchanged. The
+  public API does not move.
+
 - **A linked sync over a table with text keys no longer gets slower with every batch** (#321). The last statement of a batch,
   which takes the keys the batch brought in step out of the outbox, read every entry that the sync had reached so far — half
   of the time of a sync of a million rows that changed nothing (measured: 9.0 s before, 4.5 s after). It now reads the keys of
