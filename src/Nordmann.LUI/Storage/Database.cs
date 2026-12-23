@@ -5,7 +5,7 @@ using Microsoft.Data.Sqlite;
 namespace Nordmann.LUI.Storage;
 
 /// <summary>
-/// The database of a catalog (ADR-0046, ADR-0015, ADR-0046, ADR-0066): opens connections with the pragmas of the
+/// The database of a catalog (ADR-0046, ADR-0015, ADR-0066, ADR-0092): opens connections with the pragmas of the
 /// catalog, holds no connection (ADR-0070) — an operation takes one from the pool of the provider and gives it back — keeps the lock that serialises LUI's own writes, and counts the
 /// operations that are running, so that <see cref="Dispose"/> waits for them. It knows no index — the layers above it
 /// ask it for connections (review DevEx D4: the catalog taken apart).
@@ -157,8 +157,38 @@ internal sealed class Database : IDisposable
     /// </summary>
     internal const int ProviderRetrySeconds = 1;
 
-    /// <summary>The lock that serialises the writes of LUI's own: a write takes a connection from the pool, and takes this lock for as long as it writes (one writer per file anyway, ADR-0015, ADR-0046).</summary>
-    internal Lock WriterGate { get; } = new();
+    /// <summary>The result code of SQLite for a file that another writer holds, <c>SQLITE_BUSY</c>.</summary>
+    internal const int SqliteBusy = 5;
+
+    /// <summary>The lock that serialises the writes of LUI's own: a write takes a connection from the pool, and takes this lock for as long as it writes (one writer per file anyway, ADR-0015, ADR-0046). Nobody outside takes it: <see cref="EnterWriter"/> does, with the limit (ADR-0092).</summary>
+    private readonly Lock _writerGate = new();
+
+    /// <summary>
+    /// The lock of the writes, for a thread that holds it already (<see cref="EnterWriter"/>): the statements of a write of LUI's own
+    /// lock it again, and that never waits. A thread that does not hold it is a write that slipped past the limit (ADR-0092).
+    /// </summary>
+    internal Lock HeldWriterGate => _writerGate.IsHeldByCurrentThread
+        ? _writerGate
+        : throw new InvalidOperationException("The write lock of the catalog is not held: a write of LUI's own takes it with Database.EnterWriter.");
+
+    /// <summary>
+    /// Takes the lock of the writes, and waits for it no longer than the busy timeout of the catalog (ADR-0092): a write that
+    /// waits for another write of its own process gives up as one that waits for another process does (ADR-0046) — with the
+    /// same exception, <c>SQLITE_BUSY</c>, before its transaction begins. The scope has to be disposed on the thread that took it.
+    /// </summary>
+    internal WriterScope EnterWriter()
+    {
+        if (_writerGate.TryEnter(_options.Pragmas.BusyTimeout))
+        {
+            return new WriterScope(_writerGate);
+        }
+
+        throw new SqliteException(
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"SQLite Error 5: 'database is locked'. Another write of this process held the write lock of the catalog '{Path}' for the whole busy timeout ({BusyTimeoutMilliseconds} ms, LuiPragmas.BusyTimeout): a batch, a sync, Optimize or Rebuild. Repeat the write, or set a longer busy timeout."),
+            SqliteBusy);
+    }
 
     /// <summary>Marks the start of an operation. The returned scope has to be disposed when the operation ends.</summary>
     internal OperationScope Begin()
@@ -380,5 +410,11 @@ internal sealed class Database : IDisposable
     internal readonly struct OperationScope(Database database) : IDisposable
     {
         public void Dispose() => database.End();
+    }
+
+    /// <summary>The lock of the writes, held (<see cref="EnterWriter"/>); disposing it, once and on the thread that took it, gives it back.</summary>
+    internal readonly struct WriterScope(Lock gate) : IDisposable
+    {
+        public void Dispose() => gate.Exit();
     }
 }

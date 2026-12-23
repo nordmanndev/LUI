@@ -163,7 +163,7 @@ internal sealed class EmbeddedCheck(Database database, EmbeddedSource source, Fu
     {
         using var scope = database.Begin();
         List<string> problems = [];
-        lock (database.WriterGate)
+        using (database.EnterWriter())
         {
             using var writer = database.OpenConnection();
             using var transaction = writer.BeginTransaction(deferred: false);
@@ -184,7 +184,7 @@ internal sealed class EmbeddedCheck(Database database, EmbeddedSource source, Fu
     internal void Rebuild()
     {
         using var scope = database.Begin();
-        lock (database.WriterGate)
+        using (database.EnterWriter())
         {
             using var writer = database.OpenConnection();
             using var transaction = writer.BeginTransaction(deferred: false);
@@ -204,7 +204,7 @@ internal sealed class EmbeddedCheck(Database database, EmbeddedSource source, Fu
     internal void Optimize()
     {
         using var scope = database.Begin();
-        lock (database.WriterGate)
+        using (database.EnterWriter())
         {
             using var writer = database.OpenConnection();
             using var transaction = writer.BeginTransaction(deferred: false);

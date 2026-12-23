@@ -77,7 +77,7 @@ internal sealed class EmbeddedSync(
         var learned = new List<(string Text, int Weight)>();
         long added = 0, changed = 0, unchanged = 0;
 
-        lock (database.WriterGate)
+        using (database.EnterWriter())
         {
             using var transaction = writer.BeginTransaction(deferred: false);
             guard?.Check(writer, transaction);
@@ -153,7 +153,7 @@ internal sealed class EmbeddedSync(
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            lock (database.WriterGate)
+            using (database.EnterWriter())
             {
                 using var transaction = writer.BeginTransaction(deferred: false);
                 guard?.Check(writer, transaction);
@@ -198,7 +198,7 @@ internal sealed class EmbeddedSync(
     {
         try
         {
-            lock (database.WriterGate)
+            using (database.EnterWriter())
             {
                 using var drop = writer.CreateCommand();
                 drop.CommandText = EmbeddedSource.DropTempSql(start);
@@ -220,7 +220,7 @@ internal sealed class EmbeddedSync(
     /// <summary>Statements on the connection of the run, in a transaction of their own.</summary>
     private void Write(SqliteConnection writer, params string[] statements)
     {
-        lock (database.WriterGate)
+        using (database.EnterWriter())
         {
             using var transaction = writer.BeginTransaction(deferred: false);
             guard?.Check(writer, transaction);

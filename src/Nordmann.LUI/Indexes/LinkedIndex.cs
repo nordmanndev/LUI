@@ -442,7 +442,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
         var fits = false;
         try
         {
-            lock (_database.WriterGate)
+            using (_database.EnterWriter())
             {
                 // the integrity check of FTS5 is an insert: it runs on a connection that may write, and the transaction is rolled back
                 using var writer = _database.OpenConnection();
@@ -595,7 +595,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
                 return;
             }
 
-            lock (_database.WriterGate)
+            using (_database.EnterWriter())
             {
                 using var connection = _database.OpenConnection();
                 using var own = connection.BeginTransaction(deferred: false);

@@ -1,0 +1,215 @@
+using System.Diagnostics;
+using Microsoft.Data.Sqlite;
+using Shouldly;
+
+namespace Nordmann.LUI.Integration.Tests.Concurrency;
+
+/// <summary>
+/// The write lock of a process has the limit of the busy timeout (issue #340, ADR-0092): a write of LUI's own that waits for
+/// another write of its own process — a batch, a sync, <c>Optimize</c>, <c>Rebuild</c> — gives up after
+/// <c>LuiPragmas.BusyTimeout</c>, with the <c>SQLITE_BUSY</c> a writer of another process causes (ADR-0046). It waited without
+/// a limit before. A write that gives up has not begun its transaction: it leaves nothing behind.
+/// </summary>
+[Trait("Category", "Timing")]
+public sealed class WriterLockTests(ITestOutputHelper output)
+{
+    private const string Table = "CREATE TABLE tag (id INTEGER PRIMARY KEY, name TEXT NOT NULL, usage_count INTEGER NOT NULL DEFAULT 0);";
+
+    private static readonly LuiIndexDefinition<long> Tags = new("tags", index => index.SingleWord());
+
+    private static readonly LuiIndexDefinition<long> Words = new("words", index => index.SingleWord());
+
+    private static readonly LuiLinkedIndexDefinition<long> Linked =
+        new("linked", index => index.SingleWord().LinkTo("tag", "id", "name", weight: "usage_count"));
+
+    private static readonly LuiCatalogOptions OneSecond = new() { Pragmas = new LuiPragmas { BusyTimeout = TimeSpan.FromSeconds(1) } };
+
+    // The bounds, as BusyTimeoutTests has them (issue #78): the lower bound is the claim, the upper bound proves the order
+    // of magnitude on a loaded runner — and it is far below the wait of the batch, which ends only when the test lets it.
+    private static readonly TimeSpan AtLeast = TimeSpan.FromMilliseconds(950);
+
+    private static readonly TimeSpan Below = TimeSpan.FromSeconds(6);
+
+    [Fact]
+    public void A_single_write_gives_up_while_a_batch_of_its_process_holds_the_lock()
+    {
+        using var database = new TestDatabase();
+        using var catalog = database.Open(OneSecond);
+        var tags = catalog.Create(Tags);
+        tags.Upsert(1, "vegan");
+
+        using var batch = new HeldBatch(tags);
+
+        var (failure, waited) = Attempt(() => tags.Upsert(2, "vegetarian"), batch);
+
+        output.WriteLine($"[writer lock] BusyTimeout = 1000 ms → the write waited {waited.TotalMilliseconds:F0} ms");
+        var busy = failure.ShouldBeOfType<SqliteException>("the write gave up; without the limit it waits until the batch ends");
+        busy.SqliteErrorCode.ShouldBe(5, "SQLITE_BUSY — the exception a writer of another process causes (ADR-0046)");
+        busy.Message.ShouldContain("of this process", Case.Sensitive, "the message says who held the lock");
+        busy.Message.ShouldContain("LuiPragmas.BusyTimeout", Case.Sensitive, "and names the setting");
+        waited.ShouldBeGreaterThanOrEqualTo(AtLeast, "the write waited the busy timeout");
+        waited.ShouldBeLessThan(Below, "and not longer");
+
+        // nothing half done: the batch commits as if nobody had waited, the write that gave up left no row, and it works when repeated
+        batch.Finish().ShouldBe(2);
+        tags.Count().ShouldBe(3);
+        tags.Search("vegetarian").Hits.ShouldBeEmpty("the write that gave up wrote nothing");
+        tags.Upsert(2, "vegetarian");
+        tags.Search("vegetarian").Hits.Count.ShouldBe(1);
+        tags.Check().IsHealthy.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Every_write_of_the_process_gives_up_while_another_holds_the_lock()
+    {
+        using var database = new TestDatabase();
+        using (var connection = database.Connect())
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = Table + " INSERT INTO tag (id, name) VALUES (1, 'kuchen'), (2, 'torte');";
+            command.ExecuteNonQuery();
+        }
+
+        using var catalog = database.Open(OneSecond);
+        var tags = catalog.Create(Tags);
+        var words = catalog.Create(Words);
+        var linked = catalog.Create(Linked);
+        linked.Sync();
+        tags.Upsert(1, "vegan");
+
+        // the lock is the lock of the catalog: a batch of one index keeps the writes of every index of the file out
+        var writes = new (string Name, Action Write)[]
+        {
+            ("Upsert", () => tags.Upsert(2, "vegetarian")),
+            ("UpdateWeight", () => tags.UpdateWeight(1, 5)),
+            ("UpdatePriority", () => tags.UpdatePriority(1, LuiPriority.High)),
+            ("Remove", () => tags.Remove(1)),
+            ("UpsertMany", () => tags.UpsertMany([new LuiEntry<long>(3, "roh")])),
+            ("Sync of an embedded index", () => tags.Sync([new LuiEntry<long>(1, "vegan")])),
+            ("Optimize", tags.Optimize),
+            ("Rebuild", tags.Rebuild),
+            ("Check", () => tags.Check()),
+            ("Upsert of another index", () => words.Upsert(1, "wort")),
+            ("Sync of a linked index", () => linked.Sync()),
+            ("Refresh of a linked index", () => linked.Refresh(1)),
+            ("ApplyPending of a linked index", () => linked.ApplyPending()),
+            ("Check of a linked index", () => linked.Check()),
+            ("Optimize of a linked index", linked.Optimize),
+        };
+
+        using var batch = new HeldBatch(tags);
+        foreach (var (name, write) in writes)
+        {
+            var (failure, waited) = Attempt(write, batch);
+            output.WriteLine($"[writer lock] {name}: {failure?.GetType().Name ?? "no exception"} after {waited.TotalMilliseconds:F0} ms");
+            failure.ShouldBeOfType<SqliteException>($"{name} gave up").SqliteErrorCode.ShouldBe(5, $"{name}: SQLITE_BUSY");
+            waited.ShouldBeGreaterThanOrEqualTo(AtLeast, $"{name} waited the busy timeout");
+            waited.ShouldBeLessThan(Below, $"{name} did not wait longer");
+        }
+
+        batch.Finish().ShouldBe(2);
+
+        // nothing of the fifteen writes is there
+        tags.Count().ShouldBe(3, "the entry of before and the two of the batch");
+        tags.Search("vegan").Hits.Count.ShouldBe(1, "it was neither removed nor written twice");
+        words.Count().ShouldBe(0);
+        linked.Count().ShouldBe(2);
+        tags.Check().IsHealthy.ShouldBeTrue();
+        linked.Check().IsHealthy.ShouldBeTrue();
+
+        // and the sync that gave up left no lease: the next one runs
+        linked.Sync().Indexed.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task A_write_that_waits_less_than_the_busy_timeout_gets_through()
+    {
+        using var database = new TestDatabase();
+        using var catalog = database.Open(new LuiCatalogOptions { Pragmas = new LuiPragmas { BusyTimeout = TimeSpan.FromSeconds(30) } });
+        var tags = catalog.Create(Tags);
+
+        using var batch = new HeldBatch(tags);
+        var write = Task.Run(() => tags.Upsert(2, "vegetarian"), TestContext.Current.CancellationToken);
+        var first = await Task.WhenAny(write, Task.Delay(TimeSpan.FromMilliseconds(300), TestContext.Current.CancellationToken));
+        first.ShouldNotBe(write, "the write waits for the batch");
+
+        batch.Finish().ShouldBe(2);
+        await write.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+        tags.Count().ShouldBe(3);
+    }
+
+    /// <summary>Runs a write on a thread of its own and says how it ended; a write that does not end is let through, so that the test fails and does not hang.</summary>
+    private static (Exception? Failure, TimeSpan Waited) Attempt(Action write, HeldBatch batch)
+    {
+        Exception? failure = null;
+        var watch = Stopwatch.StartNew();
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                write();
+            }
+            catch (Exception exception)
+            {
+                failure = exception;
+            }
+
+            watch.Stop();
+        })
+        { IsBackground = true };
+        thread.Start();
+        if (!thread.Join(TimeSpan.FromSeconds(15)))
+        {
+            batch.Finish();
+            thread.Join(TimeSpan.FromSeconds(30)).ShouldBeTrue("the write ends once the batch is done");
+        }
+
+        return (failure, watch.Elapsed);
+    }
+
+    /// <summary>A batch that holds the write lock of the catalog: its entries come from a sequence that waits in the middle.</summary>
+    private sealed class HeldBatch : IDisposable
+    {
+        private readonly ManualResetEventSlim _holds = new();
+        private readonly ManualResetEventSlim _mayGo = new();
+        private readonly Task<int> _batch;
+
+        internal HeldBatch(LuiEmbeddedIndex<long> index)
+        {
+            _batch = Task.Run(() => index.UpsertMany(Entries()));
+            _holds.Wait(TimeSpan.FromSeconds(30)).ShouldBeTrue("the batch holds the write lock");
+        }
+
+        /// <summary>Lets the batch go and returns what it wrote.</summary>
+        internal int Finish()
+        {
+            _mayGo.Set();
+            _batch.Wait(TimeSpan.FromSeconds(60)).ShouldBeTrue("the batch ends");
+            return _batch.Result;
+        }
+
+        public void Dispose()
+        {
+            _mayGo.Set();
+            try
+            {
+                _batch.Wait(TimeSpan.FromSeconds(60));
+            }
+            catch (AggregateException)
+            {
+                // the test has failed already; the batch is only let go
+            }
+
+            _holds.Dispose();
+            _mayGo.Dispose();
+        }
+
+        private IEnumerable<LuiEntry<long>> Entries()
+        {
+            yield return new LuiEntry<long>(100, "erster");
+            _holds.Set();
+            _mayGo.Wait(TimeSpan.FromSeconds(120));
+            yield return new LuiEntry<long>(101, "zweiter");
+        }
+    }
+}

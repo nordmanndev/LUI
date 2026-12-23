@@ -145,7 +145,7 @@ to configure, and the application never holds one.
 
 | Member | Default | What it is for |
 |---|---|---|
-| `TimeSpan BusyTimeout` | 5 s | how long a connection waits for the lock of the file — then `SqliteException` with `SQLITE_BUSY`. At least one second, at most ten minutes. It is checked when the catalog is opened. |
+| `TimeSpan BusyTimeout` | 5 s | how long a connection waits for the lock of the file — then `SqliteException` with `SQLITE_BUSY`. At least one second, at most ten minutes. It is checked when the catalog is opened. A write of LUI's own waits as long for another write of its own process, and gives up with the same exception (ADR-0092). |
 | `LuiSynchronous Synchronous` | `LuiSynchronous.Normal` | how the connections write: `Normal` or `Full` |
 | `int? CacheSizeMegabytes` | the SQLite default | the page cache of **every** connection, in megabytes; 1 to 1024. It holds per connection: the upper bound of the read path is the number of parallel queries times this value. |
 
@@ -684,6 +684,12 @@ statements, its query runner — built once. **Content and state are never cache
   index, another definition is a `LuiDefinitionMismatchException` in the one that comes second.
 - **Writes from several processes** work as they do from several threads: one writer at a time, and LUI waits for the lock for the
   busy timeout of the catalog ([`LuiPragmas.BusyTimeout`](#luipragmas)).
+- **A write waits for another write no longer than the busy timeout, wherever the other one runs** (ADR-0092). A batch
+  (`UpsertMany`), `Rebuild`, `Optimize` and `Check` keep the other writes of their process out for their whole call, a sync for
+  one batch at a time. A write that waits longer gives up with the `SqliteException` `SQLITE_BUSY` (`SqliteErrorCode` 5), the
+  one a writer of another process causes, and it has written nothing. Repeat it, or set a longer `BusyTimeout`. A write can wait
+  twice the busy timeout: once for a write of its own process and then once for the file. A write in a transaction of the
+  application is not part of this: it waits what its own connection says.
 - **The typo dictionary of a process learns only its own writes.** The writes of other processes reach it with
   `RebuildTypoDictionary()`.
 

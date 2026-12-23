@@ -174,7 +174,7 @@ internal sealed class LinkedSync
         bool ownsTheLease,
         Action<SqliteConnection, SqliteTransaction> work)
     {
-        lock (_database.WriterGate)
+        using (_database.EnterWriter())
         {
             // the checkpoint takes the writer lock of SQLite while it backfills: its time is time that the sync keeps another writer out
             var checkpoint = Stopwatch.StartNew();
@@ -305,7 +305,7 @@ internal sealed class LinkedSync
 
         try
         {
-            lock (_database.WriterGate)
+            using (_database.EnterWriter())
             {
                 using var transaction = writer.BeginTransaction(deferred: false);
                 ReleaseIn(writer, transaction);
