@@ -1,6 +1,6 @@
 # 0093 — An embedded index is merged in steps, after every sync that changed something
 
-- **Status:** Proposed
+- **Status:** Accepted (owner, 2026-12-23: an embedded sync goes on merging after every sync that changed something)
 - **Date:** 2026-12-23
 - **Builds on:** [0016](./0016-sync-check-rebuild.md) (the sync of an embedded index: batches, a merge at the end),
   [0077](./0077-the-state-of-a-linked-index.md) (the merge in steps of a linked sync),
