@@ -217,6 +217,46 @@ public sealed class WriterLockTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Many_writers_at_once_wait_for_each_other_and_none_gives_up()
+    {
+        // sixteen threads that write again at once, each write a fraction of a millisecond: none of them waits a second for the
+        // others. With a lock that lets the thread that asks again overtake the ones that wait, some of them gave up (review of #340).
+        using var database = new TestDatabase();
+        using var catalog = database.Open(OneSecond);
+        var tags = catalog.Create(Tags);
+
+        var failures = new System.Collections.Concurrent.ConcurrentBag<Exception>();
+        var written = 0;
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(4));
+        var writers = Enumerable.Range(0, 16).Select(writer => new Thread(() =>
+        {
+            try
+            {
+                for (var i = 0; !stop.IsCancellationRequested; i++)
+                {
+                    tags.Upsert((writer * 1_000_000L) + (i % 500), $"wort{writer}x{i % 500}", i);
+                    Interlocked.Increment(ref written);
+                }
+            }
+            catch (Exception exception)
+            {
+                failures.Add(exception);
+            }
+        })
+        { IsBackground = true }).ToArray();
+
+        foreach (var writer in writers)
+        {
+            writer.Start();
+        }
+
+        writers.ShouldAllBe(writer => writer.Join(TimeSpan.FromSeconds(60)));
+        output.WriteLine($"[writer lock] 16 writers wrote {written} entries in 4 s, {failures.Count} gave up");
+        failures.ShouldBeEmpty("no write waited a second for writes that each take a moment");
+        tags.Check().IsHealthy.ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task A_write_that_waits_less_than_the_busy_timeout_gets_through()
     {
         using var database = new TestDatabase();

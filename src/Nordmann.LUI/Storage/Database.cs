@@ -161,14 +161,17 @@ internal sealed class Database : IDisposable
     internal const int SqliteBusy = 5;
 
     /// <summary>The lock that serialises the writes of LUI's own: a write takes a connection from the pool, and takes this lock for as long as it writes (one writer per file anyway, ADR-0015, ADR-0046). Nobody outside takes it: <see cref="EnterWriter"/> does, with the limit (ADR-0092).</summary>
-    private readonly Lock _writerGate = new();
+    private readonly WriterGate _writerGate = new();
+
+    /// <summary>The lock of the statements of a write of LUI's own (<see cref="HeldWriterGate"/>): only the thread that holds the lock of the writes gets it, so nobody ever waits for it.</summary>
+    private readonly Lock _statements = new();
 
     /// <summary>
-    /// The lock of the writes, for a thread that holds it already (<see cref="EnterWriter"/>): the statements of a write of LUI's own
-    /// lock it again, and that never waits. A thread that does not hold it is a write that slipped past the limit (ADR-0092).
+    /// The lock for the statements of a write of LUI's own, for a thread that holds the lock of the writes already (<see cref="EnterWriter"/>):
+    /// taking it never waits. A thread that does not hold the lock of the writes is a write that slipped past the limit (ADR-0092).
     /// </summary>
     internal Lock HeldWriterGate => _writerGate.IsHeldByCurrentThread
-        ? _writerGate
+        ? _statements
         : throw new InvalidOperationException("The write lock of the catalog is not held: a write of LUI's own takes it with Database.EnterWriter.");
 
     /// <summary>
@@ -186,7 +189,7 @@ internal sealed class Database : IDisposable
         throw new SqliteException(
             string.Create(
                 CultureInfo.InvariantCulture,
-                $"SQLite Error 5: 'database is locked'. Another write of this process held the write lock of the catalog '{Path}' for the whole busy timeout ({BusyTimeoutMilliseconds} ms, LuiPragmas.BusyTimeout): a batch, a sync, Optimize or Rebuild. Repeat the write, or set a longer busy timeout."),
+                $"SQLite Error 5: 'database is locked'. The writes of this process that asked before this one held the write lock of the catalog '{Path}' for the whole busy timeout ({BusyTimeoutMilliseconds} ms, LuiPragmas.BusyTimeout): a batch, a sync, Optimize or Rebuild, or many writes at once. Repeat the write, or set a longer busy timeout."),
             SqliteBusy);
     }
 
@@ -450,7 +453,7 @@ internal sealed class Database : IDisposable
     }
 
     /// <summary>The lock of the writes, held (<see cref="EnterWriter"/>); disposing it, once and on the thread that took it, gives it back.</summary>
-    internal readonly struct WriterScope(Lock gate) : IDisposable
+    internal readonly struct WriterScope(WriterGate gate) : IDisposable
     {
         public void Dispose() => gate.Exit();
     }
