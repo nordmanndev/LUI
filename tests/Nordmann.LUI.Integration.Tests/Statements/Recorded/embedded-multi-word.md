@@ -707,7 +707,29 @@ SEARCH lui_tags_content USING INDEX sqlite_autoindex_lui_tags_content_1 (key=?)
 ```
 
 ```sql
-INSERT INTO lui_tags_fts(lui_tags_fts) VALUES ('optimize');
+INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('usermerge', 2);
+```
+
+```sql
+PRAGMA page_count;
+```
+
+```sql
+PRAGMA page_size;
+```
+
+```sql
+SELECT total_changes();
+```
+
+Runs 2 times.
+
+```text
+SCAN CONSTANT ROW
+```
+
+```sql
+INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('merge', -$pages);
 ```
 
 ```sql
@@ -867,7 +889,29 @@ PRAGMA schema_version;
 ```
 
 ```sql
-INSERT INTO lui_tags_fts(lui_tags_fts) VALUES ('optimize');
+INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('usermerge', 2);
+```
+
+```sql
+PRAGMA page_count;
+```
+
+```sql
+PRAGMA page_size;
+```
+
+```sql
+SELECT total_changes();
+```
+
+Runs 2 times.
+
+```text
+SCAN CONSTANT ROW
+```
+
+```sql
+INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('merge', -$pages);
 ```
 
 ```sql

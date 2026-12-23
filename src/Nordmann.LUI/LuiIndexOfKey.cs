@@ -111,7 +111,10 @@ public abstract class LuiIndex<TKey>
         }
     }
 
-    /// <summary>Lets SQLite optimize the search index of this index.</summary>
+    /// <summary>
+    /// Merges the search index of this index into one segment: every segment more is one more look-up for every query. An embedded
+    /// index is merged in steps, each in a transaction of its own (ADR-0093); a linked one by one <c>optimize</c> of FTS5.
+    /// </summary>
     /// <exception cref="LuiIndexNotFoundException">The index was dropped.</exception>
     public void Optimize()
     {

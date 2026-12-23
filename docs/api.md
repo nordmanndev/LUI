@@ -59,7 +59,7 @@ blocks the writes of the application). LUI never switches the mode of a file aga
 | `bool IsReadOnly { get; }` | whether the catalog was opened with `OpenReadOnly` — the way it was opened and no second switch (ADR-0068). The hosting package asks it to refuse `AddLuiOutbox` on a catalog that cannot apply an outbox. |
 | `long Count(string name)` | the number of the entries of the index, embedded or linked; the check of the schema counter and the count are one step. A name that is not there is a `LuiIndexNotFoundException` that names it. |
 | `LuiIntegrityReport Check(string name)` | compares the index with itself (embedded) or with its table (linked); the report has no keys. **Structure only: it reads no payload and calls no map** (the payload *columns* of a linked index are stored, and are checked). It holds the **write lock of the file for the whole of FTS5's integrity check**, which reads the whole index (an insert that is rolled back): cheap in what it reads, not in the lock it takes — do not wire it into a liveness probe of a second on a large index (#275 measures it). For the same reason a catalog opened with `OpenReadOnly` refuses it with a `LuiReadOnlyException`. |
-| `void Optimize(string name)` | lets SQLite optimize the search index of the index, embedded or linked. A catalog opened with `OpenReadOnly` refuses it with a `LuiReadOnlyException` that names the index. |
+| `void Optimize(string name)` | merges the search index of the index, embedded or linked, into one segment — of an embedded index in steps, as its handle does ([`Optimize()`](#the-merge-of-an-embedded-index)). A catalog opened with `OpenReadOnly` refuses it with a `LuiReadOnlyException` that names the index. |
 | `void Rebuild(string name)` | rebuilds an **embedded** index from its content table — the triggers anew, the search index anew, merged, in one transaction; it reads no payload. For a **linked** index it throws an `InvalidOperationException` (`'chefs' is a linked index; drop it with DropIndex, create it and Sync() it to build its search index anew.`): its content is the application's table, and a sync writes the changed rows only (ADR-0081) — a search index that FTS5's integrity check refuses is built anew by `DropIndex`, `Create` and `Sync()`. A catalog opened with `OpenReadOnly` refuses it with a `LuiReadOnlyException` that names the index. |
 | `void WarmUpTypoDictionaries(CancellationToken cancellationToken = default)` | builds the typo dictionary of **every** index of the catalog — the warm-up of a host in one call (ADR-0043). The dictionary belongs to the index of the catalog: an index you open later sees it and reports it as built. |
 | `void WarmUpTypoDictionaries(IEnumerable<string> names, CancellationToken cancellationToken = default)` | the same for the **named** indexes — a dictionary costs memory (194 MB for the 685,739 words of the corpus `words.txt`), and an index whose queries correct no typos needs none. Every name is checked before the first build: an unknown one is a `LuiIndexNotFoundException`. |
@@ -370,7 +370,7 @@ run it on a thread that may block.
 | `LuiResult<TKey> Search(string text, LuiQueryOptions? options = null, CancellationToken cancellationToken = default)` | a query in one call |
 | `void WarmUpTypoDictionary(CancellationToken cancellationToken = default)` | builds the typo dictionary before a query needs it |
 | `void RebuildTypoDictionary(CancellationToken cancellationToken = default)` | builds it again, from scratch |
-| `void Optimize()` | lets SQLite optimize the search index |
+| `void Optimize()` | merges the search index into one segment: every segment more is one more look-up for every query. An **embedded** index is merged in steps, each in a transaction of its own ([the merge of an embedded index](#the-merge-of-an-embedded-index)); a **linked** one by one `optimize` of FTS5, in one transaction |
 | `LuiIntegrityReport Check()` | compares the index with itself (embedded) or with its table (linked); the report has no keys, reads no payload and calls no map |
 
 ### `LuiEmbeddedIndex` — the write path of an embedded index
@@ -383,7 +383,7 @@ application, `ct` an optional `CancellationToken`.
 | `void Upsert(TKey key, string text, int weight = 0, LuiPriority priority = LuiPriority.Normal, SqliteTransaction? transaction = null)` | writes one entry, without an object |
 | `void Upsert(LuiEntry<TKey> entry, SqliteTransaction? transaction = null)` | writes one entry |
 | `int UpsertMany(IEnumerable<LuiEntry<TKey>> entries, SqliteTransaction? transaction = null, CancellationToken cancellationToken = default)` | writes many entries in one transaction; returns how many |
-| `LuiSyncReport Sync(IEnumerable<LuiEntry<TKey>> entries, LuiSyncOptions? options = null, CancellationToken cancellationToken = default)` | makes the index equal to the entries — the bulk path |
+| `LuiSyncReport Sync(IEnumerable<LuiEntry<TKey>> entries, LuiSyncOptions? options = null, CancellationToken cancellationToken = default)` | makes the index equal to the entries — the bulk path. In batches, each in a transaction of its own; a sync that changed anything merges the search index at its end, in steps ([the merge of an embedded index](#the-merge-of-an-embedded-index)) |
 | `LuiSyncReport Sync(IAsyncEnumerable<LuiEntry<TKey>> entries, LuiSyncOptions? options = null, CancellationToken cancellationToken = default)` | the same from a stream; the call **blocks** until the sync is done and returns the report that the synchronous overload returns for the same entries |
 | `bool Remove(TKey key, SqliteTransaction? transaction = null)` | removes an entry |
 | `bool UpdateWeight(TKey key, int weight, SqliteTransaction? transaction = null)` | changes the weight; `false` when there is no such entry |
@@ -685,8 +685,9 @@ statements, its query runner — built once. **Content and state are never cache
 - **Writes from several processes** work as they do from several threads: one writer at a time, and LUI waits for the lock for the
   busy timeout of the catalog ([`LuiPragmas.BusyTimeout`](#luipragmas)).
 - **A write waits for another write no longer than the busy timeout, wherever the other one runs** (ADR-0092). A batch
-  (`UpsertMany`), `Rebuild`, `Optimize` and `Check` keep the other writes of their process out for their whole call, a sync for
-  one batch at a time. The writes of a process get the lock in the order in which they asked, so a write waits only for those
+  (`UpsertMany`), `Rebuild`, `Check` and the `Optimize` of a linked index keep the other writes of their process out for their
+  whole call, a sync for one batch at a time, and the merge of an embedded index — at the end of its sync and in `Optimize` — for
+  one step at a time. The writes of a process get the lock in the order in which they asked, so a write waits only for those
   before it. A write that waits longer gives up with the `SqliteException` `SQLITE_BUSY` (`SqliteErrorCode` 5), the
   one a writer of another process causes, and it has written nothing. Repeat it, or set a longer `BusyTimeout`. Many threads that write single entries at once take turns,
   one change of thread per write: many entries at once belong in `UpsertMany`. A single write can wait
@@ -953,7 +954,32 @@ Console.WriteLine($"{report.Added} added, {report.Changed} changed, {report.Remo
 | `long Read` | how many entries were read |
 | `long Added` / `long Changed` / `long Unchanged` / `long Removed` | what happened to them |
 | `int Batches` | how many transactions it took |
-| `bool Merged` | whether the search index was merged at the end — an embedded sync merges when it changed anything (`Added + Changed + Removed > 0`), whatever the size of the index; a linked sync always merges, and its last progress report has `Merged = true` |
+| `bool Merged` | whether the sync merged the search index into one segment at its end. An embedded sync merges when it changed anything (`Added + Changed + Removed > 0`), whatever the size of the index, and it merges in steps ([the merge of an embedded index](#the-merge-of-an-embedded-index)): `Merged` is `true` in the report of a sync that returned, so the merge has ended — with one segment, and beside writes that came during it with the few small segments they left. A linked sync always merges, and its last progress report has `Merged = true` |
+
+#### The merge of an embedded index
+
+A search index is written in segments, and a query looks into every one of them: measured, a single small segment beside the merged
+index makes the median of a query 17 to 21 per cent slower (ADR-0093). So an embedded sync that changed anything merges the search
+index into one segment at its end, and `Optimize()` does the same on request.
+
+- **In steps.** The merge runs in steps of about 4 MB (1,024 pages of FTS5), each in a transaction of its own — not as one
+  `optimize`, which writes the whole search index in one transaction. The write lock is held for one step at a time, so another
+  write gets its turn between two steps. And SQLite can give the write-ahead log back between two steps: it stays at a few
+  megabytes, whatever the size of the search index (measured: about 5 MB beside a search index of 57 MB, where one `optimize`
+  wrote 59 MB) — as long as no reader holds a snapshot open for the length of the merge, which keeps a log from being given back
+  with every way of writing.
+- **What it costs.** The merge still writes the whole search index once, a step at a time. It is the price of a sync that
+  changed one entry as of one that changed many.
+- **Not cancelled.** A sync looks at its cancellation token before every batch and during it, and not in the merge: a sync
+  whose batches are through ends merged, as it always did. The merge of a search index of 57 MB takes about a second.
+- **A step that fails** — the file or the write lock was busy for the whole busy timeout — ends the merge where it is, and the
+  sync or `Optimize()` with the `SqliteException`. Every entry is written: the index is whole and answers every query, with more
+  than one segment. `Optimize()` goes on with the merge, and so does the next sync that changes something. A sync that changes
+  nothing merges nothing.
+- **Writes beside it** — an `Upsert` between two steps — are in the index and do not start the merge over. They can leave a few
+  small segments of their own beside the merged index; the next merge takes them in. A merge always ends: beside threads that
+  write without a pause it ends after the steps that the size of the whole file sets (its bytes over the 4 MB of a step, and
+  sixteen more), so beside such writers a small index in a large file is merged in more steps than it needs, each of them short.
 
 ### `LuiLinkedSyncReport`
 

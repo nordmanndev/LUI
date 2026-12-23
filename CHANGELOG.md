@@ -19,6 +19,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   entries at the same time therefore take turns and write fewer entries per second than before (ADR-0092 has the numbers); one
   thread loses nothing, and many entries at once belong in `UpsertMany`. The public API does not move.
 
+- **An embedded sync, and `Optimize()` of an embedded index, merge the search index in steps** (#337, ADR-0093). They ran one
+  `optimize` of FTS5 before: one transaction that wrote the whole search index, with the write lock held for all of it — after a
+  sync that changed a single entry too. The merge now runs in steps of about 4 MB, each in a transaction of its own. Another
+  write gets its turn between two steps, and the write-ahead log stays at a few megabytes (measured beside a search index of
+  57 MB: about 5 MB, where it was 59 MB). **What `LuiSyncReport.Merged` means does not change:** an embedded sync merges when it
+  changed anything, down to one segment, and `Merged` is `true` in the report of a sync that returned. A sync is not cancelled
+  in its merge, as before. New is what a merge leaves that **fails between two steps** (the file or the write lock was busy for
+  the whole busy timeout): every entry is written and the index answers every query, but its search index has more than one
+  segment until `Optimize()` or the next sync that changes something. Beside threads that write without a pause a merge ends
+  after a number of steps that the size of the file sets, and can leave a few small segments. The query times, the file format
+  and the public API do not move.
+
 - **The runtime family moves to the patch 10.0.16** (#415): `Microsoft.Data.Sqlite`, `System.IO.Hashing` and the `Microsoft.Extensions`
   packages, together. **The bundled SQLite moves with it, from 3.53.3 to 3.54.0** (`SQLitePCLRaw` 2.1.13 to 2.1.14). LUI folds the
   characters as before (ADR-0091), and no index has to be built again, except as 0.7.1 says. The public API does not move.

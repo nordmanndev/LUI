@@ -9,12 +9,12 @@ namespace Nordmann.LUI.Indexes;
 /// The sync of an <c>Embedded</c> index with a source (ADR-0016, ADR-0016, ADR-0046, ADR-0016): batches of entries, each in a
 /// transaction of its own on one connection that the run keeps (ADR-0070). A temporary table of that connection holds the keys that were in the
 /// index when the sync began; each one the source has is crossed off, and what is left at the end is removed. Then the
-/// search index is merged. A key the application adds while the sync runs is never removed.
+/// search index is merged, in steps (ADR-0093, <see cref="EmbeddedMerge"/>). A key the application adds while the sync runs is never removed.
 /// <para>
 /// The bulk path (ADR-0010, option 5, measured in the experiment <c>EmbeddedBulkExperiment</c>, which is in the history since issue #76): FTS5 starts a new segment whenever a
 /// rowid is smaller than the last one it was given, so each batch is written in the order of the search index —
 /// priority, then weight descending; a new entry's document id grows with the order of the inserts —, with FTS5's
-/// incremental merge off while it loads, and one merge at the end.
+/// incremental merge off while it loads, and one merge at the end — when the sync changed anything.
 /// </para>
 /// </summary>
 internal sealed class EmbeddedSync(
@@ -28,6 +28,8 @@ internal sealed class EmbeddedSync(
     private const int DefaultAutomerge = 4;
 
     private static long _startTables;
+
+    private readonly EmbeddedMerge _merge = new(database, source, guard);
 
     internal LuiSyncReport Run(IEnumerable<RawEntry> entries, LuiSyncOptions options, CancellationToken cancellationToken)
     {
@@ -54,7 +56,9 @@ internal sealed class EmbeddedSync(
 
             if (report.Added + report.Changed + report.Removed > 0)
             {
-                Write(writer, source.OptimizeSql);
+                // in steps, each in a transaction of its own (ADR-0093). The merge is not cancelled: a sync whose batches are through
+                // ends merged, as it did with one optimize — the same source again would change nothing and merge nothing
+                _merge.Run(writer);
                 report = report with { Merged = true };
             }
 

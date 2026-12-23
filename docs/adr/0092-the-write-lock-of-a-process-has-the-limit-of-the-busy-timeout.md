@@ -14,6 +14,9 @@
   - `docs/api.md`, the CHANGELOG
 - **Issue:** #340
 
+> **Note (ADR-0093, 2026-12-23, issue #337):** `Optimize` of an embedded index no longer holds the lock for its whole call: its merge
+> runs in steps and takes the lock for a step at a time ([ADR-0093](./0093-an-embedded-index-is-merged-in-steps.md)).
+
 ## Context
 
 The writes of LUI's own are serial inside a process: every write takes one lock of the catalog and holds it for its

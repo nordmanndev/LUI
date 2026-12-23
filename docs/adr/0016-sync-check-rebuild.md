@@ -14,6 +14,10 @@
 > [ADR-0061](./0061-the-specification-is-deleted-and-every-section-of-it-has-a-home.md). The sentences below
 > that name the specification are history; the rule they carry lives in the ADR named beside them.
 
+> **Note (ADR-0093, 2026-12-23, issue #337):** the merge at the end of an embedded sync and `Optimize()` of an embedded index
+> are no longer one `optimize`: the search index is merged in steps, each in a transaction of its own
+> ([ADR-0093](./0093-an-embedded-index-is-merged-in-steps.md)). When a sync merges, and into what, is as this record says.
+
 - **Status:** Accepted. The owner's decisions of 2026-11-04 on the two open questions at the end: the default batch size
   **stays 10,000** (a first load is told to use 1,000,000, ADR-0020); the shadow build of a linked sync comes **after
   0.1.0** (#31); the bookkeeping by key is kept
