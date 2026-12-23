@@ -1,13 +1,11 @@
 using System.Globalization;
-
-using Shouldly;
-
 using Nordmann.LUI.Testing;
+using Shouldly;
 
 namespace Nordmann.LUI.Architecture.Tests;
 
 /// <summary>
-/// The index of the records of the decisions (<c>.agents/adr/README.md</c>) is written by hand, and a
+/// The index of the records of the decisions (<c>docs/adr/README.md</c>) is written by hand, and a
 /// hand-written index rots: a record that is not in it is invisible until a reader looks for it, and a
 /// row that names a record that is not there points at nothing (issue #129).
 /// <para>
@@ -18,10 +16,10 @@ namespace Nordmann.LUI.Architecture.Tests;
 public sealed class AdrIndexTests
 {
     /// <summary>The index of the records, beside the records themselves.</summary>
-    private static string IndexPath => Path.Combine(Repository.RootPath, ".agents", "adr", "README.md");
+    private static string IndexPath => Path.Combine(Repository.RootPath, "docs", "adr", "README.md");
 
     /// <summary>The folder of the records.</summary>
-    private static string RecordsDirectory => Path.Combine(Repository.RootPath, ".agents", "adr");
+    private static string RecordsDirectory => Path.Combine(Repository.RootPath, "docs", "adr");
 
     [Fact]
     public void Every_record_of_the_decisions_has_a_row_in_the_index()

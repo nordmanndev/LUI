@@ -1,10 +1,9 @@
 <Project>
-
-  <!--
-    The build settings of the repository: one place, every project inherits
-    them. The additions below are the delta of a library, recorded in ADR-0002.
-  -->
+  <!-- A change to this file needs an ADR of the project (docs/adr/). -->
   <PropertyGroup>
+    <!-- The release's version: the release PR stamps it, and the tag vX.Y.Z must equal it.
+         The build adds the commit: the informational version is X.Y.Z+<sha>. -->
+    <Version>0.7.1</Version>
     <TargetFramework>net10.0</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
@@ -18,27 +17,43 @@
     <NuGetAudit>true</NuGetAudit>
     <NuGetAuditMode>all</NuGetAuditMode>
     <NuGetAuditLevel>low</NuGetAuditLevel>
+    <!-- packages.lock.json per project, committed: CI restores with locked mode (backend.yml). -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">
     <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
   </PropertyGroup>
-
-  <!--
-    Project delta (ADR-0002): LUI is a library, not an application.
-    These values apply to every project in the repo; the package-specific
-    ones live in src/Nordmann.LUI/Nordmann.LUI.csproj.
-  -->
-  <PropertyGroup>
-    <Product>LUI</Product>
-    <Company>Nordmann</Company>
-    <Authors>Nordmann</Authors>
-    <Copyright>Copyright (c) 2026 Nordmann</Copyright>
-    <RepositoryUrl>https://github.com/nordmanndev/LUI</RepositoryUrl>
-    <RepositoryType>git</RepositoryType>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/nordmanndev/LUI</PackageProjectUrl>
-    <VersionPrefix>0.6.0</VersionPrefix>
-    <!-- no VersionSuffix: 0.6.0 is the release of the round that lets a query explain itself and renames the two correction fields of the result — until 1.0.0 a 0.x minor may break, the freeze comes with 1.0.0 (ADR-0071); the tag v0.6.0 follows v0.5.0 (ADR-0053) -->
-  </PropertyGroup>
-
+  <ItemGroup>
+    <PackageReference Include="Meziantou.Analyzer" PrivateAssets="all" />
+  </ItemGroup>
+  <!-- Banned APIs (tests/Standards.Tests checks that every list is wired here): the analyzer is in every
+       project when the project has BannedSymbols.txt; each list applies to its layer.
+       - BannedSymbols.txt: OrmLite typed and synchronous, no UPDATE without the Version guard, tag names only as
+         TagName. Every project except the Kernel: it holds the helpers that take the strings.
+       - BannedSymbols.Libraries.txt: System.Net.Mail (MailKit, in the Kernel) and FluentAssertions. Every project except
+         the Kernel.
+       - BannedSymbols.Clock.txt: DateTime.UtcNow and DateTimeOffset.UtcNow (read the clock through a TimeProvider). The Domain
+         project and the Kernel projects.
+       - BannedSymbols.LocalTime.txt: the APIs whose answer depends on the machine's time zone (DateTime.Now / Today,
+         DateTimeOffset.Now, ToLocalTime, TimeZoneInfo.Local). Every project: no code and no test depends on the zone of the
+         machine it runs on.
+       - BannedSymbols.Money.txt: NodaMoney (money is a value of the Domain; the other layers carry the amount and the
+         currency code). Every project except the Domain project.
+       A library has none of these files. -->
+  <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)BannedSymbols.txt') Or Exists('$(MSBuildThisFileDirectory)BannedSymbols.LocalTime.txt')">
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)BannedSymbols.LocalTime.txt')">
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.LocalTime.txt" />
+  </ItemGroup>
+  <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)BannedSymbols.txt') And !$(MSBuildProjectName.StartsWith('Nordmann.Kernel'))">
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.Libraries.txt" Condition="Exists('$(MSBuildThisFileDirectory)BannedSymbols.Libraries.txt')" />
+  </ItemGroup>
+  <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)BannedSymbols.Clock.txt') And ($(MSBuildProjectName.EndsWith('.Domain')) Or '$(MSBuildProjectName)' == 'Nordmann.Kernel' Or '$(MSBuildProjectName)' == 'Nordmann.Kernel.Runtime')">
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.Clock.txt" />
+  </ItemGroup>
+  <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)BannedSymbols.Money.txt') And !$(MSBuildProjectName.EndsWith('.Domain'))">
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.Money.txt" />
+  </ItemGroup>
 </Project>

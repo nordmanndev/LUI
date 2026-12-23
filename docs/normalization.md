@@ -59,8 +59,11 @@ U+0308 and skips the mark; the SQL side replaces the same six sequences.
 ## 2. What the tokenizer actually does (measured, not assumed)
 
 Everything below was measured against FTS5's trigram tokenizer with
-`remove_diacritics 1` in SQLite 3.53.3 — the version `Microsoft.Data.Sqlite`
-10.0.14 ships, and 10.0.15 ships the same (`SQLitePCLRaw` 2.1.13 under both, issue #223). The measurement is in `src/Nordmann.LUI/Normalization/tokenizer-fold.txt`
+`remove_diacritics 1` in SQLite 3.54.0 — the version `Microsoft.Data.Sqlite`
+10.0.16 ships (`SQLitePCLRaw` 2.1.14, issue #415). SQLite 3.53.3, which
+10.0.14 and 10.0.15 ship, folds every character the same way but U+FFFE and
+U+FFFF, which LUI folds itself (section 3, ADR-0091). The measurement is in
+`src/Nordmann.LUI/Normalization/tokenizer-fold.txt`
 and is re-measured by the parity test on every build.
 
 ### The folding is per character
@@ -161,6 +164,11 @@ Two things the generator has to be taught, both measured:
   more reason the library uses a table instead of a rule.
 - **ICU refuses to normalise the noncharacters** U+FFFE and U+FFFF.
 
+And two entries are **not measured**: LUI folds U+FFFE and U+FFFF to U+FFFD itself, on both sides
+([ADR-0091](./adr/0091-lui-folds-the-noncharacters-itself.md)). SQLite 3.53.3 does the same, SQLite 3.54.0
+(`Microsoft.Data.Sqlite` 10.0.16) leaves them as they are. The SQL side replaces them before the tokenizer reads
+the text, so the table and its fingerprint are the same under both.
+
 ### Verify it
 
 The parity test does the same sweep and compares the result with the table:
@@ -256,7 +264,8 @@ tables — and an index stored with the old folding becomes invisible to the
 query.
 
 ⇒ **Decided:** `LuiCatalog.Open` probes the folding of the SQLite it is
-actually talking to (a few dozen code points, a fraction of the full sweep)
+actually talking to (a few dozen code points, a fraction of the full sweep;
+not the two that LUI folds itself)
 and fails with a clear error when it differs from the table. The version of
 the fold table goes into `lui_meta`, so an index stored with an older table
 is detected and the application is told to `Rebuild()`.

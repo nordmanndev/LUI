@@ -7,6 +7,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The runtime family moves to the patch 10.0.16** (#415): `Microsoft.Data.Sqlite`, `System.IO.Hashing` and the `Microsoft.Extensions`
+  packages, together. **The bundled SQLite moves with it, from 3.53.3 to 3.54.0** (`SQLitePCLRaw` 2.1.13 to 2.1.14). LUI folds the
+  characters as before (ADR-0091), and no index has to be built again, except as 0.7.1 says. The public API does not move.
+
+## [0.7.1] — 2026-12-22
+
+A patch for one fault: **LUI opens a catalog with SQLite 3.54**, which `Microsoft.Data.Sqlite` 10.0.16 brings. The public API, the
+dependencies and the LUI format do not change, and files of 0.5.0, 0.6.0 and 0.7.0 are read as they are.
+
+### Fixed
+
+- **A catalog opens with `Microsoft.Data.Sqlite` 10.0.16** (#416, ADR-0091). It brings SQLite 3.54.0, whose tokenizer no longer folds the
+  noncharacters U+FFFE and U+FFFF, and LUI refused it with a `LuiEnvironmentException`. LUI folds the two itself now and works with both
+  versions of SQLite. No index has to be built again, and the LUI format stays 3. Only an index that 0.7.0 or an earlier version created
+  **and** that holds a text with one of the two characters needs a look: `Sync()` a linked one; drop an embedded one,
+  create it again and load its entries. ADR-0091 says what happens without it.
+
+## [0.7.0] — 2026-12-20
+
+The round of **0.7.0**: the repository follows the Nordmann standards (#221). **The public API does not change**, the two
+packages carry the same dependencies and the same files as in 0.6.0, and the LUI format stays 3: files of 0.5.0 and 0.6.0 are
+read as they are. It is a minor and not a patch because the build, the checks and the way a change reaches `main` changed
+underneath the packages. Nothing needs to migrate.
+
+### Changed
+
+- **The compiler checks the public API** (#397, ADR-0089): both packages carry `PublicAPI.Shipped.txt`, which holds the API of
+  0.6.0, and `PublicAPI.Unshipped.txt`. A public member that changes fails the build until the file says so. The solution is
+  `Nordmann.LUI.slnx`.
+- **The build settings are the standards' files** (#396, ADR-0088): `.editorconfig` and `Directory.Build.props` come with
+  the standards, LUI's own settings live beside them (`.globalconfig`, `Directory.Build.targets`), the version is the
+  line `<Version>`, and every project commits its `packages.lock.json`, which the CI restores in locked mode.
+- **The checks of a pull request are the standards' three** (#395): `build-and-test`, `static-analysis` and
+  `dependency-scan`, the same steps as `scripts/ci-local.sh` on a developer's machine.
+- **One long-lived branch, `main`** (#392, ADR-0086): an issue branches from `main` and comes back through one squash-merged
+  pull request; a release is a pull request on `main` and then the tag.
+- **The decisions live in `docs/adr/`** (#393, ADR-0087) and the working rules in `CONTRIBUTING.md` (#394); `.agents/`
+  is local and never tracked.
+- **Issues carry a type** — Feature, Task or Bug — and their state and priority are four labels: `ready`, `blocked`,
+  `prio:high` and `prio:low` (#398).
+
 ## [0.6.0] — 2026-12-10
 
 The round of **0.6.0**: a query explains itself on request — what the typo correction did, why, and how far its correction is (#380,
@@ -82,7 +125,7 @@ removes nothing no longer rebuilds a built typo dictionary (#335, ADR-0083).
   within 7 % of each other, a table without a rowid 19–25 % less than one with a rowid; the sync as long as with a number; an
   index 25 % (ULID) to 35 % (UUID) larger
   ([`docs/benchmarks.md`](docs/benchmarks.md#text-keys-of-a-linked-index), `LinkedTextKeyPerformance`;
-  [ADR-0080](.agents/adr/0080-a-linked-index-reads-a-table-with-a-text-key-by-its-key.md)).
+  [ADR-0080](docs/adr/0080-a-linked-index-reads-a-table-with-a-text-key-by-its-key.md)).
 
 ### Changed
 
@@ -124,10 +167,10 @@ removes nothing no longer rebuilds a built typo dictionary (#335, ADR-0083).
   `Open`, `OpenReadOnly` and `OpenOrCreate` of a file whose indexes 0.4.0 wrote throw a `LuiFormatException`: "The file 'app.db' was written
   by LUI 0.4.0 (format 2); this version reads format 3. Recreate the indexes." There is no migration — a file that 0.4.0 could still write
   on would carry fingerprints 0.4.0 does not keep. See *Migration* below
-  ([ADR-0081](.agents/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md)).
+  ([ADR-0081](docs/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md)).
 - **`Nordmann.LUI` depends on `System.IO.Hashing`** (#298): Microsoft's package of the line of .NET 10 (10.0.15, MIT, no dependency of its
   own on `net10.0`), for the fingerprint of the texts of a linked index. It moves with `Microsoft.Data.Sqlite`
-  ([ADR-0081](.agents/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md), [ADR-0004](.agents/adr/0004-dependencies.md)).
+  ([ADR-0081](docs/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md), [ADR-0004](docs/adr/0004-dependencies.md)).
 - **`Create` compares the stored definition before it checks the table** (#267): an index that exists under the name with another
   definition — another table, another key type — is a `LuiDefinitionMismatchException` naming the fields, as `Index` says it. Until now the
   table was checked first: `Create` of a linked definition over a table that is not there (yet), under the name of an index over another
@@ -136,21 +179,21 @@ removes nothing no longer rebuilds a built typo dictionary (#335, ADR-0083).
 - **The runtime family moves to the patch 10.0.15** (#223): `Microsoft.Data.Sqlite` and the `Microsoft.Extensions` packages, together. The SQLite
   engine stays the same — SQLitePCLRaw 2.1.13, checked on the resolved packages — and the public API does not move. The repository stays on the
   LTS line of .NET 10: Dependabot proposes no new major of `Microsoft.Data.Sqlite*`, `Microsoft.Extensions.*` and `Microsoft.SourceLink.*` and no SDK
-  outside the band of 10.0.4xx, and `LtsLineTests` holds the rule ([ADR-0047](.agents/adr/0047-the-pipelines-change-only-with-the-repository.md), note of 2026-12-06).
+  outside the band of 10.0.4xx, and `LtsLineTests` holds the rule ([ADR-0047](docs/adr/0047-the-pipelines-change-only-with-the-repository.md), note of 2026-12-06).
 - **A connection string is refused as a path** (#233): `LuiCatalog.Open`, `OpenOrCreate` and `OpenReadOnly` throw an `ArgumentException` when the
   path is a connection string of the provider — a part of it names the file with `Data Source`, `DataSource` or `Filename`
   (`"Data Source=app.db"`, `"Mode=ReadWrite;Data Source=app.db"`). Until now the string was taken as a file name: `OpenOrCreate` created a file
   that was literally called `Data Source=app.db`, without an error. The message does not repeat the string (it can carry a password). An equals
   sign alone makes no connection string; a path of which a part is exactly one of the three keywords before its equals sign is refused — pass
   it with a prefix (`./Filename=x/app.db`)
-  ([ADR-0078](.agents/adr/0078-a-connection-string-is-refused-as-a-path.md)).
+  ([ADR-0078](docs/adr/0078-a-connection-string-is-refused-as-a-path.md)).
 - **A dirty window is measured again when it is a one-off** (#285): the three tests that hold that the similarity of a query allocates
   nothing (`The_measure_allocates_nothing` of Damerau-Levenshtein, Jaro-Winkler and Levenshtein) failed four times on CI with 1832 to 7312 bytes
   in one iteration and were green on the re-run (#251, #192, #165). A clean first window of a hundred calls passes — 0 bytes, the bound does
   not move —; a first window with one allocating iteration passes only when the next two windows are clean, two allocating iterations fail at
   once, and the failure names the windows, the iterations and the bytes. An allocation rarer than once in 200 calls is caught less often than
   by the single window — accepted by the owner
-  ([ADR-0079](.agents/adr/0079-a-dirty-window-is-measured-again-when-it-is-a-one-off.md)).
+  ([ADR-0079](docs/adr/0079-a-dirty-window-is-measured-again-when-it-is-a-one-off.md)).
 
 ### Fixed
 
@@ -160,22 +203,22 @@ removes nothing no longer rebuilds a built typo dictionary (#335, ADR-0083).
   drop had not stopped, and after a new `Create` of the name that handle answered on the new index; a handle of another catalog that was
   used between the drop and the next `Create` came back after it instead of failing. The drop now creates and drops a table no index
   can have (`lui_meta-drop`) in its transaction, so the counter moves. Every process that writes the file needs this version for it
-  ([ADR-0075](.agents/adr/0075-the-catalog-holds-the-definitions-and-the-runtime-of-an-index.md)).
+  ([ADR-0075](docs/adr/0075-the-catalog-holds-the-definitions-and-the-runtime-of-an-index.md)).
 - **A linked sync leaves its search index in one segment** (#298): the merge in steps at the end of a sync stopped at FTS5's own
   measure of "nothing left", which leaves up to three segments on each level, and every segment is one more look-up for every query of
   the index — a query without a hit was 23 % slower than on 0.3.0, whose sync ended with `optimize`. The first step of the merge now
   gives a negative page count (`'merge', -N`), which puts the segments into one merge, and the later steps a positive one with
   `usermerge` 2, which goes on with that merge until one segment is left — each step still about `N` pages in a transaction of its
-  own, and a refresh between two steps does not start the merge over ([ADR-0077](.agents/adr/0077-the-state-of-a-linked-index.md)).
+  own, and a refresh between two steps does not start the merge over ([ADR-0077](docs/adr/0077-the-state-of-a-linked-index.md)).
 - **A query builds its hits once** (#298): the typed handle converted the hits of a query a second time; the query now makes the typed hit
   while it reads it. A query with twenty hits allocates about 1.2 KB less. `LuiTimings.Payload` and `Total` now include the conversion of
-  key and payload, as the documentation of `Payload` says ([ADR-0073](.agents/adr/0073-the-index-definition-and-the-typed-handles.md)).
+  key and payload, as the documentation of `Payload` says ([ADR-0073](docs/adr/0073-the-index-definition-and-the-typed-handles.md)).
 - **A linked sync writes the changed rows only** (#298): every batch of a sync deleted the search entries of its rows and wrote them again,
   whatever changed — at a million rows the second sync took twice as long as on 0.3.0. LUI's table of a linked index now keeps the
   fingerprint of the text each search entry was written from (`text_hash`, XxHash3 over the bytes of the text), and a batch writes a row
   only when it is new or its text, weight or priority changed; the entries of the other rows only take the generation of the sync.
   At a million rows a sync that changes nothing takes 5.5 s instead of 31 s (17.5 s on 0.3.0), and a sync after 14 % of the texts
-  changed 10.7 s instead of 28 s (15.5 s on 0.3.0) ([ADR-0081](.agents/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md)).
+  changed 10.7 s instead of 28 s (15.5 s on 0.3.0) ([ADR-0081](docs/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md)).
 
 - **The numbers of the typo dictionary name their word list** (#246): the documentation said that the 138 MB of the first records
   could not be reproduced and that the 194 MB of the budget were unexplained. Both are reproduced: the budgets are measured on the corpus
@@ -197,7 +240,7 @@ removes nothing no longer rebuilds a built typo dictionary (#335, ADR-0083).
   every index, and the triggers of a linked index on the application's table (`lui_<name>_ai`, `lui_<name>_au`, `lui_<name>_ad`) — they
   write into the outbox and would fail until it is there again. The application's own tables stay. Then `Create` the indexes again and
   fill them: `Sync()` for a linked one, `UpsertMany` or `Sync` for an embedded one
-  ([ADR-0081](.agents/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md)). The triggers carry new names in 0.5.0
+  ([ADR-0081](docs/adr/0081-a-linked-sync-writes-the-search-entries-of-the-changed-rows-only.md)). The triggers carry new names in 0.5.0
   (`lui_<name>_after_insert`, `_after_update`, `_after_delete`, above): if your own migration emits `TriggerScript()`, emit the script of 0.5.0 again, and
   drop the triggers of 0.4.0 (`_ai`, `_au`, `_ad`) there — LUI does not look for them, and a trigger of 0.4.0 left on the table would write into an outbox that is gone.
 - **Pass the file, not the connection string** (#233): `LuiCatalog.OpenOrCreate("Data Source=app.db")` → `LuiCatalog.OpenOrCreate("app.db")`. A call
@@ -206,7 +249,7 @@ removes nothing no longer rebuilds a built typo dictionary (#335, ADR-0083).
 
 ## [0.4.0] — 2026-12-04
 
-The public API may change until 1.0.0 ([ADR-0071](.agents/adr/0071-the-freeze-comes-with-1-0-0.md)): every break has a reason that makes the API clearer, a
+The public API may change until 1.0.0 ([ADR-0071](docs/adr/0071-the-freeze-comes-with-1-0-0.md)): every break has a reason that makes the API clearer, a
 minor version, a migration note and its own record, and no member is marked `[Obsolete]` before 1.0.0.
 
 The round of **0.4.0**: the index definition and the typed handles (ADR-0073), the payload registry (ADR-0072), the hit that carries its payload (ADR-0074),
@@ -218,7 +261,7 @@ and the rest of the documentation follow the new API in 0.5.0 (#263).
 
 ### Added
 
-- **The index definition** ([ADR-0073](.agents/adr/0073-the-index-definition-and-the-typed-handles.md), #261): an index is
+- **The index definition** ([ADR-0073](docs/adr/0073-the-index-definition-and-the-typed-handles.md), #261): an index is
   declared once, as `LuiIndexDefinition<long>` (embedded) or `LuiLinkedIndexDefinition<long>` (linked) — typically a
   `static readonly` field — and the catalog hands out **typed handles** for it: `catalog.Create(definition)` creates the index or
   opens it (and compares the stored definition), `catalog.Index(definition)` opens one that is there, and
@@ -228,7 +271,7 @@ and the rest of the documentation follow the new API in 0.5.0 (#263).
   a `LuiConfigurationException` on its first use, not where its field is initialised; a mismatch names the fields that differ,
   and the similarity is never one of them. The API stays synchronous: `Sync(IAsyncEnumerable<LuiEntry<long>>)` blocks.
 
-- **The payload variants of the definitions and handles** ([ADR-0073](.agents/adr/0073-the-index-definition-and-the-typed-handles.md), #269):
+- **The payload variants of the definitions and handles** ([ADR-0073](docs/adr/0073-the-index-definition-and-the-typed-handles.md), #269):
   `LuiIndexDefinition<long, RecipePayload>` and `LuiLinkedIndexDefinition<long, ChefView>` declare the payload type once;
   `catalog.Create(definition)` / `catalog.Index(definition)` return `LuiEmbeddedIndex<long, RecipePayload>` /
   `LuiLinkedIndex<long, ChefView>` with the typed `LuiIndex<TKey, TPayload>`, `LuiEntry<TKey, TPayload>`, `LuiQuery<TKey, TPayload>`,
@@ -238,7 +281,7 @@ and the rest of the documentation follow the new API in 0.5.0 (#263).
   payload registry of the catalog holds for its type (#260, below). The hit carries it as `hit.Payload` (#262, below). The new `LuiLinkedIndexBuilder<TPayload>` has the options of the untyped builder, so `WithPayload` and the
   options can be called in any order; the map of a linked definition is code, never stored or compared, and each definition uses its own.
 
-- **The payload registry — a serializer per payload type** ([ADR-0072](.agents/adr/0072-the-serializer-is-bound-to-the-payload-type-through-a-registry.md), #260):
+- **The payload registry — a serializer per payload type** ([ADR-0072](docs/adr/0072-the-serializer-is-bound-to-the-payload-type-through-a-registry.md), #260):
   the serializer is bound to the **type** of the payload, not to the catalog, so two indexes of one file can use two formats.
   `LuiPayloadRegistry` — `Use(JsonSerializerContext)` registers every type of a source-generated context as strict JSON, `Use<TPayload>(serializer)`
   registers a serializer for exactly one type (MessagePack, protocol buffers, a format of the application) — is set in the new
@@ -260,7 +303,7 @@ and the rest of the documentation follow the new API in 0.5.0 (#263).
   field and needs no registry entry. Two different types with the same name look the same to LUI. A payload type is one concrete type:
   `object`, an interface and an abstract class are a `LuiConfigurationException` (an index of one would be a catch-all).
 
-- **The key types `int`, `string` and `Guid`** ([ADR-0073](.agents/adr/0073-the-index-definition-and-the-typed-handles.md), #270): a definition
+- **The key types `int`, `string` and `Guid`** ([ADR-0073](docs/adr/0073-the-index-definition-and-the-typed-handles.md), #270): a definition
   takes `long`, `int`, `string` or `Guid` as its first type argument — `LuiIndexDefinition<Guid>`, `LuiLinkedIndexDefinition<int>` — and
   `hit.Key` and every key parameter of the handle have that type. An embedded index takes all four; a linked index takes `long` and `int`
   (`string` and `Guid` on a linked definition is a `LuiConfigurationException` that names #267). The stored definition names the exact key
@@ -271,7 +314,7 @@ and the rest of the documentation follow the new API in 0.5.0 (#263).
   New: `LuiKeyType` (`Long`, `Int`, `String`, `Guid`; `LuiKeyKind` is removed in #268), `LuiKeyException` (a stored key that does not convert — a
   damaged file; it names the index and the key; there is no `CheckKeys()`, because a stored key always converts) and `LuiFormatException`.
 
-- **`hit.Payload` — the hit carries its payload, loaded with the query** ([ADR-0074](.agents/adr/0074-the-hit-carries-its-payload.md), #262):
+- **`hit.Payload` — the hit carries its payload, loaded with the query** ([ADR-0074](docs/adr/0074-the-hit-carries-its-payload.md), #262):
   `LuiHit<TKey, TPayload>.Payload` is a plain value, set when `Search` or `Execute` returns — no I/O, no serializer call, no map call, no
   exception, no cache — and it works after the catalog has been disposed. An embedded index reads the payload bytes of the hits **with the hit
   rows, in the snapshot of the query**, and deserializes them before the query returns (one call per hit); a linked index runs the map once per
@@ -293,14 +336,14 @@ and the rest of the documentation follow the new API in 0.5.0 (#263).
   rewrite every entry with `Upsert`, `UpsertMany` or `Sync`, `CheckPayloads()` listing the ones still missing. Upgrading payloads belongs to the
   migration topic of a later release (`docs/api.md`, "Changing a payload type").
 
-- **The state of a linked index — `NeedsInitialSync`** ([ADR-0077](.agents/adr/0077-the-state-of-a-linked-index.md), #272): `LuiLinkedIndex<TKey>.NeedsInitialSync` and
+- **The state of a linked index — `NeedsInitialSync`** ([ADR-0077](docs/adr/0077-the-state-of-a-linked-index.md), #272): `LuiLinkedIndex<TKey>.NeedsInitialSync` and
   `LuiLinkedIndex<TKey, TPayload>.NeedsInitialSync` are `true` from the creation of the index until its first complete `Sync()`. The flag is the new
   column `needs_initial_sync` of `lui_meta` (part of LUI format 2; the stored definition of an index does not change), it is **read from the file on every call**,
   so a second catalog sees a sync that another process completed at once, and it is cleared in the transaction that commits a complete sync — a cancelled
   or failing sync leaves it `true`. LUI does nothing on its own: the application reads the state and decides. `Create(definition)` of a linked index
   still syncs nothing and installs no trigger, and checks that the table of the application exists (a `LuiLinkedTableException` naming the index otherwise).
 
-- **The linked sync in batches** ([ADR-0077](.agents/adr/0077-the-state-of-a-linked-index.md), extending ADR-0016, #271): `Sync(options, cancellationToken)` of a linked index
+- **The linked sync in batches** ([ADR-0077](docs/adr/0077-the-state-of-a-linked-index.md), extending ADR-0016, #271): `Sync(options, cancellationToken)` of a linked index
   reads the rows of the application's table in the order of their key, `LuiSyncOptions.BatchSize` (10,000 by default) rows at a time, and writes each batch — added or replaced
   by key — in a transaction of its own; `options.Progress` is told after every batch. There is **no clear at the start**: a search during the sync sees the old state plus the
   batches committed so far, never an empty index. **A linked sync is not atomic**: while it runs the index is partly old and partly new. The entries of rows that are gone
@@ -322,7 +365,7 @@ and the rest of the documentation follow the new API in 0.5.0 (#263).
   batches; one sync per index; and the **starvation that is not fixed**: SQLite has no lock queue, so a very large sync beside a busy application can make
   the application's writes wait — give them a generous busy timeout, retry on `SQLITE_BUSY`, begin write transactions with `BEGIN IMMEDIATE`.
 
-- **Maintenance by name — `Indexes()`, `Count(name)`, `Check(name)`, `Optimize(name)`, `Rebuild(name)`** ([ADR-0076](.agents/adr/0076-maintenance-works-by-name.md), #273): a tool, an admin
+- **Maintenance by name — `Indexes()`, `Count(name)`, `Check(name)`, `Optimize(name)`, `Rebuild(name)`** ([ADR-0076](docs/adr/0076-maintenance-works-by-name.md), #273): a tool, an admin
   endpoint or a health check inspects and maintains every index of a catalog **without its definition and without its payload type**. `catalog.Indexes()` returns one `LuiIndexInfo` per
   index — `Name`, `Source` (`LuiIndexSource.Embedded` or `Linked`), `Kind`, `PayloadType` and `PayloadFormat` (stored for an embedded index with a payload type, `null` otherwise), `KeyType`,
   `TypoDistance`, `TypoDictionaryState` — in the order of the names; the definition fields come from the memory of the catalog, with no statement that reads them (one statement asks whether the
@@ -334,7 +377,7 @@ and the rest of the documentation follow the new API in 0.5.0 (#263).
   schema counter changes. A catalog opened with `OpenReadOnly` lists and counts; `Optimize`, `Rebuild` and `Check` are a `LuiReadOnlyException` that names the index. **Migration: none — the members are new** (two existing members change a detail: see *Changed*). Which check for what: `Check()` / `catalog.Check(name)` reads no payload but holds the write lock of the file while FTS5 checks the index, and a linked index's payload columns are checked (health checks on a schedule), `CheckPayloads()` reads every stored payload (maintenance, after a change
   of the payload type). New public type: `LuiIndexInfo`.
 
-- **`catalog.Initialize()` — the one explicit start call** ([ADR-0076](.agents/adr/0076-maintenance-works-by-name.md), #266): `Initialize(LuiInitializeOptions? options = null, CancellationToken cancellationToken = default)`
+- **`catalog.Initialize()` — the one explicit start call** ([ADR-0076](docs/adr/0076-maintenance-works-by-name.md), #266): `Initialize(LuiInitializeOptions? options = null, CancellationToken cancellationToken = default)`
   returns a `LuiInitializeReport` and does everything an index needs at the start of a process, **in LUI's order and by the state of each index**: (1) the triggers of every linked index whose
   triggers are missing or stale (`CreateTriggers()`), (2) the first sync of every linked index that still needs one, one after the other, in batches, (3) the outbox, (4) the typo dictionaries — last, so
   that they know the words of the syncs and the outbox, and **one after the other**, so that the peak memory is that of the largest dictionary. A second call does nothing. It is **synchronous** — there is no
@@ -420,7 +463,7 @@ and the rest of the documentation follow the new API in 0.5.0 (#263).
 - The message of a `LuiLinkedTableException` thrown while an index is created now starts with `Index '<name>': `, and the original
   exception is its inner exception (ADR-0073: every creation names the index that failed). The type is unchanged.
 
-- **The catalog holds the definitions and the runtime of each index; a handle is thin** ([ADR-0075](.agents/adr/0075-the-catalog-holds-the-definitions-and-the-runtime-of-an-index.md), #265).
+- **The catalog holds the definitions and the runtime of each index; a handle is thin** ([ADR-0075](docs/adr/0075-the-catalog-holds-the-definitions-and-the-runtime-of-an-index.md), #265).
   `LuiCatalog.Open`, `OpenOrCreate` and `OpenReadOnly` read every stored definition once, and the runtime of an index — its source,
   its statements, its query runner — is built once and kept. `catalog.Index(definition)` (and `Create(definition)`) returns **the same
   handle instance for the same definition object**: after the first call it allocates nothing and executes no SQL, so a request can
@@ -458,7 +501,7 @@ The typed key is a break in how a key is written: `LuiKey` is gone and the key t
 files of 0.3.0 are not read at all (see above): an index that 0.3.0 created with text keys (`WithKey(LuiKeyKind.Text)`) is created again, with
 `LuiIndexDefinition<string>`, after the file is recreated.
 
-**Removed (#268, [ADR-0073](.agents/adr/0073-the-index-definition-and-the-typed-handles.md)) — the members that the definitions and the
+**Removed (#268, [ADR-0073](docs/adr/0073-the-index-definition-and-the-typed-handles.md)) — the members that the definitions and the
 typed handles replace.** There are no `[Obsolete]` bridges (ADR-0071): the compiler names every place. Where 0.3.0 had the left side, write the right side:
 
 | removed in 0.4.0 | replacement |
@@ -735,8 +778,8 @@ first `Create` adds the columns.
 
 The round of **0.3.0**: the catalogue takes a **path** and owns its connections, there are **three ways** to open it, the read
 path is read-only, and the findings of the audit are in. **The public API breaks in named places** — the freeze of
-[ADR-0026](.agents/adr/0026-the-public-api-from-0-1-0-on-grows-only-additively.md) is lifted for this version and holds again
-from it ([ADR-0069](.agents/adr/0069-the-freeze-of-0-1-0-is-lifted-for-0-3-0.md)); the migration note comes first.
+[ADR-0026](docs/adr/0026-the-public-api-from-0-1-0-on-grows-only-additively.md) is lifted for this version and holds again
+from it ([ADR-0069](docs/adr/0069-the-freeze-of-0-1-0-is-lifted-for-0-3-0.md)); the migration note comes first.
 
 ### Migration from 0.2.x
 
@@ -792,7 +835,7 @@ them cannot upgrade to 0.3.0.
 ### Changed
 
 - **The catalogue owns the connection: a path, and the settings are typed** (#169,
-  [ADR-0066](.agents/adr/0066-the-catalogue-owns-the-connection.md)): the entry points take the **path** of the file,
+  [ADR-0066](docs/adr/0066-the-catalogue-owns-the-connection.md)): the entry points take the **path** of the file,
   and LUI builds every connection itself — pooling on, a private cache, the mode of the method that opened it. The
   application never hands LUI a connection string any more.
 
@@ -810,14 +853,14 @@ them cannot upgrade to 0.3.0.
 - **The values of the connections are checked when the catalogue is opened** — not when they are set. A value out of
   range is an `ArgumentOutOfRangeException`, **before** a connection is opened: a file that is not written is not created
   either. The busy timeout is **one second to ten minutes** (below a second, Microsoft.Data.Sqlite retries a busy
-  command until a second has passed anyway, [ADR-0046](.agents/adr/0046-the-busy-timeout-is-the-wait-for-a-lock.md)).
+  command until a second has passed anyway, [ADR-0046](docs/adr/0046-the-busy-timeout-is-the-wait-for-a-lock.md)).
 
 - **The journal mode is set once, and only in a file LUI creates.** `OpenOrCreate` puts a file it creates itself into
   WAL; a file that is there — the database of an application, a catalogue that is already there, even an empty file —
   keeps the mode it has. `Open` and `OpenReadOnly` never set it. The mode is not a setting any more, and nothing
   overrides it.
 
-- **Three ways to open a catalogue** (#171, [ADR-0068](.agents/adr/0068-three-ways-to-open-a-catalogue.md)) — **the
+- **Three ways to open a catalogue** (#171, [ADR-0068](docs/adr/0068-three-ways-to-open-a-catalogue.md)) — **the
   first behaviour change comes first: `Open` no longer creates anything.**
 
   | | the file is missing | the file is a database without `lui_meta` | the file is a catalogue |
@@ -830,7 +873,7 @@ them cannot upgrade to 0.3.0.
   that is no catalogue — an application's database without `lui_meta`, or a file that is no SQLite database — is no longer
   turned into one by `Open`.
 
-- **The read path opens a read-only connection** (#170, [ADR-0067](.agents/adr/0067-the-read-path-opens-a-read-only-connection.md)):
+- **The read path opens a read-only connection** (#170, [ADR-0067](docs/adr/0067-the-read-path-opens-a-read-only-connection.md)):
   every query, every `Count` and every check of the file runs on a connection with `Mode=ReadOnly`, **whichever way the
   catalogue was opened** — SQLite refuses a write, not a convention. The statements of a query are prepared. Behaviour you
   may notice: a catalogue opened with `Open` or `OpenOrCreate` now has **two pools** (the writer's and the read path's), and
@@ -840,7 +883,7 @@ them cannot upgrade to 0.3.0.
   closed — a read-only connection cannot remove them; a catalogue that was written is checkpointed and clean, as before.
   Measured on the same corpus, the query is no slower and allocates no more.
 
-- **The catalogue holds no connection** (#227, [ADR-0070](.agents/adr/0070-the-catalogue-holds-no-connection.md)): a write takes a
+- **The catalogue holds no connection** (#227, [ADR-0070](docs/adr/0070-the-catalogue-holds-no-connection.md)): a write takes a
   connection from the pool of the provider and gives it back (`Sync` keeps one for its run), instead of the long-lived writer
   connection of ADR-0009. Behaviour you may notice: a **single** `Upsert`, `UpdateWeight` or `Remove` is slower — measured, the
   median of an `Upsert` goes from 0,03 ms to 0,09 ms, p95 from 0,12 ms to 0,21 ms, far inside the budget of p95 ≤ 1 ms — while
@@ -973,7 +1016,7 @@ them cannot upgrade to 0.3.0.
 
 The release of **0.2.0**: the round of the measured work — six pull requests, and every one of them ends in a number, with
 the machine beside it in the record. The public API does not move — the freeze of
-[ADR-0026](.agents/adr/0026-the-public-api-from-0-1-0-on-grows-only-additively.md) holds, and nothing in this release
+[ADR-0026](docs/adr/0026-the-public-api-from-0-1-0-on-grows-only-additively.md) holds, and nothing in this release
 needs a migration note.
 
 ### Added
@@ -986,7 +1029,7 @@ needs a migration note.
   layer beside them, keeps the whole output and the trx of every lane, and names the test that failed — the name of the
   failure of that day was lost with the filtered output of the run. The hunt named it:
   `LuiWarmupTests.The_host_waits_for_a_round_that_runs_when_it_is_disposed`, in 4 of the 30 runs.
-- **The contract with SymSpell is measured** (#44, [ADR-0064](.agents/adr/0064-the-dependency-on-symspell-stays.md)):
+- **The contract with SymSpell is measured** (#44, [ADR-0064](docs/adr/0064-the-dependency-on-symspell-stays.md)):
   the dependency of the core on `symspell` **stays** — the owner decided it on 2026-11-14 — and the contract between
   LUI and the package is pinned: the beginnings of three to ten letters, the count of a word (its weight plus one), the
   count threshold of one, the order of the corrections, and the head of ten letters. Over the whole word list: 685,739
@@ -995,7 +1038,7 @@ needs a migration note.
 ### Changed
 
 - **The first load keeps its path, and its budget is three minutes again** (#32,
-  [ADR-0065](.agents/adr/0065-the-first-load-keeps-its-path-and-its-budget-is-three-minutes.md)): the lever of the issue — a
+  [ADR-0065](docs/adr/0065-the-first-load-keeps-its-path-and-its-budget-is-three-minutes.md)): the lever of the issue — a
   longer write-ahead log while the first load runs — was measured on two machines and **rejected** (no gain, and a log of
   424 MB instead of 229 MB); the two other levers of the issue are **moot**, because the target holds again. The build of
   the whole corpus of the repository (1,908,798 entries) by `Sync`, in batches of 1,000,000, takes **120.4 s** on the
@@ -1014,7 +1057,7 @@ needs a migration note.
 ## [0.1.1] — 2026-11-13
 
 The release of **0.1.1**: the guards of the repository and the dead paths of the records. The public API does not move —
-the freeze of [ADR-0026](.agents/adr/0026-the-public-api-from-0-1-0-on-grows-only-additively.md) holds, and nothing in this
+the freeze of [ADR-0026](docs/adr/0026-the-public-api-from-0-1-0-on-grows-only-additively.md) holds, and nothing in this
 release needs a migration note.
 
 ### Added
@@ -1038,7 +1081,7 @@ release needs a migration note.
 ## [0.1.0] — 2026-11-13
 
 The release of **0.1.0**. The public API freezes with it
-([ADR-0026](.agents/adr/0026-the-public-api-from-0-1-0-on-grows-only-additively.md)): from this version on it grows only
+([ADR-0026](docs/adr/0026-the-public-api-from-0-1-0-on-grows-only-additively.md)): from this version on it grows only
 additively, and a breaking change needs a new minor version, a migration note here and an ADR. The changes below stand
 between `0.1.0-alpha` and `0.1.0` — three of them break the API of the alpha, and each says what to write instead.
 
@@ -1051,7 +1094,7 @@ between `0.1.0-alpha` and `0.1.0` — three of them break the API of the alpha, 
   with it. The drift of the prose is gone: the durations of the map are orders of magnitude now, and the soak of the
   concurrency tests says six readers over four thousand entries, as the code does. **No change to the public API.**
 - **The surface of 0.1.0, written against the review of 2026-11-04**
-  ([ADR-0063](.agents/adr/0063-the-surface-of-0-1-0-is-the-review-of-2026-11-04-applied.md), #144). Every point of the
+  ([ADR-0063](docs/adr/0063-the-surface-of-0-1-0-is-the-review-of-2026-11-04-applied.md), #144). Every point of the
   independent review of 2026-11-04 — the ones that were decided and the ones that were declined — and the type or the
   member that carries it today; the two changes that came after the review; and the points that later decisions took
   away, with the record that took them. The member-by-member list stays where it was: in
@@ -1060,17 +1103,17 @@ between `0.1.0-alpha` and `0.1.0` — three of them break the API of the alpha, 
 ### Changed
 
 - **The creation names the route**
-  ([ADR-0062](.agents/adr/0062-the-creation-names-the-route-create-and-createlinked.md), #145). `LuiCatalog.Create`
+  ([ADR-0062](docs/adr/0062-the-creation-names-the-route-create-and-createlinked.md), #145). `LuiCatalog.Create`
   creates an **embedded** index, `LuiCatalog.CreateLinked` a **linked** one — the route is named in the call, as it is on
   the side of opening (`Index` / `LinkedIndex`). **A breaking change** — and still free: the freeze of
-  [ADR-0026](.agents/adr/0026-the-public-api-from-0-1-0-on-grows-only-additively.md) begins with the tag `v0.1.0`, and
+  [ADR-0026](docs/adr/0026-the-public-api-from-0-1-0-on-grows-only-additively.md) begins with the tag `v0.1.0`, and
   there is no such tag yet.
   - **Migration**: `catalog.Create(name, index => index.…LinkTo(…))` → `catalog.CreateLinked(name, index => index.…LinkTo(…))`.
     An embedded index is created with `Create` as before — the compiler does not choose the route any more.
 - **The typo distance is an enumeration, and it belongs to the index**
-  ([ADR-0054](.agents/adr/0054-the-typo-distance-is-an-enumeration.md), #118). **A breaking change** — and still
+  ([ADR-0054](docs/adr/0054-the-typo-distance-is-an-enumeration.md), #118). **A breaking change** — and still
   free: the freeze of
-  [ADR-0026](.agents/adr/0026-the-public-api-from-0-1-0-on-grows-only-additively.md) begins with the tag `v0.1.0`,
+  [ADR-0026](docs/adr/0026-the-public-api-from-0-1-0-on-grows-only-additively.md) begins with the tag `v0.1.0`,
   and there is no such tag yet.
   - **`LuiTypoDistance`** (`None`, `OneError`, `TwoErrors`) is the new public type. The distance is an enumeration and
     not a number: the dictionary of the word beginnings keeps the delete variants of SymSpell, and their number grows
@@ -1114,7 +1157,7 @@ between `0.1.0-alpha` and `0.1.0` — three of them break the API of the alpha, 
       after the upgrade, because the distance is part of the definition: a change of the distance wants a
       `DropIndex(name)` and a new index.
 - **The budgets live in one file**
-  ([ADR-0056](.agents/adr/0056-the-budgets-live-in-a-file.md), #120). The budgets of ADR-0020 were written down three
+  ([ADR-0056](docs/adr/0056-the-budgets-live-in-a-file.md), #120). The budgets of ADR-0020 were written down three
   times — in the specification, in the tables of the entrance and of the record, and as a number at the call site of
   the measurement. They live in one file now
   ([`tests/Nordmann.LUI.Testing/Budgets/budgets.json`](./tests/Nordmann.LUI.Testing/Budgets/budgets.json)), an
@@ -1128,19 +1171,19 @@ between `0.1.0-alpha` and `0.1.0` — three of them break the API of the alpha, 
     promised.
   - **No change to the public API** — the file and its reader live in a test project, and the package ships neither.
 
-- **The repository states its own rules** ([ADR-0056](.agents/adr/0056-the-budgets-live-in-a-file.md), #120).
+- **The repository states its own rules** ([ADR-0056](docs/adr/0056-the-budgets-live-in-a-file.md), #120).
   `AGENTS.md` does not inherit a contract from outside the repository any more: it states the rules of this
   repository, and the references to that contract are out of the documentation, of the build files and of the CI. The
   specification keeps its number and its paragraph references, and points at the file of the budgets.
   - **No change to the public API.**
 - **The repository is English, and its decisions speak in its own terms**
-  ([ADR-0057](.agents/adr/0057-the-repository-of-a-public-library-is-english.md), #121). The working papers under
+  ([ADR-0057](docs/adr/0057-the-repository-of-a-public-library-is-english.md), #121). The working papers under
   `.agents/plan/` are translated, the five tutorials carry English file names, and the six ADRs that named the external
   contract of the time are restated in the terms of this repository — each with a dated note, so that the history of the
   work stays visible. **No change to the public API.**
 ### Removed
 
-- **`DistinctText` is gone** ([ADR-0055](.agents/adr/0055-the-uniqueness-of-a-text-belongs-to-the-data.md), #119).
+- **`DistinctText` is gone** ([ADR-0055](docs/adr/0055-the-uniqueness-of-a-text-belongs-to-the-data.md), #119).
   The option showed one hit per normalised text — the system tag "vegan" and the ordinary tag "Vegan" were one hit
   instead of two. It was the most expensive option in the library: it kept the folded text of every candidate (**+28 KB**
   per query with one word, **+84 KB** with several, ADR-0032), and a duplicate used up a place of the candidate budget,
@@ -1163,13 +1206,13 @@ between `0.1.0-alpha` and `0.1.0` — three of them break the API of the alpha, 
 ### Fixed
 
 - **The host waits for a round of the outbox that runs when it stops**
-  ([ADR-0043](.agents/adr/0043-the-warm-up-is-a-service-of-the-host.md), #148). The warm-up is a service of the host:
+  ([ADR-0043](docs/adr/0043-the-warm-up-is-a-service-of-the-host.md), #148). The warm-up is a service of the host:
   the host runs it, the host stops it, the host disposes it. What was missing is the round that **runs** when the host
   stops — the timer died, the round went on, it held the file of the application, and the host that stopped the service
   was gone while LUI still wrote. The stop and the disposal wait for that round now, and a round that begins after the
   stop does not begin at all. **No change to the public API.**
 - **The repository speaks one language, down to the comments**
-  ([ADR-0057](.agents/adr/0057-the-repository-of-a-public-library-is-english.md), #142). The pull requests of the
+  ([ADR-0057](docs/adr/0057-the-repository-of-a-public-library-is-english.md), #142). The pull requests of the
   series left nine files in German — the comment of the schedule of the lane, the documentation of the corpus of
   the measurements, two comments of the report writer — and two quotations of names that exist in English now.
   They are translated. The sample data stays German on purpose: it shows what the normalisation is for.
@@ -1178,13 +1221,13 @@ between `0.1.0-alpha` and `0.1.0` — three of them break the API of the alpha, 
 ## [0.1.0-alpha] — 2026-11-11
 
 The first release, and a **prerelease** of 0.1.0
-([ADR-0053](.agents/adr/0053-the-first-release-is-a-prerelease.md), #115). It is a release to try out: the public API
+([ADR-0053](docs/adr/0053-the-first-release-is-a-prerelease.md), #115). It is a release to try out: the public API
 may still change until `0.1.0`, each change with an ADR and an entry here; the freeze of
-[ADR-0026](.agents/adr/0026-the-public-api-from-0-1-0-on-grows-only-additively.md) begins with `0.1.0`. Install it with
+[ADR-0026](docs/adr/0026-the-public-api-from-0-1-0-on-grows-only-additively.md) begins with `0.1.0`. Install it with
 `dotnet add package Nordmann.LUI --prerelease`.
 
 It ships the packages `Nordmann.LUI` and `Nordmann.LUI.Hosting` with the API of the
-decisions ([.agents/adr/](.agents/adr/README.md)):
+decisions ([docs/adr/](docs/adr/README.md)):
 
 - `SingleWord` and `MultiWord` indices, `Embedded` and `Linked` content sources
 - FTS5 trigram search with priority-first candidates, word-start ranking and
@@ -1199,8 +1242,8 @@ The sections below are the changes made on the way to it.
 
 ### Added
 
-- **The typed view over the untyped index** ([ADR-0044](.agents/adr/0044-the-typed-view-over-the-untyped-index.md),
-  #59). The index knows no type ([ADR-0035](.agents/adr/0035-the-index-knows-no-types.md)) — the type of the payload
+- **The typed view over the untyped index** ([ADR-0044](docs/adr/0044-the-typed-view-over-the-untyped-index.md),
+  #59). The index knows no type ([ADR-0035](docs/adr/0035-the-index-knows-no-types.md)) — the type of the payload
   stands where the payload is used, and a typo in it is a runtime error instead of a compile error. The view is the
   way out: `index.As<TagChip>()` gives the index as the application sees it, with the payload in the type of the
   application.
@@ -1212,9 +1255,9 @@ The sections below are the changes made on the way to it.
     like `GetPayload<T>()` — a method, not a property, because it does work and can fail.
   - `LuiResult.As<TPayload>()` is the typed end of the fluent query: `index.Query("veg").Take(5).Execute().As<TagChip>()`.
   - The untyped way stays: `hit.GetPayload<T>()` is still there, and still the one way for the application that does
-    not want a view. The view is additive ([ADR-0026](.agents/adr/0026-the-public-api-from-0-1-0-on-grows-only-additively.md)).
+    not want a view. The view is additive ([ADR-0026](docs/adr/0026-the-public-api-from-0-1-0-on-grows-only-additively.md)).
 
-- **The warm-up is a service of the host** ([ADR-0043](.agents/adr/0043-the-warm-up-is-a-service-of-the-host.md), #68).
+- **The warm-up is a service of the host** ([ADR-0043](docs/adr/0043-the-warm-up-is-a-service-of-the-host.md), #68).
   After [ADR-0042](#unreleased) the application builds the typo dictionary — and an application forgets. The warm-up is
   the opt-in answer: the host asks for it, the library starts nothing on its own.
   - `AddLuiWarmup(Action<LuiWarmupOptions>? configure = null)` in `Nordmann.LUI.Hosting` registers a hosted service
@@ -1225,22 +1268,22 @@ The sections below are the changes made on the way to it.
     dictionary; empty: every index — a dictionary costs 138 MB for 685,829 words) and `OutboxInterval` (default 30 s).
   - `LuiCatalog.WarmUpTypoDictionaries()`, `LuiCatalog.WarmUpTypoDictionaries(IEnumerable<string> names)` and
     `LuiCatalog.ApplyPending()` do the same work in one call, for an application that warms the catalog itself. All
-    are additive ([ADR-0026](.agents/adr/0026-the-public-api-from-0-1-0-on-grows-only-additively.md)).
+    are additive ([ADR-0026](docs/adr/0026-the-public-api-from-0-1-0-on-grows-only-additively.md)).
   - **The warm-up tells the logger of the host** what it did and what failed
-    ([ADR-0045](.agents/adr/0045-the-warm-up-tells-the-logger-of-the-host.md)): the dictionaries it built
+    ([ADR-0045](docs/adr/0045-the-warm-up-tells-the-logger-of-the-host.md)): the dictionaries it built
     (`Information`), the rows it applied (`Debug`), and a round of the outbox that failed (`Warning`, with the
     exception) — instead of swallowing it.
   - The hosting package carries `Microsoft.Extensions.Hosting.Abstractions` again — a hosted service is a type of a
-    host, and the dependency set of a package is its contract ([ADR-0034](.agents/adr/0034-the-hosting-package-carries-only-the-dependency-injection.md)) —
+    host, and the dependency set of a package is its contract ([ADR-0034](docs/adr/0034-the-hosting-package-carries-only-the-dependency-injection.md)) —
     and names `Microsoft.Extensions.Logging.Abstractions`, which was in its closure already.
 
-- **The read path opens an index without writing** ([ADR-0033](.agents/adr/0033-the-read-path-opens-an-index-without-writing.md),
+- **The read path opens an index without writing** ([ADR-0033](docs/adr/0033-the-read-path-opens-an-index-without-writing.md),
   #56). A second way into an index: the definition is read out of `lui_meta`, the index is rebuilt from it, and the
   file is not touched — no table, no definition, no write lock. It is the way into a database that is written
   elsewhere: a replica, a file that is read-only, a service that may not write.
   - `LuiCatalog.Index(name)` opens an embedded index, `LuiCatalog.LinkedIndex(name)` and
     `LuiCatalog.LinkedIndex(name, map)` a linked one — the columns of the payload are in the definition, the map is the
-    one of the application. None of them names a type ([ADR-0035](.agents/adr/0035-the-index-knows-no-types.md), below).
+    one of the application. None of them names a type ([ADR-0035](docs/adr/0035-the-index-knows-no-types.md), below).
   - The existence of the index, the version of its schema, the version of its folding and its content source are
     checked when it is opened, and a mismatch says what is wrong: the new `LuiIndexNotFoundException` (with the name of
     the index) and `LuiDefinitionMismatchException`.
@@ -1252,7 +1295,7 @@ The sections below are the changes made on the way to it.
     `DropIndex`, `Upsert`, `Sync`). The same application code therefore runs in the service that writes and in the
     service that only reads.
 
-- **The sample fills its own bulk indexes** ([ADR-0029](.agents/adr/0029-the-sample-fills-its-own-bulk-indexes-on-demand.md)). Three
+- **The sample fills its own bulk indexes** ([ADR-0029](docs/adr/0029-the-sample-fills-its-own-bulk-indexes-on-demand.md)). Three
   indexes beside the curated ones — `words` (the German word list, one word per entry), `people` (the full names of Bogus's
   German locale) and `hashtags` (a place and a surname, joined by a hyphen) — are created and loaded by a button in the tab of
   the index: you say how many entries it should hold, and the fill runs in the background while the page shows its progress.
@@ -1262,7 +1305,7 @@ The sections below are the changes made on the way to it.
   the panel of the indexes, the settings of the query keep their own column and never lie over the page, and one thing that
   breaks says so instead of taking the rest of the page down with it. No change to the public API.
 
-- **The sample** ([ADR-0027](.agents/adr/0027-the-sample-flexdatalist-modular-client-one-fetch-boundary.md), #51). `samples/Lui.Sample` is an
+- **The sample** ([ADR-0027](docs/adr/0027-the-sample-flexdatalist-modular-client-one-fetch-boundary.md), #51). `samples/Lui.Sample` is an
   ASP.NET Core application with three autocompletes built with flexdatalist — recipes (embedded, JSON payload), tags (linked to
   the application's table, column payload, priority System, add-new through triggers and the outbox) and names (typo
   tolerance, a dictionary of its own) — every query setting as a control, the whole `LuiResult`, the hits as ranked, the
@@ -1270,14 +1313,14 @@ The sections below are the changes made on the way to it.
   keystroke and escapes everything flexdatalist writes with `innerHTML`; a corrected input is shown as "Did you mean …?".
   No change to the public API.
 
-- **The README of the first release** ([ADR-0022](.agents/adr/0022-the-benchmark-results-in-the-readme.md), #36): the
+- **The README of the first release** ([ADR-0022](docs/adr/0022-the-benchmark-results-in-the-readme.md), #36): the
   query options with their defaults, the ranking and the priority, the typo tolerance, the ADR-0020 budgets and the results
   of BenchmarkDotNet. The benchmark tables are rendered from BenchmarkDotNet's reports in `benchmarks/results/` by the
   architecture test `Readme_Benchmarks`, which fails when the README and the reports differ; `tools/benchmarks.sh`
   makes a new run.
 
-- **A typo dictionary that only grows, a query that does not wait** ([ADR-0021](.agents/adr/0021-a-stale-typo-dictionary-and-a-query-that-does-not-wait.md),
-  [ADR-0025](.agents/adr/0025-the-typo-dictionary-only-grows.md), #19, #48). A built typo dictionary learns the words of every
+- **A typo dictionary that only grows, a query that does not wait** ([ADR-0021](docs/adr/0021-a-stale-typo-dictionary-and-a-query-that-does-not-wait.md),
+  [ADR-0025](docs/adr/0025-the-typo-dictionary-only-grows.md), #19, #48). A built typo dictionary learns the words of every
   write at once and is never built anew by itself: `Sync` of an embedded index does not touch it, a removed word lingers
   until `RebuildTypoDictionary()` (the index is the filter, so a correction towards it falls away), and the build uses
   SymSpell's bulk path (the warm-up of a 300,000-entry index: 2.8 → 2.3 s). Every index has a dictionary of its own — a search among tags is
@@ -1291,7 +1334,7 @@ The sections below are the changes made on the way to it.
   `WarmUpTypoDictionary` and `RebuildTypoDictionary` now end their wait for a build another thread runs when their token
   is cancelled.
 
-- **The performance budgets of ADR-0020, measured** ([ADR-0020](.agents/adr/0020-the-performance-budgets-measured.md)): a test per
+- **The performance budgets of ADR-0020, measured** ([ADR-0020](docs/adr/0020-the-performance-budgets-measured.md)): a test per
   target in its scenario (`PerformanceBudgets`, gated), a generated corpus for the measurements, and the benchmark
   project (`benchmarks/Nordmann.LUI.Benchmarks`, BenchmarkDotNet). At three million entries the query median (1.6 ms),
   the single write (p95 0.5–0.8 ms) and the typo dictionary are met. Four targets of ADR-0020 are
@@ -1300,11 +1343,11 @@ The sections below are the changes made on the way to it.
   file of a million titles (≤ 500 MB) and the build (≤ 4 min — it follows the disk, 172–206 s on two machines; a faster
   first load is #32). Every target is asserted.
 
-- **Dependency injection, in a second package `Nordmann.LUI.Hosting`** ([ADR-0017](.agents/adr/0017-dependency-injection-and-hosted-services.md),
-  [ADR-0018](.agents/adr/0018-two-packages-core-and-hosting.md),
-  [ADR-0034](.agents/adr/0034-the-hosting-package-carries-only-the-dependency-injection.md)), released with `Nordmann.LUI` under the same version:
+- **Dependency injection, in a second package `Nordmann.LUI.Hosting`** ([ADR-0017](docs/adr/0017-dependency-injection-and-hosted-services.md),
+  [ADR-0018](docs/adr/0018-two-packages-core-and-hosting.md),
+  [ADR-0034](docs/adr/0034-the-hosting-package-carries-only-the-dependency-injection.md)), released with `Nordmann.LUI` under the same version:
   `services.AddLui(connectionString, options?)` (or with delegates that read the container) puts the **catalog** into the
-  container — and nothing else ([ADR-0033](.agents/adr/0033-the-read-path-opens-an-index-without-writing.md)): an index is
+  container — and nothing else ([ADR-0033](docs/adr/0033-the-read-path-opens-an-index-without-writing.md)): an index is
   not registered and not injected, the application asks the catalog for what it needs — `catalog.Create(name, …)` in its
   migration, `catalog.Index(…)` in the runtime path. The catalog is a singleton the container disposes. The package
   references `Microsoft.Extensions.DependencyInjection.Abstractions` (10.0.14) and nothing else: the abstractions of the
@@ -1313,7 +1356,7 @@ The sections below are the changes made on the way to it.
 - `ILuiIndex.TypoTolerance`: whether a query of the instance corrects typos unless it says otherwise. An application's
   own implementation of `ILuiIndex` (a test double) has to add it.
 
-- **Sync, check, rebuild and optimize** ([ADR-0016](.agents/adr/0016-sync-check-rebuild.md)). An embedded index:
+- **Sync, check, rebuild and optimize** ([ADR-0016](docs/adr/0016-sync-check-rebuild.md)). An embedded index:
   `Sync(entries, options?, cancellationToken)` (and an overload for an `IAsyncEnumerable` source) adds what is missing,
   writes what differs, keeps what is the same and removes the keys that were there when it began and that the source
   does not have — in batches of
@@ -1327,7 +1370,7 @@ The sections below are the changes made on the way to it.
   `Different`). 1,000,000 entries: sync 78 s (batches of 10,000) or 55 s (100,000), query p95 afterwards 3.9 ms
   (5.4 ms after `UpsertMany`).
 
-- **The linked index** ([ADR-0015](.agents/adr/0015-the-linked-index-is-loosely-coupled.md)), loosely coupled to a table
+- **The linked index** ([ADR-0015](docs/adr/0015-the-linked-index-is-loosely-coupled.md)), loosely coupled to a table
   of the application: `lui.Create(name, index => index.SingleWord().LinkTo(table, key, text, weight?, priority?))`
   returns an `ILuiLinkedIndex<TPayload>`. LUI never changes the application's table on its own — no column, no index, no trigger;
   `Create()` checks the table and creates LUI's own tables (a contentless FTS5 table, the text is not stored twice).
@@ -1347,7 +1390,7 @@ The sections below are the changes made on the way to it.
   them there until `RebuildTypoDictionary()` (documented and pinned by a test).
 - A quick start in the README, run by the package smoke test.
 
-- **Typo tolerance** ([ADR-0012](.agents/adr/0012-typo-tolerance.md)): `TypoTolerance()` on the builder
+- **Typo tolerance** ([ADR-0012](docs/adr/0012-typo-tolerance.md)): `TypoTolerance()` on the builder
   (off unless asked for), `LuiQuery.TypoTolerance(bool)` and `LuiQueryOptions.TypoTolerance`.
   An input without a word start is corrected by one edit with a SymSpell dictionary of the word
   beginnings (3 … 10 letters) of the index; the three best corrections are searched and united with
@@ -1358,7 +1401,7 @@ The sections below are the changes made on the way to it.
   German word list takes 4.2 s and 138 MB.
 
 - **The multi-word index** (`MultiWord`, `Embedded`): `catalog.Create(name, index => index.MultiWord())`
-  for names and titles ([ADR-0011](.agents/adr/0011-the-multi-word-index.md)). The input is split
+  for names and titles ([ADR-0011](docs/adr/0011-the-multi-word-index.md)). The input is split
   into words that are ANDed and also searched compactly, so `kuchen apfel` and `apfelkuch` both
   find „Apfel Kuchen"; the word start is decided on the compact form; the default similarity is
   N-gram Dice. A multi-word index has a compact column `s_compact`, and its search index holds
@@ -1369,8 +1412,8 @@ The sections below are the changes made on the way to it.
   3.6 MB at the 95th percentile, now 263 KB; the number is the one of `F23.SorensenDice(2)`.
 
 - **The single-word index** (`SingleWord`, `Embedded`) — the first index that
-  answers a query ([ADR-0006](.agents/adr/0006-the-single-word-index.md),
-  [ADR-0008](.agents/adr/0008-the-query-path.md)):
+  answers a query ([ADR-0006](docs/adr/0006-the-single-word-index.md),
+  [ADR-0008](docs/adr/0008-the-query-path.md)):
   - `LuiCatalog.Open(connectionString, options)` with `LuiCatalogOptions`
     (`CacheSizeMegabytes`, `MemoryMapMegabytes`, `BusyTimeout`, `TimeProvider`), and
     `lui_meta`. `Dispose()` waits for the operations that are running.
@@ -1379,7 +1422,7 @@ The sections below are the changes made on the way to it.
     result is an `ILuiEmbeddedIndex` (no type parameter, ADR-0035).
   - Writes: `Upsert`, `UpdateWeight`, `UpdatePriority`, `Remove`, `Count` —
     also inside the application's `SqliteTransaction`
-    ([ADR-0009](.agents/adr/0009-writes-use-prepared-statements.md)).
+    ([ADR-0009](docs/adr/0009-writes-use-prepared-statements.md)).
   - Queries: the prefix path for one and two characters, FTS5 trigram
     candidates from three, ranked by priority → word start → similarity →
     weight (`LuiRankingOrder`, `LuiPriorityMode`, `DistinctText`, `Take`,
@@ -1397,24 +1440,24 @@ The sections below are the changes made on the way to it.
   - `LuiDefinitionMismatchException` and `LuiEnvironmentException`.
 - **The catalog checks the SQLite it runs on** — the version and the folding
   of the tokenizer against the measured table
-  ([ADR-0007](.agents/adr/0007-the-catalog-checks-the-sqlite-it-runs-on.md)).
+  ([ADR-0007](docs/adr/0007-the-catalog-checks-the-sqlite-it-runs-on.md)).
 
 - The (internal) `Normalizer` — the C# side of the normalisation
   rule: the search form, the compact form and the map back to the original
   text, with the German transliteration on or off.
 - The measured fold table that keeps the C# side and SQLite's tokenizer in
   step — see [`docs/normalization.md`](./docs/normalization.md) and
-  [ADR-0005](.agents/adr/0005-measured-normalisation.md).
+  [ADR-0005](docs/adr/0005-measured-normalisation.md).
 - `Normalizer.TryWriteSearchForm` — the search form without an allocation,
   for the path that normalises every candidate.
 
 ### Removed
 
-- **`Highlight` is struck from the contract** ([ADR-0028](.agents/adr/0028-lui-has-no-highlight-a-correction-is-shown-as-a-question.md), #20
+- **`Highlight` is struck from the contract** ([ADR-0028](docs/adr/0028-lui-has-no-highlight-a-correction-is-shown-as-a-question.md), #20
   closed): LUI delivers no found positions (`LuiHit.Highlight`, `.Highlight(…)`, a map from the search form to the original). It never
   existed in the code; ADR-0028 says "falls away". An application shows a correction with `LuiResult.CorrectedQuery`.
 
-- **The freeze** ([ADR-0026](.agents/adr/0026-the-public-api-from-0-1-0-on-grows-only-additively.md), #43). From the tag `v0.1.0` on, the
+- **The freeze** ([ADR-0026](docs/adr/0026-the-public-api-from-0-1-0-on-grows-only-additively.md), #43). From the tag `v0.1.0` on, the
   public API of `Nordmann.LUI` and `Nordmann.LUI.Hosting` grows only additively. A breaking change — a removed or renamed
   member, a changed signature (a new optional parameter counts), a changed meaning of a documented behaviour — needs a new
   minor version, a migration note in this file and an ADR. A new interface member comes as a default member; a new enum value
@@ -1423,7 +1466,7 @@ The sections below are the changes made on the way to it.
 
 ### Fixed
 
-- **`BusyTimeout` is the wait for a lock** ([ADR-0046](.agents/adr/0046-the-busy-timeout-is-the-wait-for-a-lock.md),
+- **`BusyTimeout` is the wait for a lock** ([ADR-0046](docs/adr/0046-the-busy-timeout-is-the-wait-for-a-lock.md),
   #70). A write that waited for a lock waited **31 s**, whatever `LuiCatalogOptions.BusyTimeout` said:
   Microsoft.Data.Sqlite retries a busy command on its own until the timeout of the command (30 s), and every retry
   waited the busy timeout of SQLite again. Every connection of the catalog sets the timeout of its commands to one
@@ -1444,7 +1487,7 @@ The sections below are the changes made on the way to it.
   `DamerauEquivalenceTests.The_measure_survives_a_table_that_the_pool_handed_out_before` fills a rented table with
   rubbish before the comparison (#30).
 
-- **The pool of the buffers no longer fills up** ([ADR-0031](.agents/adr/0031-the-pool-displaces-instead-of-discarding.md), #30).
+- **The pool of the buffers no longer fills up** ([ADR-0031](docs/adr/0031-the-pool-displaces-instead-of-discarding.md), #30).
   The length of the buffers follows the budget of the candidates, and the pool had twelve places for one budget: after
   the budget had changed, every query allocated the big buffers anew — 294.9 KB at a budget of 1,000, against 83.4 KB
   of the base that has no pool at all. Now the smallest buffer makes room for the new one. The same query allocates
@@ -1463,13 +1506,13 @@ The sections below are the changes made on the way to it.
 ### Changed
 
 - **`LuiPayloadRow.Get<T>` reads a `NULL` as `null` when `T` can hold it**
-  ([ADR-0052](.agents/adr/0052-a-null-column-is-null-for-a-type-that-can-hold-it.md), #111). `Get<long?>`,
+  ([ADR-0052](docs/adr/0052-a-null-column-is-null-for-a-type-that-can-hold-it.md), #111). `Get<long?>`,
   `Get<DateTime?>` and `Get<string>` gave an `InvalidOperationException` for a `NULL`; they give `null`. `Get<object>`
   gave `DBNull.Value`; it gives `null`. A `T` that cannot hold null (`Get<long>`) still throws, and `GetString`,
   `GetInt64` and `GetDouble` are unchanged.
 
 - **The budget table of the README is the promise of ADR-0020, and a test holds it up**
-  ([ADR-0040](.agents/adr/0040-the-budget-table-of-the-entrance-is-a-promise.md), #38). The limits of the table were
+  ([ADR-0040](docs/adr/0040-the-budget-table-of-the-entrance-is-a-promise.md), #38). The limits of the table were
   copied by hand, and they had drifted: the allocation still promised the old target of ≤ 250 / ≤ 350 KB, while the
   budgets and the budget test have held ≤ 60 / ≤ 100 KB since ADR-0032.
   - A new architecture test (`Readme_Budgets`) reads the target table of ADR-0020 out of the budgets and compares it
@@ -1484,12 +1527,12 @@ The sections below are the changes made on the way to it.
   - **No change to the public API.**
 
 - **The entrance shows the measurement, the bulk path, the kinds and the sources**
-  ([ADR-0039](.agents/adr/0039-the-entrance-shows-the-measurement.md),
-  [ADR-0038](.agents/adr/0038-the-public-api-has-a-page-of-its-own.md),
-  [ADR-0037](.agents/adr/0037-the-papers-of-the-work-live-under-agents.md), #61). The review of the README of the release:
+  ([ADR-0039](docs/adr/0039-the-entrance-shows-the-measurement.md),
+  [ADR-0038](docs/adr/0038-the-public-api-has-a-page-of-its-own.md),
+  [ADR-0037](docs/adr/0037-the-papers-of-the-work-live-under-agents.md), #61). The review of the README of the release:
   - **The measurement is in the entrance.** The tables of a **fresh** BenchmarkDotNet run are rendered into the README
     between two markers, and the guard follows them: `Readme_Benchmarks` fails when the file and the committed reports
-    differ ([ADR-0022](.agents/adr/0022-the-benchmark-results-in-the-readme.md)). The record,
+    differ ([ADR-0022](docs/adr/0022-the-benchmark-results-in-the-readme.md)). The record,
     [`docs/benchmarks.md`](docs/benchmarks.md), keeps the method, the corpus and the budgets.
   - **The bulk path has an example.** `Sync` with a `BatchSize`, the report it returns and the difference to
     `UpsertMany` — a C# block that the package smoke test executes, with the output it prints.
@@ -1506,20 +1549,20 @@ The sections below are the changes made on the way to it.
   - **No change to the public API.**
 
 - **The papers of the work live under `.agents/`**
-  ([ADR-0037](.agents/adr/0037-the-papers-of-the-work-live-under-agents.md)). The ADRs, the delivery plans and the
-  specification are not the documentation of the package: they move to [`.agents/`](.agents/README.md), with an index of
+  ([ADR-0037](docs/adr/0037-the-papers-of-the-work-live-under-agents.md)). The ADRs, the delivery plans and the
+  specification are not the documentation of the package: they move to [`.agents/`](https://github.com/nordmanndev/LUI/blob/682c54df8c52feec8bf2dfe1d7dd6c30485d3703/.agents/README.md), with an index of
   their own, and neither the README nor the documentation under [`docs/`](docs/README.md) links them any more. The
   documentation of the library is the map, the tutorial, the API, the benchmarks, the normalisation, the test map, the
   alignment and the domain. The paths of every link in the repository follow.
 
-- **The documentation has an entrance, a contract and a way** ([ADR-0036](.agents/adr/0036-the-readme-the-specification-and-the-tutorial.md),
-  [ADR-0022](.agents/adr/0022-the-benchmark-results-in-the-readme.md), #61). The README is rewritten: 571 lines with two
+- **The documentation has an entrance, a contract and a way** ([ADR-0036](docs/adr/0036-the-readme-the-specification-and-the-tutorial.md),
+  [ADR-0022](docs/adr/0022-the-benchmark-results-in-the-readme.md), #61). The README is rewritten: 571 lines with two
   truths for one rule become 241 lines — what LUI is, what it is **not**, the problem, the highlights, a linked table
   of contents, the install, one quick start with its output, the budgets of ADR-0020, one table for the two index kinds and
   the two content sources, the payload, `AddLui` in a host, reading only, the most important types, the sample and the
   map of the documentation.
   - The five concept sections (the kinds of index, the sources of the content, the query, the ranking and the
-    priority, the typo tolerance) leave the README: the [decisions](.agents/adr/README.md) have them, in
+    priority, the typo tolerance) leave the README: the [decisions](docs/adr/README.md) have them, in
     full, and they are the contract.
   - The raw tables of a BenchmarkDotNet run move to [`docs/benchmarks.md`](docs/benchmarks.md) — with the machine, the
     corpus and the method. The guard follows them: `Readme_Benchmarks` renders the section there and fails when the
@@ -1530,7 +1573,7 @@ The sections below are the changes made on the way to it.
   - Every C# block of the README is still executed by the package smoke test, against the packed `.nupkg`.
   - **No change to the public API.**
 
-- **The index knows no types** ([ADR-0035](.agents/adr/0035-the-index-knows-no-types.md), #58). The file stores a key as
+- **The index knows no types** ([ADR-0035](docs/adr/0035-the-index-knows-no-types.md), #58). The file stores a key as
   text and a payload as bytes, so the index has no type parameters any more: `ILuiIndex`, `ILuiEmbeddedIndex`,
   `ILuiLinkedIndex`, `LuiEntry`, `LuiHit`, `LuiResult`, `LuiQuery` and the builders. The serialiser of the payloads
   belongs to the catalog (`LuiCatalogOptions.PayloadSerializer`), and the type of a payload stands where it is used —
@@ -1574,7 +1617,7 @@ The sections below are the changes made on the way to it.
     index, the weight and the priority in the order of the candidates; the text and the payload of a hit are read from
     the table when the hit is read.
 
-- **The catalog creates and opens an index** ([ADR-0033](.agents/adr/0033-the-read-path-opens-an-index-without-writing.md), #56).
+- **The catalog creates and opens an index** ([ADR-0033](docs/adr/0033-the-read-path-opens-an-index-without-writing.md), #56).
   The catalog is the entry point: it creates an index once — in the migration of the application — and opens it in the
   runtime path. The builder is no longer reachable from the catalog, so the runtime path cannot create an index. The
   write path of an index creates it — or opens it when it is there with the same definition. The name said "ensure",
@@ -1595,7 +1638,7 @@ The sections below are the changes made on the way to it.
       calls `catalog.Create(…)` in its migration and `WarmUpTypoDictionary()` itself, when it wants to.
 
 
-- **A query allocates far less** ([ADR-0032](.agents/adr/0032-the-allocation-of-a-query.md), #30). A single-word query with the
+- **A query allocates far less** ([ADR-0032](docs/adr/0032-the-allocation-of-a-query.md), #30). A single-word query with the
   budget of 500 candidates allocates **26.6 KB instead of 153.3 KB** (−83 %), a multi-word query **105.7 KB instead of
   185.2 KB** (−43 %); the cost per candidate falls from 302 B to 40 B. Three changes, all inside the library:
   - **LUI's own Jaro-Winkler** (`src/Nordmann.LUI/Similarity/JaroWinklerMeasure.cs`), bit-exact to
@@ -1610,7 +1653,7 @@ The sections below are the changes made on the way to it.
   The public API is unchanged — `ISpanSimilarity` is internal, and the exported types against the base of the branch are
   byte-identical. ADR-0020 carries the new target (p50 ≤ 60 KB, p95 ≤ 100 KB; measured p50 42 KB, p95 60 KB).
 
-- **The four similarity measures are LUI's own** ([ADR-0030](.agents/adr/0030-the-similarity-measures-are-luis-own.md), #30). With
+- **The four similarity measures are LUI's own** ([ADR-0030](docs/adr/0030-the-similarity-measures-are-luis-own.md), #30). With
   the Jaro-Winkler of the entry above, the **Damerau-Levenshtein** and the **Levenshtein** move into the library too, and
   the runtime dependency on `F23.StringSimilarity` ends: the core ships **two** runtime dependencies now
   (`Microsoft.Data.Sqlite`, `symspell`), and the library becomes a **test** dependency — the parity tests compare
@@ -1624,10 +1667,10 @@ The sections below are the changes made on the way to it.
     Damerau-Levenshtein and 350 B for the Levenshtein, per comparison, and a query compares up to 500 candidates).
   - No change to the public API: the same four measures, with the same names and the same semantics.
 
-- **The public API before the freeze** ([ADR-0024](.agents/adr/0024-the-api-polish-before-the-freeze.md), #42, from the
+- **The public API before the freeze** ([ADR-0024](docs/adr/0024-the-api-polish-before-the-freeze.md), #42, from the
   architecture review of 2026-11-04). Renamed and tidied before the first release, so nobody has to migrate:
   - The registrations of the indexes — an embedded one and a linked one — are gone with #56
-    ([ADR-0033](.agents/adr/0033-the-read-path-opens-an-index-without-writing.md)): the container holds the catalog and
+    ([ADR-0033](docs/adr/0033-the-read-path-opens-an-index-without-writing.md)): the container holds the catalog and
     nothing else.
   - `LuiPriorityRanking` → `LuiPriorityMode`; `LuiQuery.Priorities(…)` and `LuiQueryOptions.Priorities` → `PriorityMode`.
   - `LuiTimings.Candidates` → `CandidateRead`: a duration, not the budget (`LuiQueryOptions.Candidates`) and not the count
@@ -1643,7 +1686,7 @@ The sections below are the changes made on the way to it.
     and `ILuiLinkedIndex`; `TypoTolerance` and `TypoDictionaryState` stay.
   - `ILuiSimilarity.Name` is gone: nothing read it, and a measure of your own no longer has to invent one.
 
-- **`Owned` is `Embedded`** ([ADR-0023](.agents/adr/0023-owned-becomes-embedded.md), #41). The content source in LUI's own
+- **`Owned` is `Embedded`** ([ADR-0023](docs/adr/0023-owned-becomes-embedded.md), #41). The content source in LUI's own
   table, `lui_<index>`, is named after where its rows live, and pairs with `Linked`. In .NET "owned" is the word of
   lifetime (Autofac's `Owned<T>`, an owned `IDisposable`), and the index is a singleton that is never disposed. Renamed
   before the first release, so nobody has to migrate:
@@ -1653,7 +1696,7 @@ The sections below are the changes made on the way to it.
     `LuiEmbeddedIndexBuilderExtensions` (`LinkTo` stays an extension of the embedded builder);
   - the stored content source, `lui_meta.source`: `Owned` → `Embedded`. Nothing was released, so there is nothing to migrate.
 
-- **The test tree** ([ADR-0019](.agents/adr/0019-the-test-tree-three-layers-one-map.md)). The one test project
+- **The test tree** ([ADR-0019](docs/adr/0019-the-test-tree-three-layers-one-map.md)). The one test project
   becomes three — `Nordmann.LUI.Unit.Tests` (the rules, without a database), `Nordmann.LUI.Integration.Tests`
   (the library against a real SQLite file) and `Nordmann.LUI.Architecture.Tests` — plus
   `Nordmann.LUI.Testing`, a library that holds the shared setup: the database, the corpora, the fixtures. The
@@ -1673,12 +1716,12 @@ The sections below are the changes made on the way to it.
   return a `LuiEmbeddedIndexBuilder<long, LuiNoPayload>` — an embedded index, or with
   `LinkTo(…)` a linked one (review of PR #16, N1); the builder types and the `…<TKey>()` steps of earlier pre-release
   builds are gone, `WithKey<string>()` chooses a text key. The builder is the **parameter** of `Create` now
-  ([ADR-0033](.agents/adr/0033-the-read-path-opens-an-index-without-writing.md)): `lui.Create("tags", index => index.SingleWord())`
+  ([ADR-0033](docs/adr/0033-the-read-path-opens-an-index-without-writing.md)): `lui.Create("tags", index => index.SingleWord())`
   is a whole index.
 - `DropIndex` decides by the stored source and refuses a source it does not know.
 
 - **The query does not build the typo dictionary — the application asks for it**
-  ([ADR-0042](.agents/adr/0042-the-query-does-not-build-the-typo-dictionary.md), #35). The dictionary was built by the
+  ([ADR-0042](docs/adr/0042-the-query-does-not-build-the-typo-dictionary.md), #35). The dictionary was built by the
   first query that needed a correction, inside the read transaction of that query: the build takes seconds at three
   million entries, the WAL grows while it runs, and with the WAL switched off a writer that waits and the query that
   builds held each other up until the busy timeout.
@@ -1693,7 +1736,7 @@ The sections below are the changes made on the way to it.
   - **What an application has to do:** call `WarmUpTypoDictionary()` after it has loaded its entries, if it wants the
     correction. The sample does it — after the seed and after a fill.
 
-- **The API shape before the first release** ([ADR-0013](.agents/adr/0013-the-api-shape-before-the-first-release.md)) —
+- **The API shape before the first release** ([ADR-0013](docs/adr/0013-the-api-shape-before-the-first-release.md)) —
   a break on purpose, while it costs nothing:
   - A staged builder: `lui.Create(name, index => index.SingleWord().WithPayload(…).TypoTolerance())`. An index
     without a kind does not compile; the key type is checked at `WithKey<TKey>()`; a payload is optional
@@ -1718,7 +1761,9 @@ The sections below are the changes made on the way to it.
   - The package no longer depends on `Microsoft.Extensions.DependencyInjection.Abstractions`,
     `Microsoft.Extensions.Hosting.Abstractions` and `Microsoft.Extensions.Logging.Abstractions`: no code used them.
 
-[Unreleased]: https://github.com/nordmanndev/LUI/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/nordmanndev/LUI/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/nordmanndev/LUI/compare/v0.7.0...v0.7.1
+[0.7.0]: https://github.com/nordmanndev/LUI/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/nordmanndev/LUI/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/nordmanndev/LUI/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/nordmanndev/LUI/compare/v0.3.0...v0.4.0

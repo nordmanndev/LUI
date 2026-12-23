@@ -16,7 +16,7 @@
 #
 # It also runs every C# block of the README, in order, as one method of the
 # smoke application: a README that shows an API the package does not have
-# fails here (AGENTS.md).
+# fails here (CONTRIBUTING.md).
 #
 # The smoke application runs in an isolated packages folder, so a cached
 # Nordmann.LUI in ~/.nuget/packages can never win over the freshly built one.
@@ -27,12 +27,9 @@
 set -euo pipefail
 
 readonly ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# without an argument, the version of the repository: VersionPrefix, and -VersionSuffix when there is one (ADR-0053)
+# without an argument, the version of the repository: Version, with its -suffix when it is a prerelease (ADR-0053)
 props_version() {
-  local prefix suffix
-  prefix="$(grep -oP '(?<=<VersionPrefix>)[^<]+' "${ROOT}/Directory.Build.props")"
-  suffix="$(grep -oP '(?<=<VersionSuffix>)[^<]+' "${ROOT}/Directory.Build.props" || true)"
-  echo "${prefix}${suffix:+-${suffix}}"
+  grep -oP '(?<=<Version>)[^<]+' "${ROOT}/Directory.Build.props"
 }
 readonly VERSION="${1:-$(props_version)}"
 readonly FEED="${ROOT}/artifacts/nuget"
@@ -49,6 +46,7 @@ for project in Nordmann.LUI Nordmann.LUI.Hosting; do
     --configuration Release \
     --output "${FEED}" \
     --nologo \
+    -p:RestoreLockedMode=true \
     -p:PackageVersion="${VERSION}"
 
   if [ ! -f "${FEED}/${project}.${VERSION}.nupkg" ]; then

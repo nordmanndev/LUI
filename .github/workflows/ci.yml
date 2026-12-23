@@ -4,13 +4,11 @@ name: CI
 # gate of its own (issue #75).
 on:
   push:
-    # The pull requests of the series branch from `dev` and target `dev`; `dev` → `main` is the release pull request.
-    # Without `dev` here, not one pull request of the series is checked at all.
-    # The round of 0.4.0 has a branch of its own (`0.4.0`, the run plan of 2026-11-20): its pull requests target `0.4.0`,
-    # and without it here not one of them would be checked either. (The branch of 0.3.0 is released and left out.)
-    branches: [main, dev, '0.4.0']
+    # One long-lived branch, `main` (GitHub Flow, ADR-0086): every change comes to it through a pull request.
+    branches: [main]
   pull_request:
-    branches: [main, dev, '0.4.0']
+    # Every pull request, whatever it targets: `main`, or the branch of a Feature that its Tasks target (ADR-0086).
+    # A branch filter here would leave the pull requests of every target it does not name unchecked.
   workflow_dispatch:
     # The probe of the measured window (issue #134): the allocation of the measure landed
     # inside a measured window once, in one run, out of many. A dispatch that asks for the
@@ -46,8 +44,32 @@ concurrency:
 # dispatch that asks for it runs the job "The probe" and skips every other gate. The gate of a
 # pull request is not weakened by that — a pull request never asks for the probe.
 jobs:
-  format:
-    name: Format
+  # The three jobs whose names are the required checks of the rules of `main` (.github/rulesets/main-checks-dotnet.json):
+  # static-analysis, build-and-test and dependency-scan. A job of these three is renamed only together with that file.
+  #
+  # The analyzers and the code style, on their own: a red static-analysis names a rule, a red build-and-test names a test.
+  static-analysis:
+    name: static-analysis
+    if: github.event.inputs.allocation_probe != '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup
+
+      # First: a format error is reported in a minute, not after the build.
+      - name: Format
+        run: dotnet format Nordmann.LUI.slnx --verify-no-changes --no-restore
+
+      # The analyzers (Meziantou, the .editorconfig severities, warnings as errors), the whole solution.
+      - name: Build with the analyzers
+        run: dotnet build Nordmann.LUI.slnx --configuration Release --no-restore
+
+  # NuGet's advisory feed over the whole tree, transitive packages included: any finding fails the job. A finding that
+  # cannot be fixed yet is handled where the version is pinned, with its reason — never by skipping this job.
+  dependency-scan:
+    name: dependency-scan
     if: github.event.inputs.allocation_probe != '1'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -56,9 +78,19 @@ jobs:
 
       - uses: ./.github/actions/setup
 
-      # First and on its own: a format error is reported in a minute, not after every test.
-      - name: Format
-        run: dotnet format Lui.sln --verify-no-changes --no-restore
+      # The verdict is read from the words of the CLI, so the CLI speaks English whatever the locale of the machine; and a
+      # scan that fails (a feed that does not answer, a restore that is missing) fails the step, it is not a clean scan.
+      - name: No known vulnerable package
+        env:
+          DOTNET_CLI_UI_LANGUAGE: en
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          dotnet list Nordmann.LUI.slnx package --vulnerable --include-transitive | tee artifacts/dependency-scan.txt
+          if grep -q "has the following vulnerable packages" artifacts/dependency-scan.txt; then
+            echo "::error::a package of the tree has a known vulnerability (the list above)"
+            exit 1
+          fi
 
   # The workflows themselves (issue #75, ADR-0048): publish.yml runs only on a tag — a mistake in it would be found at
   # the release, not before. actionlint reads every workflow on every pull request. The binary is the release of
@@ -87,17 +119,33 @@ jobs:
           "${RUNNER_TEMP}/actionlint" -color
 
   build:
-    name: Build · Test
+    name: build-and-test
     if: github.event.inputs.allocation_probe != '1'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # A deliberately hostile machine: a zone with a half-hour offset and no daylight saving, and a German locale. What the
+    # tests assert must depend on neither; the results equal the run under UTC.
+    env:
+      TZ: Asia/Kolkata
+      LANG: de_DE.UTF-8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # `.agents/` is a local working folder (ADR-0087): git ignores it, and nothing under it may be committed — a file
+      # there is not part of the repository, and the repository is public.
+      - name: Nothing under .agents is tracked
+        run: |
+          tracked="$(git ls-files .agents)"
+          if [ -n "$tracked" ]; then
+            echo "::error::.agents/ is a local working folder (ADR-0087), and git tracks these files in it:"
+            printf '%s\n' "$tracked"
+            exit 1
+          fi
 
       - uses: ./.github/actions/setup
 
       - name: Build
-        run: dotnet build Lui.sln --configuration Release --no-restore
+        run: dotnet build Nordmann.LUI.slnx --configuration Release --no-restore
 
       # The three lanes of the pyramid (ADR-0019). The unit lane is the fast
       # one — the rules of the library, without a database. The architecture
@@ -144,7 +192,7 @@ jobs:
 
       # The modules of the sample's client (ADR-0027): plain Node, nothing to install. The version is exact, so that a
       # new release of Node does not change the lane unnoticed.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22.22.0'
 
@@ -176,7 +224,7 @@ jobs:
       - uses: ./.github/actions/setup
 
       - name: Build
-        run: dotnet build Lui.sln --configuration Release --no-restore
+        run: dotnet build Nordmann.LUI.slnx --configuration Release --no-restore
 
       # The unit lane of the gate, with the probe switched on. A test that hangs for ten
       # minutes is stopped, and its dump is uploaded.
@@ -217,7 +265,7 @@ jobs:
       # demands it, so that the parity is proved here and not only in the
       # release gate (ADR-0019). The fetch is the guard: it checks the 685,829
       # lines and fails loudly (ADR-0058, D19). The rest of the integration layer —
-      # the other tests of the parity too — runs in the job "Build · Test": this
+      # the other tests of the parity too — runs in the job "build-and-test": this
       # one runs the test of the whole list, and nothing twice.
       #
       # The harness of the contract with SymSpell (issue #44) rides here: it
@@ -335,7 +383,7 @@ jobs:
       - uses: ./.github/actions/setup
 
       - name: Build
-        run: dotnet build Lui.sln --configuration Release --no-restore
+        run: dotnet build Nordmann.LUI.slnx --configuration Release --no-restore
 
       - name: Test · unit
         run: >

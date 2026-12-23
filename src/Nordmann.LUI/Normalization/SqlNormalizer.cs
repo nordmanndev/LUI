@@ -16,18 +16,18 @@ internal static class SqlNormalizer
 {
     /// <summary>
     /// The expression that applies the German transliteration to
-    /// <paramref name="expression"/>.
+    /// <paramref name="expression"/> — and, with it or without it, folds the
+    /// noncharacters U+FFFE and U+FFFF to U+FFFD: the tokenizers of SQLite
+    /// 3.53 and 3.54 differ on them, so they never reach one (ADR-0091).
     /// </summary>
     internal static string Transliteration(string expression, bool germanTransliteration = true)
     {
         ArgumentNullException.ThrowIfNull(expression);
 
-        if (!germanTransliteration)
-        {
-            return expression;
-        }
+        // spelled as numbers: a noncharacter has no place in the SQL that a file keeps
+        var folded = $"replace(replace({expression}, char(65534), char(65533)), char(65535), char(65533))";
 
-        return Apply(expression, GermanReplacements);
+        return germanTransliteration ? Apply(folded, GermanReplacements) : folded;
     }
 
     /// <summary>

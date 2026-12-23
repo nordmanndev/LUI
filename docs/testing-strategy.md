@@ -132,7 +132,7 @@ drift is found by a reader, or never.
 | `TestLandscapeTests` | `docs/testing.md` and the tree | a test file is not listed, a row names a file that does not exist, a row's layer does not match its project, a unit test opens a database |
 | `LinkCheckTests` | every markdown file of the repository | a relative link points at nothing |
 | `ReadmeBenchmarksTests` | the README and the committed reports | the report in the README is not the report of the run |
-| `SpecificationIsGoneTests` | the tree around the papers | the deleted specification is named somewhere |
+| `SpecificationIsGoneTests` | the tree around the records of the decisions | the deleted specification is named somewhere |
 
 The unit of the map is the **file**, not the class: a file holds one test class, and a file is what a reader opens.
 
@@ -156,7 +156,7 @@ A test that cannot run — the whole word list is not there — is **skipped wit
 
 A test whose verdict depends on the clock carries `[Trait("Category", "Timing")]`: on a loaded runner it can turn red
 without a fault — the most expensive kind of flake, because it costs the trust in the whole suite. The trait makes the
-fast local loop expressible (`dotnet test Lui.sln --filter "Category!=Timing"`), and the guard `TimingTraitTests` finds
+fast local loop expressible (`dotnet test Nordmann.LUI.slnx --filter "Category!=Timing"`), and the guard `TimingTraitTests` finds
 the tests that read the clock — in the body or in a helper of their file — and fails when one of them has no trait.
 
 ## How to write a new test
@@ -198,9 +198,10 @@ test that hangs with a full dump behind it.
 
 | The lane | What it runs | What it is there for |
 |---|---|---|
-| Format | `dotnet format --verify-no-changes` | a format error is reported in a minute, not after every test |
+| static-analysis | `dotnet format --verify-no-changes`, then the build with the analyzers | a format error is reported in a minute, and a red job names a rule, not a test |
+| dependency-scan | the advisory feed of NuGet over every package of the tree | a package with a known vulnerability fails the pull request |
 | Workflows · actionlint | every workflow of the repository | a mistake in the workflow of the release is found before the release, not in it |
-| Build · Test | the three layers, the tests of the sample, the client of the sample | the whole tree on every pull request |
+| build-and-test | the three layers, the tests of the sample, the client of the sample, on a hostile zone and locale | the whole tree on every pull request |
 | The normalisation parity over the whole word list | the one test that needs the 685,829 words — the fetch before it | the rule of the normalisation exists twice, as SQL and as C#, and the two have to agree |
 | The guards bite | the mutation check, in four shards | a green test proves nothing until it has been seen red |
 | Package · Smoke test | the packed library in a throwaway application | the code of the README is part of the test |

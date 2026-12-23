@@ -1,9 +1,8 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
-using Shouldly;
-
 using Nordmann.LUI.Testing;
+using Shouldly;
 
 namespace Nordmann.LUI.Architecture.Tests;
 
@@ -21,7 +20,7 @@ public sealed class LtsLineTests
     public void Every_project_targets_net10()
     {
         var projects = Directory.EnumerateFiles(Root, "*.csproj", SearchOption.AllDirectories)
-            .Where(path => !IsBuildOutput(path))
+            .Where(path => !IsBuildOutput(path) && !Repository.IsInLocalFolder(path))
             .Append(Path.Combine(Root, "Directory.Build.props"));
 
         foreach (var project in projects)
@@ -46,10 +45,13 @@ public sealed class LtsLineTests
     [Fact]
     public void The_packages_of_microsoft_stay_on_their_10_line()
     {
+        // Two packages of Microsoft have versions of their own and are not on the line of .NET: the test SDK (18.x), and the
+        // analyzer of the public API, whose versions are the ones of the compiler (5.x; ADR-0089).
+        string[] ownLine = ["Microsoft.NET.Test.Sdk", "Microsoft.CodeAnalysis.PublicApiAnalyzers"];
         var versions = XDocument.Load(Path.Combine(Root, "Directory.Packages.props")).Descendants()
             .Where(e => string.Equals(e.Name.LocalName, "PackageVersion", StringComparison.Ordinal))
             .Select(e => (Name: (string)e.Attribute("Include")!, Version: (string)e.Attribute("Version")!))
-            .Where(p => p.Name.StartsWith("Microsoft.", StringComparison.Ordinal) && !string.Equals(p.Name, "Microsoft.NET.Test.Sdk", StringComparison.Ordinal))
+            .Where(p => p.Name.StartsWith("Microsoft.", StringComparison.Ordinal) && !ownLine.Contains(p.Name, StringComparer.Ordinal))
             .ToList();
 
         versions.ShouldNotBeEmpty();
@@ -63,17 +65,35 @@ public sealed class LtsLineTests
     public void The_runtime_family_moves_together()
     {
         // the central package management pins them all, and one of them alone fails with NU1109 (issue #223, PR #209/#210)
-        var family = XDocument.Load(Path.Combine(Root, "Directory.Packages.props")).Descendants()
-            .Where(e => string.Equals(e.Name.LocalName, "PackageVersion", StringComparison.Ordinal))
-            .Select(e => (Name: (string)e.Attribute("Include")!, Version: (string)e.Attribute("Version")!))
-            .Where(p => string.Equals(p.Name, "Microsoft.Data.Sqlite", StringComparison.Ordinal)
-                || string.Equals(p.Name, "System.IO.Hashing", StringComparison.Ordinal)
-                || (p.Name.StartsWith("Microsoft.Extensions.", StringComparison.Ordinal)
-                    && !string.Equals(p.Name, "Microsoft.Extensions.TimeProvider.Testing", StringComparison.Ordinal)))
-            .ToList();
+        var family = RuntimeFamily();
 
         family.Count.ShouldBeGreaterThan(1);
         family.Select(p => p.Version).Distinct(StringComparer.Ordinal).ShouldHaveSingleItem("the runtime family has one version");
+    }
+
+    [Fact]
+    public void Dependabot_moves_the_runtime_family_in_one_pull_request()
+    {
+        // a member of the family outside the group comes in a pull request of its own, and the test above keeps it red (issue #415);
+        // the group is the first, because a package goes to the first group that names it, and it has no key that narrows it
+        var section = Section("nuget");
+        Regex.Count(section, "^    groups:", RegexOptions.Multiline, TimeSpan.FromSeconds(1)).ShouldBe(1, "a second key would replace the first");
+        var group = Regex.Match(
+            section,
+            @"^    groups:\n(?:      #.*\n)*      runtime:\n        patterns:\n(?<in>(?:          - '.*'\n)+)        exclude-patterns:\n(?<out>(?:          - '.*'\n)+)(?!        )",
+            RegexOptions.Multiline | RegexOptions.ExplicitCapture,
+            TimeSpan.FromSeconds(1));
+        group.Success.ShouldBeTrue("the first group of the section nuget is runtime, with patterns and exclude-patterns only");
+
+        foreach (var (name, _) in RuntimeFamily())
+        {
+            Names(group.Groups["in"].Value, name).ShouldBeTrue($"{name} is in the group runtime");
+            Names(group.Groups["out"].Value, name).ShouldBeFalse($"{name} is not excluded from the group runtime");
+        }
+
+        Names(group.Groups["in"].Value, "Microsoft.SourceLink.GitHub").ShouldBeTrue("it asks for System.IO.Hashing, a member of the family");
+        Names(group.Groups["out"].Value, "Microsoft.Extensions.TimeProvider.Testing").ShouldBeTrue("it has versions of its own");
+        section[(group.Index + group.Length)..].ShouldContain("          - 'Microsoft.Extensions.TimeProvider.Testing'\n", Case.Sensitive, "it moves with the tools of the tests");
     }
 
     [Theory]
@@ -109,6 +129,27 @@ public sealed class LtsLineTests
                 .ShouldBe(1, $"the section {ecosystem} has one ignore list");
         }
     }
+
+    /// <summary>The packages of the runtime of .NET that have one version, as Directory.Packages.props pins them.</summary>
+    private static List<(string Name, string Version)> RuntimeFamily() =>
+        XDocument.Load(Path.Combine(Root, "Directory.Packages.props")).Descendants()
+            .Where(e => string.Equals(e.Name.LocalName, "PackageVersion", StringComparison.Ordinal))
+            .Select(e => (Name: (string)e.Attribute("Include")!, Version: (string)e.Attribute("Version")!))
+            .Where(p => string.Equals(p.Name, "Microsoft.Data.Sqlite", StringComparison.Ordinal)
+                || string.Equals(p.Name, "System.IO.Hashing", StringComparison.Ordinal)
+                || (p.Name.StartsWith("Microsoft.Extensions.", StringComparison.Ordinal)
+                    && !string.Equals(p.Name, "Microsoft.Extensions.TimeProvider.Testing", StringComparison.Ordinal)))
+            .ToList();
+
+    /// <summary>Whether a list of patterns of Dependabot names a package; a <c>*</c> stands for any characters.</summary>
+    private static bool Names(string patterns, string package) =>
+        patterns.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Trim()[2..].Trim('\''))
+            .Any(pattern => Regex.IsMatch(
+                package,
+                "^" + Regex.Escape(pattern).Replace("\\*", ".*", StringComparison.Ordinal) + "$",
+                RegexOptions.IgnoreCase,
+                TimeSpan.FromSeconds(1)));
 
     private static string Section(string ecosystem)
     {

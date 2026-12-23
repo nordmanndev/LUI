@@ -11,13 +11,13 @@ namespace Nordmann.LUI.Architecture.Tests;
 /// a <c>csharp</c> block, and the package smoke test and <c>tools/tutorial-check.py</c> compile it). Everywhere else a
 /// page that names a removed member teaches an API that does not exist (issue #263, criterion 2 and its addendum).
 /// <para>
-/// The papers of the work — the decisions in <c>.agents/</c> — are records of what was true when they were written, and
-/// are not read here.
+/// The records of the decisions in <c>docs/adr/</c> are records of what was true when they were written, and are not read
+/// here; the local working folder <c>.agents/</c> is not part of the repository (ADR-0087).
 /// </para>
 /// </summary>
 public sealed partial class RemovedMembersTests
 {
-    /// <summary>The directories that hold no documentation: the papers of the work, build output, dependencies.</summary>
+    /// <summary>The directories that hold no documentation: the local working folder, build output, dependencies.</summary>
     private static readonly string[] SkippedDirectories = [".git", ".github", ".agents", "node_modules", "bin", "obj", "artifacts", "TestResults"];
 
     /// <summary>The marker of a before half: the first line of the <c>text</c> block.</summary>
@@ -154,16 +154,18 @@ public sealed partial class RemovedMembersTests
         relative.Contains("docs/testing.md", StringComparer.Ordinal).ShouldBeTrue("docs/testing.md is read");
         relative.Contains("docs/tutorial/03-the-payload.md", StringComparer.Ordinal).ShouldBeTrue("docs/tutorial/03-the-payload.md is read");
         relative.Contains("CHANGELOG.md", StringComparer.Ordinal).ShouldBeFalse("the changelog is where the migration notes are");
-        relative.Any(page => page.StartsWith(".agents/", StringComparison.Ordinal)).ShouldBeFalse("the papers of the work are records");
+        relative.Any(page => page.StartsWith(".agents/", StringComparison.Ordinal)).ShouldBeFalse("the local working folder is not part of the repository");
+        relative.Any(page => page.StartsWith("docs/adr/", StringComparison.Ordinal)).ShouldBeFalse("the records of the decisions are records");
     }
 
-    /// <summary>The markdown files of the repository that are documentation — every one except the CHANGELOG and the papers of the work.</summary>
+    /// <summary>The markdown files of the repository that are documentation — every one except the CHANGELOG and the records of the decisions.</summary>
     private static IEnumerable<string> Pages() =>
         Directory.EnumerateFiles(Repository.RootPath, "*.md", SearchOption.AllDirectories)
             .Where(file =>
             {
                 var relative = Path.GetRelativePath(Repository.RootPath, file).Replace('\\', '/');
                 return !string.Equals(relative, "CHANGELOG.md", StringComparison.Ordinal)
+                    && !relative.StartsWith("docs/adr/", StringComparison.Ordinal)
                     && !relative.Split('/').Any(part => SkippedDirectories.Contains(part, StringComparer.Ordinal));
             })
             .OrderBy(file => file, StringComparer.Ordinal);

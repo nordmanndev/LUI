@@ -12,7 +12,7 @@ public sealed class FoldProbeTests
     [Fact]
     public void The_sqlite_of_the_package_folds_exactly_like_the_table()
     {
-        FoldProbe.Verify(TokenizerFold.Listed).ShouldBeEmpty();
+        FoldProbe.Verify(TokenizerFold.Listed).Select(m => m.CodePoint).ShouldBeEmpty();
     }
 
     [Fact]
@@ -25,6 +25,15 @@ public sealed class FoldProbeTests
 
         mismatches.Select(m => m.CodePoint).ShouldBe([0x00C9]);
         mismatches[0].Actual.ShouldBe("e");
+    }
+
+    [Fact]
+    public void The_message_of_the_probe_names_code_points_and_not_the_characters()
+    {
+        var message = FoldProbe.Describe([new FoldProbe.Mismatch(0x00C9, "E", "e"), new FoldProbe.Mismatch(0x0301, string.Empty, Actual: null)]);
+
+        message.ShouldContain("U+00C9 folds to U+0065, the table says U+0045");
+        message.ShouldContain("U+0301 folds to nothing, the table says nothing");
     }
 
     [Fact]

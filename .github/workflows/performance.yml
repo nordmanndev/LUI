@@ -13,7 +13,7 @@ name: Performance
 on:
   schedule:
     # 03:17 UTC on Monday — one number of the week, not every night (issue #124): the schedule runs on the
-    # default branch, the number of the week is thereby the stable line of `main`; `dev` is measured by hand.
+    # default branch, the number of the week is thereby the stable line of `main`; a branch is measured by hand.
     - cron: '17 3 * * 1'
   workflow_dispatch:
     inputs:
@@ -73,7 +73,7 @@ jobs:
           JSON
 
       - name: Build
-        run: dotnet build Lui.sln --configuration Release --no-restore
+        run: dotnet build Nordmann.LUI.slnx --configuration Release --no-restore
 
       # The machine of this run, written down: a number without a machine is a
       # rumour (docs/benchmarks.md).
@@ -147,7 +147,7 @@ jobs:
 
   # The record is written by a job of its own (issue #177): this job has the token to write and runs nothing of the repository —
   # it takes the text the job above made and puts it in a file on the branch perf/latest, for a person to look at. It never
-  # touches main, dev or the branch of a release.
+  # touches main or the branch of a Feature.
   record:
     name: The record of the run · perf/latest
     needs: budgets

@@ -382,13 +382,27 @@ public sealed class OpenCallTests
 
         // in the middle of DropIndex — its handles are marked, its definitions not read again — the call is let go: it comes to the lock,
         // and has to find it taken
+        var reloaded = false;
         catalog.AfterHandlesMarked = () =>
         {
             catalog.AfterHandlesMarked = null;
+
+            // the reload of DropIndex has read the file and not yet replaced the snapshot. With the lock the call cannot pass, and there is
+            // nothing to wait for. Without it the call goes first, however late its thread runs: the fault shows every time (#413)
+            catalog.StoredIndexes.BeforeSwap = () =>
+            {
+                catalog.StoredIndexes.BeforeSwap = null;
+                reloaded = true;
+                if (!catalog.HoldsHandleLock)
+                {
+                    opener.Join(Deadline).ShouldBeTrue("the call takes the lock that DropIndex let go of");
+                }
+            };
             go.Set();
             _ = opener.Join(TimeSpan.FromMilliseconds(500));
         };
         catalog.DropIndex("tags");
+        reloaded.ShouldBeTrue("DropIndex read the definitions again");
         opener.Join(Deadline).ShouldBeTrue("the call ended");
         catalog.Create(Tags);
 

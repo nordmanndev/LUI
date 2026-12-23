@@ -120,7 +120,7 @@ internal sealed class LinkedTextSource : LinkedSource
         $"CREATE TEMP TABLE IF NOT EXISTS {ChangedRows} (key TEXT PRIMARY KEY, text_hash INTEGER NOT NULL) WITHOUT ROWID; DELETE FROM {ChangedRows}; "
         + $"INSERT INTO {ChangedRows}(key, text_hash) SELECT {Key}, {TextHash.Of(_text)} FROM {ContentTable} h "
         + $"LEFT JOIN {EntryTable} s ON s.key = {Key} WHERE {RowsOfTheBatch("$from")} AND {Key} <= $to AND {Indexable} "
-        + $"AND (s.key IS NULL OR s.sort_rank IS NOT {RankValue} OR s.text_hash IS NOT {TextHash.Of(_text)});";
+        + $"AND (s.key IS NULL OR s.sort_rank IS NOT {RankValue} OR {HasOldPrefixKeys} OR s.text_hash IS NOT {TextHash.Of(_text)});";
 
     internal override string BatchDropReplacedSql =>
         $"DELETE FROM {FtsTable} WHERE rowid IN (SELECT s.fts_rowid FROM {ChangedRows} c CROSS JOIN {EntryTable} s ON s.key = c.key);";

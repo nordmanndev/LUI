@@ -34,7 +34,7 @@ CREATE TABLE lui_tags_content (
     weight      INTEGER NOT NULL CHECK (weight BETWEEN 0 AND 536870911),
     priority    INTEGER NOT NULL DEFAULT 3 CHECK (priority BETWEEN 0 AND 3),
     payload     BLOB,
-    search_text TEXT GENERATED ALWAYS AS (replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(text, 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss')) VIRTUAL,
+    search_text TEXT GENERATED ALWAYS AS (replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(text, char(65534), char(65533)), char(65535), char(65533)), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss')) VIRTUAL,
     prefix_1    TEXT GENERATED ALWAYS AS (substr(lower(replace(search_text, '#', '')), 1, 1)) STORED,
     prefix_2    TEXT GENERATED ALWAYS AS (substr(lower(replace(search_text, '#', '')), 1, 2)) STORED,
     fts_rowid   INTEGER GENERATED ALWAYS AS ((priority << 61) | ((536870911 - weight) << 32) | doc_id) STORED

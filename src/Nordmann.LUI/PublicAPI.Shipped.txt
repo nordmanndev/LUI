@@ -1,0 +1,700 @@
+#nullable enable
+const Nordmann.LUI.LuiQueryOptions.CandidatesLimit = 100000 -> int
+const Nordmann.LUI.LuiQueryOptions.MaxResultsLimit = 1000 -> int
+const Nordmann.LUI.LuiSyncOptions.MaxBatchSize = 1000000 -> int
+Nordmann.LUI.ILuiPayloadSerializer<TPayload>
+Nordmann.LUI.ILuiPayloadSerializer<TPayload>.Deserialize(System.ReadOnlySpan<byte> bytes) -> TPayload
+Nordmann.LUI.ILuiPayloadSerializer<TPayload>.Format.get -> string!
+Nordmann.LUI.ILuiPayloadSerializer<TPayload>.Serialize(TPayload payload) -> byte[]!
+Nordmann.LUI.ILuiSimilarity
+Nordmann.LUI.ILuiSimilarity.Similarity(string! query, string! text) -> double
+Nordmann.LUI.LuiCatalog
+Nordmann.LUI.LuiCatalog.ApplyPending(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> int
+Nordmann.LUI.LuiCatalog.Check(string! name) -> Nordmann.LUI.LuiIntegrityReport!
+Nordmann.LUI.LuiCatalog.Count(string! name) -> long
+Nordmann.LUI.LuiCatalog.Create(params Nordmann.LUI.LuiIndexDefinitionBase![]! definitions) -> void
+Nordmann.LUI.LuiCatalog.Create<TKey, TPayload>(Nordmann.LUI.LuiIndexDefinition<TKey, TPayload>! definition) -> Nordmann.LUI.LuiEmbeddedIndex<TKey, TPayload>!
+Nordmann.LUI.LuiCatalog.Create<TKey, TPayload>(Nordmann.LUI.LuiLinkedIndexDefinition<TKey, TPayload>! definition) -> Nordmann.LUI.LuiLinkedIndex<TKey, TPayload>!
+Nordmann.LUI.LuiCatalog.Create<TKey>(Nordmann.LUI.LuiIndexDefinition<TKey>! definition) -> Nordmann.LUI.LuiEmbeddedIndex<TKey>!
+Nordmann.LUI.LuiCatalog.Create<TKey>(Nordmann.LUI.LuiLinkedIndexDefinition<TKey>! definition) -> Nordmann.LUI.LuiLinkedIndex<TKey>!
+Nordmann.LUI.LuiCatalog.Dispose() -> void
+Nordmann.LUI.LuiCatalog.DropIndex(string! name, bool dropTriggers = false) -> bool
+Nordmann.LUI.LuiCatalog.Index<TKey, TPayload>(Nordmann.LUI.LuiIndexDefinition<TKey, TPayload>! definition) -> Nordmann.LUI.LuiEmbeddedIndex<TKey, TPayload>!
+Nordmann.LUI.LuiCatalog.Index<TKey, TPayload>(Nordmann.LUI.LuiLinkedIndexDefinition<TKey, TPayload>! definition) -> Nordmann.LUI.LuiLinkedIndex<TKey, TPayload>!
+Nordmann.LUI.LuiCatalog.Index<TKey>(Nordmann.LUI.LuiIndexDefinition<TKey>! definition) -> Nordmann.LUI.LuiEmbeddedIndex<TKey>!
+Nordmann.LUI.LuiCatalog.Index<TKey>(Nordmann.LUI.LuiLinkedIndexDefinition<TKey>! definition) -> Nordmann.LUI.LuiLinkedIndex<TKey>!
+Nordmann.LUI.LuiCatalog.Indexes() -> System.Collections.Generic.IReadOnlyList<Nordmann.LUI.LuiIndexInfo!>!
+Nordmann.LUI.LuiCatalog.Initialize(Nordmann.LUI.LuiInitializeOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nordmann.LUI.LuiInitializeReport!
+Nordmann.LUI.LuiCatalog.IsReadOnly.get -> bool
+Nordmann.LUI.LuiCatalog.Optimize(string! name) -> void
+Nordmann.LUI.LuiCatalog.Path.get -> string!
+Nordmann.LUI.LuiCatalog.Rebuild(string! name) -> void
+Nordmann.LUI.LuiCatalog.WarmUpTypoDictionaries(System.Collections.Generic.IEnumerable<string!>! names, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> void
+Nordmann.LUI.LuiCatalog.WarmUpTypoDictionaries(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> void
+Nordmann.LUI.LuiCatalogNotFoundException
+Nordmann.LUI.LuiCatalogNotFoundException.LuiCatalogNotFoundException(string! path) -> void
+Nordmann.LUI.LuiCatalogNotFoundException.Path.get -> string!
+Nordmann.LUI.LuiCatalogOptions
+Nordmann.LUI.LuiCatalogOptions.<Clone>$() -> Nordmann.LUI.LuiCatalogOptions!
+Nordmann.LUI.LuiCatalogOptions.Equals(Nordmann.LUI.LuiCatalogOptions? other) -> bool
+Nordmann.LUI.LuiCatalogOptions.LuiCatalogOptions() -> void
+Nordmann.LUI.LuiCatalogOptions.Payloads.get -> Nordmann.LUI.LuiPayloadRegistry?
+Nordmann.LUI.LuiCatalogOptions.Payloads.init -> void
+Nordmann.LUI.LuiCatalogOptions.Pragmas.get -> Nordmann.LUI.LuiPragmas!
+Nordmann.LUI.LuiCatalogOptions.Pragmas.init -> void
+Nordmann.LUI.LuiCatalogOptions.TimeProvider.get -> System.TimeProvider!
+Nordmann.LUI.LuiCatalogOptions.TimeProvider.init -> void
+Nordmann.LUI.LuiConfigurationException
+Nordmann.LUI.LuiConfigurationException.LuiConfigurationException() -> void
+Nordmann.LUI.LuiConfigurationException.LuiConfigurationException(string! message) -> void
+Nordmann.LUI.LuiConfigurationException.LuiConfigurationException(string! message, System.Exception! innerException) -> void
+Nordmann.LUI.LuiCorrectionExplanation
+Nordmann.LUI.LuiCorrectionExplanation.CorrectedTo.get -> string?
+Nordmann.LUI.LuiCorrectionExplanation.CorrectedTo.init -> void
+Nordmann.LUI.LuiCorrectionExplanation.Distance.get -> int?
+Nordmann.LUI.LuiCorrectionExplanation.Distance.init -> void
+Nordmann.LUI.LuiCorrectionExplanation.LuiCorrectionExplanation() -> void
+Nordmann.LUI.LuiCorrectionExplanation.Outcome.get -> Nordmann.LUI.LuiCorrectionOutcome
+Nordmann.LUI.LuiCorrectionExplanation.Outcome.init -> void
+Nordmann.LUI.LuiCorrectionExplanation.Variants.get -> System.Collections.Generic.IReadOnlyList<Nordmann.LUI.LuiCorrectionVariant!>!
+Nordmann.LUI.LuiCorrectionExplanation.Variants.init -> void
+Nordmann.LUI.LuiCorrectionOutcome
+Nordmann.LUI.LuiCorrectionOutcome.Corrected = 0 -> Nordmann.LUI.LuiCorrectionOutcome
+Nordmann.LUI.LuiCorrectionOutcome.DictionaryNotReady = 5 -> Nordmann.LUI.LuiCorrectionOutcome
+Nordmann.LUI.LuiCorrectionOutcome.FoundAtWordStart = 2 -> Nordmann.LUI.LuiCorrectionOutcome
+Nordmann.LUI.LuiCorrectionOutcome.NothingNear = 1 -> Nordmann.LUI.LuiCorrectionOutcome
+Nordmann.LUI.LuiCorrectionOutcome.SwitchedOff = 4 -> Nordmann.LUI.LuiCorrectionOutcome
+Nordmann.LUI.LuiCorrectionOutcome.TooShort = 3 -> Nordmann.LUI.LuiCorrectionOutcome
+Nordmann.LUI.LuiCorrectionVariant
+Nordmann.LUI.LuiCorrectionVariant.<Clone>$() -> Nordmann.LUI.LuiCorrectionVariant!
+Nordmann.LUI.LuiCorrectionVariant.Candidates.get -> int
+Nordmann.LUI.LuiCorrectionVariant.Candidates.init -> void
+Nordmann.LUI.LuiCorrectionVariant.Distance.get -> int
+Nordmann.LUI.LuiCorrectionVariant.Distance.init -> void
+Nordmann.LUI.LuiCorrectionVariant.Equals(Nordmann.LUI.LuiCorrectionVariant? other) -> bool
+Nordmann.LUI.LuiCorrectionVariant.LuiCorrectionVariant() -> void
+Nordmann.LUI.LuiCorrectionVariant.Text.get -> string!
+Nordmann.LUI.LuiCorrectionVariant.Text.init -> void
+Nordmann.LUI.LuiDefinitionMismatchException
+Nordmann.LUI.LuiDefinitionMismatchException.IndexName.get -> string!
+Nordmann.LUI.LuiDefinitionMismatchException.LuiDefinitionMismatchException(string! indexName, string! stored, string! requested) -> void
+Nordmann.LUI.LuiDefinitionMismatchException.Requested.get -> string!
+Nordmann.LUI.LuiDefinitionMismatchException.Stored.get -> string!
+Nordmann.LUI.LuiEmbeddedIndex<TKey, TPayload>
+Nordmann.LUI.LuiEmbeddedIndex<TKey, TPayload>.Check(System.Collections.Generic.IEnumerable<Nordmann.LUI.LuiEntry<TKey, TPayload>!>! entries, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nordmann.LUI.LuiIntegrityReport!
+Nordmann.LUI.LuiEmbeddedIndex<TKey, TPayload>.CheckPayloads(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nordmann.LUI.LuiPayloadCheck<TKey>!
+Nordmann.LUI.LuiEmbeddedIndex<TKey, TPayload>.Rebuild() -> void
+Nordmann.LUI.LuiEmbeddedIndex<TKey, TPayload>.Remove(TKey key, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null) -> bool
+Nordmann.LUI.LuiEmbeddedIndex<TKey, TPayload>.Sync(System.Collections.Generic.IAsyncEnumerable<Nordmann.LUI.LuiEntry<TKey, TPayload>!>! entries, Nordmann.LUI.LuiSyncOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nordmann.LUI.LuiSyncReport!
+Nordmann.LUI.LuiEmbeddedIndex<TKey, TPayload>.Sync(System.Collections.Generic.IEnumerable<Nordmann.LUI.LuiEntry<TKey, TPayload>!>! entries, Nordmann.LUI.LuiSyncOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nordmann.LUI.LuiSyncReport!
+Nordmann.LUI.LuiEmbeddedIndex<TKey, TPayload>.UpdatePriority(TKey key, Nordmann.LUI.LuiPriority priority, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null) -> bool
+Nordmann.LUI.LuiEmbeddedIndex<TKey, TPayload>.UpdateWeight(TKey key, int weight, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null) -> bool
+Nordmann.LUI.LuiEmbeddedIndex<TKey, TPayload>.Upsert(Nordmann.LUI.LuiEntry<TKey, TPayload>! entry, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null) -> void
+Nordmann.LUI.LuiEmbeddedIndex<TKey, TPayload>.Upsert(TKey key, string! text, TPayload payload, int weight = 0, Nordmann.LUI.LuiPriority priority = Nordmann.LUI.LuiPriority.Normal, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null) -> void
+Nordmann.LUI.LuiEmbeddedIndex<TKey, TPayload>.UpsertMany(System.Collections.Generic.IEnumerable<Nordmann.LUI.LuiEntry<TKey, TPayload>!>! entries, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> int
+Nordmann.LUI.LuiEmbeddedIndex<TKey>
+Nordmann.LUI.LuiEmbeddedIndex<TKey>.Check(System.Collections.Generic.IEnumerable<Nordmann.LUI.LuiEntry<TKey>!>! entries, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nordmann.LUI.LuiIntegrityReport!
+Nordmann.LUI.LuiEmbeddedIndex<TKey>.Rebuild() -> void
+Nordmann.LUI.LuiEmbeddedIndex<TKey>.Remove(TKey key, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null) -> bool
+Nordmann.LUI.LuiEmbeddedIndex<TKey>.Sync(System.Collections.Generic.IAsyncEnumerable<Nordmann.LUI.LuiEntry<TKey>!>! entries, Nordmann.LUI.LuiSyncOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nordmann.LUI.LuiSyncReport!
+Nordmann.LUI.LuiEmbeddedIndex<TKey>.Sync(System.Collections.Generic.IEnumerable<Nordmann.LUI.LuiEntry<TKey>!>! entries, Nordmann.LUI.LuiSyncOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nordmann.LUI.LuiSyncReport!
+Nordmann.LUI.LuiEmbeddedIndex<TKey>.UpdatePriority(TKey key, Nordmann.LUI.LuiPriority priority, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null) -> bool
+Nordmann.LUI.LuiEmbeddedIndex<TKey>.UpdateWeight(TKey key, int weight, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null) -> bool
+Nordmann.LUI.LuiEmbeddedIndex<TKey>.Upsert(Nordmann.LUI.LuiEntry<TKey>! entry, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null) -> void
+Nordmann.LUI.LuiEmbeddedIndex<TKey>.Upsert(TKey key, string! text, int weight = 0, Nordmann.LUI.LuiPriority priority = Nordmann.LUI.LuiPriority.Normal, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null) -> void
+Nordmann.LUI.LuiEmbeddedIndex<TKey>.UpsertMany(System.Collections.Generic.IEnumerable<Nordmann.LUI.LuiEntry<TKey>!>! entries, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> int
+Nordmann.LUI.LuiEmbeddedIndexBuilder
+Nordmann.LUI.LuiEmbeddedIndexBuilder.GermanTransliteration(bool enabled) -> Nordmann.LUI.LuiEmbeddedIndexBuilder!
+Nordmann.LUI.LuiEmbeddedIndexBuilder.LinkTo(string! table, string! key, string! text, string? weight = null, string? priority = null) -> Nordmann.LUI.LuiLinkedIndexBuilder!
+Nordmann.LUI.LuiEmbeddedIndexBuilder.Similarity(Nordmann.LUI.ILuiSimilarity! similarity) -> Nordmann.LUI.LuiEmbeddedIndexBuilder!
+Nordmann.LUI.LuiEmbeddedIndexBuilder.TypoTolerance(Nordmann.LUI.LuiTypoDistance distance = Nordmann.LUI.LuiTypoDistance.OneError) -> Nordmann.LUI.LuiEmbeddedIndexBuilder!
+Nordmann.LUI.LuiEntry<TKey, TPayload>
+Nordmann.LUI.LuiEntry<TKey, TPayload>.<Clone>$() -> Nordmann.LUI.LuiEntry<TKey, TPayload>!
+Nordmann.LUI.LuiEntry<TKey, TPayload>.Equals(Nordmann.LUI.LuiEntry<TKey, TPayload>? other) -> bool
+Nordmann.LUI.LuiEntry<TKey, TPayload>.Key.get -> TKey
+Nordmann.LUI.LuiEntry<TKey, TPayload>.LuiEntry(TKey key, string! text, TPayload payload) -> void
+Nordmann.LUI.LuiEntry<TKey, TPayload>.Payload.get -> TPayload
+Nordmann.LUI.LuiEntry<TKey, TPayload>.Priority.get -> Nordmann.LUI.LuiPriority
+Nordmann.LUI.LuiEntry<TKey, TPayload>.Priority.init -> void
+Nordmann.LUI.LuiEntry<TKey, TPayload>.Text.get -> string!
+Nordmann.LUI.LuiEntry<TKey, TPayload>.Weight.get -> int
+Nordmann.LUI.LuiEntry<TKey, TPayload>.Weight.init -> void
+Nordmann.LUI.LuiEntry<TKey>
+Nordmann.LUI.LuiEntry<TKey>.<Clone>$() -> Nordmann.LUI.LuiEntry<TKey>!
+Nordmann.LUI.LuiEntry<TKey>.Equals(Nordmann.LUI.LuiEntry<TKey>? other) -> bool
+Nordmann.LUI.LuiEntry<TKey>.Key.get -> TKey
+Nordmann.LUI.LuiEntry<TKey>.LuiEntry(TKey key, string! text) -> void
+Nordmann.LUI.LuiEntry<TKey>.Priority.get -> Nordmann.LUI.LuiPriority
+Nordmann.LUI.LuiEntry<TKey>.Priority.init -> void
+Nordmann.LUI.LuiEntry<TKey>.Text.get -> string!
+Nordmann.LUI.LuiEntry<TKey>.Weight.get -> int
+Nordmann.LUI.LuiEntry<TKey>.Weight.init -> void
+Nordmann.LUI.LuiEnvironmentException
+Nordmann.LUI.LuiEnvironmentException.LuiEnvironmentException(string! message) -> void
+Nordmann.LUI.LuiEnvironmentException.LuiEnvironmentException(string! message, System.Exception! innerException) -> void
+Nordmann.LUI.LuiException
+Nordmann.LUI.LuiException.LuiException() -> void
+Nordmann.LUI.LuiException.LuiException(string! message) -> void
+Nordmann.LUI.LuiException.LuiException(string! message, System.Exception! innerException) -> void
+Nordmann.LUI.LuiExplanation
+Nordmann.LUI.LuiExplanation.Correction.get -> Nordmann.LUI.LuiCorrectionExplanation!
+Nordmann.LUI.LuiExplanation.Correction.init -> void
+Nordmann.LUI.LuiExplanation.LuiExplanation() -> void
+Nordmann.LUI.LuiFormatException
+Nordmann.LUI.LuiFormatException.FoundFormat.get -> int
+Nordmann.LUI.LuiFormatException.Path.get -> string!
+Nordmann.LUI.LuiFormatException.SupportedFormat.get -> int
+Nordmann.LUI.LuiHit<TKey, TPayload>
+Nordmann.LUI.LuiHit<TKey, TPayload>.<Clone>$() -> Nordmann.LUI.LuiHit<TKey, TPayload>!
+Nordmann.LUI.LuiHit<TKey, TPayload>.AtWordStart.get -> bool
+Nordmann.LUI.LuiHit<TKey, TPayload>.AtWordStart.init -> void
+Nordmann.LUI.LuiHit<TKey, TPayload>.Equals(Nordmann.LUI.LuiHit<TKey, TPayload>? other) -> bool
+Nordmann.LUI.LuiHit<TKey, TPayload>.Key.get -> TKey
+Nordmann.LUI.LuiHit<TKey, TPayload>.Key.init -> void
+Nordmann.LUI.LuiHit<TKey, TPayload>.LuiHit() -> void
+Nordmann.LUI.LuiHit<TKey, TPayload>.Payload.get -> TPayload
+Nordmann.LUI.LuiHit<TKey, TPayload>.Payload.init -> void
+Nordmann.LUI.LuiHit<TKey, TPayload>.Priority.get -> Nordmann.LUI.LuiPriority
+Nordmann.LUI.LuiHit<TKey, TPayload>.Priority.init -> void
+Nordmann.LUI.LuiHit<TKey, TPayload>.Similarity.get -> double
+Nordmann.LUI.LuiHit<TKey, TPayload>.Similarity.init -> void
+Nordmann.LUI.LuiHit<TKey, TPayload>.Text.get -> string!
+Nordmann.LUI.LuiHit<TKey, TPayload>.Text.init -> void
+Nordmann.LUI.LuiHit<TKey, TPayload>.Weight.get -> int
+Nordmann.LUI.LuiHit<TKey, TPayload>.Weight.init -> void
+Nordmann.LUI.LuiHit<TKey>
+Nordmann.LUI.LuiHit<TKey>.<Clone>$() -> Nordmann.LUI.LuiHit<TKey>!
+Nordmann.LUI.LuiHit<TKey>.AtWordStart.get -> bool
+Nordmann.LUI.LuiHit<TKey>.AtWordStart.init -> void
+Nordmann.LUI.LuiHit<TKey>.Equals(Nordmann.LUI.LuiHit<TKey>? other) -> bool
+Nordmann.LUI.LuiHit<TKey>.Key.get -> TKey
+Nordmann.LUI.LuiHit<TKey>.Key.init -> void
+Nordmann.LUI.LuiHit<TKey>.LuiHit() -> void
+Nordmann.LUI.LuiHit<TKey>.Priority.get -> Nordmann.LUI.LuiPriority
+Nordmann.LUI.LuiHit<TKey>.Priority.init -> void
+Nordmann.LUI.LuiHit<TKey>.Similarity.get -> double
+Nordmann.LUI.LuiHit<TKey>.Similarity.init -> void
+Nordmann.LUI.LuiHit<TKey>.Text.get -> string!
+Nordmann.LUI.LuiHit<TKey>.Text.init -> void
+Nordmann.LUI.LuiHit<TKey>.Weight.get -> int
+Nordmann.LUI.LuiHit<TKey>.Weight.init -> void
+Nordmann.LUI.LuiIndex<TKey, TPayload>
+Nordmann.LUI.LuiIndex<TKey, TPayload>.Check() -> Nordmann.LUI.LuiIntegrityReport!
+Nordmann.LUI.LuiIndex<TKey, TPayload>.Count() -> long
+Nordmann.LUI.LuiIndex<TKey, TPayload>.Kind.get -> Nordmann.LUI.LuiIndexKind
+Nordmann.LUI.LuiIndex<TKey, TPayload>.Name.get -> string!
+Nordmann.LUI.LuiIndex<TKey, TPayload>.Optimize() -> void
+Nordmann.LUI.LuiIndex<TKey, TPayload>.Query(string! text) -> Nordmann.LUI.LuiQuery<TKey, TPayload>!
+Nordmann.LUI.LuiIndex<TKey, TPayload>.RebuildTypoDictionary(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> void
+Nordmann.LUI.LuiIndex<TKey, TPayload>.Search(string! text, Nordmann.LUI.LuiQueryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nordmann.LUI.LuiResult<TKey, TPayload>!
+Nordmann.LUI.LuiIndex<TKey, TPayload>.TypoDictionaryState.get -> Nordmann.LUI.LuiTypoDictionaryState
+Nordmann.LUI.LuiIndex<TKey, TPayload>.TypoDistance.get -> Nordmann.LUI.LuiTypoDistance
+Nordmann.LUI.LuiIndex<TKey, TPayload>.WarmUpTypoDictionary(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> void
+Nordmann.LUI.LuiIndex<TKey>
+Nordmann.LUI.LuiIndex<TKey>.Check() -> Nordmann.LUI.LuiIntegrityReport!
+Nordmann.LUI.LuiIndex<TKey>.Count() -> long
+Nordmann.LUI.LuiIndex<TKey>.Kind.get -> Nordmann.LUI.LuiIndexKind
+Nordmann.LUI.LuiIndex<TKey>.Name.get -> string!
+Nordmann.LUI.LuiIndex<TKey>.Optimize() -> void
+Nordmann.LUI.LuiIndex<TKey>.Query(string! text) -> Nordmann.LUI.LuiQuery<TKey>!
+Nordmann.LUI.LuiIndex<TKey>.RebuildTypoDictionary(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> void
+Nordmann.LUI.LuiIndex<TKey>.Search(string! text, Nordmann.LUI.LuiQueryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nordmann.LUI.LuiResult<TKey>!
+Nordmann.LUI.LuiIndex<TKey>.TypoDictionaryState.get -> Nordmann.LUI.LuiTypoDictionaryState
+Nordmann.LUI.LuiIndex<TKey>.TypoDistance.get -> Nordmann.LUI.LuiTypoDistance
+Nordmann.LUI.LuiIndex<TKey>.WarmUpTypoDictionary(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> void
+Nordmann.LUI.LuiIndexDefinition<TKey, TPayload>
+Nordmann.LUI.LuiIndexDefinition<TKey, TPayload>.LuiIndexDefinition(string! name, System.Func<Nordmann.LUI.LuiIndexKindBuilder!, Nordmann.LUI.LuiEmbeddedIndexBuilder!>! index) -> void
+Nordmann.LUI.LuiIndexDefinition<TKey>
+Nordmann.LUI.LuiIndexDefinition<TKey>.LuiIndexDefinition(string! name, System.Func<Nordmann.LUI.LuiIndexKindBuilder!, Nordmann.LUI.LuiEmbeddedIndexBuilder!>! index) -> void
+Nordmann.LUI.LuiIndexDefinitionBase
+Nordmann.LUI.LuiIndexDefinitionBase.KeyType.get -> System.Type!
+Nordmann.LUI.LuiIndexDefinitionBase.Name.get -> string!
+Nordmann.LUI.LuiIndexDefinitionBase.PayloadType.get -> System.Type?
+Nordmann.LUI.LuiIndexDefinitionBase.Source.get -> Nordmann.LUI.LuiIndexSource
+Nordmann.LUI.LuiIndexInfo
+Nordmann.LUI.LuiIndexInfo.<Clone>$() -> Nordmann.LUI.LuiIndexInfo!
+Nordmann.LUI.LuiIndexInfo.Equals(Nordmann.LUI.LuiIndexInfo? other) -> bool
+Nordmann.LUI.LuiIndexInfo.KeyType.get -> Nordmann.LUI.LuiKeyType
+Nordmann.LUI.LuiIndexInfo.KeyType.init -> void
+Nordmann.LUI.LuiIndexInfo.Kind.get -> Nordmann.LUI.LuiIndexKind
+Nordmann.LUI.LuiIndexInfo.Kind.init -> void
+Nordmann.LUI.LuiIndexInfo.LuiIndexInfo() -> void
+Nordmann.LUI.LuiIndexInfo.Name.get -> string!
+Nordmann.LUI.LuiIndexInfo.Name.init -> void
+Nordmann.LUI.LuiIndexInfo.NeedsInitialization.get -> Nordmann.LUI.LuiInitializationNeeds
+Nordmann.LUI.LuiIndexInfo.NeedsInitialization.init -> void
+Nordmann.LUI.LuiIndexInfo.PayloadFormat.get -> string?
+Nordmann.LUI.LuiIndexInfo.PayloadFormat.init -> void
+Nordmann.LUI.LuiIndexInfo.PayloadType.get -> string?
+Nordmann.LUI.LuiIndexInfo.PayloadType.init -> void
+Nordmann.LUI.LuiIndexInfo.Source.get -> Nordmann.LUI.LuiIndexSource
+Nordmann.LUI.LuiIndexInfo.Source.init -> void
+Nordmann.LUI.LuiIndexInfo.TypoDictionaryState.get -> Nordmann.LUI.LuiTypoDictionaryState
+Nordmann.LUI.LuiIndexInfo.TypoDictionaryState.init -> void
+Nordmann.LUI.LuiIndexInfo.TypoDistance.get -> Nordmann.LUI.LuiTypoDistance
+Nordmann.LUI.LuiIndexInfo.TypoDistance.init -> void
+Nordmann.LUI.LuiIndexKind
+Nordmann.LUI.LuiIndexKind.MultiWord = 1 -> Nordmann.LUI.LuiIndexKind
+Nordmann.LUI.LuiIndexKind.SingleWord = 0 -> Nordmann.LUI.LuiIndexKind
+Nordmann.LUI.LuiIndexKindBuilder
+Nordmann.LUI.LuiIndexKindBuilder.MultiWord() -> Nordmann.LUI.LuiEmbeddedIndexBuilder!
+Nordmann.LUI.LuiIndexKindBuilder.SingleWord() -> Nordmann.LUI.LuiEmbeddedIndexBuilder!
+Nordmann.LUI.LuiIndexNotFoundException
+Nordmann.LUI.LuiIndexNotFoundException.IndexName.get -> string!
+Nordmann.LUI.LuiIndexNotFoundException.LuiIndexNotFoundException(string! indexName) -> void
+Nordmann.LUI.LuiIndexSource
+Nordmann.LUI.LuiIndexSource.Embedded = 0 -> Nordmann.LUI.LuiIndexSource
+Nordmann.LUI.LuiIndexSource.Linked = 1 -> Nordmann.LUI.LuiIndexSource
+Nordmann.LUI.LuiInitializationNeeds
+Nordmann.LUI.LuiInitializationNeeds.InitialSync = 4 -> Nordmann.LUI.LuiInitializationNeeds
+Nordmann.LUI.LuiInitializationNeeds.InitialSyncRunningElsewhere = 8 -> Nordmann.LUI.LuiInitializationNeeds
+Nordmann.LUI.LuiInitializationNeeds.None = 0 -> Nordmann.LUI.LuiInitializationNeeds
+Nordmann.LUI.LuiInitializationNeeds.StaleTriggers = 2 -> Nordmann.LUI.LuiInitializationNeeds
+Nordmann.LUI.LuiInitializationNeeds.Triggers = 1 -> Nordmann.LUI.LuiInitializationNeeds
+Nordmann.LUI.LuiInitializationNeeds.TypoDictionary = 16 -> Nordmann.LUI.LuiInitializationNeeds
+Nordmann.LUI.LuiInitializeException
+Nordmann.LUI.LuiInitializeException.Errors.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Exception!>!
+Nordmann.LUI.LuiInitializeException.Report.get -> Nordmann.LUI.LuiInitializeReport!
+Nordmann.LUI.LuiInitializeIndexReport
+Nordmann.LUI.LuiInitializeIndexReport.<Clone>$() -> Nordmann.LUI.LuiInitializeIndexReport!
+Nordmann.LUI.LuiInitializeIndexReport.Elapsed.get -> System.TimeSpan
+Nordmann.LUI.LuiInitializeIndexReport.Elapsed.init -> void
+Nordmann.LUI.LuiInitializeIndexReport.Equals(Nordmann.LUI.LuiInitializeIndexReport? other) -> bool
+Nordmann.LUI.LuiInitializeIndexReport.Failed.get -> bool
+Nordmann.LUI.LuiInitializeIndexReport.Failed.init -> void
+Nordmann.LUI.LuiInitializeIndexReport.FailedStep.get -> Nordmann.LUI.LuiInitializeStep?
+Nordmann.LUI.LuiInitializeIndexReport.FailedStep.init -> void
+Nordmann.LUI.LuiInitializeIndexReport.LuiInitializeIndexReport() -> void
+Nordmann.LUI.LuiInitializeIndexReport.Name.get -> string!
+Nordmann.LUI.LuiInitializeIndexReport.Name.init -> void
+Nordmann.LUI.LuiInitializeIndexReport.PendingApplied.get -> int
+Nordmann.LUI.LuiInitializeIndexReport.PendingApplied.init -> void
+Nordmann.LUI.LuiInitializeIndexReport.Skipped.get -> Nordmann.LUI.LuiInitializationNeeds
+Nordmann.LUI.LuiInitializeIndexReport.Skipped.init -> void
+Nordmann.LUI.LuiInitializeIndexReport.Sync.get -> Nordmann.LUI.LuiLinkedSyncReport?
+Nordmann.LUI.LuiInitializeIndexReport.Sync.init -> void
+Nordmann.LUI.LuiInitializeIndexReport.TriggersInstalled.get -> bool
+Nordmann.LUI.LuiInitializeIndexReport.TriggersInstalled.init -> void
+Nordmann.LUI.LuiInitializeIndexReport.TypoDictionaryBuilt.get -> bool
+Nordmann.LUI.LuiInitializeIndexReport.TypoDictionaryBuilt.init -> void
+Nordmann.LUI.LuiInitializeOptions
+Nordmann.LUI.LuiInitializeOptions.<Clone>$() -> Nordmann.LUI.LuiInitializeOptions!
+Nordmann.LUI.LuiInitializeOptions.ApplyPending.get -> bool
+Nordmann.LUI.LuiInitializeOptions.ApplyPending.init -> void
+Nordmann.LUI.LuiInitializeOptions.Equals(Nordmann.LUI.LuiInitializeOptions? other) -> bool
+Nordmann.LUI.LuiInitializeOptions.Indexes.get -> System.Collections.Generic.IReadOnlyCollection<Nordmann.LUI.LuiIndexDefinitionBase!>?
+Nordmann.LUI.LuiInitializeOptions.Indexes.init -> void
+Nordmann.LUI.LuiInitializeOptions.InitialSync.get -> bool
+Nordmann.LUI.LuiInitializeOptions.InitialSync.init -> void
+Nordmann.LUI.LuiInitializeOptions.InstallTriggers.get -> bool
+Nordmann.LUI.LuiInitializeOptions.InstallTriggers.init -> void
+Nordmann.LUI.LuiInitializeOptions.LuiInitializeOptions() -> void
+Nordmann.LUI.LuiInitializeOptions.Progress.get -> System.IProgress<Nordmann.LUI.LuiInitializeProgress!>?
+Nordmann.LUI.LuiInitializeOptions.Progress.init -> void
+Nordmann.LUI.LuiInitializeOptions.Sync.get -> Nordmann.LUI.LuiSyncOptions?
+Nordmann.LUI.LuiInitializeOptions.Sync.init -> void
+Nordmann.LUI.LuiInitializeOptions.WarmUpTypoDictionaries.get -> bool
+Nordmann.LUI.LuiInitializeOptions.WarmUpTypoDictionaries.init -> void
+Nordmann.LUI.LuiInitializeProgress
+Nordmann.LUI.LuiInitializeProgress.<Clone>$() -> Nordmann.LUI.LuiInitializeProgress!
+Nordmann.LUI.LuiInitializeProgress.Equals(Nordmann.LUI.LuiInitializeProgress? other) -> bool
+Nordmann.LUI.LuiInitializeProgress.IndexName.get -> string!
+Nordmann.LUI.LuiInitializeProgress.IndexName.init -> void
+Nordmann.LUI.LuiInitializeProgress.LuiInitializeProgress() -> void
+Nordmann.LUI.LuiInitializeProgress.Step.get -> Nordmann.LUI.LuiInitializeStep
+Nordmann.LUI.LuiInitializeProgress.Step.init -> void
+Nordmann.LUI.LuiInitializeProgress.Sync.get -> Nordmann.LUI.LuiSyncReport?
+Nordmann.LUI.LuiInitializeProgress.Sync.init -> void
+Nordmann.LUI.LuiInitializeReport
+Nordmann.LUI.LuiInitializeReport.<Clone>$() -> Nordmann.LUI.LuiInitializeReport!
+Nordmann.LUI.LuiInitializeReport.Elapsed.get -> System.TimeSpan
+Nordmann.LUI.LuiInitializeReport.Elapsed.init -> void
+Nordmann.LUI.LuiInitializeReport.Equals(Nordmann.LUI.LuiInitializeReport? other) -> bool
+Nordmann.LUI.LuiInitializeReport.Failed.get -> bool
+Nordmann.LUI.LuiInitializeReport.Indexes.get -> System.Collections.Generic.IReadOnlyList<Nordmann.LUI.LuiInitializeIndexReport!>!
+Nordmann.LUI.LuiInitializeReport.Indexes.init -> void
+Nordmann.LUI.LuiInitializeReport.LuiInitializeReport() -> void
+Nordmann.LUI.LuiInitializeReport.Ready.get -> bool
+Nordmann.LUI.LuiInitializeStep
+Nordmann.LUI.LuiInitializeStep.InitialSync = 2 -> Nordmann.LUI.LuiInitializeStep
+Nordmann.LUI.LuiInitializeStep.Outbox = 3 -> Nordmann.LUI.LuiInitializeStep
+Nordmann.LUI.LuiInitializeStep.ReadState = 0 -> Nordmann.LUI.LuiInitializeStep
+Nordmann.LUI.LuiInitializeStep.Triggers = 1 -> Nordmann.LUI.LuiInitializeStep
+Nordmann.LUI.LuiInitializeStep.TypoDictionary = 4 -> Nordmann.LUI.LuiInitializeStep
+Nordmann.LUI.LuiIntegrityReport
+Nordmann.LUI.LuiIntegrityReport.<Clone>$() -> Nordmann.LUI.LuiIntegrityReport!
+Nordmann.LUI.LuiIntegrityReport.Different.get -> long
+Nordmann.LUI.LuiIntegrityReport.Different.init -> void
+Nordmann.LUI.LuiIntegrityReport.Equals(Nordmann.LUI.LuiIntegrityReport? other) -> bool
+Nordmann.LUI.LuiIntegrityReport.Extra.get -> long
+Nordmann.LUI.LuiIntegrityReport.Extra.init -> void
+Nordmann.LUI.LuiIntegrityReport.IsHealthy.get -> bool
+Nordmann.LUI.LuiIntegrityReport.LuiIntegrityReport() -> void
+Nordmann.LUI.LuiIntegrityReport.Missing.get -> long
+Nordmann.LUI.LuiIntegrityReport.Missing.init -> void
+Nordmann.LUI.LuiIntegrityReport.Problems.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Nordmann.LUI.LuiIntegrityReport.Problems.init -> void
+Nordmann.LUI.LuiKeyException
+Nordmann.LUI.LuiKeyException.IndexName.get -> string!
+Nordmann.LUI.LuiKeyException.KeyType.get -> Nordmann.LUI.LuiKeyType
+Nordmann.LUI.LuiKeyException.StoredKey.get -> string!
+Nordmann.LUI.LuiKeyType
+Nordmann.LUI.LuiKeyType.Guid = 3 -> Nordmann.LUI.LuiKeyType
+Nordmann.LUI.LuiKeyType.Int = 1 -> Nordmann.LUI.LuiKeyType
+Nordmann.LUI.LuiKeyType.Long = 0 -> Nordmann.LUI.LuiKeyType
+Nordmann.LUI.LuiKeyType.String = 2 -> Nordmann.LUI.LuiKeyType
+Nordmann.LUI.LuiLinkedIndex<TKey, TPayload>
+Nordmann.LUI.LuiLinkedIndex<TKey, TPayload>.ApplyPending(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> int
+Nordmann.LUI.LuiLinkedIndex<TKey, TPayload>.CreateTriggers() -> void
+Nordmann.LUI.LuiLinkedIndex<TKey, TPayload>.DropTriggers() -> void
+Nordmann.LUI.LuiLinkedIndex<TKey, TPayload>.NeedsInitialSync.get -> bool
+Nordmann.LUI.LuiLinkedIndex<TKey, TPayload>.Pending() -> long
+Nordmann.LUI.LuiLinkedIndex<TKey, TPayload>.Refresh(TKey key, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null) -> bool
+Nordmann.LUI.LuiLinkedIndex<TKey, TPayload>.RefreshMany(System.Collections.Generic.IEnumerable<TKey>! keys, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> int
+Nordmann.LUI.LuiLinkedIndex<TKey, TPayload>.Sync(Nordmann.LUI.LuiSyncOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nordmann.LUI.LuiLinkedSyncReport!
+Nordmann.LUI.LuiLinkedIndex<TKey, TPayload>.Triggers() -> Nordmann.LUI.LuiTriggerState
+Nordmann.LUI.LuiLinkedIndex<TKey, TPayload>.TriggerScript() -> string!
+Nordmann.LUI.LuiLinkedIndex<TKey>
+Nordmann.LUI.LuiLinkedIndex<TKey>.ApplyPending(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> int
+Nordmann.LUI.LuiLinkedIndex<TKey>.CreateTriggers() -> void
+Nordmann.LUI.LuiLinkedIndex<TKey>.DropTriggers() -> void
+Nordmann.LUI.LuiLinkedIndex<TKey>.NeedsInitialSync.get -> bool
+Nordmann.LUI.LuiLinkedIndex<TKey>.Pending() -> long
+Nordmann.LUI.LuiLinkedIndex<TKey>.Refresh(TKey key, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null) -> bool
+Nordmann.LUI.LuiLinkedIndex<TKey>.RefreshMany(System.Collections.Generic.IEnumerable<TKey>! keys, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> int
+Nordmann.LUI.LuiLinkedIndex<TKey>.Sync(Nordmann.LUI.LuiSyncOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nordmann.LUI.LuiLinkedSyncReport!
+Nordmann.LUI.LuiLinkedIndex<TKey>.Triggers() -> Nordmann.LUI.LuiTriggerState
+Nordmann.LUI.LuiLinkedIndex<TKey>.TriggerScript() -> string!
+Nordmann.LUI.LuiLinkedIndexBuilder
+Nordmann.LUI.LuiLinkedIndexBuilder.GermanTransliteration(bool enabled) -> Nordmann.LUI.LuiLinkedIndexBuilder!
+Nordmann.LUI.LuiLinkedIndexBuilder.Similarity(Nordmann.LUI.ILuiSimilarity! similarity) -> Nordmann.LUI.LuiLinkedIndexBuilder!
+Nordmann.LUI.LuiLinkedIndexBuilder.TypoTolerance(Nordmann.LUI.LuiTypoDistance distance = Nordmann.LUI.LuiTypoDistance.OneError) -> Nordmann.LUI.LuiLinkedIndexBuilder!
+Nordmann.LUI.LuiLinkedIndexBuilder.WithPayload<TPayload>(System.Collections.Generic.IReadOnlyList<string!>! columns, System.Func<Nordmann.LUI.LuiPayloadRow!, TPayload>! map) -> Nordmann.LUI.LuiLinkedIndexBuilder<TPayload>!
+Nordmann.LUI.LuiLinkedIndexBuilder<TPayload>
+Nordmann.LUI.LuiLinkedIndexBuilder<TPayload>.GermanTransliteration(bool enabled) -> Nordmann.LUI.LuiLinkedIndexBuilder<TPayload>!
+Nordmann.LUI.LuiLinkedIndexBuilder<TPayload>.Similarity(Nordmann.LUI.ILuiSimilarity! similarity) -> Nordmann.LUI.LuiLinkedIndexBuilder<TPayload>!
+Nordmann.LUI.LuiLinkedIndexBuilder<TPayload>.TypoTolerance(Nordmann.LUI.LuiTypoDistance distance = Nordmann.LUI.LuiTypoDistance.OneError) -> Nordmann.LUI.LuiLinkedIndexBuilder<TPayload>!
+Nordmann.LUI.LuiLinkedIndexDefinition<TKey, TPayload>
+Nordmann.LUI.LuiLinkedIndexDefinition<TKey, TPayload>.LuiLinkedIndexDefinition(string! name, System.Func<Nordmann.LUI.LuiIndexKindBuilder!, Nordmann.LUI.LuiLinkedIndexBuilder<TPayload>!>! index) -> void
+Nordmann.LUI.LuiLinkedIndexDefinition<TKey>
+Nordmann.LUI.LuiLinkedIndexDefinition<TKey>.LuiLinkedIndexDefinition(string! name, System.Func<Nordmann.LUI.LuiIndexKindBuilder!, Nordmann.LUI.LuiLinkedIndexBuilder!>! index) -> void
+Nordmann.LUI.LuiLinkedSyncReport
+Nordmann.LUI.LuiLinkedSyncReport.<Clone>$() -> Nordmann.LUI.LuiLinkedSyncReport!
+Nordmann.LUI.LuiLinkedSyncReport.Batches.get -> int
+Nordmann.LUI.LuiLinkedSyncReport.Batches.init -> void
+Nordmann.LUI.LuiLinkedSyncReport.Equals(Nordmann.LUI.LuiLinkedSyncReport? other) -> bool
+Nordmann.LUI.LuiLinkedSyncReport.Indexed.get -> long
+Nordmann.LUI.LuiLinkedSyncReport.Indexed.init -> void
+Nordmann.LUI.LuiLinkedSyncReport.KeyOutOfRange.get -> long
+Nordmann.LUI.LuiLinkedSyncReport.KeyOutOfRange.init -> void
+Nordmann.LUI.LuiLinkedSyncReport.LongestLock.get -> System.TimeSpan
+Nordmann.LUI.LuiLinkedSyncReport.LongestLock.init -> void
+Nordmann.LUI.LuiLinkedSyncReport.LuiLinkedSyncReport() -> void
+Nordmann.LUI.LuiLinkedSyncReport.Removed.get -> long
+Nordmann.LUI.LuiLinkedSyncReport.Removed.init -> void
+Nordmann.LUI.LuiLinkedSyncReport.WithoutText.get -> long
+Nordmann.LUI.LuiLinkedSyncReport.WithoutText.init -> void
+Nordmann.LUI.LuiLinkedSyncReport.Written.get -> long
+Nordmann.LUI.LuiLinkedSyncReport.Written.init -> void
+Nordmann.LUI.LuiLinkedTableException
+Nordmann.LUI.LuiLinkedTableException.LuiLinkedTableException() -> void
+Nordmann.LUI.LuiLinkedTableException.LuiLinkedTableException(string! message) -> void
+Nordmann.LUI.LuiLinkedTableException.LuiLinkedTableException(string! message, System.Exception! innerException) -> void
+Nordmann.LUI.LuiPayloadCheck<TKey>
+Nordmann.LUI.LuiPayloadCheck<TKey>.IsHealthy.get -> bool
+Nordmann.LUI.LuiPayloadCheck<TKey>.LuiPayloadCheck() -> void
+Nordmann.LUI.LuiPayloadCheck<TKey>.Unreadable.get -> System.Collections.Generic.IReadOnlyList<Nordmann.LUI.LuiUnreadablePayload<TKey>!>!
+Nordmann.LUI.LuiPayloadCheck<TKey>.Unreadable.init -> void
+Nordmann.LUI.LuiPayloadException
+Nordmann.LUI.LuiPayloadException.IndexName.get -> string!
+Nordmann.LUI.LuiPayloadException.Key.get -> string!
+Nordmann.LUI.LuiPayloadException.LuiPayloadException(string! indexName, string! key, System.Type! requestedType, string! reason, System.Exception? innerException = null) -> void
+Nordmann.LUI.LuiPayloadException.RequestedType.get -> System.Type!
+Nordmann.LUI.LuiPayloadNameAttribute
+Nordmann.LUI.LuiPayloadNameAttribute.LuiPayloadNameAttribute(string! name) -> void
+Nordmann.LUI.LuiPayloadNameAttribute.Name.get -> string!
+Nordmann.LUI.LuiPayloadRegistry
+Nordmann.LUI.LuiPayloadRegistry.LuiPayloadRegistry() -> void
+Nordmann.LUI.LuiPayloadRegistry.Use(System.Text.Json.Serialization.JsonSerializerContext! context) -> Nordmann.LUI.LuiPayloadRegistry!
+Nordmann.LUI.LuiPayloadRegistry.Use<TPayload>(Nordmann.LUI.ILuiPayloadSerializer<TPayload>! serializer) -> Nordmann.LUI.LuiPayloadRegistry!
+Nordmann.LUI.LuiPayloadRow
+Nordmann.LUI.LuiPayloadRow.Get<T>(string! column) -> T
+Nordmann.LUI.LuiPayloadRow.GetDouble(string! column) -> double
+Nordmann.LUI.LuiPayloadRow.GetInt64(string! column) -> long
+Nordmann.LUI.LuiPayloadRow.GetString(string! column) -> string!
+Nordmann.LUI.LuiPayloadRow.IsNull(string! column) -> bool
+Nordmann.LUI.LuiPayloadSerializer
+Nordmann.LUI.LuiPragmas
+Nordmann.LUI.LuiPragmas.<Clone>$() -> Nordmann.LUI.LuiPragmas!
+Nordmann.LUI.LuiPragmas.BusyTimeout.get -> System.TimeSpan
+Nordmann.LUI.LuiPragmas.BusyTimeout.init -> void
+Nordmann.LUI.LuiPragmas.CacheSizeMegabytes.get -> int?
+Nordmann.LUI.LuiPragmas.CacheSizeMegabytes.init -> void
+Nordmann.LUI.LuiPragmas.Equals(Nordmann.LUI.LuiPragmas? other) -> bool
+Nordmann.LUI.LuiPragmas.LuiPragmas() -> void
+Nordmann.LUI.LuiPragmas.Synchronous.get -> Nordmann.LUI.LuiSynchronous
+Nordmann.LUI.LuiPragmas.Synchronous.init -> void
+Nordmann.LUI.LuiPriority
+Nordmann.LUI.LuiPriority.Elevated = 2 -> Nordmann.LUI.LuiPriority
+Nordmann.LUI.LuiPriority.High = 1 -> Nordmann.LUI.LuiPriority
+Nordmann.LUI.LuiPriority.Normal = 3 -> Nordmann.LUI.LuiPriority
+Nordmann.LUI.LuiPriority.System = 0 -> Nordmann.LUI.LuiPriority
+Nordmann.LUI.LuiPriorityMode
+Nordmann.LUI.LuiPriorityMode.CandidatesOnly = 1 -> Nordmann.LUI.LuiPriorityMode
+Nordmann.LUI.LuiPriorityMode.First = 0 -> Nordmann.LUI.LuiPriorityMode
+Nordmann.LUI.LuiQuery<TKey, TPayload>
+Nordmann.LUI.LuiQuery<TKey, TPayload>.Candidates(int candidates) -> Nordmann.LUI.LuiQuery<TKey, TPayload>!
+Nordmann.LUI.LuiQuery<TKey, TPayload>.Execute(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nordmann.LUI.LuiResult<TKey, TPayload>!
+Nordmann.LUI.LuiQuery<TKey, TPayload>.Explain(bool explain = true) -> Nordmann.LUI.LuiQuery<TKey, TPayload>!
+Nordmann.LUI.LuiQuery<TKey, TPayload>.PriorityMode(Nordmann.LUI.LuiPriorityMode mode) -> Nordmann.LUI.LuiQuery<TKey, TPayload>!
+Nordmann.LUI.LuiQuery<TKey, TPayload>.Rank(Nordmann.LUI.LuiRankingOrder order) -> Nordmann.LUI.LuiQuery<TKey, TPayload>!
+Nordmann.LUI.LuiQuery<TKey, TPayload>.Similarity(Nordmann.LUI.ILuiSimilarity! similarity) -> Nordmann.LUI.LuiQuery<TKey, TPayload>!
+Nordmann.LUI.LuiQuery<TKey, TPayload>.Take(int maxResults) -> Nordmann.LUI.LuiQuery<TKey, TPayload>!
+Nordmann.LUI.LuiQuery<TKey, TPayload>.TrackTimings(bool track = true) -> Nordmann.LUI.LuiQuery<TKey, TPayload>!
+Nordmann.LUI.LuiQuery<TKey, TPayload>.TypoTolerance(bool enabled = true) -> Nordmann.LUI.LuiQuery<TKey, TPayload>!
+Nordmann.LUI.LuiQuery<TKey>
+Nordmann.LUI.LuiQuery<TKey>.Candidates(int candidates) -> Nordmann.LUI.LuiQuery<TKey>!
+Nordmann.LUI.LuiQuery<TKey>.Execute(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nordmann.LUI.LuiResult<TKey>!
+Nordmann.LUI.LuiQuery<TKey>.Explain(bool explain = true) -> Nordmann.LUI.LuiQuery<TKey>!
+Nordmann.LUI.LuiQuery<TKey>.PriorityMode(Nordmann.LUI.LuiPriorityMode mode) -> Nordmann.LUI.LuiQuery<TKey>!
+Nordmann.LUI.LuiQuery<TKey>.Rank(Nordmann.LUI.LuiRankingOrder order) -> Nordmann.LUI.LuiQuery<TKey>!
+Nordmann.LUI.LuiQuery<TKey>.Similarity(Nordmann.LUI.ILuiSimilarity! similarity) -> Nordmann.LUI.LuiQuery<TKey>!
+Nordmann.LUI.LuiQuery<TKey>.Take(int maxResults) -> Nordmann.LUI.LuiQuery<TKey>!
+Nordmann.LUI.LuiQuery<TKey>.TrackTimings(bool track = true) -> Nordmann.LUI.LuiQuery<TKey>!
+Nordmann.LUI.LuiQuery<TKey>.TypoTolerance(bool enabled = true) -> Nordmann.LUI.LuiQuery<TKey>!
+Nordmann.LUI.LuiQueryOptions
+Nordmann.LUI.LuiQueryOptions.<Clone>$() -> Nordmann.LUI.LuiQueryOptions!
+Nordmann.LUI.LuiQueryOptions.Candidates.get -> int
+Nordmann.LUI.LuiQueryOptions.Candidates.init -> void
+Nordmann.LUI.LuiQueryOptions.Equals(Nordmann.LUI.LuiQueryOptions? other) -> bool
+Nordmann.LUI.LuiQueryOptions.Explain.get -> bool
+Nordmann.LUI.LuiQueryOptions.Explain.init -> void
+Nordmann.LUI.LuiQueryOptions.LuiQueryOptions() -> void
+Nordmann.LUI.LuiQueryOptions.MaxResults.get -> int
+Nordmann.LUI.LuiQueryOptions.MaxResults.init -> void
+Nordmann.LUI.LuiQueryOptions.PriorityMode.get -> Nordmann.LUI.LuiPriorityMode
+Nordmann.LUI.LuiQueryOptions.PriorityMode.init -> void
+Nordmann.LUI.LuiQueryOptions.Rank.get -> Nordmann.LUI.LuiRankingOrder
+Nordmann.LUI.LuiQueryOptions.Rank.init -> void
+Nordmann.LUI.LuiQueryOptions.Similarity.get -> Nordmann.LUI.ILuiSimilarity?
+Nordmann.LUI.LuiQueryOptions.Similarity.init -> void
+Nordmann.LUI.LuiQueryOptions.TrackTimings.get -> bool
+Nordmann.LUI.LuiQueryOptions.TrackTimings.init -> void
+Nordmann.LUI.LuiQueryOptions.TypoTolerance.get -> bool?
+Nordmann.LUI.LuiQueryOptions.TypoTolerance.init -> void
+Nordmann.LUI.LuiRankingOrder
+Nordmann.LUI.LuiRankingOrder.SimilarityOnly = 2 -> Nordmann.LUI.LuiRankingOrder
+Nordmann.LUI.LuiRankingOrder.WeightOnly = 3 -> Nordmann.LUI.LuiRankingOrder
+Nordmann.LUI.LuiRankingOrder.WordStartThenSimilarity = 0 -> Nordmann.LUI.LuiRankingOrder
+Nordmann.LUI.LuiRankingOrder.WordStartThenWeight = 1 -> Nordmann.LUI.LuiRankingOrder
+Nordmann.LUI.LuiReadOnlyException
+Nordmann.LUI.LuiReadOnlyException.LuiReadOnlyException(string! operation) -> void
+Nordmann.LUI.LuiReadOnlyException.Operation.get -> string!
+Nordmann.LUI.LuiResult<TKey, TPayload>
+Nordmann.LUI.LuiResult<TKey, TPayload>.CandidatesConsidered.get -> int
+Nordmann.LUI.LuiResult<TKey, TPayload>.CandidatesConsidered.init -> void
+Nordmann.LUI.LuiResult<TKey, TPayload>.CorrectedTo.get -> string?
+Nordmann.LUI.LuiResult<TKey, TPayload>.CorrectedTo.init -> void
+Nordmann.LUI.LuiResult<TKey, TPayload>.Explanation.get -> Nordmann.LUI.LuiExplanation?
+Nordmann.LUI.LuiResult<TKey, TPayload>.Explanation.init -> void
+Nordmann.LUI.LuiResult<TKey, TPayload>.Hits.get -> System.Collections.Generic.IReadOnlyList<Nordmann.LUI.LuiHit<TKey, TPayload>!>!
+Nordmann.LUI.LuiResult<TKey, TPayload>.Hits.init -> void
+Nordmann.LUI.LuiResult<TKey, TPayload>.LuiResult() -> void
+Nordmann.LUI.LuiResult<TKey, TPayload>.Query.get -> string!
+Nordmann.LUI.LuiResult<TKey, TPayload>.Query.init -> void
+Nordmann.LUI.LuiResult<TKey, TPayload>.Timings.get -> Nordmann.LUI.LuiTimings?
+Nordmann.LUI.LuiResult<TKey, TPayload>.Timings.init -> void
+Nordmann.LUI.LuiResult<TKey, TPayload>.Truncated.get -> bool
+Nordmann.LUI.LuiResult<TKey, TPayload>.Truncated.init -> void
+Nordmann.LUI.LuiResult<TKey, TPayload>.TypoDictionaryNotReady.get -> bool
+Nordmann.LUI.LuiResult<TKey, TPayload>.TypoDictionaryNotReady.init -> void
+Nordmann.LUI.LuiResult<TKey>
+Nordmann.LUI.LuiResult<TKey>.CandidatesConsidered.get -> int
+Nordmann.LUI.LuiResult<TKey>.CandidatesConsidered.init -> void
+Nordmann.LUI.LuiResult<TKey>.CorrectedTo.get -> string?
+Nordmann.LUI.LuiResult<TKey>.CorrectedTo.init -> void
+Nordmann.LUI.LuiResult<TKey>.Explanation.get -> Nordmann.LUI.LuiExplanation?
+Nordmann.LUI.LuiResult<TKey>.Explanation.init -> void
+Nordmann.LUI.LuiResult<TKey>.Hits.get -> System.Collections.Generic.IReadOnlyList<Nordmann.LUI.LuiHit<TKey>!>!
+Nordmann.LUI.LuiResult<TKey>.Hits.init -> void
+Nordmann.LUI.LuiResult<TKey>.LuiResult() -> void
+Nordmann.LUI.LuiResult<TKey>.Query.get -> string!
+Nordmann.LUI.LuiResult<TKey>.Query.init -> void
+Nordmann.LUI.LuiResult<TKey>.Timings.get -> Nordmann.LUI.LuiTimings?
+Nordmann.LUI.LuiResult<TKey>.Timings.init -> void
+Nordmann.LUI.LuiResult<TKey>.Truncated.get -> bool
+Nordmann.LUI.LuiResult<TKey>.Truncated.init -> void
+Nordmann.LUI.LuiResult<TKey>.TypoDictionaryNotReady.get -> bool
+Nordmann.LUI.LuiResult<TKey>.TypoDictionaryNotReady.init -> void
+Nordmann.LUI.LuiSimilarity
+Nordmann.LUI.LuiSynchronous
+Nordmann.LUI.LuiSynchronous.Full = 1 -> Nordmann.LUI.LuiSynchronous
+Nordmann.LUI.LuiSynchronous.Normal = 0 -> Nordmann.LUI.LuiSynchronous
+Nordmann.LUI.LuiSyncInProgressException
+Nordmann.LUI.LuiSyncInProgressException.ExpiresAt.get -> System.DateTimeOffset?
+Nordmann.LUI.LuiSyncInProgressException.IndexName.get -> string!
+Nordmann.LUI.LuiSyncInProgressException.Owner.get -> string?
+Nordmann.LUI.LuiSyncOptions
+Nordmann.LUI.LuiSyncOptions.<Clone>$() -> Nordmann.LUI.LuiSyncOptions!
+Nordmann.LUI.LuiSyncOptions.BatchSize.get -> int
+Nordmann.LUI.LuiSyncOptions.BatchSize.init -> void
+Nordmann.LUI.LuiSyncOptions.Equals(Nordmann.LUI.LuiSyncOptions? other) -> bool
+Nordmann.LUI.LuiSyncOptions.LuiSyncOptions() -> void
+Nordmann.LUI.LuiSyncOptions.Progress.get -> System.IProgress<Nordmann.LUI.LuiSyncReport!>?
+Nordmann.LUI.LuiSyncOptions.Progress.init -> void
+Nordmann.LUI.LuiSyncReport
+Nordmann.LUI.LuiSyncReport.<Clone>$() -> Nordmann.LUI.LuiSyncReport!
+Nordmann.LUI.LuiSyncReport.Added.get -> long
+Nordmann.LUI.LuiSyncReport.Added.init -> void
+Nordmann.LUI.LuiSyncReport.Batches.get -> int
+Nordmann.LUI.LuiSyncReport.Batches.init -> void
+Nordmann.LUI.LuiSyncReport.Changed.get -> long
+Nordmann.LUI.LuiSyncReport.Changed.init -> void
+Nordmann.LUI.LuiSyncReport.Equals(Nordmann.LUI.LuiSyncReport? other) -> bool
+Nordmann.LUI.LuiSyncReport.LuiSyncReport() -> void
+Nordmann.LUI.LuiSyncReport.Merged.get -> bool
+Nordmann.LUI.LuiSyncReport.Merged.init -> void
+Nordmann.LUI.LuiSyncReport.Read.get -> long
+Nordmann.LUI.LuiSyncReport.Read.init -> void
+Nordmann.LUI.LuiSyncReport.Removed.get -> long
+Nordmann.LUI.LuiSyncReport.Removed.init -> void
+Nordmann.LUI.LuiSyncReport.Unchanged.get -> long
+Nordmann.LUI.LuiSyncReport.Unchanged.init -> void
+Nordmann.LUI.LuiTimings
+Nordmann.LUI.LuiTimings.<Clone>$() -> Nordmann.LUI.LuiTimings!
+Nordmann.LUI.LuiTimings.CandidateRead.get -> System.TimeSpan
+Nordmann.LUI.LuiTimings.CandidateRead.init -> void
+Nordmann.LUI.LuiTimings.Correction.get -> System.TimeSpan
+Nordmann.LUI.LuiTimings.Correction.init -> void
+Nordmann.LUI.LuiTimings.Equals(Nordmann.LUI.LuiTimings? other) -> bool
+Nordmann.LUI.LuiTimings.LuiTimings() -> void
+Nordmann.LUI.LuiTimings.Payload.get -> System.TimeSpan
+Nordmann.LUI.LuiTimings.Payload.init -> void
+Nordmann.LUI.LuiTimings.Ranking.get -> System.TimeSpan
+Nordmann.LUI.LuiTimings.Ranking.init -> void
+Nordmann.LUI.LuiTimings.Total.get -> System.TimeSpan
+Nordmann.LUI.LuiTimings.Total.init -> void
+Nordmann.LUI.LuiTriggerState
+Nordmann.LUI.LuiTriggerState.Current = 1 -> Nordmann.LUI.LuiTriggerState
+Nordmann.LUI.LuiTriggerState.None = 0 -> Nordmann.LUI.LuiTriggerState
+Nordmann.LUI.LuiTriggerState.Stale = 2 -> Nordmann.LUI.LuiTriggerState
+Nordmann.LUI.LuiTypoDictionaryState
+Nordmann.LUI.LuiTypoDictionaryState.Building = 1 -> Nordmann.LUI.LuiTypoDictionaryState
+Nordmann.LUI.LuiTypoDictionaryState.Current = 2 -> Nordmann.LUI.LuiTypoDictionaryState
+Nordmann.LUI.LuiTypoDictionaryState.NotBuilt = 0 -> Nordmann.LUI.LuiTypoDictionaryState
+Nordmann.LUI.LuiTypoDistance
+Nordmann.LUI.LuiTypoDistance.None = 0 -> Nordmann.LUI.LuiTypoDistance
+Nordmann.LUI.LuiTypoDistance.OneError = 1 -> Nordmann.LUI.LuiTypoDistance
+Nordmann.LUI.LuiTypoDistance.TwoErrors = 2 -> Nordmann.LUI.LuiTypoDistance
+Nordmann.LUI.LuiUnreadablePayload<TKey>
+Nordmann.LUI.LuiUnreadablePayload<TKey>.<Clone>$() -> Nordmann.LUI.LuiUnreadablePayload<TKey>!
+Nordmann.LUI.LuiUnreadablePayload<TKey>.Equals(Nordmann.LUI.LuiUnreadablePayload<TKey>? other) -> bool
+Nordmann.LUI.LuiUnreadablePayload<TKey>.Key.get -> TKey
+Nordmann.LUI.LuiUnreadablePayload<TKey>.Key.init -> void
+Nordmann.LUI.LuiUnreadablePayload<TKey>.LuiUnreadablePayload() -> void
+Nordmann.LUI.LuiUnreadablePayload<TKey>.Message.get -> string!
+Nordmann.LUI.LuiUnreadablePayload<TKey>.Message.init -> void
+override Nordmann.LUI.LuiCatalogOptions.Equals(object? obj) -> bool
+override Nordmann.LUI.LuiCatalogOptions.GetHashCode() -> int
+override Nordmann.LUI.LuiCatalogOptions.ToString() -> string!
+override Nordmann.LUI.LuiCorrectionVariant.Equals(object? obj) -> bool
+override Nordmann.LUI.LuiCorrectionVariant.GetHashCode() -> int
+override Nordmann.LUI.LuiCorrectionVariant.ToString() -> string!
+override Nordmann.LUI.LuiEntry<TKey, TPayload>.Equals(object? obj) -> bool
+override Nordmann.LUI.LuiEntry<TKey, TPayload>.GetHashCode() -> int
+override Nordmann.LUI.LuiEntry<TKey, TPayload>.ToString() -> string!
+override Nordmann.LUI.LuiEntry<TKey>.Equals(object? obj) -> bool
+override Nordmann.LUI.LuiEntry<TKey>.GetHashCode() -> int
+override Nordmann.LUI.LuiEntry<TKey>.ToString() -> string!
+override Nordmann.LUI.LuiHit<TKey, TPayload>.Equals(object? obj) -> bool
+override Nordmann.LUI.LuiHit<TKey, TPayload>.GetHashCode() -> int
+override Nordmann.LUI.LuiHit<TKey, TPayload>.ToString() -> string!
+override Nordmann.LUI.LuiHit<TKey>.Equals(object? obj) -> bool
+override Nordmann.LUI.LuiHit<TKey>.GetHashCode() -> int
+override Nordmann.LUI.LuiHit<TKey>.ToString() -> string!
+override Nordmann.LUI.LuiIndexDefinitionBase.ToString() -> string!
+override Nordmann.LUI.LuiIndexInfo.Equals(object? obj) -> bool
+override Nordmann.LUI.LuiIndexInfo.GetHashCode() -> int
+override Nordmann.LUI.LuiIndexInfo.ToString() -> string!
+override Nordmann.LUI.LuiInitializeIndexReport.Equals(object? obj) -> bool
+override Nordmann.LUI.LuiInitializeIndexReport.GetHashCode() -> int
+override Nordmann.LUI.LuiInitializeIndexReport.ToString() -> string!
+override Nordmann.LUI.LuiInitializeOptions.Equals(object? obj) -> bool
+override Nordmann.LUI.LuiInitializeOptions.GetHashCode() -> int
+override Nordmann.LUI.LuiInitializeOptions.ToString() -> string!
+override Nordmann.LUI.LuiInitializeProgress.Equals(object? obj) -> bool
+override Nordmann.LUI.LuiInitializeProgress.GetHashCode() -> int
+override Nordmann.LUI.LuiInitializeProgress.ToString() -> string!
+override Nordmann.LUI.LuiInitializeReport.Equals(object? obj) -> bool
+override Nordmann.LUI.LuiInitializeReport.GetHashCode() -> int
+override Nordmann.LUI.LuiInitializeReport.ToString() -> string!
+override Nordmann.LUI.LuiIntegrityReport.Equals(object? obj) -> bool
+override Nordmann.LUI.LuiIntegrityReport.GetHashCode() -> int
+override Nordmann.LUI.LuiIntegrityReport.ToString() -> string!
+override Nordmann.LUI.LuiLinkedSyncReport.Equals(object? obj) -> bool
+override Nordmann.LUI.LuiLinkedSyncReport.GetHashCode() -> int
+override Nordmann.LUI.LuiLinkedSyncReport.ToString() -> string!
+override Nordmann.LUI.LuiPragmas.Equals(object? obj) -> bool
+override Nordmann.LUI.LuiPragmas.GetHashCode() -> int
+override Nordmann.LUI.LuiPragmas.ToString() -> string!
+override Nordmann.LUI.LuiQueryOptions.Equals(object? obj) -> bool
+override Nordmann.LUI.LuiQueryOptions.GetHashCode() -> int
+override Nordmann.LUI.LuiQueryOptions.ToString() -> string!
+override Nordmann.LUI.LuiSyncOptions.Equals(object? obj) -> bool
+override Nordmann.LUI.LuiSyncOptions.GetHashCode() -> int
+override Nordmann.LUI.LuiSyncOptions.ToString() -> string!
+override Nordmann.LUI.LuiSyncReport.Equals(object? obj) -> bool
+override Nordmann.LUI.LuiSyncReport.GetHashCode() -> int
+override Nordmann.LUI.LuiSyncReport.ToString() -> string!
+override Nordmann.LUI.LuiTimings.Equals(object? obj) -> bool
+override Nordmann.LUI.LuiTimings.GetHashCode() -> int
+override Nordmann.LUI.LuiTimings.ToString() -> string!
+override Nordmann.LUI.LuiUnreadablePayload<TKey>.Equals(object? obj) -> bool
+override Nordmann.LUI.LuiUnreadablePayload<TKey>.GetHashCode() -> int
+override Nordmann.LUI.LuiUnreadablePayload<TKey>.ToString() -> string!
+static Nordmann.LUI.LuiCatalog.Open(string! path, Nordmann.LUI.LuiCatalogOptions? options = null) -> Nordmann.LUI.LuiCatalog!
+static Nordmann.LUI.LuiCatalog.OpenOrCreate(string! path, Nordmann.LUI.LuiCatalogOptions? options = null) -> Nordmann.LUI.LuiCatalog!
+static Nordmann.LUI.LuiCatalog.OpenReadOnly(string! path, Nordmann.LUI.LuiCatalogOptions? options = null) -> Nordmann.LUI.LuiCatalog!
+static Nordmann.LUI.LuiCatalogOptions.operator !=(Nordmann.LUI.LuiCatalogOptions? left, Nordmann.LUI.LuiCatalogOptions? right) -> bool
+static Nordmann.LUI.LuiCatalogOptions.operator ==(Nordmann.LUI.LuiCatalogOptions? left, Nordmann.LUI.LuiCatalogOptions? right) -> bool
+static Nordmann.LUI.LuiCorrectionVariant.operator !=(Nordmann.LUI.LuiCorrectionVariant? left, Nordmann.LUI.LuiCorrectionVariant? right) -> bool
+static Nordmann.LUI.LuiCorrectionVariant.operator ==(Nordmann.LUI.LuiCorrectionVariant? left, Nordmann.LUI.LuiCorrectionVariant? right) -> bool
+static Nordmann.LUI.LuiEntry<TKey, TPayload>.operator !=(Nordmann.LUI.LuiEntry<TKey, TPayload>? left, Nordmann.LUI.LuiEntry<TKey, TPayload>? right) -> bool
+static Nordmann.LUI.LuiEntry<TKey, TPayload>.operator ==(Nordmann.LUI.LuiEntry<TKey, TPayload>? left, Nordmann.LUI.LuiEntry<TKey, TPayload>? right) -> bool
+static Nordmann.LUI.LuiEntry<TKey>.operator !=(Nordmann.LUI.LuiEntry<TKey>? left, Nordmann.LUI.LuiEntry<TKey>? right) -> bool
+static Nordmann.LUI.LuiEntry<TKey>.operator ==(Nordmann.LUI.LuiEntry<TKey>? left, Nordmann.LUI.LuiEntry<TKey>? right) -> bool
+static Nordmann.LUI.LuiHit<TKey, TPayload>.operator !=(Nordmann.LUI.LuiHit<TKey, TPayload>? left, Nordmann.LUI.LuiHit<TKey, TPayload>? right) -> bool
+static Nordmann.LUI.LuiHit<TKey, TPayload>.operator ==(Nordmann.LUI.LuiHit<TKey, TPayload>? left, Nordmann.LUI.LuiHit<TKey, TPayload>? right) -> bool
+static Nordmann.LUI.LuiHit<TKey>.operator !=(Nordmann.LUI.LuiHit<TKey>? left, Nordmann.LUI.LuiHit<TKey>? right) -> bool
+static Nordmann.LUI.LuiHit<TKey>.operator ==(Nordmann.LUI.LuiHit<TKey>? left, Nordmann.LUI.LuiHit<TKey>? right) -> bool
+static Nordmann.LUI.LuiIndexInfo.operator !=(Nordmann.LUI.LuiIndexInfo? left, Nordmann.LUI.LuiIndexInfo? right) -> bool
+static Nordmann.LUI.LuiIndexInfo.operator ==(Nordmann.LUI.LuiIndexInfo? left, Nordmann.LUI.LuiIndexInfo? right) -> bool
+static Nordmann.LUI.LuiInitializeIndexReport.operator !=(Nordmann.LUI.LuiInitializeIndexReport? left, Nordmann.LUI.LuiInitializeIndexReport? right) -> bool
+static Nordmann.LUI.LuiInitializeIndexReport.operator ==(Nordmann.LUI.LuiInitializeIndexReport? left, Nordmann.LUI.LuiInitializeIndexReport? right) -> bool
+static Nordmann.LUI.LuiInitializeOptions.operator !=(Nordmann.LUI.LuiInitializeOptions? left, Nordmann.LUI.LuiInitializeOptions? right) -> bool
+static Nordmann.LUI.LuiInitializeOptions.operator ==(Nordmann.LUI.LuiInitializeOptions? left, Nordmann.LUI.LuiInitializeOptions? right) -> bool
+static Nordmann.LUI.LuiInitializeProgress.operator !=(Nordmann.LUI.LuiInitializeProgress? left, Nordmann.LUI.LuiInitializeProgress? right) -> bool
+static Nordmann.LUI.LuiInitializeProgress.operator ==(Nordmann.LUI.LuiInitializeProgress? left, Nordmann.LUI.LuiInitializeProgress? right) -> bool
+static Nordmann.LUI.LuiInitializeReport.operator !=(Nordmann.LUI.LuiInitializeReport? left, Nordmann.LUI.LuiInitializeReport? right) -> bool
+static Nordmann.LUI.LuiInitializeReport.operator ==(Nordmann.LUI.LuiInitializeReport? left, Nordmann.LUI.LuiInitializeReport? right) -> bool
+static Nordmann.LUI.LuiIntegrityReport.operator !=(Nordmann.LUI.LuiIntegrityReport? left, Nordmann.LUI.LuiIntegrityReport? right) -> bool
+static Nordmann.LUI.LuiIntegrityReport.operator ==(Nordmann.LUI.LuiIntegrityReport? left, Nordmann.LUI.LuiIntegrityReport? right) -> bool
+static Nordmann.LUI.LuiLinkedSyncReport.operator !=(Nordmann.LUI.LuiLinkedSyncReport? left, Nordmann.LUI.LuiLinkedSyncReport? right) -> bool
+static Nordmann.LUI.LuiLinkedSyncReport.operator ==(Nordmann.LUI.LuiLinkedSyncReport? left, Nordmann.LUI.LuiLinkedSyncReport? right) -> bool
+static Nordmann.LUI.LuiPayloadSerializer.Json<TPayload>(System.Text.Json.Serialization.JsonSerializerContext! context) -> Nordmann.LUI.ILuiPayloadSerializer<TPayload>!
+static Nordmann.LUI.LuiPragmas.operator !=(Nordmann.LUI.LuiPragmas? left, Nordmann.LUI.LuiPragmas? right) -> bool
+static Nordmann.LUI.LuiPragmas.operator ==(Nordmann.LUI.LuiPragmas? left, Nordmann.LUI.LuiPragmas? right) -> bool
+static Nordmann.LUI.LuiQueryOptions.operator !=(Nordmann.LUI.LuiQueryOptions? left, Nordmann.LUI.LuiQueryOptions? right) -> bool
+static Nordmann.LUI.LuiQueryOptions.operator ==(Nordmann.LUI.LuiQueryOptions? left, Nordmann.LUI.LuiQueryOptions? right) -> bool
+static Nordmann.LUI.LuiSimilarity.DamerauLevenshtein.get -> Nordmann.LUI.ILuiSimilarity!
+static Nordmann.LUI.LuiSimilarity.JaroWinkler.get -> Nordmann.LUI.ILuiSimilarity!
+static Nordmann.LUI.LuiSimilarity.Levenshtein.get -> Nordmann.LUI.ILuiSimilarity!
+static Nordmann.LUI.LuiSimilarity.NgramDice.get -> Nordmann.LUI.ILuiSimilarity!
+static Nordmann.LUI.LuiSyncOptions.operator !=(Nordmann.LUI.LuiSyncOptions? left, Nordmann.LUI.LuiSyncOptions? right) -> bool
+static Nordmann.LUI.LuiSyncOptions.operator ==(Nordmann.LUI.LuiSyncOptions? left, Nordmann.LUI.LuiSyncOptions? right) -> bool
+static Nordmann.LUI.LuiSyncReport.operator !=(Nordmann.LUI.LuiSyncReport? left, Nordmann.LUI.LuiSyncReport? right) -> bool
+static Nordmann.LUI.LuiSyncReport.operator ==(Nordmann.LUI.LuiSyncReport? left, Nordmann.LUI.LuiSyncReport? right) -> bool
+static Nordmann.LUI.LuiTimings.operator !=(Nordmann.LUI.LuiTimings? left, Nordmann.LUI.LuiTimings? right) -> bool
+static Nordmann.LUI.LuiTimings.operator ==(Nordmann.LUI.LuiTimings? left, Nordmann.LUI.LuiTimings? right) -> bool
+static Nordmann.LUI.LuiUnreadablePayload<TKey>.operator !=(Nordmann.LUI.LuiUnreadablePayload<TKey>? left, Nordmann.LUI.LuiUnreadablePayload<TKey>? right) -> bool
+static Nordmann.LUI.LuiUnreadablePayload<TKey>.operator ==(Nordmann.LUI.LuiUnreadablePayload<TKey>? left, Nordmann.LUI.LuiUnreadablePayload<TKey>? right) -> bool

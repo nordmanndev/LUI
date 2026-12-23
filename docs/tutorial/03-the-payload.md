@@ -490,7 +490,7 @@ Three things are different from the index of LUI's own table:
 **Every payload of a result is read with the query.** A query that returns twenty hits reads and deserializes twenty payloads (at most `MaxResults`, a thousand at the most) before `Search` returns, and a hit
 is a plain value afterwards — no I/O, no serializer call, nothing that can fail while you read it. That is the price of a hit that is simple, and it is the reason to keep the payload **small**: what a hit needs to
 display — a title, a category, a colour, the id of your own row — and not the document it belongs to. The budget of a query with a payload is set for twenty hits with a record of three to five fields, about 200 bytes
-of JSON ([ADR-0074](../../.agents/adr/0074-the-hit-carries-its-payload.md)); a payload that carries the whole record makes every query pay for the whole record, and it makes the window of a changed payload type longer.
+of JSON ([ADR-0074](../adr/0074-the-hit-carries-its-payload.md)); a payload that carries the whole record makes every query pay for the whole record, and it makes the window of a changed payload type longer.
 
 An index without a payload type reads none: its query selects no payload column at all.
 

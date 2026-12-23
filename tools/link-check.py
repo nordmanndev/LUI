@@ -6,7 +6,8 @@
 A link that points at a file that does not exist, or at an anchor that the file
 does not have, is a broken promise in the documentation. The check walks every
 markdown file of the repository: the entrance, the documentation under `docs/`,
-the papers under `.agents/`, the CHANGELOG and the contract.
+the decisions under `docs/adr/`, the CHANGELOG and the contract. The local
+working folder `.agents/` is not part of the repository (ADR-0087) and is not read.
 """
 import os
 import re
@@ -18,7 +19,7 @@ LINK = re.compile(r'!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)')
 FENCE = re.compile(r'^```')
 HEADING = re.compile(r'^(#{1,6})\s+(.*?)\s*$')
 
-SKIP = {'.git', 'bin', 'obj', 'artifacts', 'node_modules'}
+SKIP = {'.git', 'bin', 'obj', 'artifacts', 'node_modules', '.agents'}
 
 
 def anchors_of(path):

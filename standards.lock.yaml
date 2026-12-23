@@ -1,0 +1,6 @@
+# Written by a tool. Never edit by hand.
+standards_version: 0.9.0
+commit: d5a917f47257a9554ec8e54eb3df37b09a6521e9
+profile: library
+options: [issue-workflow]
+visibility: ignored

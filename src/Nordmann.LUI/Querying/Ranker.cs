@@ -1,7 +1,7 @@
 using System.Buffers;
 using System.Diagnostics;
-using Nordmann.LUI.Schema;
 using Nordmann.LUI.Normalization;
+using Nordmann.LUI.Schema;
 
 namespace Nordmann.LUI.Querying;
 

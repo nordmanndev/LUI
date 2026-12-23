@@ -177,7 +177,7 @@ repository there first, if it is on a network file system).
 The targets of ADR-0020 run on a schedule of their own
 (`.github/workflows/performance.yml`, ADR-0041): **every week** — Monday at 03:17 UTC — and by hand when
 somebody wants to see it. A number that changes every night is a number nobody reads twice; the schedule runs on the
-default branch, so the number of the week is the stable line of `main`, and `dev` is measured by hand (issue #124,
+default branch, so the number of the week is the stable line of `main`, and a branch is measured by hand (issue #124,
 ADR-0060). The lane writes the scenario of the run into
 `tests/Nordmann.LUI.Performance.Tests/performance.scenario.json` and then runs the budgets of the
 measurement layer (ADR-0058). It fetches nothing: the corpora are files in the repository (ADR-0059), so the lane
@@ -188,7 +188,7 @@ it, and the fetch is the guard that fails loudly when the list is not the one of
 the repository was the one of 2026-11-12 — nobody noticed. Now `tools/perf-record.sh` makes a file of the `[perf]` lines of
 the run, with the **date**, the **iteration** (the number of the run and its attempt), the commit, the machine of the scenario
 and the **disk**, and a job of its own, `record`, puts it in `docs/benchmarks-latest.md` on the branch **`perf/latest`** — a
-branch for a person to look at, not `main`, `dev` or the branch of a release. The job that runs the code of the repository
+branch for a person to look at, not `main` or the branch of a Feature. The job that runs the code of the repository
 can only read; the job that can write runs none of it and takes the text of the run through the environment. A run without a
 single `[perf]` line writes no record (the old one stays), and a test holds all of this. The file is the record of the
 **last** run; the history of the lane is the history of that branch. `docs/benchmarks.md` stays the record of what the numbers
@@ -342,7 +342,7 @@ code in the history — `git show 0cbc02f:tests/Nordmann.LUI.Integration.Tests/L
 
 ### Text keys of a linked index
 
-A linked index over a table whose key is a text (#267, [ADR-0080](../.agents/adr/0080-a-linked-index-reads-a-table-with-a-text-key-by-its-key.md)):
+A linked index over a table whose key is a text (#267, [ADR-0080](adr/0080-a-linked-index-reads-a-table-with-a-text-key-by-its-key.md)):
 the same rows, the same texts and weights (the word list), once with an `INTEGER PRIMARY KEY` and four times with a text key — a
 ULID (26 characters, in the order the rows are written) and a UUID (36 characters, in random order), each in a table with a rowid
 and in one without. The rows are written in a shuffled order (a fixed seed), so neither the number nor the ULID runs in the order
@@ -797,7 +797,7 @@ test* caught it, without the probe. The file and the line of the runtime are sti
 
 ## The contract with SymSpell (issue #44)
 
-The core keeps `symspell` ([ADR-0064](../.agents/adr/0064-the-dependency-on-symspell-stays.md)) — the owner decided it
+The core keeps `symspell` ([ADR-0064](adr/0064-the-dependency-on-symspell-stays.md)) — the owner decided it
 on 2026-11-14 — and the contract between LUI and the package is measured: the **rules** on a corpus with known weights,
 and the **numbers** over the whole word list.
 
@@ -830,13 +830,13 @@ have to reproduce — and the reason the decision could be made with numbers and
 
 ## The write lock of a linked sync (issue #31)
 
-> **Since 0.4.0 the sync of a linked index works in batches** ([ADR-0077](../.agents/adr/0077-the-state-of-a-linked-index.md), issue #271):
+> **Since 0.4.0 the sync of a linked index works in batches** ([ADR-0077](adr/0077-the-state-of-a-linked-index.md), issue #271):
 > a transaction at a time, not one for the whole sync. This section is the measurement of **0.3.0** — the "before"; the numbers of the batched sync
 > (the total, `LongestLock`, the step of the merge) were measured once, in the session of #275, against `v0.3.0`: see
 > [The budget of 0.4.0](#the-budget-of-040-issue-275), section 4.
 
 The sync of a linked index is **one transaction** (0.3.0): it holds the write lock of the file for as long as it runs, and every
-other writer of the file waits for it ([ADR-0016](../.agents/adr/0016-sync-check-rebuild.md)). The question of ADR-0016 is
+other writer of the file waits for it ([ADR-0016](adr/0016-sync-check-rebuild.md)). The question of ADR-0016 is
 whether that wait is a problem worth a second write path — the shadow build. An application answers it, not a document: a
 writer of the application's table writes while the index syncs, and reports how long it waits.
 
@@ -980,7 +980,7 @@ The performance budget of #258, read once at the end of the release, on the code
 so every number below comes from **one session** and is compared only with a number of that session (the rule of
 [the baseline](#the-ab-rule-for-the-rest-of-the-release)).
 
-**Two of the four budgets are met, two are missed. A missed budget is not lowered here** (AGENTS.md, ADR-0020, ADR-0040): the numbers
+**Two of the four budgets are met, two are missed. A missed budget is not lowered here** (CONTRIBUTING.md, ADR-0020, ADR-0040): the numbers
 stand.
 
 | What | v0.3.0 | 0.4.0 | Allowed | Result |
@@ -1276,7 +1276,7 @@ tools/benchmarks.sh       # runs everything, copies the reports, renders the tab
 
 ## The A/B run of the 0.5.0 schema package (issue #333)
 
-The three schema changes of [ADR-0082](../.agents/adr/0082-the-schema-of-0-5-0-drops-what-no-statement-reads.md) — no unique index on the packed rowid (#331), no
+The three schema changes of [ADR-0082](adr/0082-the-schema-of-0-5-0-drops-what-no-statement-reads.md) — no unique index on the packed rowid (#331), no
 `_docsize` table (#332), the text stored once with VIRTUAL normalised columns (#333) — were measured together, by [the A/B rule](#the-ab-rule-for-the-rest-of-the-release) (ADR-0082, decision 5):
 baseline `dev` at `40004e9`, head `dev` at `ac64662` (the range also holds #330, a test seam in `CountingConnection`, inert when no recorder runs), the same session, alternating baseline / head / baseline / head, two runs each, `TMPDIR` on a local disk,
 nothing else running. The reports are not committed.
