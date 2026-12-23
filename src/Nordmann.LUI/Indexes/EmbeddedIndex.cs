@@ -502,9 +502,16 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
 
         public void Dispose()
         {
-            transaction?.Dispose();
-            connection.Dispose();
-            gate.Dispose();
+            // the lock of the writes is given back whatever the transaction and the connection do when they are let go
+            try
+            {
+                transaction?.Dispose();
+                connection.Dispose();
+            }
+            finally
+            {
+                gate.Dispose();
+            }
         }
     }
 

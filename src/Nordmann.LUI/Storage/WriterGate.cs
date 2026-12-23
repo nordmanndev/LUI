@@ -63,6 +63,8 @@ internal sealed class WriterGate
             place = _waiting.AddLast(waiter);
         }
 
+        // the signal has no handle of the system (nobody asks for one), so disposing it only marks it: a thread that is still
+        // setting it in Exit is not disturbed
         using (waiter)
         {
             try
@@ -112,6 +114,7 @@ internal sealed class WriterGate
     /// <summary>
     /// Takes the lock of the state where a thread must not be thrown out: an interrupt of the thread that arrives here is kept and
     /// delivered again by <see cref="ExitState"/>. A thread that left here would leave the lock of the writes held, or itself in the queue.
+    /// The same holds for the signal to the next thread in <see cref="Exit"/>.
     /// </summary>
     private bool EnterState()
     {
@@ -164,7 +167,22 @@ internal sealed class WriterGate
             _waiting.RemoveFirst();
             _owner = next.Value.Thread;
             _depth = 1;
-            next.Value.Handed.Set();
+
+            // the signal takes a lock of its own to wake the thread, and an interrupt that is pending for this thread can throw it
+            // out there: the signal would be set and the thread never woken — it would hold the lock asleep until its wait ran out.
+            // Setting it again is harmless and wakes the thread; the interrupt is delivered afterwards.
+            while (true)
+            {
+                try
+                {
+                    next.Value.Handed.Set();
+                    break;
+                }
+                catch (ThreadInterruptedException)
+                {
+                    interrupted = true;
+                }
+            }
         }
         finally
         {
