@@ -145,9 +145,15 @@ internal sealed class LinkedTextSource : LinkedSource
         + $"SELECT s.fts_rowid, {Rules.IndexedValue(_norm)} FROM {ChangedRows} c CROSS JOIN {EntryTable} s ON s.key = c.key "
         + $"CROSS JOIN {ContentTable} h ON {Key} = c.key ORDER BY s.fts_rowid;";
 
+    /// <summary>
+    /// The keys of the outbox in the range of the batch whose entry carries the generation of the sync. It starts from the outbox and
+    /// looks each of its keys up in the entry table by the key, which is unique there; the generation is checked on that one row
+    /// (the <c>+</c> keeps SQLite from the index on the generation). The index on the generation holds LUI's number of an entry and not
+    /// its key: a statement that went through it read every entry that the sync had reached so far, in every batch (issue #321).
+    /// </summary>
     internal override string BatchForgetPendingSql =>
         $"DELETE FROM {PendingTable} WHERE {EntriesOfTheBatch("key")} "
-        + $"AND key IN (SELECT key FROM {EntryTable} WHERE {EntriesOfTheBatch("key")} AND sync_generation = $gen);";
+        + $"AND EXISTS (SELECT 1 FROM {EntryTable} s WHERE s.key = {PendingTable}.key AND +s.sync_generation = $gen);";
 
     // ---- the check -----------------------------------------------------------------------------------------------------------------
 

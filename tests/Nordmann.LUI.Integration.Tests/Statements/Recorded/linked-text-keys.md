@@ -486,15 +486,15 @@ USE TEMP B-TREE FOR ORDER BY
 ```
 
 ```sql
-DELETE FROM lui_tags_pending WHERE key > $from AND key <= $to AND key IN (SELECT key FROM lui_tags_entries WHERE key > $from AND key <= $to AND sync_generation = $gen);
+DELETE FROM lui_tags_pending WHERE key > $from AND key <= $to AND EXISTS (SELECT 1 FROM lui_tags_entries s WHERE s.key = lui_tags_pending.key AND +s.sync_generation = $gen);
 ```
 
 Runs 4 times.
 
 ```text
-SEARCH lui_tags_pending USING PRIMARY KEY (key=?)
-LIST SUBQUERY 1
-  SEARCH lui_tags_entries USING INDEX lui_tags_entries_sync_generation (sync_generation=?)
+SEARCH lui_tags_pending USING PRIMARY KEY (key>? AND key<?)
+CORRELATED SCALAR SUBQUERY 1
+  SEARCH s USING INDEX sqlite_autoindex_lui_tags_entries_1 (key=?)
 ```
 
 ```sql
@@ -793,15 +793,15 @@ USE TEMP B-TREE FOR ORDER BY
 ```
 
 ```sql
-DELETE FROM lui_tags_pending WHERE key > $from AND key <= $to AND key IN (SELECT key FROM lui_tags_entries WHERE key > $from AND key <= $to AND sync_generation = $gen);
+DELETE FROM lui_tags_pending WHERE key > $from AND key <= $to AND EXISTS (SELECT 1 FROM lui_tags_entries s WHERE s.key = lui_tags_pending.key AND +s.sync_generation = $gen);
 ```
 
 Runs 4 times.
 
 ```text
-SEARCH lui_tags_pending USING PRIMARY KEY (key=?)
-LIST SUBQUERY 1
-  SEARCH lui_tags_entries USING INDEX lui_tags_entries_sync_generation (sync_generation=?)
+SEARCH lui_tags_pending USING PRIMARY KEY (key>? AND key<?)
+CORRELATED SCALAR SUBQUERY 1
+  SEARCH s USING INDEX sqlite_autoindex_lui_tags_entries_1 (key=?)
 ```
 
 ```sql
@@ -1088,15 +1088,15 @@ USE TEMP B-TREE FOR ORDER BY
 ```
 
 ```sql
-DELETE FROM lui_tags_pending WHERE key > $from AND key <= $to AND key IN (SELECT key FROM lui_tags_entries WHERE key > $from AND key <= $to AND sync_generation = $gen);
+DELETE FROM lui_tags_pending WHERE key > $from AND key <= $to AND EXISTS (SELECT 1 FROM lui_tags_entries s WHERE s.key = lui_tags_pending.key AND +s.sync_generation = $gen);
 ```
 
 Runs 4 times.
 
 ```text
-SEARCH lui_tags_pending USING PRIMARY KEY (key=?)
-LIST SUBQUERY 1
-  SEARCH lui_tags_entries USING INDEX lui_tags_entries_sync_generation (sync_generation=?)
+SEARCH lui_tags_pending USING PRIMARY KEY (key>? AND key<?)
+CORRELATED SCALAR SUBQUERY 1
+  SEARCH s USING INDEX sqlite_autoindex_lui_tags_entries_1 (key=?)
 ```
 
 ```sql

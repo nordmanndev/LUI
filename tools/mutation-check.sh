@@ -1221,6 +1221,12 @@ expect_caught "a-batch-leaves-its-keys-in-the-outbox" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedTriggerTests.A_refresh_and_a_sync_take_their_rows_out_of_the_outbox" \
   "sed -i 's/, _source.BatchForgetPendingSql//' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
+# 35zu-2. The statement that takes the keys of a batch out of the outbox goes through the index on the generation again
+#          (issue #321): with text keys that index holds no key, so every batch reads every entry the sync reached so far.
+expect_caught "the-outbox-step-of-text-keys-reads-every-entry-of-the-generation" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedUnchangedRowsTests.The_statement_that_takes_the_keys_of_a_batch_out_of_the_outbox_reads_only_the_entries_of_its_range" \
+  "sed -i 's/AND EXISTS (SELECT 1 FROM {EntryTable} s WHERE s.key = {PendingTable}.key AND +s.sync_generation = \$gen);\";/AND key IN (SELECT key FROM {EntryTable} WHERE {EntriesOfTheBatch(\"key\")} AND sync_generation = \$gen);\";/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+
 # 35zv. The generation column has no index (issue #271, ADR-0077): every step of the removal would read the whole table of the index.
 expect_caught "the-generation-column-has-no-index" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedBatchSyncTests.The_table_of_LUI_has_a_generation_column_that_cannot_be_null_and_an_index_on_it" \

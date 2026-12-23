@@ -396,6 +396,28 @@ dotnet test tests/Nordmann.LUI.Performance.Tests -c Release --filter LinkedTextK
 The number of rows is the `prefixLength` of `performance.scenario.json` (200,000 as it is checked in; the million was a run with
 1,000,000 in the file, not committed).
 
+#### The outbox step of a batch (issue #321)
+
+The last statement of a batch takes the keys that the batch brought in step out of the outbox. With text keys it went through the
+index on the generation, which holds LUI's number of an entry and not its key: every batch read every entry that the sync had
+reached so far, so the statement got slower with every batch. It now starts from the keys of the outbox in the range of the batch
+and looks each one up by its key. A table of 1,000,000 rows with a text key (`k0000001` …), single-word, batch 10,000 (100
+batches), the triggers created; the time of the statement is taken around its execution. One session, the container of this
+round, 4 cores, Release, two runs each (before / after):
+
+| Sync | Keys in the outbox | Sync, before | Sync, after | The statement over all batches, before | after | Its first · middle · last batch, before | after |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| first | 1,000,000 | 20.4 / 21.0 s | 16.8 / 17.3 s | 4.7 / 5.1 s | 1.0 / 1.1 s | 9 · 44 · 74 ms | 9 · 10 · 9 ms |
+| nothing changed | 0 | 8.8 / 9.2 s | 4.5 / 4.5 s | 4.3 / 4.5 s | 0.005 / 0.005 s | 4 · 39 · 78 ms | 0.05 · 0.08 · 0.04 ms |
+| 1,000 weights changed | 1,000 | 9.0 / 9.8 s | 5.5 / 5.0 s | 4.1 / 4.5 s | 0.009 / 0.008 s | 5 · 40 · 79 ms | 0.07 · 0.10 · 0.07 ms |
+| 10,000 texts changed | 10,000 | 10.2 / 10.4 s | 6.3 / 5.7 s | 4.2 / 4.3 s | 0.035 / 0.031 s | 5 · 42 · 76 ms | 0.29 · 0.30 · 0.42 ms |
+| every row written, nothing changed | 1,000,000 | 38.9 / 36.8 s | 34.8 / 40.2 s | 4.8 / 4.6 s | 1.1 / 1.1 s | 10 · 44 · 79 ms | 10 · 10 · 10 ms |
+
+(The three batch times are of the first run.) Before, the statement cost 4 to 5 s of every sync, whatever the outbox held — an
+empty outbox did not spare it — and its time grew from batch to batch. After, it costs what the outbox holds: 1 to 4 µs for
+each of its keys, and its time is the same in every batch. The last row's sync times differ by more between two runs of one side
+than between the sides; the statement itself is 3.5 s shorter there too.
+
 ### The batch
 
 `UpsertMany` (ADR-0013) against a loop of single `Upsert`s,

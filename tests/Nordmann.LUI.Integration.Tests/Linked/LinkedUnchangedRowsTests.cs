@@ -293,6 +293,50 @@ public sealed class LinkedUnchangedRowsTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_statement_that_takes_the_keys_of_a_batch_out_of_the_outbox_reads_only_the_entries_of_its_range(bool textKeys)
+    {
+        // every entry that a sync reached carries its generation. With text keys the index on the generation holds LUI's number of
+        // an entry and not its key: a statement that went through it read every entry that the sync had reached so far, in every
+        // batch — 4.5 of the 9 seconds of a sync of a million rows with not one row changed (#321)
+        using var database = new TestDatabase();
+        using var items = Items.Create(database, textKeys, rows: 10);
+        var source = LinkedSource.For(
+            "items",
+            new IndexDefinition(LuiIndexKind.SingleWord, LinkedSource.SourceName, textKeys ? "string" : "long", GermanTransliteration: true, TokenizerFold.Version,
+                new LinkDefinition("item", "id", "name", "weight", Priority: null)));
+        using var connection = database.Connect();
+        using var explain = connection.CreateCommand();
+        explain.CommandText = "EXPLAIN QUERY PLAN " + source.BatchForgetPendingSql;
+        explain.Parameters.AddWithValue("$from", textKeys ? string.Empty : -1L);
+        explain.Parameters.AddWithValue("$to", textKeys ? "z" : 100L);
+        explain.Parameters.AddWithValue("$gen", 1L);
+        var plan = new List<string>();
+        using (var reader = explain.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                plan.Add(reader.GetString(3).Trim());
+            }
+        }
+
+        var described = string.Join(" | ", plan);
+        plan.ShouldContain(line => line.StartsWith("SEARCH lui_items_pending USING ", StringComparison.Ordinal) && line.Contains("PRIMARY KEY", StringComparison.Ordinal), described);
+        if (textKeys)
+        {
+            // from the keys of the outbox to their entries, each by its key
+            plan.ShouldContain(line => string.Equals(line, "SEARCH s USING INDEX sqlite_autoindex_lui_items_entries_1 (key=?)", StringComparison.Ordinal), described);
+            plan.ShouldNotContain(line => line.Contains("sync_generation", StringComparison.Ordinal), described);
+        }
+        else
+        {
+            // the index on the generation ends with the number of the row, which is the key: it is read for the range only
+            plan.ShouldContain(line => line.Contains("sync_generation=? AND rowid>? AND rowid<?", StringComparison.Ordinal), described);
+        }
+    }
+
     /// <summary>
     /// The search index as its blocks: equal when no search entry was written or removed. The structure record (id 10) without its first
     /// four bytes: a counter that FTS5 moves with every write of the structure, also one that changes nothing.
