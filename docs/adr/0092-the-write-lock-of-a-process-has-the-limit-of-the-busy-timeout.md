@@ -8,8 +8,8 @@
 - **Affects:**
   - `src/Nordmann.LUI/Storage/Database.cs` (`EnterWriter`, the only way to the lock)
   - `src/Nordmann.LUI/Indexes/` (`EmbeddedIndex.cs`, `EmbeddedCheck.cs`, `EmbeddedSync.cs`, `LinkedIndex.cs`, `LinkedSync.cs`: every write;
-    `LinkedSync.cs`: the lease that was not given back)
-  - `tests/Nordmann.LUI.Integration.Tests/Concurrency/WriterLockTests.cs` (new), `tools/mutation-check.sh` (three mutations)
+    `LinkedSync.cs` and `LinkedIndex.cs`: the lease that was not given back)
+  - `tests/Nordmann.LUI.Integration.Tests/Concurrency/WriterLockTests.cs` (new), `tools/mutation-check.sh` (four mutations)
   - `docs/api.md`, the CHANGELOG
 - **Issue:** #340
 
@@ -41,7 +41,8 @@ never, depending on where the other writer ran. An application cannot tell the t
 
 5. **A sync that could not give its lease back does not keep the next one out.** A linked sync that gives up gives its lease back
    at its end, and that is a write too: it can give up as well. The catalog remembers such a lease, and the next sync of that
-   index in the same process gives it back in the transaction that takes its own. The run that held it is over, so nothing is
+   index through the same catalog gives it back in the transaction that takes its own; `Initialize()` does not take it for a
+   sync that runs elsewhere. The run that held it is over, so nothing is
    taken from a sync that runs.
 
 This holds for every write of LUI's own that took the lock: `Upsert`, `UpsertMany`, `UpdateWeight`, `UpdatePriority`, `Remove`,
@@ -56,7 +57,7 @@ dropping an index never took it either: they wait for the file, with the busy ti
   a writer of another process: a longer `BusyTimeout` (up to ten minutes), or repeating the write. The CHANGELOG says so.
 - **A sync can give up too.** A sync takes the lock once per batch. A batch that waits longer than the busy timeout for an
   `UpsertMany` or a `Rebuild` of its process ends the sync with the same exception. The batches before it are committed, as
-  they are when a writer of another process is in the way, and the sync is run again (decision 5). Another process still sees
+  they are when a writer of another process is in the way, and the sync is run again (decision 5). Another process, and another catalog object on the same file, still sees
   a lease that was not given back until it expires, after 60 seconds at most; that was so before, when the file was busy.
 - **The longest wait of a single write is twice the busy timeout:** once for the lock of the process, then once for the lock
   of the file, when a writer of another process holds it at that moment. **A sync that gives up waits once more while it tidies

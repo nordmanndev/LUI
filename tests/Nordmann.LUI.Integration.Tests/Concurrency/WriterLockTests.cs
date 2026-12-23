@@ -173,6 +173,50 @@ public sealed class WriterLockTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void A_first_sync_that_gives_up_half_way_is_run_by_the_next_initialize()
+    {
+        using var database = new TestDatabase();
+        using (var connection = database.Connect())
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = Table + " INSERT INTO tag (id, name) VALUES (1, 'kuchen'), (2, 'torte');";
+            command.ExecuteNonQuery();
+        }
+
+        using var catalog = database.Open(OneSecond);
+        var tags = catalog.Create(Tags);
+        var linked = catalog.Create(Linked);
+
+        HeldBatch? batch = null;
+        catalog.Database.AfterSyncTransaction = phase =>
+        {
+            if (string.Equals(phase, "lease", StringComparison.Ordinal))
+            {
+                batch = new HeldBatch(tags);
+            }
+        };
+
+        try
+        {
+            Should.Throw<LuiInitializeException>(() => catalog.Initialize()).InnerException
+                .ShouldBeOfType<SqliteException>().SqliteErrorCode.ShouldBe(5, "the first sync gave up at its first batch");
+            catalog.Database.AfterSyncTransaction = null;
+            database.Scalar<long>(Leases).ShouldBe(1, "the lease could not be given back");
+            batch.ShouldNotBeNull().Finish().ShouldBe(2);
+
+            // the lease that is left is not a sync that runs elsewhere: Initialize() runs the first sync itself
+            catalog.Initialize().Ready.ShouldBeTrue();
+            linked.NeedsInitialSync.ShouldBeFalse();
+            linked.Count().ShouldBe(2);
+            database.Scalar<long>(Leases).ShouldBe(0);
+        }
+        finally
+        {
+            batch?.Dispose();
+        }
+    }
+
+    [Fact]
     public async Task A_write_that_waits_less_than_the_busy_timeout_gets_through()
     {
         using var database = new TestDatabase();

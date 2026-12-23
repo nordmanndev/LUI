@@ -125,7 +125,10 @@ internal sealed class LinkedIndex : IMaintainedIndex
             running = lease.Read()
                 && !lease.IsDBNull(0)
                 && !lease.IsDBNull(1)
-                && lease.GetInt64(1) > _database.TimeProvider.GetUtcNow().ToUnixTimeMilliseconds();
+                && lease.GetInt64(1) > _database.TimeProvider.GetUtcNow().ToUnixTimeMilliseconds()
+
+                // the lease of a sync of this catalog that ended and could not give it back is no sync that runs: the next one takes it (ADR-0092)
+                && !_database.AbandonedLeases(Name).Contains(lease.GetString(0), StringComparer.Ordinal);
         }
 
         return new LinkedInitialization(triggers, due, running);

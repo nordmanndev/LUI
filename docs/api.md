@@ -995,7 +995,8 @@ The report of a `Sync` of a linked index:
 - **Cancellation and failure.** A sync that is cancelled or fails keeps the batches it committed, removes nothing that was not removed yet,
   does not finish the merge, leaves `NeedsInitialSync` as it was, and releases its lease. Running it again is always correct. A sync
   that cannot release its lease, because the file or the write lock is still busy at that moment, leaves it: the next sync of the
-  index in the same process gives it back first and runs; another process sees it until it expires, after 60 seconds at most.
+  index through the same catalog, a `Sync()` or the first sync of `Initialize()`, gives it back first and runs; another process, and
+  another catalog object on the same file, sees it until it expires, after 60 seconds at most.
 - **The cost, and what is not promised.** Other writers wait for the file for one transaction of the sync at a time — `LongestLock` of the
   report says how long that was at most — instead of for the whole sync, and the write-ahead log grows by one transaction at a time and not by the whole index (a few tens of megabytes at a million rows: 42 MB for a database of 322 MB, measured; a reader of the application that holds a snapshot for long still stops the log from starting over). **A writer can still
   starve.** SQLite has no queue for its one write lock: a waiting writer polls (at most every 100 ms), and the sync takes the lock again

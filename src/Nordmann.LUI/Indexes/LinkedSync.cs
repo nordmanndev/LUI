@@ -135,9 +135,11 @@ internal sealed class LinkedSync
     {
         // a sync of this catalog that ended and could not give its lease back (the write lock was busy, ADR-0092): its run is over, so
         // its lease is given back here, in the transaction that takes the new one — the index is not closed until the lease expires
-        var abandoned = _database.AbandonedLeases(_name);
+        string[] abandoned = [];
         InTransaction(writer, "lease", ownsTheLease: false, (connection, transaction) =>
         {
+            // read under the write lock: a sync that ends on another thread has given up on its lease before this one got the lock, or not yet
+            abandoned = _database.AbandonedLeases(_name);
             foreach (var owner in abandoned)
             {
                 using var release = Command(connection, transaction, SyncLease.ReleaseSql);

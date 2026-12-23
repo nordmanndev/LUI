@@ -636,6 +636,9 @@ expect_caught "a-write-that-gives-up-is-not-a-busy-file" "${INTEGRATION_PROJECT}
 expect_caught "a-sync-that-gave-up-keeps-the-next-one-out-with-its-lease" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~WriterLockTests.A_sync_that_gives_up_half_way_does_not_keep_the_next_one_out" \
   "sed -i '/            _database.AbandonLease(_name, _owner);/d' src/Nordmann.LUI/Indexes/LinkedSync.cs"
+expect_caught "initialize-takes-a-lease-that-was-left-for-a-sync-that-runs" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~WriterLockTests.A_first_sync_that_gives_up_half_way_is_run_by_the_next_initialize" \
+  "sed -i 's/&& !_database.AbandonedLeases(Name).Contains(/\&\& !Array.Empty<string>().Contains(/' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
 # 26d. An action is used by its tag again (issue #74, ADR-0047): a tag can be moved by whoever owns the action, a
 #      commit cannot. The guard of the workflows has to name it. The pattern names no commit and no version: the pins
