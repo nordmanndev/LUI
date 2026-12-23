@@ -954,25 +954,32 @@ Console.WriteLine($"{report.Added} added, {report.Changed} changed, {report.Remo
 | `long Read` | how many entries were read |
 | `long Added` / `long Changed` / `long Unchanged` / `long Removed` | what happened to them |
 | `int Batches` | how many transactions it took |
-| `bool Merged` | whether the sync merged the search index into one segment at its end. An embedded sync merges when it changed anything (`Added + Changed + Removed > 0`), whatever the size of the index, and it merges in steps ([the merge of an embedded index](#the-merge-of-an-embedded-index)): `Merged` is `true` in the report of a sync that returned, so every step is through. A sync that is cancelled in its merge returns no report. A linked sync always merges, and its last progress report has `Merged = true` |
+| `bool Merged` | whether the sync merged the search index into one segment at its end. An embedded sync merges when it changed anything (`Added + Changed + Removed > 0`), whatever the size of the index, and it merges in steps ([the merge of an embedded index](#the-merge-of-an-embedded-index)): `Merged` is `true` in the report of a sync that returned, so the merge is through. A linked sync always merges, and its last progress report has `Merged = true` |
 
 #### The merge of an embedded index
 
 A search index is written in segments, and a query looks into every one of them: measured, a single small segment beside the merged
-index makes the median of a query 17 to 20 per cent slower (ADR-0093). So an embedded sync that changed anything merges the search
+index makes the median of a query 17 to 21 per cent slower (ADR-0093). So an embedded sync that changed anything merges the search
 index into one segment at its end, and `Optimize()` does the same on request.
 
 - **In steps.** The merge runs in steps of about 4 MB (1,024 pages of FTS5), each in a transaction of its own — not as one
   `optimize`, which writes the whole search index in one transaction. The write lock is held for one step at a time, so another
-  write gets its turn between two steps; and the write-ahead log stays at a few megabytes, whatever the size of the search index
-  (measured: about 5 MB beside a search index of 57 MB, where one `optimize` wrote 59 MB).
+  write gets its turn between two steps. And SQLite can give the write-ahead log back between two steps: it stays at a few
+  megabytes, whatever the size of the search index (measured: about 5 MB beside a search index of 57 MB, where one `optimize`
+  wrote 59 MB) — as long as no reader holds a snapshot open for the length of the merge, which keeps a log from being given back
+  with every way of writing.
 - **What it costs.** The merge still writes the whole search index once, a step at a time. It is the price of a sync that
   changed one entry as of one that changed many.
-- **Cancelled.** A sync that is cancelled in its merge has written every entry and removed every key that the source did not have:
-  the index is whole and answers every query, with more than one segment. The next sync that changes something merges it, or
-  `Optimize()`. A sync that changes nothing merges nothing.
-- **A write beside it** — an `Upsert` between two steps — is in the index and does not start the merge over; it can leave a small
-  segment of its own beside the merged index.
+- **Not cancelled.** A sync looks at its cancellation token before every batch and during it, and not in the merge: a sync
+  whose batches are through ends merged, as it always did. The merge of a search index of 57 MB takes about a second.
+- **A step that fails** — the file or the write lock was busy for the whole busy timeout — ends the merge where it is, and the
+  sync or `Optimize()` with the `SqliteException`. Every entry is written: the index is whole and answers every query, with more
+  than one segment. `Optimize()` goes on with the merge, and so does the next sync that changes something. A sync that changes
+  nothing merges nothing.
+- **Writes beside it** — an `Upsert` between two steps — are in the index and do not start the merge over. They can leave a few
+  small segments of their own beside the merged index, and under writes without a pause the merge can leave the segment of the
+  sync beside it too; the next merge takes them in. A merge always ends: after the steps that the pages of the whole file take, at
+  the latest.
 
 ### `LuiLinkedSyncReport`
 

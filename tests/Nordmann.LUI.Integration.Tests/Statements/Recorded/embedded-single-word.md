@@ -709,6 +709,10 @@ INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('usermerge', 2);
 ```
 
 ```sql
+PRAGMA page_count;
+```
+
+```sql
 SELECT total_changes();
 ```
 
@@ -880,6 +884,10 @@ PRAGMA schema_version;
 
 ```sql
 INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('usermerge', 2);
+```
+
+```sql
+PRAGMA page_count;
 ```
 
 ```sql

@@ -56,10 +56,9 @@ internal sealed class EmbeddedSync(
 
             if (report.Added + report.Changed + report.Removed > 0)
             {
-                // in steps, each in a transaction of its own (ADR-0093). A sync that is cancelled here has written every entry and
-                // removed every key: what it leaves is an index with more than one segment, which the next sync that changes
-                // something, or Optimize(), merges
-                _merge.Run(writer, cancellationToken);
+                // in steps, each in a transaction of its own (ADR-0093). The merge is not cancelled: a sync whose batches are through
+                // ends merged, as it did with one optimize — the same source again would change nothing and merge nothing
+                _merge.Run(writer);
                 report = report with { Merged = true };
             }
 

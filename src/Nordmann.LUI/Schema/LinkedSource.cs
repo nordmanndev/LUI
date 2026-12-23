@@ -330,7 +330,8 @@ internal class LinkedSource : ContentSource
     /// FTS5's <c>usermerge</c> to 2 (its default is 4): a positive merge step merges any level of two segments or more (issue #298, fourth
     /// review of #315). With 4, a level of two or three segments that another writer committed beside a merge in progress was taken
     /// before that merge, found too small, and the step said nothing was left with the merge unfinished. A setting of the search index,
-    /// kept in its <c>_config</c> table; only the <c>'merge'</c> command of the sync reads it.
+    /// kept in its <c>_config</c> table; only FTS5's <c>'merge'</c> command reads it, and only the merges of LUI run that command — of a
+    /// linked sync, and of an embedded index (ADR-0093).
     /// </summary>
     /// <param name="ftsTable">The (quoted) search index.</param>
     /// <returns>The statement.</returns>

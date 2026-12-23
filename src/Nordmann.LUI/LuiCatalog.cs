@@ -873,7 +873,8 @@ public sealed class LuiCatalog : IDisposable
     public LuiIntegrityReport Check(string name) => Maintain(name, runtime => runtime.Index.Check());
 
     /// <summary>
-    /// Lets SQLite optimize the search index of an index, by name (ADR-0076) — embedded or linked, without its definition.
+    /// Merges the search index of an index into one segment, by name (ADR-0076) — embedded or linked, without its definition; of an
+    /// embedded index in steps, each in a transaction of its own (ADR-0093).
     /// </summary>
     /// <param name="name">The name of the index.</param>
     /// <exception cref="ArgumentException">The name is no index name.</exception>

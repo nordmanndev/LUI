@@ -92,15 +92,27 @@ pages is 16 MB, and a search index of 14 MB is merged in one of them — one tra
    into one merge; every later one a positive number, which goes on with that merge, with `usermerge` 2. A segment that another
    writer commits between two steps neither starts the merge over nor ends it early. The step that finds nothing left is the last.
    The result is one segment, as `optimize` leaves it.
-3. **A step is 1,024 pages**, about 4 MB: the size from which SQLite checkpoints the log on its own. Smaller steps do not make the
+3. **A merge ends after the steps that the pages of the whole file take, and sixteen more, at the latest.** With `usermerge` 2 a
+   step has work as often as two small segments are on a level. The write lock is handed on in order (ADR-0092), so two threads
+   that write single entries commit two segments between any two steps: a merge that waited for a step with nothing left did not
+   end while they wrote (the review of #337: 239,291 steps in 387 seconds, where one `optimize` took 30 ms). A step merges about
+   its pages, and the merge of a search index writes no more pages than the index has, which are fewer than the file has: after
+   that many steps the merge the first step began is through. What writers left beside the merged index stays — a few small
+   segments, which the next merge takes in.
+4. **A step is 1,024 pages**, about 4 MB: the size from which SQLite checkpoints the log on its own. Smaller steps do not make the
    log smaller; larger ones make it larger.
-4. **An embedded sync merges when it changed anything** (`Added + Changed + Removed > 0`), **as before, and down to one segment.**
+5. **An embedded sync merges when it changed anything** (`Added + Changed + Removed > 0`), **as before, and down to one segment.**
    This is the rule the measurement gives: a merge pays from the second segment on, because that segment costs every query about a
    sixth of its median, and a sync that changed something has written at least one. A sync that changed nothing wrote none and merges
    nothing. **What `LuiSyncReport.Merged` means does not change.**
-5. **A merge that is cancelled, or that fails, between two steps leaves an index that is whole** — every entry of the sync is
-   written, every query is answered — with more than one segment. The next sync that changes something merges it, or `Optimize()`.
-6. **`Optimize()` of a linked index, and `Rebuild()`, are not changed here.** A linked index is merged in steps by its sync; its
+6. **The merge is not cancelled.** A sync looks at its token in its batches, not in its merge: a sync whose batches are through ends
+   merged, as it did with one `optimize`. A sync that gave up there would leave its segments for good in the usual case — the
+   application runs it again with the same source, it changes nothing, and a sync that changes nothing merges nothing (the review
+   of #337: a first load cancelled in its merge and run again left 21 segments, with queries three times slower).
+7. **A merge that fails between two steps leaves an index that is whole** — the file or the write lock was busy for the whole busy
+   timeout (ADR-0092). Every entry of the sync is written, every query is answered, with more than one segment. `Optimize()` goes
+   on with the merge, and so does the next sync that changes something.
+8. **`Optimize()` of a linked index, and `Rebuild()`, are not changed here.** A linked index is merged in steps by its sync; its
    `Optimize()` is one `optimize`. `Rebuild()` builds the search index anew and merges it in one transaction, on purpose: a
    rebuild that fails leaves the index as it was.
 
@@ -113,8 +125,13 @@ pages is 16 MB, and a search index of 14 MB is merged in one of them — one tra
 - **The merge writes as much as before** — the whole search index, once — and takes as long (within the spread). A sync that
   changed one entry still pays it. What changed is that it is paid in pieces that the rest of the application can live with.
 - **The query times do not move**: the index a sync leaves is the same one segment.
-- **A sync is less atomic at its end than it was**: one `optimize` was through or was not; a merge in steps can end between
-  two steps (decision 5). Nothing of the content depends on it.
+- **A sync is less atomic at its end than it was**: one `optimize` was through or was not; a merge in steps can fail between
+  two steps (decision 7). Nothing of the content depends on it.
+- **Beside writers the result is not always one segment.** Writes between two steps leave small segments of their own; and beside
+  four threads that wrote without a pause a merge was seen to end after three steps, with the segment of the sync still beside the
+  merged index, until the next merge. One `optimize` kept every writer out and left one segment.
+- **The log stays small as long as SQLite can checkpoint it between two steps**: a reader that holds a snapshot open for the length
+  of the merge keeps the log from being given back, as it does with every way of writing.
 - **`usermerge` 2 is stored in the configuration of the search index** by the first step, as a linked sync stores it. Only FTS5's
   `merge` command reads it, and only the merge of LUI runs that command; the file format of LUI does not change.
 - **The seam `Database.MergePages`** of the tests makes the steps of this merge small too, and `Database.AfterSyncTransaction` is
@@ -132,7 +149,11 @@ pages is 16 MB, and a search index of 14 MB is merged in one of them — one tra
   and leaves several levels — two to five segments in the prototype. After a sync of 100,000 changed entries the median of a query
   was 0.79 to 1.09 ms there, against 0.38 to 0.53 ms over the merged index.
 - **Merge when the index has more than one segment, whatever the sync changed.** It would also merge what single writes between two
-  syncs left, and what a cancelled merge left. Not chosen here: a sync that finds nothing to change would begin to write, which is
+  syncs left, and what a merge that failed left. Not chosen here: a sync that finds nothing to change would begin to write, which is
   a change of behaviour beyond the issue. `Optimize()` is the call for it.
 - **Steps of 4,096 pages, as a linked sync** (one constant for both): the log beside a search index of 14 MB stays 15 MB.
+- **End the merge when the segments it began with are gone** (read from the `_idx` table of FTS5), instead of after a number of
+  steps: tried in the review of #337. FTS5 gives the id of a segment that is gone to the next one that is written, so the ids a
+  merge began with come back with the writes beside it, and the rule did not end the merge.
+- **Let the token end the merge** (the first form of this change): see decision 6.
 - **One `optimize`, and a checkpoint after it**: the lock stays as long, and the log file keeps its size until it is truncated.

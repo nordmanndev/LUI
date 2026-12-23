@@ -44,6 +44,7 @@ public sealed class EmbeddedMergeTests
         }
 
         fewer.Count.ShouldBeLessThan(steps.Count, "with the pages of a step at their default the same merge takes fewer steps");
+        Nordmann.LUI.Indexes.EmbeddedMerge.DefaultPages.ShouldBe(1_024, "about 4 MB, the size from which SQLite checkpoints the log on its own (ADR-0093)");
         fewer.Count.ShouldBeGreaterThanOrEqualTo(1);
     }
 
@@ -141,34 +142,39 @@ public sealed class EmbeddedMergeTests
     }
 
     [Fact]
-    public void A_merge_that_a_write_leaves_fewer_segments_beside_than_it_merges_is_gone_on_with_to_its_end()
+    public void A_merge_of_two_segments_that_two_writes_come_beside_is_gone_on_with_to_its_end()
     {
         using var database = new TestDatabase();
         using var catalog = database.Open();
-        catalog.Database.MergePages = 4;
         var words = Words(catalog);
+        var source = Source(20_000);
+        words.Sync(source, new LuiSyncOptions { BatchSize = 5_000 });
+        database.Scalar<long>(Segments).ShouldBe(1);
+        catalog.Database.MergePages = 4;
         var steps = 0;
         catalog.Database.AfterSyncTransaction = _ =>
         {
-            // seventeen batches leave a segment on each of two levels: the first step puts both into one merge, and the two segments of
-            // the writes on level 0 are as many — with FTS5's own 'usermerge' (4) a step takes the lower level, finds it too small and
-            // says nothing left in the middle of the merge (ADR-0077, the fourth review of #315)
+            // the merge is one of two segments, the merged index and the one of the changed entry; the two segments of the writes on
+            // level 0 are as many — with FTS5's own 'usermerge' (4) a step takes the lower level, finds it too small and says nothing
+            // left in the middle of the merge (ADR-0077, the fourth review of #315)
             steps++;
             if (steps <= 2)
             {
                 words.Upsert(new LuiEntry<long>(100_000 + steps, $"torte{steps}"));
             }
         };
+        source[6] = new LuiEntry<long>(7, "torte");
 
-        words.Sync(Source(3_400), new LuiSyncOptions { BatchSize = 200 });
+        words.Sync(source, new LuiSyncOptions { BatchSize = 5_000 });
 
+        steps.ShouldBeGreaterThan(10, "the merge of the index took many steps after the two writes");
         database.Scalar<long>(Segments)
-            .ShouldBeLessThanOrEqualTo(2, "the merge went on to its end: the merged index and at most one segment of the writes beside it");
+            .ShouldBeLessThanOrEqualTo(2, "the merge went on to its end: the merged index and the segment of the two writes beside it");
         words.Search("torte1").Hits.Select(hit => hit.Key).ShouldContain(100_001L);
     }
 
     [Fact]
-    public void A_sync_cancelled_in_its_merge_has_written_every_entry_and_Optimize_merges_the_rest()
+    public void A_sync_that_is_cancelled_while_it_merges_ends_merged()
     {
         using var database = new TestDatabase();
         using var catalog = database.Open();
@@ -185,20 +191,114 @@ public sealed class EmbeddedMergeTests
             }
         };
 
-        Should.Throw<OperationCanceledException>(() => words.Sync(source, new LuiSyncOptions { BatchSize = 500 }, cancellation.Token));
+        // the batches are through: with one optimize the sync ended merged, and it does so in steps. A sync that gave up here would
+        // leave its segments for good — the same source again changes nothing, and a sync that changes nothing merges nothing
+        var report = words.Sync(source, new LuiSyncOptions { BatchSize = 500 }, cancellation.Token);
 
-        steps.ShouldBe(2, "the merge ends before its next step");
+        report.Merged.ShouldBeTrue();
+        steps.ShouldBeGreaterThan(2, "the merge went on after the token was cancelled");
+        database.Scalar<long>(Segments).ShouldBe(1);
+        words.Check(source).IsHealthy.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void A_merge_that_fails_between_two_steps_leaves_an_index_that_is_whole_and_Optimize_merges_the_rest()
+    {
+        using var database = new TestDatabase();
+        using var catalog = database.Open();
+        catalog.Database.MergePages = 1;
+        var words = Words(catalog);
+        var source = Source(3_000);
+        var steps = 0;
+        catalog.Database.AfterSyncTransaction = _ =>
+        {
+            if (++steps == 2)
+            {
+                // what a step does that finds the file or the write lock busy for the whole busy timeout (ADR-0092)
+                throw new InvalidOperationException("the step after this one fails");
+            }
+        };
+
+        Should.Throw<InvalidOperationException>(() => words.Sync(source, new LuiSyncOptions { BatchSize = 500 }));
+
         words.Count().ShouldBe(3_000, "every batch of the sync is committed");
         database.Scalar<long>(Segments).ShouldBeGreaterThan(1, "the merge is not through");
         words.Check().IsHealthy.ShouldBeTrue("a merge that ended early leaves an index that is whole");
         words.Check(source).IsHealthy.ShouldBeTrue();
         words.Search(source[0].Text).Hits.ShouldNotBeEmpty();
+        words.Sync(source, new LuiSyncOptions { BatchSize = 500 }).Merged.ShouldBeFalse("a sync that changes nothing merges nothing");
 
-        catalog.Database.AfterSyncTransaction = null;
+        // the merge that was left half done is gone on with: the segment it writes into is one of those the next merge begins with
+        steps = 2;
         words.Optimize();
 
         database.Scalar<long>(Segments).ShouldBe(1, "Optimize() goes on to one segment");
         words.Check(source).IsHealthy.ShouldBeTrue();
+    }
+
+    [Theory]
+    [Trait("Category", "Timing")]
+    [InlineData(2)]
+    [InlineData(4)]
+    public async Task A_merge_ends_while_threads_write_single_entries_without_a_pause(int writers)
+    {
+        using var database = new TestDatabase();
+        using var catalog = database.Open(new LuiCatalogOptions { Pragmas = new LuiPragmas { BusyTimeout = TimeSpan.FromMinutes(1) } });
+        var words = Words(catalog);
+        var source = Source(20_000);
+        words.Sync(source, new LuiSyncOptions { BatchSize = 2_000 });
+        var file = database.Scalar<long>("PRAGMA page_count");
+        catalog.Database.MergePages = 16;
+        var steps = 0;
+        catalog.Database.AfterSyncTransaction = _ => Interlocked.Increment(ref steps);
+
+        // the write lock goes to the threads in the order they asked (ADR-0092): with two writers and more, two writes are committed
+        // between any two steps of the merge. Each is a small segment, two of them are work for a step with usermerge 2 — a merge
+        // that ended only with a step that found nothing left did not end while they wrote (review of #337)
+        using var stop = new CancellationTokenSource();
+        var written = 0;
+        var writing = Enumerable.Range(0, writers).Select(writer => Task.Run(
+            () =>
+            {
+                for (var i = 0; !stop.IsCancellationRequested; i++)
+                {
+                    words.Upsert(new LuiEntry<long>(1_000_000L * (writer + 1) + i, $"torte{writer}x{i}"));
+                    Interlocked.Increment(ref written);
+                }
+            },
+            TestContext.Current.CancellationToken)).ToArray();
+        try
+        {
+            while (Volatile.Read(ref written) < writers * 4)
+            {
+                await Task.Delay(1, TestContext.Current.CancellationToken);
+            }
+
+            source[6] = new LuiEntry<long>(7, "torte");
+            var sync = Task.Run(() => words.Sync(source, new LuiSyncOptions { BatchSize = 2_000 }), TestContext.Current.CancellationToken);
+            (await sync.WaitAsync(TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken)).Merged.ShouldBeTrue();
+            var afterSync = Volatile.Read(ref steps);
+
+            // a step merges about its pages, and the merge of the search index writes no more pages than the index has: after the
+            // steps that the pages of the whole file take, and sixteen more, the merge is through — the number does not grow with the
+            // time the writers write
+            afterSync.ShouldBeLessThanOrEqualTo((int)(2 * file / 16) + 16, $"the merge beside a file of {file} pages ended");
+
+            var optimize = Task.Run(() => words.Optimize(), TestContext.Current.CancellationToken);
+            await optimize.WaitAsync(TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken);
+            (Volatile.Read(ref steps) - afterSync).ShouldBeLessThanOrEqualTo((int)(2 * file / 16) + 16, "the file grew by what the writers wrote, and not to twice its size");
+        }
+        finally
+        {
+            await stop.CancelAsync();
+            await Task.WhenAll(writing);
+        }
+
+        words.Search("torte").Hits.Select(hit => hit.Key).ShouldContain(7L);
+        words.Check().IsHealthy.ShouldBeTrue();
+        catalog.Database.AfterSyncTransaction = null;
+        words.Optimize();
+        database.Scalar<long>(Segments).ShouldBe(1, "with the writers gone the merge leaves one segment");
     }
 
     [Fact]
@@ -229,6 +329,63 @@ public sealed class EmbeddedMergeTests
         words.Optimize();
         steps.Count.ShouldBe(1, "an index of one segment has nothing to merge: one step finds that out");
         database.Scalar<long>(Segments).ShouldBe(1);
+    }
+
+    [Fact]
+    [Trait("Category", "Timing")]
+    public async Task A_merge_that_goes_on_with_one_left_half_done_ends_while_threads_write()
+    {
+        using var database = new TestDatabase();
+        using var catalog = database.Open(new LuiCatalogOptions { Pragmas = new LuiPragmas { BusyTimeout = TimeSpan.FromMinutes(1) } });
+        var words = Words(catalog);
+        var source = Source(20_000);
+        catalog.Database.MergePages = 16;
+        var steps = 0;
+        catalog.Database.AfterSyncTransaction = _ =>
+        {
+            if (Interlocked.Increment(ref steps) == 3)
+            {
+                throw new InvalidOperationException("the step after this one fails");
+            }
+        };
+        Should.Throw<InvalidOperationException>(() => words.Sync(source, new LuiSyncOptions { BatchSize = 2_000 }));
+        var file = database.Scalar<long>("PRAGMA page_count");
+
+        // FTS5 goes on with the merge that was left half done; beside two threads that write, no step finds nothing left
+        using var stop = new CancellationTokenSource();
+        var written = 0;
+        var writing = Enumerable.Range(0, 2).Select(writer => Task.Run(
+            () =>
+            {
+                for (var i = 0; !stop.IsCancellationRequested; i++)
+                {
+                    words.Upsert(new LuiEntry<long>(1_000_000L * (writer + 1) + i, $"torte{writer}x{i}"));
+                    Interlocked.Increment(ref written);
+                }
+            },
+            TestContext.Current.CancellationToken)).ToArray();
+        try
+        {
+            while (Volatile.Read(ref written) < 8)
+            {
+                await Task.Delay(1, TestContext.Current.CancellationToken);
+            }
+
+            var before = Volatile.Read(ref steps);
+            var optimize = Task.Run(() => words.Optimize(), TestContext.Current.CancellationToken);
+            await optimize.WaitAsync(TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken);
+            (Volatile.Read(ref steps) - before).ShouldBeLessThanOrEqualTo((int)(2 * file / 16) + 16, $"the merge beside a file of {file} pages ended");
+        }
+        finally
+        {
+            await stop.CancelAsync();
+            await Task.WhenAll(writing);
+        }
+
+        words.Check().IsHealthy.ShouldBeTrue();
+        catalog.Database.AfterSyncTransaction = null;
+        words.Optimize();
+        database.Scalar<long>(Segments).ShouldBe(1, "with the writers gone the merge leaves one segment");
     }
 
     private static LuiEmbeddedIndex<long> Words(LuiCatalog catalog) =>

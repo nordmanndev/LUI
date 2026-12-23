@@ -209,7 +209,7 @@ internal sealed class EmbeddedCheck(Database database, EmbeddedSource source, Fu
     {
         using var scope = database.Begin();
         using var writer = database.OpenConnection();
-        new EmbeddedMerge(database, source, guard).Run(writer, CancellationToken.None);
+        new EmbeddedMerge(database, source, guard).Run(writer);
     }
 
     /// <summary>The triggers that carry every write into the search index: there, and the ones this version creates.</summary>
