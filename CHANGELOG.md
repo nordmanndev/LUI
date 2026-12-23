@@ -19,6 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   entries at the same time therefore take turns and write fewer entries per second than before (ADR-0092 has the numbers); one
   thread loses nothing, and many entries at once belong in `UpsertMany`. The public API does not move.
 
+- **A linked sync over a table with text keys no longer gets slower with every batch** (#321). The last statement of a batch,
+  which takes the keys the batch brought in step out of the outbox, read every entry that the sync had reached so far — half
+  of the time of a sync of a million rows that changed nothing (measured: 9.0 s before, 4.5 s after). It now reads the keys of
+  the outbox in the range of the batch, and nothing when the outbox is empty. Tables with whole-number keys were not affected.
+  The schema, the file format and the public API do not move.
+
 - **An embedded sync, and `Optimize()` of an embedded index, merge the search index in steps** (#337, ADR-0093). They ran one
   `optimize` of FTS5 before: one transaction that wrote the whole search index, with the write lock held for all of it — after a
   sync that changed a single entry too. The merge now runs in steps of about 4 MB, each in a transaction of its own. Another
