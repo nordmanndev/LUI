@@ -217,26 +217,32 @@ public sealed class WriterLockTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void Many_writers_at_once_wait_for_each_other_and_none_gives_up()
+    public void Many_writers_at_once_take_turns_and_none_is_overtaken_for_long()
     {
-        // sixteen threads that write again at once, each write a fraction of a millisecond: none of them waits a second for the
-        // others. With a lock that lets the thread that asks again overtake the ones that wait, some of them gave up (review of #340).
-        // The margin: a turn of sixteen writes took about 75 ms on two loaded cores, against the second a write may wait.
+        // Sixteen threads that write again at once. With a lock that lets the thread that asks again overtake the ones that wait,
+        // a write waited while the others wrote thousands of entries, and gave up after the busy timeout (review of #340). The
+        // writes get the lock in the order they asked: while one waits, each of the others writes once.
+        // The test counts writes, not time: a slow disk or a pause of the runner makes the writes slower, not the order another.
+        // The busy timeout is far above such a pause, so a write that gives up is a write that was overtaken, not one that was slow.
+        const int Writers = 16;
         using var database = new TestDatabase();
-        using var catalog = database.Open(OneSecond);
+        using var catalog = database.Open(new LuiCatalogOptions { Pragmas = new LuiPragmas { BusyTimeout = TimeSpan.FromMinutes(2) } });
         var tags = catalog.Create(Tags);
 
         var failures = new System.Collections.Concurrent.ConcurrentBag<Exception>();
-        var written = 0;
+        long written = 0;
+        long mostOvertaken = 0;
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(4));
-        var writers = Enumerable.Range(0, 16).Select(writer => new Thread(() =>
+        var writers = Enumerable.Range(0, Writers).Select(writer => new Thread(() =>
         {
             try
             {
                 for (var i = 0; !stop.IsCancellationRequested; i++)
                 {
+                    var before = Interlocked.Read(ref written);
                     tags.Upsert((writer * 1_000_000L) + (i % 500), $"wort{writer}x{i % 500}", i);
-                    Interlocked.Increment(ref written);
+                    var others = Interlocked.Increment(ref written) - before - 1;
+                    InterlockedMax(ref mostOvertaken, others);
                 }
             }
             catch (Exception exception)
@@ -251,10 +257,22 @@ public sealed class WriterLockTests(ITestOutputHelper output)
             writer.Start();
         }
 
-        writers.ShouldAllBe(writer => writer.Join(TimeSpan.FromSeconds(60)));
-        output.WriteLine($"[writer lock] 16 writers wrote {written} entries in 4 s, {failures.Count} gave up");
-        failures.ShouldBeEmpty("no write waited a second for writes that each take a moment");
+        writers.ShouldAllBe(writer => writer.Join(TimeSpan.FromMinutes(5)));
+        output.WriteLine($"[writer lock] {Writers} writers wrote {written} entries in 4 s; while one write waited, the others wrote at most {mostOvertaken}");
+        failures.ShouldBeEmpty();
+
+        // in order, the others write once each while a write waits; the count is read a moment before the write joins the queue
+        // and a moment after it left, so writes on either side of its turn are counted too: three rounds are the bound
+        mostOvertaken.ShouldBeLessThanOrEqualTo(3 * Writers, "no write waited while the others wrote again and again");
         tags.Check().IsHealthy.ShouldBeTrue();
+    }
+
+    private static void InterlockedMax(ref long target, long value)
+    {
+        long seen;
+        while (value > (seen = Interlocked.Read(ref target)) && Interlocked.CompareExchange(ref target, value, seen) != seen)
+        {
+        }
     }
 
     [Fact]
