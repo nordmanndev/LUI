@@ -647,6 +647,35 @@ expect_caught "initialize-takes-a-lease-that-was-left-for-a-sync-that-runs" "${I
   "FullyQualifiedName~WriterLockTests.A_first_sync_that_gives_up_half_way_is_run_by_the_next_initialize" \
   "sed -i 's/&& !_database.AbandonedLeases(Name).Contains(/\&\& !Array.Empty<string>().Contains(/' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
+# 26c-3. The merge of an embedded index is one transaction again, or its steps do not end where they should (issue #337,
+#        ADR-0093): one optimize holds the write lock for the whole search index and writes all of it to the log, whatever
+#        the number of entries that changed. A merge in steps that ends early leaves segments, and every segment is one
+#        more look-up for every query.
+expect_caught "an-embedded-sync-merges-with-one-optimize" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~EmbeddedMergeTests.No_step_of_the_merge_writes_more_than_a_part_of_the_search_index_to_the_log" \
+  "sed -i 's/                _merge.Run(writer, cancellationToken);/                Write(writer, source.OptimizeSql);/' src/Nordmann.LUI/Indexes/EmbeddedSync.cs"
+expect_caught "optimize-of-an-embedded-index-is-one-transaction" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~EmbeddedMergeTests.Optimize_merges_in_steps_down_to_one_segment" \
+  "sed -i 's/        new EmbeddedMerge(database, source, guard).Run(writer, CancellationToken.None);/        using (database.EnterWriter()) { Execute(writer, null, source.OptimizeSql); }/' src/Nordmann.LUI/Indexes/EmbeddedCheck.cs"
+expect_caught "a-step-of-the-embedded-merge-ignores-its-pages" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~EmbeddedMergeTests.The_merge_of_a_sync_runs_in_steps_each_in_a_transaction_of_its_own" \
+  "sed -i 's/            merge.Parameters.AddWithValue(\"\$pages\", pages);/            merge.Parameters.AddWithValue(\"\$pages\", 1_000_000);/' src/Nordmann.LUI/Indexes/EmbeddedMerge.cs"
+expect_caught "the-embedded-merge-stops-after-one-step" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~EmbeddedMergeTests.A_sync_that_changed_one_entry_merges_its_segment_and_the_merged_index_into_one" \
+  "sed -i 's/        return Total(connection, transaction) - before <= 1;/        return Total(connection, transaction) - before <= 1_000_000_000;/' src/Nordmann.LUI/Indexes/EmbeddedMerge.cs"
+expect_caught "the-embedded-merge-holds-the-write-lock-between-its-steps" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~EmbeddedMergeTests.A_write_of_another_thread_between_the_steps_of_the_merge_gets_the_lock_and_the_merge_ends" \
+  "sed -i 's/        var pages = database.MergePages ?? DefaultPages;/        using var held = database.EnterWriter();\n        var pages = database.MergePages ?? DefaultPages;/' src/Nordmann.LUI/Indexes/EmbeddedMerge.cs"
+expect_caught "the-embedded-merge-starts-over-on-every-step" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~EmbeddedMergeTests.A_write_of_another_thread_between_the_steps_of_the_merge_gets_the_lock_and_the_merge_ends" \
+  "sed -i 's/first ? LinkedSource.MergeSql(source.FtsTable) : LinkedSource.LevelMergeSql(source.FtsTable)/LinkedSource.MergeSql(source.FtsTable)/' src/Nordmann.LUI/Indexes/EmbeddedMerge.cs"
+expect_caught "the-embedded-merge-leaves-usermerge-as-it-is" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~EmbeddedMergeTests.A_merge_that_a_write_leaves_fewer_segments_beside_than_it_merges_is_gone_on_with_to_its_end" \
+  "sed -i '/                    Execute(writer, transaction, LinkedSource.UserMergeSql(source.FtsTable));/d' src/Nordmann.LUI/Indexes/EmbeddedMerge.cs"
+expect_caught "the-embedded-merge-cannot-be-cancelled" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~EmbeddedMergeTests.A_sync_cancelled_in_its_merge_has_written_every_entry_and_Optimize_merges_the_rest" \
+  "sed -i '/^            cancellationToken.ThrowIfCancellationRequested();\$/d' src/Nordmann.LUI/Indexes/EmbeddedMerge.cs"
+
 # 26d. An action is used by its tag again (issue #74, ADR-0047): a tag can be moved by whoever owns the action, a
 #      commit cannot. The guard of the workflows has to name it. The pattern names no commit and no version: the pins
 #      move with every update of Dependabot, and a mutation that named one ran into nothing after the first.

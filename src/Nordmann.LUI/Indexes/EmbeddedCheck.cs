@@ -201,17 +201,15 @@ internal sealed class EmbeddedCheck(Database database, EmbeddedSource source, Fu
         }
     }
 
+    /// <summary>
+    /// Merges the search index down to one segment, in steps (ADR-0093): the write lock is taken for a step at a time, not for the
+    /// whole call, and the write-ahead log does not grow by the size of the search index.
+    /// </summary>
     internal void Optimize()
     {
         using var scope = database.Begin();
-        using (database.EnterWriter())
-        {
-            using var writer = database.OpenConnection();
-            using var transaction = writer.BeginTransaction(deferred: false);
-            guard?.Check(writer, transaction);
-            Execute(writer, transaction, source.OptimizeSql);
-            transaction.Commit();
-        }
+        using var writer = database.OpenConnection();
+        new EmbeddedMerge(database, source, guard).Run(writer, CancellationToken.None);
     }
 
     /// <summary>The triggers that carry every write into the search index: there, and the ones this version creates.</summary>
