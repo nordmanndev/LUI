@@ -36,8 +36,9 @@ internal sealed class EmbeddedSource : ContentSource
     internal override string CandidateSql { get; }
 
     /// <summary>
-    /// The search index alone, without the content table: it holds the rowid of every entry, and the rowid is the rank. An entry
-    /// of the search index always has its row — the triggers write both in one statement —, so the candidates are the same.
+    /// The search index alone, without the content table: it holds the rowid of every entry, and the rowid is the rank. In an
+    /// index that is whole an entry of the search index always has its row — the triggers write both in one statement —, so the
+    /// candidates are the same. In a damaged one (<c>Check()</c> reports it) an entry without a row counts as a candidate here.
     /// </summary>
     internal override string? CandidateRowsSql { get; }
 

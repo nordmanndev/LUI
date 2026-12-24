@@ -57,6 +57,7 @@ public sealed class WeightOnlyCandidateTests
                 result.Hits.ShouldAllBe(hit => hit.Text.Contains("uchen", StringComparison.Ordinal) && hit.Similarity > 0 && hit.Similarity <= 1, described);
                 result.Hits.Select(hit => hit.AtWordStart).Distinct().Count().ShouldBe(2, "some hits begin a word with the input, some do not: " + described);
                 result.Hits.ShouldAllBe(hit => hit.AtWordStart == !hit.Text.StartsWith("Apfelkuchen", StringComparison.Ordinal), described);
+                result.Hits.ShouldAllBe(hit => hit.Text == Text((int)hit.Key), "every hit has its own text: " + described);
                 result.Hits.ShouldAllBe(hit => hit.Payload == $"slug-{hit.Key}", described);
                 result.Hits.ShouldAllBe(hit => hit.Weight == (int)hit.Key * 3, described);
                 if (priorities == LuiPriorityMode.First)

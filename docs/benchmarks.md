@@ -321,8 +321,9 @@ microseconds, base / head, both runs:
 | single-word, 400 inputs, the default order | 238 | 583 / 638 | 587 / 605 | 1,065 / 1,224 | 1,090 / 1,148 | 24.1 KB | 24.1 KB |
 | multi-word, 400 inputs, the default order | 292 | 996 / 1,025 | 1,019 / 1,064 | 1,666 / 1,713 | 1,671 / 1,817 | 34.5 KB | 34.5 KB |
 
-The query by the weight alone takes about half the time and allocates about half the memory (the multi-word one less than a
-third for an input with 500 candidates); the default order is the same statement as before, and takes what it took.
+The query by the weight alone takes a quarter less to less than half the time — about half over the 400 inputs — and
+allocates about half the memory (the multi-word one less than a third for an input with 500 candidates); the default order is
+the same statement as before, and takes what it took.
 
 ### The write
 
