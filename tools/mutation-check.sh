@@ -647,6 +647,23 @@ expect_caught "initialize-takes-a-lease-that-was-left-for-a-sync-that-runs" "${I
   "FullyQualifiedName~WriterLockTests.A_first_sync_that_gives_up_half_way_is_run_by_the_next_initialize" \
   "sed -i 's/&& !_database.AbandonedLeases(Name).Contains(/\&\& !Array.Empty<string>().Contains(/' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
+# 26c-2b. The removal at the end of an embedded sync begins after the empty key instead of before every key (issue #338):
+#          the table of the run has no rowid, the removal goes through it by the key, and the empty key is a key. Or a
+#          batch of the removal takes every key that is left out of the table, and the next batch finds none.
+expect_caught "the-removal-of-an-embedded-sync-begins-after-the-empty-key" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~SyncCheckRebuildTests.The_keys_the_source_did_not_have_are_removed_a_batch_at_a_time_in_the_order_of_the_keys" \
+  "sed -i \"s/=> \\\$\\\"SELECT key FROM {start} ORDER BY key LIMIT \\\$n;\\\";/=> \\\$\\\"SELECT key FROM {start} WHERE key > '' ORDER BY key LIMIT \\\$n;\\\";/\" src/Nordmann.LUI/Schema/EmbeddedSource.cs"
+
+expect_caught "a-batch-of-the-removal-forgets-every-key-that-is-left" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~SyncCheckRebuildTests.The_keys_the_source_did_not_have_are_removed_a_batch_at_a_time_in_the_order_of_the_keys" \
+  "sed -i 's/WHERE key IN (SELECT key FROM {start} ORDER BY key LIMIT \$n);\";/WHERE key IN (SELECT key FROM {start});\";/' src/Nordmann.LUI/Schema/EmbeddedSource.cs"
+
+# 26c-2c. The table of an embedded sync has a rowid again (issue #338): every key is stored twice, in the table and in the
+#          index of its primary key, and an unchanged sync of a million entries takes a second longer.
+expect_caught "the-table-of-an-embedded-sync-stores-every-key-twice" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~StatementRecordTests" \
+  "sed -i 's/(key TEXT PRIMARY KEY) WITHOUT ROWID;\";/(key TEXT PRIMARY KEY);\";/' src/Nordmann.LUI/Schema/EmbeddedSource.cs"
+
 # 26c-2d. A query that the weight alone orders reads the text of every candidate again (issue #344), or the hits of such a
 #          query do not get their text.
 expect_caught "a-query-by-the-weight-alone-reads-the-text-of-every-candidate" "${INTEGRATION_PROJECT}" \
