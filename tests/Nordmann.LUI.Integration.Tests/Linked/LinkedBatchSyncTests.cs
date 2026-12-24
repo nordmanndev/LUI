@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using Nordmann.LUI.Indexes;
 using Nordmann.LUI.Schema;
 using Shouldly;
 using static Nordmann.LUI.Integration.Tests.Linked.LinkedTable;
@@ -1044,6 +1045,56 @@ public sealed class LinkedBatchSyncTests
     }
 
     [Fact]
+    public void A_sync_leaves_no_more_of_the_write_ahead_log_than_its_limit_however_large_its_largest_transaction_was()
+    {
+        // issue #342: the log is started over and not truncated before a transaction; what cuts the file is the limit of the run, at the
+        // commit of the first transaction after a restart — without it the file keeps the size of the largest transaction for good
+        using var database = new TestDatabase();
+        using var catalog = database.Open();
+        Run(database, Table);
+        Fill(database, 60_000);
+        var tags = catalog.Create(LinkedTags);
+        var peak = 0L;
+        catalog.Database.AfterSyncTransaction = _ => peak = Math.Max(peak, LogBytes(database));
+
+        // one batch for the whole table: a transaction that is larger than the limit
+        tags.Sync(new LuiSyncOptions { BatchSize = 60_000 });
+        peak.ShouldBeGreaterThan(LinkedSync.LogLimitBytes, "the test needs a transaction that is larger than the limit");
+
+        // a sync that changes nothing has small transactions only: the first of them cuts the file
+        tags.Sync(new LuiSyncOptions { BatchSize = 1_000 });
+
+        LogBytes(database).ShouldBeLessThanOrEqualTo(LinkedSync.LogLimitBytes);
+    }
+
+    [Fact]
+    public void The_connection_of_a_sync_goes_back_to_the_pool_with_the_limit_of_the_log_it_had()
+    {
+        // issue #342: the limit is a setting of the connection, and the pool does not give a connection its pragmas again (issue #237): a
+        // limit that stayed would cut the log of the application in every later write of LUI on that connection
+        using var database = new TestDatabase();
+        using var catalog = database.Open();
+        Run(database, Table);
+        Fill(database, 40);
+        var tags = catalog.Create(LinkedTags);
+        var before = LogLimitsOfThePool(catalog);
+        before.ShouldAllBe(limit => limit != LinkedSync.LogLimitBytes, "the test needs a limit that is not the one of the sync");
+
+        tags.Sync(new LuiSyncOptions { BatchSize = 10 });
+        LogLimitsOfThePool(catalog).ShouldBe(before, "after a complete sync");
+
+        using var cancellation = new CancellationTokenSource();
+        Should.Throw<OperationCanceledException>(() => tags.Sync(
+            new LuiSyncOptions { BatchSize = 10, Progress = Hear(report => { if (report.Batches == 1) { cancellation.Cancel(); } }) },
+            cancellation.Token));
+        LogLimitsOfThePool(catalog).ShouldBe(before, "after a cancelled sync");
+
+        Run(database, "ALTER TABLE tag RENAME COLUMN name TO title;");
+        Should.Throw<LuiLinkedTableException>(() => tags.Sync(new LuiSyncOptions { BatchSize = 10 }));
+        LogLimitsOfThePool(catalog).ShouldBe(before, "after a sync that threw");
+    }
+
+    [Fact]
     public void The_connection_of_a_sync_goes_back_to_the_pool_with_the_busy_timeout_of_the_catalog()
     {
         // review of #291, round 2, B1: the sync sets the busy timeout to 0 for its checkpoint and puts it back; the pool does not give a connection that it
@@ -1547,7 +1598,18 @@ public sealed class LinkedBatchSyncTests
             + $"INSERT INTO tag(id, name, usage_count) SELECT i, '{prefix}' || i, i % 7 FROM n;");
 
     /// <summary>The <c>busy_timeout</c> of write connections of the pool, as they are handed out — three at once, so that the one the sync used is among them.</summary>
-    private static List<long> BusyTimeoutsOfThePool(LuiCatalog catalog)
+    private static List<long> BusyTimeoutsOfThePool(LuiCatalog catalog) => PragmaOfThePool(catalog, "busy_timeout");
+
+    /// <summary>The <c>journal_size_limit</c> of write connections of the pool, as they are handed out.</summary>
+    private static List<long> LogLimitsOfThePool(LuiCatalog catalog) => PragmaOfThePool(catalog, "journal_size_limit");
+
+    private static long LogBytes(TestDatabase database)
+    {
+        var log = new FileInfo(database.FilePath + "-wal");
+        return log.Exists ? log.Length : 0;
+    }
+
+    private static List<long> PragmaOfThePool(LuiCatalog catalog, string pragma)
     {
         var connections = new List<SqliteConnection>();
         try
@@ -1560,7 +1622,7 @@ public sealed class LinkedBatchSyncTests
             return [.. connections.Select(connection =>
             {
                 using var command = connection.CreateCommand();
-                command.CommandText = "PRAGMA busy_timeout;";
+                command.CommandText = $"PRAGMA {pragma};";
                 return (long)command.ExecuteScalar()!;
             })];
         }

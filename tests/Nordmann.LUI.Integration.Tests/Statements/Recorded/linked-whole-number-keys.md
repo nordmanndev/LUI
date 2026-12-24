@@ -293,13 +293,21 @@ ROLLBACK;
 Runs 4 times.
 
 ```sql
+PRAGMA journal_size_limit;
+```
+
+```sql
+PRAGMA journal_size_limit = 4194304;
+```
+
+```sql
 PRAGMA busy_timeout = 0;
 ```
 
 Runs 8 times.
 
 ```sql
-PRAGMA wal_checkpoint(TRUNCATE);
+PRAGMA wal_checkpoint(RESTART);
 ```
 
 Runs 8 times.
@@ -566,6 +574,10 @@ SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
 ```
 
 ```sql
+PRAGMA journal_size_limit = -1;
+```
+
+```sql
 SELECT count(*) FROM lui_tags_pending;
 ```
 
@@ -576,13 +588,21 @@ SCAN lui_tags_pending
 ## Sync: the table did not change, in batches of ten rows
 
 ```sql
+PRAGMA journal_size_limit;
+```
+
+```sql
+PRAGMA journal_size_limit = 4194304;
+```
+
+```sql
 PRAGMA busy_timeout = 0;
 ```
 
 Runs 7 times.
 
 ```sql
-PRAGMA wal_checkpoint(TRUNCATE);
+PRAGMA wal_checkpoint(RESTART);
 ```
 
 Runs 7 times.
@@ -850,7 +870,19 @@ UPDATE lui_meta SET sync_lease_owner = NULL, sync_lease_expires = NULL WHERE ind
 SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
 ```
 
+```sql
+PRAGMA journal_size_limit = -1;
+```
+
 ## Sync: a row changed, one is new, one is gone
+
+```sql
+PRAGMA journal_size_limit;
+```
+
+```sql
+PRAGMA journal_size_limit = 4194304;
+```
 
 ```sql
 PRAGMA busy_timeout = 0;
@@ -859,7 +891,7 @@ PRAGMA busy_timeout = 0;
 Runs 8 times.
 
 ```sql
-PRAGMA wal_checkpoint(TRUNCATE);
+PRAGMA wal_checkpoint(RESTART);
 ```
 
 Runs 8 times.
@@ -1147,6 +1179,10 @@ UPDATE lui_meta SET sync_lease_owner = NULL, sync_lease_expires = NULL WHERE ind
 
 ```text
 SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
+```
+
+```sql
+PRAGMA journal_size_limit = -1;
 ```
 
 ## Refresh: a row that changed

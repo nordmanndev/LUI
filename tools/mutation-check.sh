@@ -1303,6 +1303,17 @@ expect_caught "the-checkpoint-waits-for-a-reader" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedBatchSyncTests.The_checkpoint_of_the_sync_does_not_wait_for_a_reader_that_holds_a_snapshot_of_the_log" \
   "sed -i '/Execute(writer, null, \"PRAGMA busy_timeout = 0;\");/d' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
+# 35zzd-2. The sync starts the log over and sets no limit for it (issue #342): the file keeps the size of the largest transaction of the sync for good.
+expect_caught "the-sync-sets-no-limit-for-the-log" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedBatchSyncTests.A_sync_leaves_no_more_of_the_write_ahead_log_than_its_limit_however_large_its_largest_transaction_was" \
+  "sed -i '/^            SetTheLimitOfTheLog(writer, LogLimitBytes);/d' src/Nordmann.LUI/Indexes/LinkedSync.cs"
+
+# 35zzd-3. The sync leaves its limit of the log on the connection (issue #342): the connection goes back to the pool configured, and every later write of LUI on it
+#          cuts the log of the application.
+expect_caught "the-sync-leaves-its-limit-of-the-log-on-the-connection" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedBatchSyncTests.The_connection_of_a_sync_goes_back_to_the_pool_with_the_limit_of_the_log_it_had" \
+  "sed -i '/^                GiveTheLimitOfTheLogBack(writer, limitOfTheLog);/d' src/Nordmann.LUI/Indexes/LinkedSync.cs"
+
 # 35zze. LongestLock counts the time the sync waited for the lock of the application (issue #271, review of pull request 291, round 3, B2): it is no time that the sync held it.
 expect_caught "longest-lock-counts-the-wait-for-the-lock" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedBatchSyncTests.LongestLock_does_not_count_the_time_the_sync_waited_for_the_lock_of_the_application" \
