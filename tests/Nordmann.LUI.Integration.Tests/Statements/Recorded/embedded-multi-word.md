@@ -621,6 +621,16 @@ SCAN lui_sync_N
 ```
 
 ```sql
+DELETE FROM lui_sync_N WHERE key IN (SELECT key FROM lui_sync_N ORDER BY key LIMIT $n);
+```
+
+```text
+SEARCH lui_sync_N USING PRIMARY KEY (key=?)
+LIST SUBQUERY 1
+  SCAN lui_sync_N
+```
+
+```sql
 DROP TABLE IF EXISTS temp.lui_sync_N;
 ```
 
@@ -704,6 +714,16 @@ DELETE FROM lui_tags_content WHERE key = $key;
 
 ```text
 SEARCH lui_tags_content USING INDEX sqlite_autoindex_lui_tags_content_1 (key=?)
+```
+
+```sql
+DELETE FROM lui_sync_N WHERE key IN (SELECT key FROM lui_sync_N ORDER BY key LIMIT $n);
+```
+
+```text
+SEARCH lui_sync_N USING PRIMARY KEY (key=?)
+LIST SUBQUERY 1
+  SCAN lui_sync_N
 ```
 
 ```sql

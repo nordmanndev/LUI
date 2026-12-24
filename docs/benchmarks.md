@@ -517,7 +517,7 @@ with the compare alone for a key that was not in the table — **saves nothing a
 without a rowid, the same source again took 1.16–1.44 s at 200,000 and 6.00–6.43 s at a million (four runs each): no faster
 than `main`, and a second slower at a million than the table without a rowid alone. The time of an unchanged entry is not the
 round trip: of the 1.2 s at 200,000, the compare is 0.6 s and the cross-off 0.4 s (measured around each statement), and one
-statement that does both does the work of both.
+statement that does both does the work of both. Why it is slower than the two was not looked into.
 
 ### Opening a catalog
 

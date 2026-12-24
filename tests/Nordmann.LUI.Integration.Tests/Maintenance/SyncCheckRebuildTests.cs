@@ -280,7 +280,7 @@ public sealed class SyncCheckRebuildTests
     public void The_keys_the_source_did_not_have_are_removed_a_batch_at_a_time_in_the_order_of_the_keys()
     {
         // the table of the run has no rowid (issue #338): the removal goes through it by the key, from no key at all — the empty
-        // key is the first of them — and each batch goes on after the last key of the one before
+        // key is the first of them — and each batch takes its keys out of the table, so the next one begins after them
         using var database = new TestDatabase();
         using var catalog = database.Open();
         var slugs = catalog.Create(new LuiIndexDefinition<string>("slugs", index => index.SingleWord()));
@@ -297,11 +297,46 @@ public sealed class SyncCheckRebuildTests
         slugs.Check([new LuiEntry<string>("bleibt", "bleibt")]).IsHealthy.ShouldBeTrue();
     }
 
-    [Fact]
-    public void A_batch_of_the_removal_starts_at_its_first_key_and_does_not_read_the_keys_before_it()
+    [Theory]
+    [InlineData("x'80'", 1)]
+    [InlineData("x'80'", 2)]
+    [InlineData("CAST(x'F0' AS TEXT)", 1)]
+    [InlineData("CAST(x'F09F' AS TEXT)", 1)]
+    [InlineData("CAST(x'80' AS TEXT)", 1)]
+    [InlineData("CAST(x'C3' AS TEXT)", 1)]
+    [InlineData("CAST(x'C3' AS TEXT)", 3)]
+    public void A_key_that_somebody_else_wrote_into_the_index_does_not_lead_the_removal_astray(string foreignKey, int batchSize)
     {
-        // every batch of the removal is one statement on the table of the run. One that read the table from its beginning
-        // each time would read the keys of every batch before it again: a removal of many keys would grow with their square
+        // the library writes no such key: bytes, or a text that is not UTF-8, come back from the database as another text
+        // than the stored one. A removal that went on "after the last key it read" stood still at such a key, or passed
+        // over the keys after it (review of pull request 431); the table of the run says where the removal stands
+        using var database = new TestDatabase();
+        using var catalog = database.Open();
+        var slugs = catalog.Create(new LuiIndexDefinition<string>("slugs", index => index.SingleWord()));
+        string[] keys = ["a", "b", "é", "ж", "中", "z", "fremd"];
+        slugs.UpsertMany([.. keys.Select(key => new LuiEntry<string>(key, string.Equals(key, "b", StringComparison.Ordinal) ? "bleibt" : "weg"))]);
+        using (var connection = database.Connect())
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = $"UPDATE lui_slugs_content SET key = {foreignKey} WHERE key = 'fremd';";
+            command.ExecuteNonQuery().ShouldBe(1);
+        }
+
+        var report = slugs.Sync([new LuiEntry<string>("b", "bleibt")], new LuiSyncOptions { BatchSize = batchSize });
+
+        // every key of the library is gone; the foreign one cannot be named by the text it comes back as, and stays
+        report.Removed.ShouldBe(5);
+        report.Unchanged.ShouldBe(1);
+        slugs.Search("weg").Hits.Count.ShouldBe(1, "the entry of the foreign key is all that is left of them");
+        slugs.Search("bleibt").Hits.ShouldHaveSingleItem().Key.ShouldBe("b");
+        slugs.Count().ShouldBe(2);
+    }
+
+    [Fact]
+    public void A_batch_of_the_removal_reads_its_keys_from_the_beginning_of_the_table_and_sorts_nothing()
+    {
+        // every batch of the removal reads the first keys of the table of the run and takes them out of it: the table is in
+        // the order of the keys, so neither statement sorts, and each one stops at its limit
         using var database = new TestDatabase();
         using var connection = database.Connect();
         using (var create = connection.CreateCommand())
@@ -310,23 +345,23 @@ public sealed class SyncCheckRebuildTests
             create.ExecuteNonQuery();
         }
 
-        foreach (var (first, plan) in new[] { (true, "SCAN lui_sync_0"), (false, "SEARCH lui_sync_0 USING PRIMARY KEY (key>?)") })
+        Plan(Nordmann.LUI.Schema.EmbeddedSource.NotFoundSql("lui_sync_0")).ShouldBe(["SCAN lui_sync_0"]);
+        Plan(Nordmann.LUI.Schema.EmbeddedSource.TakeNotFoundSql("lui_sync_0"))
+            .ShouldBe(["SEARCH lui_sync_0 USING PRIMARY KEY (key=?)", "LIST SUBQUERY 1", "SCAN lui_sync_0"]);
+
+        List<string> Plan(string sql)
         {
             using var explain = connection.CreateCommand();
-            explain.CommandText = "EXPLAIN QUERY PLAN " + Nordmann.LUI.Schema.EmbeddedSource.NotFoundSql("lui_sync_0", first);
-            explain.Parameters.AddWithValue("$after", "a");
+            explain.CommandText = "EXPLAIN QUERY PLAN " + sql;
             explain.Parameters.AddWithValue("$n", 10);
             var lines = new List<string>();
-            using (var reader = explain.ExecuteReader())
+            using var reader = explain.ExecuteReader();
+            while (reader.Read())
             {
-                while (reader.Read())
-                {
-                    lines.Add(reader.GetString(3).Trim());
-                }
+                lines.Add(reader.GetString(3).Trim());
             }
 
-            // the first batch reads from the beginning in the order of the keys, up to its limit — no sorting step
-            lines.ShouldBe([plan]);
+            return lines;
         }
     }
 

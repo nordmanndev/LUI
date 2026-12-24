@@ -89,14 +89,19 @@ internal sealed class EmbeddedSource : ContentSource
     internal static string DropTempSql(string table) => $"DROP TABLE IF EXISTS temp.{table};";
 
     /// <summary>
-    /// The next <c>$n</c> keys the source did not have, in the order of the keys: the first ones of the table, or those after the key
-    /// <c>$after</c>. Two statements and not one with <c>$after IS NULL OR …</c>, which SQLite answers by reading the table from its
-    /// beginning every time; and the first ones without a bound, so that the empty text key is not passed over.
+    /// The next <c>$n</c> keys the source did not have: the first ones of the table of the run, in the order of the keys. A batch
+    /// of the removal takes them out of the table when it is done (<see cref="TakeNotFoundSql"/>), so the next one begins where
+    /// this one ended.
     /// </summary>
-    internal static string NotFoundSql(string start, bool first) =>
-        first
-            ? $"SELECT key FROM {start} ORDER BY key LIMIT $n;"
-            : $"SELECT key FROM {start} WHERE key > $after ORDER BY key LIMIT $n;";
+    internal static string NotFoundSql(string start) => $"SELECT key FROM {start} ORDER BY key LIMIT $n;";
+
+    /// <summary>
+    /// Takes the keys of <see cref="NotFoundSql"/> out of the table of the run. The table says where the removal stands, and no
+    /// key that was read does: a key that does not come back as it is stored — one that somebody else wrote into the index, as
+    /// bytes or as text that is not UTF-8 — would lead a removal that goes on "after the last key" astray.
+    /// </summary>
+    internal static string TakeNotFoundSql(string start) =>
+        $"DELETE FROM {start} WHERE key IN (SELECT key FROM {start} ORDER BY key LIMIT $n);";
 
     /// <summary>Removes the entry of the key <c>$key</c>, if it is still there.</summary>
     internal string RemoveNotFoundSql => $"DELETE FROM {ContentTable} WHERE key = $key;";

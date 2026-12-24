@@ -153,7 +153,6 @@ internal sealed class EmbeddedSync(
     /// <summary>Removes the keys the source did not have, a batch at a time, in their order.</summary>
     private LuiSyncReport RemoveNotFound(SqliteConnection writer, string start, int batchSize, LuiSyncReport report, CancellationToken cancellationToken)
     {
-        string? after = null;
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -162,13 +161,8 @@ internal sealed class EmbeddedSync(
                 using var transaction = writer.BeginTransaction(deferred: false);
                 guard?.Check(writer, transaction);
                 var keys = new List<string>(batchSize);
-                using (var notFound = Command(writer, transaction, EmbeddedSource.NotFoundSql(start, first: after is null)))
+                using (var notFound = Command(writer, transaction, EmbeddedSource.NotFoundSql(start)))
                 {
-                    if (after is not null)
-                    {
-                        notFound.Parameters.AddWithValue("$after", after);
-                    }
-
                     notFound.Parameters.AddWithValue("$n", batchSize);
                     using var reader = notFound.ExecuteReader();
                     while (reader.Read())
@@ -184,7 +178,12 @@ internal sealed class EmbeddedSync(
                 {
                     parameter.Value = key;
                     removed += remove.ExecuteNonQuery();
-                    after = key;
+                }
+
+                using (var take = Command(writer, transaction, EmbeddedSource.TakeNotFoundSql(start)))
+                {
+                    take.Parameters.AddWithValue("$n", batchSize);
+                    take.ExecuteNonQuery();
                 }
 
                 transaction.Commit();
