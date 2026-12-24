@@ -339,7 +339,7 @@ decide it.
 | | **`Embedded`** (the default) | **`Linked`** |
 |---|---|---|
 | **The text lives in** | the table of the library, `lui_<index>_content` | your own table |
-| **You write it with** | `Upsert`, `UpsertMany`, `Remove` | ordinary SQL — then `Refresh(id)`, `Sync()` or the triggers you ask for |
+| **You write it with** | `Upsert`, `UpsertMany`, `UpdateWeightMany`, `Remove` | ordinary SQL — then `Refresh(id)`, `Sync()` or the triggers you ask for |
 | **A copy of the text** | yes | **no** |
 | **Your schema** | untouched | untouched — no column, no index, no trigger unless you ask for one |
 | **A hit reads** | the copy in the index | your row, live |

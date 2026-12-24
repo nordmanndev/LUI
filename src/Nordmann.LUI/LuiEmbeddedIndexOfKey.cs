@@ -161,6 +161,45 @@ public sealed class LuiEmbeddedIndex<TKey> : LuiIndex<TKey>
         }
     }
 
+    /// <summary>
+    /// Changes the weights of many entries in one transaction. A weight change writes the entry into the search index again,
+    /// and a call for each key commits a transaction for each: many changes take a fraction of the time and of the log in
+    /// one call.
+    /// </summary>
+    /// <param name="weights">
+    /// The keys and their new weights, 0 to 536,870,911 — a dictionary, or any sequence of pairs. A key that comes twice gets
+    /// the weight of its last pair, and is counted twice.
+    /// </param>
+    /// <param name="transaction">A transaction of the application, or <see langword="null"/> for the own one of the call.</param>
+    /// <param name="cancellationToken">Checked between the entries. A cancelled call of its own transaction changes nothing.</param>
+    /// <returns>
+    /// How many pairs named an entry of the index. A key without an entry changes nothing and is not counted, as
+    /// <see cref="UpdateWeight"/> answers <see langword="false"/> for it.
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="weights"/> is <see langword="null"/>, or a key in it is.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// A weight is out of its range. In its own transaction the call changes nothing then; in a transaction of the application the
+    /// pairs before it are part of that transaction.
+    /// </exception>
+    /// <exception cref="LuiIndexNotFoundException">The index was dropped.</exception>
+    /// <exception cref="LuiReadOnlyException">The file may not be written.</exception>
+    public int UpdateWeightMany(
+        IEnumerable<KeyValuePair<TKey, int>> weights,
+        SqliteTransaction? transaction = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(weights);
+        try
+        {
+            return _index.UpdateWeightMany(
+                weights.Select(pair => KeyValuePair.Create(KeyConversion.ToText(pair.Key, Name), pair.Value)), transaction, cancellationToken);
+        }
+        catch (Exception exception) when (IsDropped(exception))
+        {
+            throw Dropped();
+        }
+    }
+
     /// <summary>Changes the priority of an entry.</summary>
     /// <param name="key">The key of the entry.</param>
     /// <param name="priority">The priority.</param>

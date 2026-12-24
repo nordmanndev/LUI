@@ -592,6 +592,7 @@ public sealed class IndexDefinitionTests
         Should.Throw<LuiIndexNotFoundException>(() => tags.UpsertMany([entry], transaction));
         Should.Throw<LuiIndexNotFoundException>(() => tags.Remove(1, transaction));
         Should.Throw<LuiIndexNotFoundException>(() => tags.UpdateWeight(1, 5, transaction));
+        Should.Throw<LuiIndexNotFoundException>(() => tags.UpdateWeightMany([KeyValuePair.Create(1L, 5)], transaction));
         Should.Throw<LuiIndexNotFoundException>(() => tags.UpdatePriority(1, LuiPriority.Normal, transaction));
         Should.Throw<LuiIndexNotFoundException>(() => linked.Refresh(1, transaction)).IndexName.ShouldBe("linked_tags");
         Should.Throw<LuiIndexNotFoundException>(() => linked.RefreshMany([1L], transaction));

@@ -132,17 +132,19 @@ public sealed class StatementRecordTests
         record.Run("Upsert: a new entry", () => tags.Upsert(Entry(1, "Apfelkuchen", weight: 5)));
         record.Run("Upsert: an entry that is there", () => tags.Upsert(Entry(1, "Apfelkuchen mit Sahne", weight: 5)));
         record.Run("UpdateWeight", () => tags.UpdateWeight(1, 9)).ShouldBeTrue();
+        record.Run("UpdateWeightMany", () => tags.UpdateWeightMany([KeyValuePair.Create(1L, 3), KeyValuePair.Create(99L, 3)])).ShouldBe(1);
         record.Run("UpdatePriority", () => tags.UpdatePriority(1, LuiPriority.High)).ShouldBeTrue();
         record.Run("Remove", () => tags.Remove(1)).ShouldBeTrue();
         record.Run("UpsertMany", () => tags.UpsertMany(Entries(1, 30))).ShouldBe(30);
         InATransactionOfTheApplication(
             record,
             database,
-            "Upsert, UpdateWeight, UpdatePriority and Remove: in a transaction of the application, on its connection",
+            "Upsert, UpdateWeight, UpdateWeightMany, UpdatePriority and Remove: in a transaction of the application, on its connection",
             transaction =>
             {
                 tags.Upsert(Entry(40, "Mohnkuchen", weight: 1), transaction);
                 tags.UpdateWeight(40, 2, transaction).ShouldBeTrue();
+                tags.UpdateWeightMany([KeyValuePair.Create(40L, 3)], transaction).ShouldBe(1);
                 tags.UpdatePriority(40, LuiPriority.High, transaction).ShouldBeTrue();
                 tags.Remove(40, transaction).ShouldBeTrue();
             });

@@ -85,6 +85,7 @@ public sealed class WriterLockTests(ITestOutputHelper output)
         {
             ("Upsert", () => tags.Upsert(2, "vegetarian")),
             ("UpdateWeight", () => tags.UpdateWeight(1, 5)),
+            ("UpdateWeightMany", () => tags.UpdateWeightMany([KeyValuePair.Create(1L, 6)])),
             ("UpdatePriority", () => tags.UpdatePriority(1, LuiPriority.High)),
             ("Remove", () => tags.Remove(1)),
             ("UpsertMany", () => tags.UpsertMany([new LuiEntry<long>(3, "roh")])),
@@ -114,13 +115,12 @@ public sealed class WriterLockTests(ITestOutputHelper output)
 
         batch.Finish().ShouldBe(2);
 
-        // nothing of the fifteen writes is there
+        // nothing of the sixteen writes is there
         tags.Count().ShouldBe(3, "the entry of before and the two of the batch");
         tags.Search("vegan").Hits.Count.ShouldBe(1, "it was neither removed nor written twice");
         words.Count().ShouldBe(0);
         linked.Count().ShouldBe(2);
-        tags.Check().IsHealthy.ShouldBeTrue();
-        linked.Check().IsHealthy.ShouldBeTrue();
+        (tags.Check().IsHealthy && linked.Check().IsHealthy).ShouldBeTrue();
 
         // and the sync that gave up before it had a lease left none: the next one runs
         linked.Sync().Indexed.ShouldBe(2);

@@ -54,6 +54,10 @@ public sealed class AtomicCheckTests
         AWriteMeetsTheSwap(tags => tags.UpdateWeight(1, 5));
 
     [Fact]
+    public void UpdateWeightMany_never_lands_in_an_index_that_was_created_again_between_the_check_and_the_write() =>
+        AWriteMeetsTheSwap(tags => tags.UpdateWeightMany([KeyValuePair.Create(1L, 5)]));
+
+    [Fact]
     public void UpdatePriority_never_lands_in_an_index_that_was_created_again_between_the_check_and_the_write() =>
         AWriteMeetsTheSwap(tags => tags.UpdatePriority(1, LuiPriority.High));
 
