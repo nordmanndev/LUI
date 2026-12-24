@@ -235,6 +235,12 @@ internal sealed class LinkedSync
     /// microseconds. <b>Best effort and never a wait</b>: the busy timeout is 0 for this one statement — a reader, or a writer, that is in the way
     /// leaves the log as it is and the sync goes on; a long reader of the application is not made to hold up a sync by five seconds a batch.
     /// A file that is not in write-ahead logging has nothing to do.
+    /// <para>
+    /// <c>TRUNCATE</c> stays (issue #342): <c>wal_checkpoint(RESTART)</c> with a <c>journal_size_limit</c> was measured against it at a
+    /// million rows and gains nothing — the time of a first and of an unchanged sync, the largest log and the longest lock are the same
+    /// within two runs —, it leaves the log file at the size of its limit where this leaves none, and its limit would be a setting of the
+    /// connection that has to be taken back before the connection returns to the pool.
+    /// </para>
     /// </summary>
     private void ResetTheLog(SqliteConnection writer)
     {
