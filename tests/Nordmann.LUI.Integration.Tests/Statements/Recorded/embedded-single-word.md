@@ -595,7 +595,7 @@ PRAGMA schema_version;
 Runs 3 times.
 
 ```sql
-CREATE TEMP TABLE lui_sync_N (key TEXT PRIMARY KEY);
+CREATE TEMP TABLE lui_sync_N (key TEXT PRIMARY KEY) WITHOUT ROWID;
 ```
 
 ```sql
@@ -633,7 +633,7 @@ DELETE FROM lui_sync_N WHERE key = $key;
 Runs 30 times.
 
 ```text
-SEARCH lui_sync_N USING INDEX sqlite_autoindex_lui_sync_N_1 (key=?)
+SEARCH lui_sync_N USING PRIMARY KEY (key=?)
 ```
 
 ```sql
@@ -641,11 +641,21 @@ INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('automerge', 4);
 ```
 
 ```sql
-SELECT rowid, key FROM lui_sync_N WHERE rowid > $after ORDER BY rowid LIMIT $n;
+SELECT key FROM lui_sync_N ORDER BY key LIMIT $n;
 ```
 
 ```text
-SEARCH lui_sync_N USING INTEGER PRIMARY KEY (rowid>?)
+SCAN lui_sync_N
+```
+
+```sql
+DELETE FROM lui_sync_N WHERE key IN (SELECT key FROM lui_sync_N ORDER BY key LIMIT $n);
+```
+
+```text
+SEARCH lui_sync_N USING PRIMARY KEY (key=?)
+LIST SUBQUERY 1
+  SCAN lui_sync_N
 ```
 
 ```sql
@@ -667,7 +677,7 @@ PRAGMA schema_version;
 Runs 4 times.
 
 ```sql
-CREATE TEMP TABLE lui_sync_N (key TEXT PRIMARY KEY);
+CREATE TEMP TABLE lui_sync_N (key TEXT PRIMARY KEY) WITHOUT ROWID;
 ```
 
 ```sql
@@ -705,7 +715,7 @@ DELETE FROM lui_sync_N WHERE key = $key;
 Runs 30 times.
 
 ```text
-SEARCH lui_sync_N USING INDEX sqlite_autoindex_lui_sync_N_1 (key=?)
+SEARCH lui_sync_N USING PRIMARY KEY (key=?)
 ```
 
 ```sql
@@ -719,11 +729,11 @@ INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('automerge', 4);
 ```
 
 ```sql
-SELECT rowid, key FROM lui_sync_N WHERE rowid > $after ORDER BY rowid LIMIT $n;
+SELECT key FROM lui_sync_N ORDER BY key LIMIT $n;
 ```
 
 ```text
-SEARCH lui_sync_N USING INTEGER PRIMARY KEY (rowid>?)
+SCAN lui_sync_N
 ```
 
 ```sql
@@ -732,6 +742,16 @@ DELETE FROM lui_tags_content WHERE key = $key;
 
 ```text
 SEARCH lui_tags_content USING INDEX sqlite_autoindex_lui_tags_content_1 (key=?)
+```
+
+```sql
+DELETE FROM lui_sync_N WHERE key IN (SELECT key FROM lui_sync_N ORDER BY key LIMIT $n);
+```
+
+```text
+SEARCH lui_sync_N USING PRIMARY KEY (key=?)
+LIST SUBQUERY 1
+  SCAN lui_sync_N
 ```
 
 ```sql

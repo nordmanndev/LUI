@@ -153,7 +153,6 @@ internal sealed class EmbeddedSync(
     /// <summary>Removes the keys the source did not have, a batch at a time, in their order.</summary>
     private LuiSyncReport RemoveNotFound(SqliteConnection writer, string start, int batchSize, LuiSyncReport report, CancellationToken cancellationToken)
     {
-        var after = 0L;
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -161,26 +160,30 @@ internal sealed class EmbeddedSync(
             {
                 using var transaction = writer.BeginTransaction(deferred: false);
                 guard?.Check(writer, transaction);
-                var keys = new List<(long Row, string Key)>(batchSize);
+                var keys = new List<string>(batchSize);
                 using (var notFound = Command(writer, transaction, EmbeddedSource.NotFoundSql(start)))
                 {
-                    notFound.Parameters.AddWithValue("$after", after);
                     notFound.Parameters.AddWithValue("$n", batchSize);
                     using var reader = notFound.ExecuteReader();
                     while (reader.Read())
                     {
-                        keys.Add((reader.GetInt64(0), reader.GetString(1)));
+                        keys.Add(reader.GetString(0));
                     }
                 }
 
                 var removed = 0;
                 using var remove = Command(writer, transaction, source.RemoveNotFoundSql);
                 var parameter = remove.Parameters.Add("$key", SqliteType.Text);
-                foreach (var (row, key) in keys)
+                foreach (var key in keys)
                 {
                     parameter.Value = key;
                     removed += remove.ExecuteNonQuery();
-                    after = row;
+                }
+
+                using (var take = Command(writer, transaction, EmbeddedSource.TakeNotFoundSql(start)))
+                {
+                    take.Parameters.AddWithValue("$n", batchSize);
+                    take.ExecuteNonQuery();
                 }
 
                 transaction.Commit();
