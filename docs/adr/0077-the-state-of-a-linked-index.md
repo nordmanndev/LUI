@@ -155,6 +155,14 @@ creation, and LUI does nothing on its own. An application — or the host of #26
     (batches) and 17 MB (merge); second sync 42 MB (batches) and 17 MB (merge); third sync, beside two writers, 35 MB (batches), 37 MB (removal), 17 MB (merge) — **42 MB at most, for a
     database of 322 MB; 341 MB before.** The generous writer (30 s) had 39 writes and 0 failures, the longest wait 2.41 s; the writer with the tight timeout (2 s) 29 writes and 6 failures
     (logged, not asserted); the longest lock 1.73 s (a merge step; the removal steps 0.37 s). `journal_size_limit` was not taken: it shortens a file after a reset and does not prevent the growth.
+    **Changed by issue #342 (owner, 2026-12-24):** the statement is `PRAGMA wal_checkpoint(RESTART)`, and the connection of the run has a `journal_size_limit` of 4 MB, which the
+    run puts back to what the connection had in its `finally` (ADR-0066; a restore that fails clears the pool). The log is started over as before; the file is not cut to nothing and
+    grown again for every transaction, and the limit cuts it at the commit of the first transaction after a restart, to 4 MB or to that transaction if it is larger. Measured at a
+    million rows, six alternating runs a way: a first sync 38.8 s against 41.6 s, an unchanged one 7.29 s against 7.91 s, 1 % changed 9.36 s against 9.98 s; the largest log
+    (40.2 MB) and the longest lock are the same; up to 4 MB of log stay beside the file where `TRUNCATE` left none. A limit of 64 MB is no faster and leaves 40.2 MB. The tests
+    `A_sync_leaves_no_more_of_the_write_ahead_log_than_its_limit_however_large_its_largest_transaction_was` and
+    `The_connection_of_a_sync_goes_back_to_the_pool_with_the_limit_of_the_log_it_had` and the mutations `the-sync-sets-no-limit-for-the-log` and
+    `the-sync-leaves-its-limit-of-the-log-on-the-connection` hold it.
 
 ## Alternatives
 

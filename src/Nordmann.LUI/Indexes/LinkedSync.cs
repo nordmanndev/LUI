@@ -34,6 +34,12 @@ internal sealed class LinkedSync
     /// </summary>
     internal const int DefaultMergePages = 4_096;
 
+    /// <summary>
+    /// What a sync leaves of the write-ahead log at most, unless its last transaction after a restart is larger: 4 MB (issue #342). A limit of 64 MB
+    /// was measured as well and is no faster; it leaves the largest transaction of the sync beside the file, 40 MB at a million rows.
+    /// </summary>
+    internal const long LogLimitBytes = 4 * 1024 * 1024;
+
     /// <summary>How long a lease is good for without being renewed — a crashed process holds its index for no longer than this.</summary>
     internal static readonly TimeSpan LeaseDuration = TimeSpan.FromSeconds(60);
 
@@ -100,6 +106,7 @@ internal sealed class LinkedSync
 
             // the batches compare the fingerprints of the texts in SQL (ADR-0081): the function is the sync's, on its own connection
             TextHash.Register(writer);
+            var limitOfTheLog = LimitTheLog(writer);
             try
             {
                 Take(writer, onlyWhenNeeded);
@@ -115,6 +122,7 @@ internal sealed class LinkedSync
             finally
             {
                 Release(writer);
+                GiveTheLimitOfTheLogBack(writer, limitOfTheLog);
             }
         }
         catch (SqliteException exception) when (Database.IsReadOnlyRefusal(exception))
@@ -227,7 +235,7 @@ internal sealed class LinkedSync
     }
 
     /// <summary>
-    /// Gives the write-ahead log back before a transaction of the sync begins (ADR-0077): a checkpoint that backfills the log and truncates it.
+    /// Gives the write-ahead log back before a transaction of the sync begins (ADR-0077): a checkpoint that backfills the log and starts it over.
     /// SQLite starts a log over only when the connection that begins to write has read nothing from it — every frame is backfilled — and no
     /// reader holds it; the checkpoint at the commit of the transaction before is not enough once another writer has committed between that
     /// checkpoint and this begin, or a reader met it: then the log is not started over, the transaction appends to it, and beside a busy
@@ -235,6 +243,13 @@ internal sealed class LinkedSync
     /// microseconds. <b>Best effort and never a wait</b>: the busy timeout is 0 for this one statement — a reader, or a writer, that is in the way
     /// leaves the log as it is and the sync goes on; a long reader of the application is not made to hold up a sync by five seconds a batch.
     /// A file that is not in write-ahead logging has nothing to do.
+    /// <para>
+    /// <c>RESTART</c> and not <c>TRUNCATE</c> (issue #342): the file is not cut to nothing and grown again for every transaction. The
+    /// limit of the run (<see cref="LimitTheLog"/>) cuts it instead, at the commit of the transaction that begins here, to
+    /// <see cref="LogLimitBytes"/> or to that transaction if it is larger. Measured at a million rows, six runs a way: a sync is 6 to 9
+    /// per cent faster, the largest log and the longest lock are the same, and up to <see cref="LogLimitBytes"/> of log stay beside
+    /// the file where <c>TRUNCATE</c> left none.
+    /// </para>
     /// </summary>
     private void ResetTheLog(SqliteConnection writer)
     {
@@ -251,7 +266,7 @@ internal sealed class LinkedSync
         try
         {
             using var checkpoint = writer.CreateCommand();
-            checkpoint.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
+            checkpoint.CommandText = "PRAGMA wal_checkpoint(RESTART);";
             using var result = checkpoint.ExecuteReader();
             while (result.Read())
             {
@@ -271,6 +286,60 @@ internal sealed class LinkedSync
         {
             // a connection that is left with a timeout of 0 must not go back to the pool as a configured one — the pool does not give it its pragmas again
             SqliteConnection.ClearPool(writer);
+        }
+    }
+
+    /// <summary>
+    /// Sets the size that the write-ahead log is cut to for the connection of the run, and returns the one the connection had: a log that
+    /// is started over (<see cref="ResetTheLog"/>) keeps the size of its largest transaction otherwise. It is a setting of the connection
+    /// and not of the file — <see cref="GiveTheLimitOfTheLogBack"/> takes it back before the connection returns to the pool (ADR-0066).
+    /// Best effort: a connection that does not answer keeps what it has, and the transaction that begins says what is wrong.
+    /// </summary>
+    /// <returns>The limit the connection had; <see langword="null"/> when it was not changed.</returns>
+    private static long? LimitTheLog(SqliteConnection writer)
+    {
+        try
+        {
+            using var read = Command(writer, null, "PRAGMA journal_size_limit;");
+            var before = Convert.ToInt64(read.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
+            SetTheLimitOfTheLog(writer, LogLimitBytes);
+            return before;
+        }
+        catch (SqliteException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Puts the limit of the log back to what the connection had: <c>finally</c> of the run. A connection that keeps the limit of the
+    /// sync must not go back to the pool as a configured one — the pool does not give it its pragmas again.
+    /// </summary>
+    private static void GiveTheLimitOfTheLogBack(SqliteConnection writer, long? before)
+    {
+        if (before is not { } limit)
+        {
+            return;
+        }
+
+        try
+        {
+            SetTheLimitOfTheLog(writer, limit);
+        }
+        catch (Exception exception) when (exception is SqliteException or InvalidOperationException or ObjectDisposedException)
+        {
+            SqliteConnection.ClearPool(writer);
+        }
+    }
+
+    private static void SetTheLimitOfTheLog(SqliteConnection writer, long bytes)
+    {
+        // the pragma answers with the limit it set: read to the end, as a statement that is not stepped to its end is not done
+        using var set = Command(writer, null, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"PRAGMA journal_size_limit = {bytes};"));
+        using var answer = set.ExecuteReader();
+        while (answer.Read())
+        {
+            // nothing is asked of the answer
         }
     }
 

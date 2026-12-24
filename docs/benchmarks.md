@@ -969,6 +969,28 @@ dotnet test tests/Nordmann.LUI.Performance.Tests -c Release --filter The_write_l
 The scenario of the run is a file (ADR-0058): `prefixLength` 1,000,000 in
 `tests/Nordmann.LUI.Performance.Tests/performance.scenario.json`, then the run above.
 
+### The reset of the log before a transaction (issue #342)
+
+Before each of its transactions a linked sync gives the write-ahead log back (ADR-0077, decision 13). `wal_checkpoint(TRUNCATE)`
+was measured against `wal_checkpoint(RESTART)` with a `journal_size_limit` on the connection of the run: one table of
+1,000,000 rows with one text column, single-word, batches of 10,000; a first sync, a sync that changes nothing, a sync after
+1 % of the rows changed; six runs a way, the three ways alternating in one session, Release, the container of this issue
+(4 cores). Median, the range in brackets; the size of the `-wal` file is read after every transaction of the sync.
+
+| Reset | First sync | Unchanged | 1 % changed | Longest lock, first sync | Largest log | Log after the sync |
+|---|---:|---:|---:|---:|---:|---:|
+| `TRUNCATE` | 41.6 s (39.0–46.6) | 7.91 s (7.49–8.13) | 9.98 s (9.27–10.66) | 695 ms (680–938) | 40.2 MB | 0 MB |
+| `RESTART`, limit 4 MB | 38.8 s (38.0–40.4) | 7.29 s (6.89–7.87) | 9.36 s (8.91–9.93) | 635 ms (584–740) | 40.2 MB | 4.0 MB |
+| `RESTART`, limit 64 MB | 38.7 s (35.3–40.6) | 7.21 s (6.61–8.11) | 9.15 s (8.04–9.69) | 672 ms (570–697) | 40.2 MB | 40.2 MB |
+
+`RESTART` with a limit is 6 to 9 per cent faster in each of the three syncs: the file is not cut to nothing and grown again
+for every transaction. The ranges overlap; the direction is the same in every sync, and in 14 further runs of the review of
+the pull request (a first sync 38.0 s against 42.1 s). The largest log is the largest transaction of the sync either way — a
+batch in the first sync —, and the lock is not longer. What the limit costs is the file it leaves: 4 MB, or with a limit
+above the largest transaction that transaction. A first measurement of two runs a way did not show the difference in time
+and is replaced by this one. **Taken: `RESTART` with a limit of 4 MB** (owner, 2026-12-24). The numbers are of one
+container and compare the ways with each other; they are no budget.
+
 ## The first load (issue #32)
 
 The first load of a file no other process writes is `Sync` with the batch of ADR-0020 (1,000,000) — the fewest commits.

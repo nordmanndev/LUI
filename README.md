@@ -388,7 +388,7 @@ What the sync does, and what it does not:
 
 - It works **in batches**, each in a transaction of its own (`LuiSyncOptions.BatchSize`, 10,000 by default), and merges the search index
   in steps at the end. The write-ahead log then grows by one transaction at a time — a few tens of megabytes at a million rows (measured: 42 MB beside two writers, for a database of 322 MB) —
-  and not by the whole index, as a sync in one transaction would have it; the sync truncates the log (a checkpoint that never waits) before each transaction. A reader of your
+  and not by the whole index, as a sync in one transaction would have it; the sync starts the log over (a checkpoint that never waits) before each transaction and leaves at most 4 MB of it beside the file, unless its last transaction after such a start was larger. A reader of your
   own that holds a snapshot for a long time still stops the log from starting over while it lives.
 - It can be **cancelled**: the batches that are committed stay, `NeedsInitialSync` stays `true`, the lease is released — run `Sync()`
   again, it is always correct.
