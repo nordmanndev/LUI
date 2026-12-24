@@ -1872,6 +1872,37 @@ SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
 ROLLBACK;
 ```
 
+## Search: three characters and more, by the weight alone and without a correction
+
+```sql
+BEGIN;
+```
+
+```sql
+PRAGMA schema_version;
+```
+
+```sql
+SELECT f.rowid, h."name" FROM lui_tags_fts f JOIN "tag" h ON h."id" = (f.rowid & 4294967295) WHERE lui_tags_fts MATCH $expr ORDER BY f.rowid LIMIT $n;
+```
+
+```text
+SCAN f VIRTUAL TABLE INDEX 64:M1
+SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
+```
+
+```sql
+SELECT h."id", h."id", h."slug" FROM "tag" h WHERE h."id" IN ($d0,$d1,$d2);
+```
+
+```text
+SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
+```
+
+```sql
+ROLLBACK;
+```
+
 ## Search: no hit
 
 ```sql

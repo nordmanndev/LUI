@@ -1968,6 +1968,39 @@ SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
 ROLLBACK;
 ```
 
+## Search: three characters and more, by the weight alone and without a correction
+
+```sql
+BEGIN;
+```
+
+```sql
+PRAGMA schema_version;
+```
+
+```sql
+SELECT f.rowid, h."name" FROM lui_tags_fts f JOIN lui_tags_entries s ON s.doc_id = (f.rowid & 4294967295) JOIN "tag" h ON h."id" COLLATE BINARY = s.key WHERE lui_tags_fts MATCH $expr ORDER BY f.rowid LIMIT $n;
+```
+
+```text
+SCAN f VIRTUAL TABLE INDEX 64:M1
+SEARCH s USING INTEGER PRIMARY KEY (rowid=?)
+SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
+```
+
+```sql
+SELECT s.doc_id, h."id" COLLATE BINARY, h."slug" FROM lui_tags_entries s JOIN "tag" h ON h."id" COLLATE BINARY = s.key WHERE s.doc_id IN ($d0,$d1,$d2);
+```
+
+```text
+SEARCH s USING INTEGER PRIMARY KEY (rowid=?)
+SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
+```
+
+```sql
+ROLLBACK;
+```
+
 ## Search: no hit
 
 ```sql

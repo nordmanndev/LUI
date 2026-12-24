@@ -299,6 +299,32 @@ is shown in ADR-0010: **bulk-built and merged, the 3 M index answers at p50
 ≤ 5 ms, ≤ 3 min). SQLite settings (memory map, cache, page size, FTS5 `pgsz`,
 journal mode) change nothing.
 
+#### A query that the weight alone orders (issue #344)
+
+`LuiRankingOrder.WeightOnly` without a typo correction uses no text of a candidate: the rowid of a candidate is its rank. An
+embedded index reads the search index alone for such a query — the rowids, without a look into the content table — and the
+text of the hits with the hits. The count of the candidates (`CandidatesConsidered`, `Truncated`) is a field of the result, so
+the candidates are still read up to the budget; what goes is their text. A linked index checks every candidate against its
+text as it is now and is unchanged.
+
+200,000 entries of the German word list, embedded, `long` keys, the defaults (500 candidates, 20 hits); the multi-word index
+holds two words per entry. `haus` 2,000 times, and 400 inputs of 3 to 6 characters (the beginnings of random words) 5 times
+each. `main` and the branch alternating, two runs each, one session, the container of this round, 4 cores, Release;
+microseconds, base / head, both runs:
+
+| Query | Candidates | p50, base | p50, head | p95, base | p95, head | Allocated, base | Allocated, head |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| single-word, `haus`, weight alone | 268 | 513 / 540 | 389 / 405 | 810 / 683 | 451 / 474 | 25.0 KB | 13.5 KB |
+| single-word, 400 inputs, weight alone | 238 | 443 / 483 | 208 / 215 | 890 / 1,018 | 444 / 459 | 23.4 KB | 12.7 KB |
+| multi-word, `haus`, weight alone | 500 | 1,336 / 1,359 | 512 / 520 | 1,430 / 1,543 | 628 / 608 | 48.3 KB | 14.2 KB |
+| multi-word, 400 inputs, weight alone | 292 | 734 / 762 | 321 / 316 | 1,318 / 1,390 | 863 / 835 | 33.8 KB | 13.9 KB |
+| single-word, 400 inputs, the default order | 238 | 583 / 638 | 587 / 605 | 1,065 / 1,224 | 1,090 / 1,148 | 24.1 KB | 24.1 KB |
+| multi-word, 400 inputs, the default order | 292 | 996 / 1,025 | 1,019 / 1,064 | 1,666 / 1,713 | 1,671 / 1,817 | 34.5 KB | 34.5 KB |
+
+The query by the weight alone takes a quarter less to less than half the time — about half over the 400 inputs — and
+allocates about half the memory (the multi-word one less than a third for an input with 500 candidates); the default order is
+the same statement as before, and takes what it took.
+
 ### The write
 
 One call, own transaction (a connection from the pool of the provider, ADR-0070: before it the catalog held a writer connection — a single `Upsert` was about 2,5 times faster then, a batch and a sync the same), over the

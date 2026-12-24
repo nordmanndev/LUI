@@ -440,6 +440,36 @@ SEARCH lui_tags_content USING INTEGER PRIMARY KEY (rowid=?)
 ROLLBACK;
 ```
 
+## Search: three characters and more, by the weight alone and without a correction
+
+```sql
+BEGIN;
+```
+
+```sql
+PRAGMA schema_version;
+```
+
+```sql
+SELECT rowid FROM lui_tags_fts WHERE lui_tags_fts MATCH $expr ORDER BY rowid LIMIT $n;
+```
+
+```text
+SCAN lui_tags_fts VIRTUAL TABLE INDEX 64:M1
+```
+
+```sql
+SELECT doc_id, key, payload, text FROM lui_tags_content WHERE doc_id IN ($d0,$d1,$d2);
+```
+
+```text
+SEARCH lui_tags_content USING INTEGER PRIMARY KEY (rowid=?)
+```
+
+```sql
+ROLLBACK;
+```
+
 ## Search: no hit
 
 ```sql

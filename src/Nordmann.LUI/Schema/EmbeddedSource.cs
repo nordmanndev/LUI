@@ -20,6 +20,7 @@ internal sealed class EmbeddedSource : ContentSource
         CandidateSql =
             $"SELECT f.rowid, c.text FROM {FtsTable} f JOIN {ContentTable} c ON c.doc_id = (f.rowid & {RowId.MaxDocId}) "
             + $"WHERE {FtsTable} MATCH $expr ORDER BY f.rowid LIMIT $n;";
+        CandidateRowsSql = $"SELECT rowid FROM {FtsTable} WHERE {FtsTable} MATCH $expr ORDER BY rowid LIMIT $n;";
         CountSql = $"SELECT count(*) FROM {ContentTable};";
         TextsSql = $"SELECT text, weight FROM {ContentTable};";
     }
@@ -33,6 +34,13 @@ internal sealed class EmbeddedSource : ContentSource
     /// a join on <c>fts_rowid</c> would first seek in an index (ADR-0006).
     /// </summary>
     internal override string CandidateSql { get; }
+
+    /// <summary>
+    /// The search index alone, without the content table: it holds the rowid of every entry, and the rowid is the rank. In an
+    /// index that is whole an entry of the search index always has its row — the triggers write both in one statement —, so the
+    /// candidates are the same. In a damaged one (<c>Check()</c> reports it) an entry without a row counts as a candidate here.
+    /// </summary>
+    internal override string? CandidateRowsSql { get; }
 
     internal override string CountSql { get; }
 
