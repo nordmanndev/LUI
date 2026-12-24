@@ -1061,7 +1061,10 @@ public sealed class LinkedBatchSyncTests
         tags.Sync(new LuiSyncOptions { BatchSize = 60_000 });
         peak.ShouldBeGreaterThan(LinkedSync.LogLimitBytes, "the test needs a transaction that is larger than the limit");
 
-        // a sync that changes nothing has small transactions only: the first of them cuts the file
+        // the steps of the merge are small transactions after a restart: the file is cut by the end of the sync
+        LogBytes(database).ShouldBeLessThanOrEqualTo(LinkedSync.LogLimitBytes, "after the sync with the large transaction");
+
+        // and it stays so over a sync that changes nothing
         tags.Sync(new LuiSyncOptions { BatchSize = 1_000 });
 
         LogBytes(database).ShouldBeLessThanOrEqualTo(LinkedSync.LogLimitBytes);
@@ -1077,8 +1080,11 @@ public sealed class LinkedBatchSyncTests
         Run(database, Table);
         Fill(database, 40);
         var tags = catalog.Create(LinkedTags);
+
+        // a limit of their own, and not the default of SQLite: a sync that put back a fixed value would not be seen otherwise
+        PragmaOfThePool(catalog, "journal_size_limit = 1234567");
         var before = LogLimitsOfThePool(catalog);
-        before.ShouldAllBe(limit => limit != LinkedSync.LogLimitBytes, "the test needs a limit that is not the one of the sync");
+        before.ShouldAllBe(limit => limit == 1_234_567, "the test needs a limit that is neither the default nor the one of the sync");
 
         tags.Sync(new LuiSyncOptions { BatchSize = 10 });
         LogLimitsOfThePool(catalog).ShouldBe(before, "after a complete sync");
@@ -1158,7 +1164,7 @@ public sealed class LinkedBatchSyncTests
     [Trait("Category", "Timing")]
     public void The_checkpoint_of_the_sync_does_not_wait_for_a_reader_that_holds_a_snapshot_of_the_log()
     {
-        // review of #291, round 3, B1: the checkpoint that truncates the log would wait for the reader — and with the busy timeout of the catalog, in every
+        // review of #291, round 3, B1: the checkpoint that starts the log over would wait for the reader — and with the busy timeout of the catalog, in every
         // transaction of the sync, holding SQLite's writer lock and locking out the writers of the application. It never waits. The busy timeout is 10 s; a wait
         // of it, in even one transaction, takes the sync past the bound of 8 s — the sync itself, five batches, takes a few hundred milliseconds
         using var database = new TestDatabase();

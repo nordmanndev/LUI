@@ -35,7 +35,7 @@ internal sealed class LinkedSync
     internal const int DefaultMergePages = 4_096;
 
     /// <summary>
-    /// What a sync leaves of the write-ahead log at most, unless one of its transactions is larger: 4 MB (issue #342). A limit of 64 MB
+    /// What a sync leaves of the write-ahead log at most, unless its last transaction after a restart is larger: 4 MB (issue #342). A limit of 64 MB
     /// was measured as well and is no faster; it leaves the largest transaction of the sync beside the file, 40 MB at a million rows.
     /// </summary>
     internal const long LogLimitBytes = 4 * 1024 * 1024;

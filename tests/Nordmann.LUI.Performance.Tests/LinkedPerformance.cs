@@ -179,7 +179,7 @@ public sealed class LinkedPerformance(ITestOutputHelper output)
     /// bound is six times the peak of the batches of the first sync</b>: the log is the biggest transaction of the sync plus what the application's writers commit
     /// in between, and the biggest transaction is a batch, a step of the removal (10,000 deletes write into the tombstones of every segment) or of the merge — a few
     /// percent of the index each, however large the table; a sync in one transaction puts the whole index into the log. At a million rows the first sync's batches
-    /// peaked at 16 MB and the whole run at 42 MB (a factor of 2.6, so six leaves room), against 341 MB before the sync truncated the log. A bound of half the
+    /// peaked at 16 MB and the whole run at 42 MB (a factor of 2.6, so six leaves room), against 341 MB before the sync gave the log back. A bound of half the
     /// database would grow with the table and would not see a log that grows slowly with the index; this one follows the size of a batch. Each sync is measured from
     /// a log that was truncated first, for the -wal file keeps its high-water mark. A reader of the application that holds a snapshot for long would stop the log
     /// from starting over; this test has none. <b>No CI lane runs this test</b>: it is run by hand (<c>performance.yml</c> runs <c>BudgetPerformance</c> only).

@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   limit of 4 MB cut the file, so the file is not grown again for every transaction. Measured at a million rows: a first sync
   38.8 s instead of 41.6 s, an unchanged one 7.29 s instead of 7.91 s. The largest size of the log during a sync (one
   transaction) and the longest lock are the same. **The `-wal` file is up to 4 MB after a sync where it was empty before** — or
-  as large as the largest transaction that followed a restart, as before; it goes when the last connection closes. The limit
+  as large as the last transaction that followed a restart, if that is larger; it goes when the last connection closes. The limit
   is a setting of the sync's own connection and is taken back before the connection returns to the pool.
 - **A write waits for another write of its own process no longer than `LuiPragmas.BusyTimeout`** (#340, ADR-0092). It waited
   without a limit before: a single `Upsert` waited as long as an `UpsertMany`, a `Rebuild` or a batch of a sync of the same
