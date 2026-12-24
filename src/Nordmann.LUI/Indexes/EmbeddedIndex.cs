@@ -315,6 +315,66 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
         }
     }
 
+    /// <summary>
+    /// The weights of many entries in one transaction (ADR-0094): the same statement as <see cref="UpdateWeight"/> for each
+    /// pair, so a key that is not there changes nothing and is not counted. What the batch saves is the transaction of each
+    /// change — its commit and the pages it writes into the log —, not the work in the search index.
+    /// </summary>
+    public int UpdateWeightMany(
+        IEnumerable<KeyValuePair<string, int>> weights,
+        SqliteTransaction? transaction = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(weights);
+        _database.RefuseTheTransactionOfTheApplication("changing the weights of entries", Name, transaction);
+
+        using var scope = _database.Begin();
+        try
+        {
+            if (transaction is not null)
+            {
+                var statements = StatementsFor(transaction);
+                CheckIn(transaction);
+                return UpdateWeights(statements, weights, transaction, cancellationToken);
+            }
+
+            // the lock of the writes for the whole batch, as UpsertMany holds it
+            using (_database.EnterWriter())
+            {
+                using var connection = _database.OpenConnection();
+                using var own = connection.BeginTransaction(deferred: false);
+                _guard?.Check(connection, own);
+                var updated = UpdateWeights(OwnStatements(connection), weights, own, cancellationToken);
+                own.Commit();
+                return updated;
+            }
+        }
+        catch (SqliteException exception) when (Database.IsReadOnlyRefusal(exception))
+        {
+            throw _database.ReadOnlyRefusal("changing the weights of entries", Name, exception);
+        }
+    }
+
+    private static int UpdateWeights(
+        WriteStatements statements,
+        IEnumerable<KeyValuePair<string, int>> weights,
+        SqliteTransaction transaction,
+        CancellationToken cancellationToken)
+    {
+        var updated = 0;
+        foreach (var (key, weight) in weights)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            RowId.ValidateWeight(weight);
+            if (statements.UpdateWeight(key, weight, transaction))
+            {
+                updated++;
+            }
+        }
+
+        return updated;
+    }
+
     public bool UpdatePriority(string key, LuiPriority priority, SqliteTransaction? transaction = null)
     {
         _database.RefuseTheTransactionOfTheApplication("changing the priority of an entry", Name, transaction);

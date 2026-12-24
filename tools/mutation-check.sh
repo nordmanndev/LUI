@@ -674,6 +674,24 @@ expect_caught "the-hits-of-a-query-by-the-weight-alone-get-no-text" "${INTEGRATI
   "FullyQualifiedName~WeightOnlyCandidateTests.A_query_by_the_weight_alone_answers_what_the_statement_with_the_texts_answers_field_by_field" \
   "sed -i 's/textFromHits: !_candidates.CarriesText(query, wordStarts),/textFromHits: !_candidates.CarriesText(query, wordStarts: true),/' src/Nordmann.LUI/Querying/QueryRunner.cs"
 
+# 26c-2e. UpdateWeightMany (issue #339, ADR-0094) counts every pair, whether its key is there or not; takes a weight
+#          out of its range; or commits what it wrote before it was cancelled.
+expect_caught "update-weight-many-counts-a-key-that-is-not-there" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~UpdateWeightManyTests.A_key_that_is_not_there_changes_nothing_and_is_not_counted" \
+  "sed -i '/private static int UpdateWeights(/,/return updated;/ s/if (statements.UpdateWeight(key, weight, transaction))/if (statements.UpdateWeight(key, weight, transaction) || true)/' src/Nordmann.LUI/Indexes/EmbeddedIndex.cs"
+
+expect_caught "update-weight-many-takes-a-weight-out-of-its-range" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~UpdateWeightManyTests.A_weight_out_of_its_range_changes_nothing_in_the_own_transaction_of_the_call" \
+  "sed -i '/private static int UpdateWeights(/,/return updated;/ s/RowId.ValidateWeight(weight);//' src/Nordmann.LUI/Indexes/EmbeddedIndex.cs"
+
+expect_caught "update-weight-many-is-not-cancelled" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~UpdateWeightManyTests.A_cancelled_call_changes_nothing" \
+  "sed -i '/private static int UpdateWeights(/,/return updated;/ s/cancellationToken.ThrowIfCancellationRequested();//' src/Nordmann.LUI/Indexes/EmbeddedIndex.cs"
+
+expect_caught "update-weight-many-does-not-check-the-index-in-a-transaction-of-the-application" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~StatementRecordTests.The_statements_of_an_embedded" \
+  "sed -i '/public int UpdateWeightMany(/,/return UpdateWeights(statements, weights, transaction, cancellationToken);/ s/CheckIn(transaction);//' src/Nordmann.LUI/Indexes/EmbeddedIndex.cs"
+
 # 26c-3. The merge of an embedded index is one transaction again, or its steps do not end where they should (issue #337,
 #        ADR-0093): one optimize holds the write lock for the whole search index and writes all of it to the log, whatever
 #        the number of entries that changed. A merge in steps that ends early leaves segments, and every segment is one

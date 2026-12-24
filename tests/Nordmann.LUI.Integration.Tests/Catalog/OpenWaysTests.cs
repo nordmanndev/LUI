@@ -222,6 +222,7 @@ public sealed class OpenWaysTests
             ["Sync"] = () => tags.Sync([new LuiEntry<long>(4, "bio")]),
             ["Remove"] = () => tags.Remove(1),
             ["UpdateWeight"] = () => tags.UpdateWeight(1, 5),
+            ["UpdateWeightMany"] = () => tags.UpdateWeightMany([KeyValuePair.Create(1L, 5)]),
             ["UpdatePriority"] = () => tags.UpdatePriority(1, LuiPriority.High),
             ["Rebuild"] = tags.Rebuild,
             ["Optimize"] = tags.Optimize,
@@ -256,6 +257,7 @@ public sealed class OpenWaysTests
         Should.Throw<LuiReadOnlyException>(() => index.UpsertMany([new LuiEntry<long>(2, "vegetarisch")], transaction));
         Should.Throw<LuiReadOnlyException>(() => index.Remove(1, transaction));
         Should.Throw<LuiReadOnlyException>(() => index.UpdateWeight(1, 5, transaction));
+        Should.Throw<LuiReadOnlyException>(() => index.UpdateWeightMany([KeyValuePair.Create(1L, 5)], transaction));
         Should.Throw<LuiReadOnlyException>(() => index.UpdatePriority(1, LuiPriority.High, transaction));
 
         transaction.Rollback();

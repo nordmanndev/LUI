@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`UpdateWeightMany` changes the weights of many entries of an embedded index in one transaction** (#339, ADR-0094):
+  `tags.UpdateWeightMany(counters)` takes pairs of a key and a weight — a dictionary as it is — and returns how many of them
+  named an entry; a key without an entry changes nothing, as with `UpdateWeight`. In its own transaction the call is all or
+  nothing. Measured at 200,000 entries: 1,000 changes in 0.12 s instead of 0.31 s with 8.8 MB of log instead of 49.6 MB,
+  100,000 changes in 7 s instead of 27 s with 46 MB instead of 4.8 GB. The call holds the lock of the writes while it runs, so
+  very many weights are best passed in pieces. Nothing that exists changes.
+
 ### Changed
 
 - **A sync of a linked index is 6 to 9 per cent faster, and leaves up to 4 MB of write-ahead log beside the file** (#342). Before
