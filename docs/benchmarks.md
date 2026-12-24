@@ -340,6 +340,24 @@ key and `UpdatePriority`:
 The median is a fifth of a millisecond at every size; the p95 is the FTS5
 segment merges that a write now and then triggers. **Missed at 1 M and 3 M.**
 
+#### Many weights in one call (issue #339)
+
+`UpdateWeightMany` against a call of `UpdateWeight` for each change (ADR-0094): 200,000 entries of the German word list,
+single-word, `long` keys; the container of this round, 4 cores, Release, two runs each. The log is what was written into it —
+a reader held a snapshot for the length of the run, so it could not be reset (a run of its own, not the timed one).
+
+| Changes | `UpdateWeight` each | `UpdateWeightMany` | Log, each | Log, many | Segments after, each | Segments after, many |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1,000 (random keys) | 0.31 / 0.31 s | 0.12 / 0.13 s | 49.6 MB | 8.8 MB | 21 | 21 |
+| 100,000 (every second key) | 26.5 / 27.6 s | 6.7 / 8.5 s | 4,777 MB | 46.0 MB | 18 | 18 |
+
+The batch saves the transaction of each change — a third to a quarter of the time is left, a sixth to a hundredth of the log —
+and not the work in the search index: every weight change takes the entry out under its old rowid and puts it in under the new
+one, FTS5 begins a segment whenever a rowid is not greater than the one before it (500 changes: 978 to 1,000 segments written,
+in one transaction as in 500), and merges them as they come. The log of a batch is one piece until the batch is done: 46 MB
+for 100,000 changes, where the single calls keep the file at 4 to 6 MB. A form that takes the rows out and puts them in again
+in the order of their rowids was tried and not taken (ADR-0094): 3.9 to 4.6 s for 100,000 changes, nothing gained for 1,000.
+
 ### The linked index
 
 A `Linked` index over a table of the application (ADR-0015):

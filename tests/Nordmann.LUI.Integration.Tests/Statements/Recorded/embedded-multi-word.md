@@ -211,6 +211,30 @@ SEARCH lui_tags_content USING INDEX sqlite_autoindex_lui_tags_content_1 (key=?)
 COMMIT;
 ```
 
+## UpdateWeightMany
+
+```sql
+BEGIN IMMEDIATE;
+```
+
+```sql
+PRAGMA schema_version;
+```
+
+```sql
+UPDATE lui_tags_content SET weight = $weight WHERE key = $key;
+```
+
+Runs 2 times.
+
+```text
+SEARCH lui_tags_content USING INDEX sqlite_autoindex_lui_tags_content_1 (key=?)
+```
+
+```sql
+COMMIT;
+```
+
 ## UpdatePriority
 
 ```sql
@@ -660,13 +684,13 @@ DROP TABLE IF EXISTS temp.lui_sync_N;
 BEGIN IMMEDIATE;
 ```
 
-Runs 4 times.
+Runs 5 times.
 
 ```sql
 PRAGMA schema_version;
 ```
 
-Runs 4 times.
+Runs 5 times.
 
 ```sql
 CREATE TEMP TABLE lui_sync_N (key TEXT PRIMARY KEY);
@@ -684,7 +708,7 @@ SCAN lui_tags_content USING COVERING INDEX sqlite_autoindex_lui_tags_content_1
 COMMIT;
 ```
 
-Runs 4 times.
+Runs 5 times.
 
 ```sql
 INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('automerge', 0);
@@ -752,7 +776,7 @@ PRAGMA page_size;
 SELECT total_changes();
 ```
 
-Runs 2 times.
+Runs 4 times.
 
 ```text
 SCAN CONSTANT ROW
@@ -760,6 +784,10 @@ SCAN CONSTANT ROW
 
 ```sql
 INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('merge', -$pages);
+```
+
+```sql
+INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('merge', $pages);
 ```
 
 ```sql

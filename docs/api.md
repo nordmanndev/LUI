@@ -387,6 +387,7 @@ application, `ct` an optional `CancellationToken`.
 | `LuiSyncReport Sync(IAsyncEnumerable<LuiEntry<TKey>> entries, LuiSyncOptions? options = null, CancellationToken cancellationToken = default)` | the same from a stream; the call **blocks** until the sync is done and returns the report that the synchronous overload returns for the same entries |
 | `bool Remove(TKey key, SqliteTransaction? transaction = null)` | removes an entry |
 | `bool UpdateWeight(TKey key, int weight, SqliteTransaction? transaction = null)` | changes the weight; `false` when there is no such entry |
+| `int UpdateWeightMany(IEnumerable<KeyValuePair<TKey, int>> weights, SqliteTransaction? transaction = null, CancellationToken cancellationToken = default)` | changes the weights of many entries in one transaction (ADR-0094) — pass a dictionary of counters as it is. Returns how many pairs named an entry; a key without an entry changes nothing. All or nothing in its own transaction. Three to four times as fast as a call of `UpdateWeight` for each key, with a sixth to a hundredth of the log; it holds the lock of the writes for its whole call, so pass very many weights (100,000 took 7 s) in pieces |
 | `bool UpdatePriority(TKey key, LuiPriority priority, SqliteTransaction? transaction = null)` | changes the priority |
 | `LuiIntegrityReport Check(IEnumerable<LuiEntry<TKey>> entries, CancellationToken cancellationToken = default)` | compares the index with a set of entries |
 | `void Rebuild()` | rebuilds the search index from the content table |
@@ -456,6 +457,7 @@ weight. The payload comes **right after the text**, the order of the entry.
 | `LuiSyncReport Sync(IAsyncEnumerable<LuiEntry<TKey, TPayload>> entries, LuiSyncOptions? options = null, CancellationToken cancellationToken = default)` | the same from a stream; **blocks** until the sync is done (there is no `SyncAsync`) |
 | `bool Remove(TKey key, SqliteTransaction? transaction = null)` | removes an entry |
 | `bool UpdateWeight(TKey key, int weight, SqliteTransaction? transaction = null)` | changes the weight |
+| `int UpdateWeightMany(IEnumerable<KeyValuePair<TKey, int>> weights, SqliteTransaction? transaction = null, CancellationToken cancellationToken = default)` | changes the weights of many entries in one transaction; returns how many pairs named an entry |
 | `bool UpdatePriority(TKey key, LuiPriority priority, SqliteTransaction? transaction = null)` | changes the priority |
 | `LuiIntegrityReport Check(IEnumerable<LuiEntry<TKey, TPayload>> entries, CancellationToken cancellationToken = default)` | compares the index with a set of entries |
 | `void Rebuild()` | rebuilds the search index from the content table |

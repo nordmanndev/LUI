@@ -1,1 +1,3 @@
 #nullable enable
+Nordmann.LUI.LuiEmbeddedIndex<TKey>.UpdateWeightMany(System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<TKey, int>>! weights, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> int
+Nordmann.LUI.LuiEmbeddedIndex<TKey, TPayload>.UpdateWeightMany(System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<TKey, int>>! weights, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> int
