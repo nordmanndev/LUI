@@ -351,12 +351,14 @@ a reader held a snapshot for the length of the run, so it could not be reset (a 
 | 1,000 (random keys) | 0.31 / 0.31 s | 0.12 / 0.13 s | 49.6 MB | 8.8 MB | 21 | 21 |
 | 100,000 (every second key) | 26.5 / 27.6 s | 6.7 / 8.5 s | 4,777 MB | 46.0 MB | 18 | 18 |
 
-The batch saves the transaction of each change — a third to a quarter of the time is left, a sixth to a hundredth of the log —
-and not the work in the search index: every weight change takes the entry out under its old rowid and puts it in under the new
-one, FTS5 begins a segment whenever a rowid is not greater than the one before it (500 changes: 978 to 1,000 segments written,
-in one transaction as in 500), and merges them as they come. The log of a batch is one piece until the batch is done: 46 MB
+The batch saves the transaction of each change — it is 2.5 to 4 times as fast, with a sixth to a hundredth of the log — and
+not the work in the search index: every weight change takes the entry out under its old rowid and puts it in under the new
+one, and FTS5 writes up to two segments for it (500 changes that raise a weight: 1,000 segments, in one transaction as in
+500; no order of the pairs changes that) and merges them as they come. The log of a batch is one piece until the batch is done: 46 MB
 for 100,000 changes, where the single calls keep the file at 4 to 6 MB. A form that takes the rows out and puts them in again
 in the order of their rowids was tried and not taken (ADR-0094): 3.9 to 4.6 s for 100,000 changes, nothing gained for 1,000.
+Two forms from the review of the pull request gain more for large batches — one statement for all rows (4.4 s), and two
+passes in the order of the rowids with the trigger off (2.0 s) — and are not taken either; the ADR says what each would cost.
 
 ### The linked index
 

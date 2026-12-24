@@ -176,7 +176,11 @@ public sealed class LuiEmbeddedIndex<TKey> : LuiIndex<TKey>
     /// How many pairs named an entry of the index. A key without an entry changes nothing and is not counted, as
     /// <see cref="UpdateWeight"/> answers <see langword="false"/> for it.
     /// </returns>
-    /// <exception cref="ArgumentOutOfRangeException">A weight is out of its range. In its own transaction the call changes nothing then.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="weights"/> is <see langword="null"/>, or a key in it is.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// A weight is out of its range. In its own transaction the call changes nothing then; in a transaction of the application the
+    /// pairs before it are part of that transaction.
+    /// </exception>
     /// <exception cref="LuiIndexNotFoundException">The index was dropped.</exception>
     /// <exception cref="LuiReadOnlyException">The file may not be written.</exception>
     public int UpdateWeightMany(

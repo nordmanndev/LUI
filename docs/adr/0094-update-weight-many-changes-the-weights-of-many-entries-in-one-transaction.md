@@ -35,12 +35,16 @@ held a snapshot for the length of the run, so the log could not be reset (in a r
 | 1,000 (random keys) | 0.31 / 0.31 s | 0.12 / 0.13 s | 49.6 MB | 8.8 MB | 21 | 21 |
 | 100,000 (every second key) | 26.5 / 27.6 s | 6.7 / 8.5 s | 4,777 MB | 46.0 MB | 18 | 18 |
 
-- **The time** is 2.5 times shorter at 1,000 changes and 3 to 4 times at 100,000; **the log** 6 times and 100 times smaller.
+- **The time** is 2.5 times shorter at 1,000 changes and 3 to 4 times at 100,000 (2.5 to 4 times in all); **the log** 6 times and 100 times smaller.
 - **The segments of the search index are the same.** A weight change takes the entry out of the search index under its old
-  rowid and puts it in under its new one, and FTS5 begins a segment whenever a rowid is not greater than the one written before
-  it: a batch of 500 changes ended 978 to 1,000 segments (counted in the record of FTS5), in one transaction as in 500. FTS5 merges
-  them as they come, which is why 18 to 21 are left either way. What the batch saves is the transaction of each change — its
-  commit, and the pages it writes into the log a second time —, not the work in the search index.
+  rowid and puts it in under its new one. Counted in the record of FTS5: 500 changes that raise a weight end 1,000 segments, in
+  one transaction as in 500, and 500 changes to random weights about 750. Two things begin a segment: a rowid that is not greater
+  than the one written before it (the new rowid of a raised weight is smaller than the old one), and — as counted, the source of
+  FTS5 was not read for it — each statement that changes the search index inside the transaction. No order of the pairs changes
+  the count (sorted by the new weight: 999 to 1,001), and one statement for all rows writes one segment for each change (see the
+  alternatives). FTS5 merges the segments as they come, which is why 18 to 21 are left either way. What the batch saves is the
+  transaction of each change — its commit, and the pages it writes into the log a second time —, not the work in the search
+  index.
 - **The log of the batch is one piece.** A transaction cannot be checkpointed while it runs: the 46 MB of 100,000 changes are in
   the log file until the batch is done, where the single calls keep it at 4 to 6 MB.
 
@@ -91,6 +95,16 @@ held a snapshot for the length of the run, so the log could not be reset (in a r
   (46 and 8.8), and 8 and 16 segments were left. Not chosen: it is a gain of less than a half for large batches and none for small
   ones, and it writes every row of the batch again — key, text, payload — where an update changes two columns. If large batches
   ever matter more, this is where to look.
+- **One statement for all rows** (the pairs into a temporary table, then one `UPDATE … FROM` it), measured in the review of the
+  pull request as a prototype in plain SQL: one segment for each change instead of two, 100,000 changes in 4.4 s, 10,000 in
+  0.51 s instead of 1.02 s, 1,000 in 0.11 to 0.12 s instead of 0.14 to 0.15 s. It needs no change of the triggers. Not taken
+  here: a key that comes twice has to be told apart before the statement, so the count of decision 4 would have to be made
+  another way, and the gain begins at some thousands of changes. It is the first thing to try if large batches matter.
+- **Two passes in the order of the rowids without writing the rows again** (take the entries of the batch out of the search
+  index in the order of their old rowids, change the weights with the trigger switched off for the connection, put them in
+  again in the order of the new ones), from the same review: 100,000 changes in 2.0 s, 10,000 in 0.34 s, 3 to 7 segments left.
+  Not taken here: it repeats what the trigger does in code, switches a setting of a connection that goes back to the pool, and
+  does not fit a transaction of the application.
 - **A report type instead of a number** (changed, not found): `UpdateWeight` answers with a `bool`, and the number of pairs is
   known to the caller, so the count says both.
 - **`IEnumerable<(TKey Key, int Weight)>`:** reads well at the call, and a dictionary would have to be converted.

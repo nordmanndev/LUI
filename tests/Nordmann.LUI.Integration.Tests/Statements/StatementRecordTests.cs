@@ -139,11 +139,12 @@ public sealed class StatementRecordTests
         InATransactionOfTheApplication(
             record,
             database,
-            "Upsert, UpdateWeight, UpdatePriority and Remove: in a transaction of the application, on its connection",
+            "Upsert, UpdateWeight, UpdateWeightMany, UpdatePriority and Remove: in a transaction of the application, on its connection",
             transaction =>
             {
                 tags.Upsert(Entry(40, "Mohnkuchen", weight: 1), transaction);
                 tags.UpdateWeight(40, 2, transaction).ShouldBeTrue();
+                tags.UpdateWeightMany([KeyValuePair.Create(40L, 3)], transaction).ShouldBe(1);
                 tags.UpdatePriority(40, LuiPriority.High, transaction).ShouldBeTrue();
                 tags.Remove(40, transaction).ShouldBeTrue();
             });

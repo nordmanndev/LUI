@@ -688,6 +688,10 @@ expect_caught "update-weight-many-is-not-cancelled" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~UpdateWeightManyTests.A_cancelled_call_changes_nothing" \
   "sed -i '/private static int UpdateWeights(/,/return updated;/ s/cancellationToken.ThrowIfCancellationRequested();//' src/Nordmann.LUI/Indexes/EmbeddedIndex.cs"
 
+expect_caught "update-weight-many-does-not-check-the-index-in-a-transaction-of-the-application" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~StatementRecordTests.The_statements_of_an_embedded" \
+  "sed -i '/public int UpdateWeightMany(/,/return UpdateWeights(statements, weights, transaction, cancellationToken);/ s/CheckIn(transaction);//' src/Nordmann.LUI/Indexes/EmbeddedIndex.cs"
+
 # 26c-3. The merge of an embedded index is one transaction again, or its steps do not end where they should (issue #337,
 #        ADR-0093): one optimize holds the write lock for the whole search index and writes all of it to the log, whatever
 #        the number of entries that changed. A merge in steps that ends early leaves segments, and every segment is one

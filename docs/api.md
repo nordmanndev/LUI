@@ -387,7 +387,7 @@ application, `ct` an optional `CancellationToken`.
 | `LuiSyncReport Sync(IAsyncEnumerable<LuiEntry<TKey>> entries, LuiSyncOptions? options = null, CancellationToken cancellationToken = default)` | the same from a stream; the call **blocks** until the sync is done and returns the report that the synchronous overload returns for the same entries |
 | `bool Remove(TKey key, SqliteTransaction? transaction = null)` | removes an entry |
 | `bool UpdateWeight(TKey key, int weight, SqliteTransaction? transaction = null)` | changes the weight; `false` when there is no such entry |
-| `int UpdateWeightMany(IEnumerable<KeyValuePair<TKey, int>> weights, SqliteTransaction? transaction = null, CancellationToken cancellationToken = default)` | changes the weights of many entries in one transaction (ADR-0094) — pass a dictionary of counters as it is. Returns how many pairs named an entry; a key without an entry changes nothing. All or nothing in its own transaction. Three to four times as fast as a call of `UpdateWeight` for each key, with a sixth to a hundredth of the log; it holds the lock of the writes for its whole call, so pass very many weights (100,000 took 7 s) in pieces |
+| `int UpdateWeightMany(IEnumerable<KeyValuePair<TKey, int>> weights, SqliteTransaction? transaction = null, CancellationToken cancellationToken = default)` | changes the weights of many entries in one transaction (ADR-0094) — pass a dictionary of counters as it is. Returns how many pairs named an entry; a key without an entry changes nothing. All or nothing in its own transaction. 2.5 to 4 times as fast as a call of `UpdateWeight` for each key, with a sixth to a hundredth of the log; it holds the lock of the writes for its whole call, so pass very many weights (100,000 took 7 s) in pieces |
 | `bool UpdatePriority(TKey key, LuiPriority priority, SqliteTransaction? transaction = null)` | changes the priority |
 | `LuiIntegrityReport Check(IEnumerable<LuiEntry<TKey>> entries, CancellationToken cancellationToken = default)` | compares the index with a set of entries |
 | `void Rebuild()` | rebuilds the search index from the content table |
@@ -687,12 +687,12 @@ statements, its query runner — built once. **Content and state are never cache
 - **Writes from several processes** work as they do from several threads: one writer at a time, and LUI waits for the lock for the
   busy timeout of the catalog ([`LuiPragmas.BusyTimeout`](#luipragmas)).
 - **A write waits for another write no longer than the busy timeout, wherever the other one runs** (ADR-0092). A batch
-  (`UpsertMany`), `Rebuild`, `Check` and the `Optimize` of a linked index keep the other writes of their process out for their
+  (`UpsertMany`, `UpdateWeightMany`), `Rebuild`, `Check` and the `Optimize` of a linked index keep the other writes of their process out for their
   whole call, a sync for one batch at a time, and the merge of an embedded index — at the end of its sync and in `Optimize` — for
   one step at a time. The writes of a process get the lock in the order in which they asked, so a write waits only for those
   before it. A write that waits longer gives up with the `SqliteException` `SQLITE_BUSY` (`SqliteErrorCode` 5), the
   one a writer of another process causes, and it has written nothing. Repeat it, or set a longer `BusyTimeout`. Many threads that write single entries at once take turns,
-  one change of thread per write: many entries at once belong in `UpsertMany`. A single write can wait
+  one change of thread per write: many entries at once belong in `UpsertMany`, many weights in `UpdateWeightMany`. A single write can wait
   twice the busy timeout: once for a write of its own process and then once for the file. A sync that gives up waits once more
   while it tidies up. A write in a transaction of the
   application is not part of this: it waits what its own connection says.
