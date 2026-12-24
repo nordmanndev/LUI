@@ -96,7 +96,7 @@ internal sealed class QueryRunner
 
             _hits.Read(
                 connection, snapshot, ranked, queries, similarity, order,
-                textFromHits: !_candidates.CarriesText(query),
+                textFromHits: !_candidates.CarriesText(query, wordStarts),
                 wordStartFromHits: !wordStarts && !_candidates.Verifies,
                 query.Compact, hits);
             var done = Stopwatch.GetTimestamp();

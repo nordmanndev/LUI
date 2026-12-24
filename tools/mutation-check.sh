@@ -647,6 +647,16 @@ expect_caught "initialize-takes-a-lease-that-was-left-for-a-sync-that-runs" "${I
   "FullyQualifiedName~WriterLockTests.A_first_sync_that_gives_up_half_way_is_run_by_the_next_initialize" \
   "sed -i 's/&& !_database.AbandonedLeases(Name).Contains(/\&\& !Array.Empty<string>().Contains(/' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
+# 26c-2d. A query that the weight alone orders reads the text of every candidate again (issue #344), or the hits of such a
+#          query do not get their text.
+expect_caught "a-query-by-the-weight-alone-reads-the-text-of-every-candidate" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~StatementRecordTests.The_statements_of_an_embedded" \
+  "sed -i 's/query.IsPrefixPath ? _prefixReadsText : wordStarts || _candidateRowsSql is null;/query.IsPrefixPath ? _prefixReadsText : true;/' src/Nordmann.LUI/Querying/CandidateReader.cs"
+
+expect_caught "the-hits-of-a-query-by-the-weight-alone-get-no-text" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~WeightOnlyCandidateTests.A_query_by_the_weight_alone_answers_what_the_statement_with_the_texts_answers_field_by_field" \
+  "sed -i 's/textFromHits: !_candidates.CarriesText(query, wordStarts),/textFromHits: !_candidates.CarriesText(query, wordStarts: true),/' src/Nordmann.LUI/Querying/QueryRunner.cs"
+
 # 26c-3. The merge of an embedded index is one transaction again, or its steps do not end where they should (issue #337,
 #        ADR-0093): one optimize holds the write lock for the whole search index and writes all of it to the log, whatever
 #        the number of entries that changed. A merge in steps that ends early leaves segments, and every segment is one

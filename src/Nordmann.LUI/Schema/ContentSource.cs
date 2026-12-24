@@ -9,9 +9,9 @@ namespace Nordmann.LUI.Schema;
 /// (<c>Linked</c>, a table of the application) is a second subclass, not a second query path (ADR-0014).
 /// <para>
 /// Every statement keeps the columns the query path reads in the same places, whatever the source calls
-/// them: the candidates <c>(rowid, text)</c>, the prefix path <c>(rowid, text)</c> — or <c>(rowid)</c> alone when
+/// them: the candidates <c>(rowid, text)</c> — or <c>(rowid)</c> alone, <see cref="CandidateRowsSql"/> —, the prefix path <c>(rowid, text)</c> — or <c>(rowid)</c> alone when
 /// <see cref="PrefixReadsText"/> is false —, the hits <c>(doc_id, key, payload …)</c> — and, last, <c>text</c> for the
-/// prefix path that did not read it —, the typo dictionary <c>(text, weight)</c>. Every name that reaches a
+/// candidates that were read without it —, the typo dictionary <c>(text, weight)</c>. Every name that reaches a
 /// statement has been checked against <see cref="Identifier.Pattern"/>.
 /// </para>
 /// </summary>
@@ -67,10 +67,19 @@ internal abstract class ContentSource
     /// the text.
     /// </summary>
     internal virtual string HitsWithTextSql(string parameters, IReadOnlyList<string> payloadColumns) =>
-        throw new NotSupportedException("The prefix statement of this source reads the text of its candidates.");
+        throw new NotSupportedException("The candidate statements of this source read the text of their candidates.");
 
     /// <summary>The candidates of an input of three or more characters (ADR-0008): <c>(rowid, text)</c> in the order of the rowid.</summary>
     internal abstract string CandidateSql { get; }
+
+    /// <summary>
+    /// The same candidates as <see cref="CandidateSql"/> without their text: <c>(rowid)</c> alone, in the order of the rowid — for a
+    /// query that uses no text of a candidate (the weight alone orders, and no correction asks for a word start; issue #344). The
+    /// text of a hit then comes from <see cref="HitsWithTextSql"/>. <see langword="null"/> for a source that has no such statement:
+    /// one whose texts can change under the index checks every candidate against its text. A source that has one has
+    /// <see cref="HitsWithTextSql"/> too.
+    /// </summary>
+    internal virtual string? CandidateRowsSql => null;
 
     /// <summary>
     /// Key and payload of the hits (ADR-0036): <c>(doc_id, key, payload …)</c> for the doc_ids <paramref name="parameters"/>,

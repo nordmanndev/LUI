@@ -9,8 +9,8 @@ namespace Nordmann.LUI.Querying;
 /// <summary>
 /// The first stage of a query (ADR-0008, ADR-0008): the candidates of one input out of SQLite, in
 /// the order of the rowid, each with its word start (ADR-0008) — except when nothing needs it (the weight alone, with no typo
-/// correction that may ask, issue #174) and for the candidates of a prefix path that reads the rowid alone (issue #173): their
-/// text and word start are filled in for the hits. The statements come from the content source.
+/// correction that may ask, issue #174) and for the candidates that are read as their rowid alone (the prefix path, issue #173;
+/// the search index when the weight alone orders, issue #344): their text and word start are filled in for the hits. The statements come from the content source.
 /// </summary>
 internal sealed class CandidateReader
 {
@@ -24,6 +24,7 @@ internal sealed class CandidateReader
     private readonly string _prefix1Sql;
     private readonly string _prefix2Sql;
     private readonly string _candidatesSql;
+    private readonly string? _candidateRowsSql;
 
     internal CandidateReader(ContentSource source)
     {
@@ -34,13 +35,17 @@ internal sealed class CandidateReader
         _prefix1Sql = source.PrefixSql(1);
         _prefix2Sql = source.PrefixSql(2);
         _candidatesSql = source.CandidateSql;
+        _candidateRowsSql = source.CandidateRowsSql;
     }
 
     /// <summary>
     /// Whether the candidates of <paramref name="query"/> carry their text. The prefix path of a source that does not read it
-    /// leaves it to the hits (issue #173): the hits take it from the statement that reads them anyway.
+    /// leaves it to the hits (issue #173): the hits take it from the statement that reads them anyway. So does the search index
+    /// when no candidate needs its word start — the weight alone orders, and no correction asks (issue #344) — and the source
+    /// has a statement without the text.
     /// </summary>
-    internal bool CarriesText(PreparedQuery query) => !query.IsPrefixPath || _prefixReadsText;
+    internal bool CarriesText(PreparedQuery query, bool wordStarts) =>
+        query.IsPrefixPath ? _prefixReadsText : wordStarts || _candidateRowsSql is null;
 
     /// <summary>
     /// Whether the candidates check their text against the table (<c>Linked</c>): they make the search form for that, and the
@@ -71,7 +76,8 @@ internal sealed class CandidateReader
     {
         // one more than asked for tells whether there were more candidates (Truncated)
         var limit = options.Candidates + 1;
-        using var command = Command(connection, snapshot, query, limit, _verify ? limit + options.Candidates : limit);
+        var withText = CarriesText(query, wordStarts);
+        using var command = Command(connection, snapshot, query, withText, limit, _verify ? limit + options.Candidates : limit);
 
         // the buffer of the candidates is reused between the queries of a thread (issue #30)
         var candidates = ScoredBuffer.Rent(Math.Min(limit, 512));
@@ -82,7 +88,6 @@ internal sealed class CandidateReader
         truncated = false;
         count = 0;
 
-        var withText = CarriesText(query);
         using var reader = command.ExecuteReader();
         while (reader.Read())
         {
@@ -98,7 +103,8 @@ internal sealed class CandidateReader
                 break;
             }
 
-            // the prefix path of a source whose texts cannot change reads the rowid and nothing else (issue #173)
+            // the prefix path of a source whose texts cannot change reads the rowid and nothing else (issue #173), and so does
+            // the search index when the weight alone orders (issue #344)
             var text = withText ? reader.GetString(1) : string.Empty;
             var outdated = false;
             var start = withText && (wordStarts || _verify) ? StartOf(text, query, out outdated) : -1;
@@ -131,7 +137,8 @@ internal sealed class CandidateReader
     /// The statement of the candidates: the prefix path or FTS5. Its limit is one row after the budget — and, for a source
     /// whose texts can change under the index, another budget of rows that no longer match.
     /// </summary>
-    private SqliteCommand Command(SqliteConnection connection, SqliteTransaction snapshot, PreparedQuery query, int budgetLimit, int statementLimit)
+    private SqliteCommand Command(
+        SqliteConnection connection, SqliteTransaction snapshot, PreparedQuery query, bool withText, int budgetLimit, int statementLimit)
     {
         Debug.Assert(statementLimit >= budgetLimit, "the statement reads at least one row past the budget");
         var command = connection.CreateCommand();
@@ -143,7 +150,7 @@ internal sealed class CandidateReader
         }
         else
         {
-            command.CommandText = _candidatesSql;
+            command.CommandText = withText ? _candidatesSql : _candidateRowsSql!;
             command.Parameters.AddWithValue("$expr", query.Expression);
         }
 

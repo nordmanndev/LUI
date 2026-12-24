@@ -58,7 +58,7 @@ internal sealed class HitReader(ContentSource source, PayloadReader payload)
                 ref var entry = ref ranked[i];
                 if (texts is not null)
                 {
-                    // the candidates carried the rowid alone (issue #173): the text comes with the hit
+                    // the candidates carried the rowid alone (issues #173, #344): the text comes with the hit
                     entry.Text = texts[i]!;
                 }
 

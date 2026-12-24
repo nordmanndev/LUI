@@ -23,6 +23,9 @@ public sealed class StatementRecordTests
     /// <summary>Few hits: the hits statement has one parameter per hit, and three say as much as twenty.</summary>
     private static readonly LuiQueryOptions ThreeHits = new() { MaxResults = 3 };
 
+    /// <summary>The query that uses no text of a candidate (issue #344): an embedded index reads the search index alone for it.</summary>
+    private static readonly LuiQueryOptions ByWeightAlone = new() { MaxResults = 3, Rank = LuiRankingOrder.WeightOnly, TypoTolerance = false };
+
     private static readonly LuiSyncOptions SmallBatches = new() { BatchSize = 10 };
 
     /// <summary>
@@ -269,6 +272,7 @@ public sealed class StatementRecordTests
         record.Run("Search: one character", () => tags.Search("a", ThreeHits)).Hits.Count.ShouldBe(3);
         record.Run("Search: two characters", () => tags.Search("ap", ThreeHits)).Hits.Count.ShouldBe(3);
         record.Run("Search: three characters and more", () => tags.Search("apfel", ThreeHits)).Hits.Count.ShouldBe(3);
+        record.Run("Search: three characters and more, by the weight alone and without a correction", () => tags.Search("apfel", ByWeightAlone)).Hits.Count.ShouldBe(3);
         record.Run("Search: no hit", () => tags.Search("zzzzz", ThreeHits)).Hits.ShouldBeEmpty();
         record.Run("WarmUpTypoDictionary", () => tags.WarmUpTypoDictionary());
         tags.TypoDictionaryState.ShouldBe(LuiTypoDictionaryState.Current);
