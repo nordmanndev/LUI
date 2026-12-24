@@ -1,6 +1,6 @@
 # 0094 — `UpdateWeightMany` changes the weights of many entries in one transaction
 
-- **Status:** Proposed
+- **Status:** Accepted (owner, 2026-12-24)
 - **Date:** 2026-12-24
 - **Builds on:** [0006](./0006-the-single-word-index.md) (the weight is a part of the rowid of the search entry),
   [0009](./0009-writes-use-prepared-statements.md) (the writes), [0071](./0071-the-freeze-comes-with-1-0-0.md) (the API may grow until 1.0.0),
