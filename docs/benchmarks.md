@@ -512,6 +512,12 @@ and 46 MB (the same statements on a file, by its size). Seconds, base / head, bo
 A sync that changes little is 10 to 20 per cent faster — about a second of six at a million entries —, and none is slower
 beyond the difference between two runs of one side. The first sync does not gain: its table is empty.
 
+The table was measured before the removal learned to take the keys of a batch out of the table of the run (one more statement
+per batch of the removal; the review of the pull request). The three rows with a removal were measured again with it, in a
+later session of the same container that was louder (the first sync took 38 to 53 s there): at a million entries half of
+the entries gone 26.6 / 28.8 s on `main` and 25.9 / 26.6 s on the branch, every entry gone 19.6 / 22.2 s and 19.7 / 19.2 s,
+1 % gone 11.0 / 9.3 s and 7.3 / 8.4 s. The removal is not slower than on `main`.
+
 **Compare and cross off in one statement** — `DELETE FROM <table> WHERE key = $key RETURNING (<the compare as a subquery>)`,
 with the compare alone for a key that was not in the table — **saves nothing and is not taken.** With it, beside the table
 without a rowid, the same source again took 1.16–1.44 s at 200,000 and 6.00–6.43 s at a million (four runs each): no faster
