@@ -371,39 +371,15 @@ INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('automerge', 0);
 Runs 5 times.
 
 ```sql
-DELETE FROM lui_tags_fts WHERE rowid IN (SELECT s.fts_rowid FROM lui_tags_entries s WHERE s.key > $from AND s.key <= $to AND s.sync_generation = -$gen AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" COLLATE BINARY = s.key AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> ''));
+SELECT count(*) FROM (SELECT 1 FROM lui_tags_entries WHERE sync_generation = -$gen LIMIT $size);
 ```
 
 Runs 4 times.
 
 ```text
-SCAN lui_tags_fts VIRTUAL TABLE INDEX 0:=
-LIST SUBQUERY 2
-  SEARCH s USING INDEX lui_tags_entries_sync_generation (sync_generation=?)
-  CORRELATED SCALAR SUBQUERY 1
-    SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
-```
-
-```sql
-DELETE FROM lui_tags_entries WHERE key > $from AND key <= $to AND sync_generation = -$gen AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" COLLATE BINARY = lui_tags_entries.key AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '');
-```
-
-Runs 4 times.
-
-```text
-SEARCH lui_tags_entries USING INDEX lui_tags_entries_sync_generation (sync_generation=?)
-CORRELATED SCALAR SUBQUERY 1
-  SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
-```
-
-```sql
-SELECT changes();
-```
-
-Runs 4 times.
-
-```text
-SCAN CONSTANT ROW
+CO-ROUTINE (subquery-1)
+  SEARCH lui_tags_entries USING COVERING INDEX lui_tags_entries_sync_generation (sync_generation=?)
+SCAN (subquery-1)
 ```
 
 ```sql
@@ -698,39 +674,15 @@ INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('automerge', 0);
 Runs 5 times.
 
 ```sql
-DELETE FROM lui_tags_fts WHERE rowid IN (SELECT s.fts_rowid FROM lui_tags_entries s WHERE s.key > $from AND s.key <= $to AND s.sync_generation = -$gen AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" COLLATE BINARY = s.key AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> ''));
+SELECT count(*) FROM (SELECT 1 FROM lui_tags_entries WHERE sync_generation = -$gen LIMIT $size);
 ```
 
 Runs 4 times.
 
 ```text
-SCAN lui_tags_fts VIRTUAL TABLE INDEX 0:=
-LIST SUBQUERY 2
-  SEARCH s USING INDEX lui_tags_entries_sync_generation (sync_generation=?)
-  CORRELATED SCALAR SUBQUERY 1
-    SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
-```
-
-```sql
-DELETE FROM lui_tags_entries WHERE key > $from AND key <= $to AND sync_generation = -$gen AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" COLLATE BINARY = lui_tags_entries.key AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '');
-```
-
-Runs 4 times.
-
-```text
-SEARCH lui_tags_entries USING INDEX lui_tags_entries_sync_generation (sync_generation=?)
-CORRELATED SCALAR SUBQUERY 1
-  SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
-```
-
-```sql
-SELECT changes();
-```
-
-Runs 4 times.
-
-```text
-SCAN CONSTANT ROW
+CO-ROUTINE (subquery-1)
+  SEARCH lui_tags_entries USING COVERING INDEX lui_tags_entries_sync_generation (sync_generation=?)
+SCAN (subquery-1)
 ```
 
 ```sql
@@ -1013,39 +965,15 @@ INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('automerge', 0);
 Runs 5 times.
 
 ```sql
-DELETE FROM lui_tags_fts WHERE rowid IN (SELECT s.fts_rowid FROM lui_tags_entries s WHERE s.key > $from AND s.key <= $to AND s.sync_generation = -$gen AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" COLLATE BINARY = s.key AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> ''));
+SELECT count(*) FROM (SELECT 1 FROM lui_tags_entries WHERE sync_generation = -$gen LIMIT $size);
 ```
 
 Runs 4 times.
 
 ```text
-SCAN lui_tags_fts VIRTUAL TABLE INDEX 0:=
-LIST SUBQUERY 2
-  SEARCH s USING INDEX lui_tags_entries_sync_generation (sync_generation=?)
-  CORRELATED SCALAR SUBQUERY 1
-    SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
-```
-
-```sql
-DELETE FROM lui_tags_entries WHERE key > $from AND key <= $to AND sync_generation = -$gen AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" COLLATE BINARY = lui_tags_entries.key AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '');
-```
-
-Runs 4 times.
-
-```text
-SEARCH lui_tags_entries USING INDEX lui_tags_entries_sync_generation (sync_generation=?)
-CORRELATED SCALAR SUBQUERY 1
-  SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
-```
-
-```sql
-SELECT changes();
-```
-
-Runs 4 times.
-
-```text
-SCAN CONSTANT ROW
+CO-ROUTINE (subquery-1)
+  SEARCH lui_tags_entries USING COVERING INDEX lui_tags_entries_sync_generation (sync_generation=?)
+SCAN (subquery-1)
 ```
 
 ```sql
@@ -1561,6 +1489,812 @@ SEARCH lui_tags_pending USING PRIMARY KEY (key=?)
 
 ```sql
 COMMIT;
+```
+
+## Sync: a row is refreshed between its first batch and its second
+
+```sql
+PRAGMA journal_size_limit;
+```
+
+```sql
+PRAGMA journal_size_limit = 4194304;
+```
+
+```sql
+PRAGMA busy_timeout = 0;
+```
+
+Runs 7 times.
+
+```sql
+PRAGMA wal_checkpoint(RESTART);
+```
+
+Runs 7 times.
+
+```sql
+PRAGMA busy_timeout = 5000;
+```
+
+Runs 8 times.
+
+```sql
+BEGIN IMMEDIATE;
+```
+
+Runs 8 times.
+
+```sql
+PRAGMA schema_version;
+```
+
+Runs 8 times.
+
+```sql
+UPDATE lui_meta SET sync_generation = sync_generation + 1, sync_lease_owner = $owner, sync_lease_expires = $expires WHERE index_name = $name AND (sync_lease_owner IS NULL OR sync_lease_expires IS NULL OR sync_lease_expires <= $now);
+```
+
+```text
+SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
+```
+
+```sql
+SELECT sync_generation FROM lui_meta WHERE index_name = $name;
+```
+
+```text
+SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
+```
+
+```sql
+COMMIT;
+```
+
+Runs 8 times.
+
+```sql
+UPDATE lui_meta SET sync_lease_expires = $expires WHERE index_name = $name AND sync_lease_owner = $owner;
+```
+
+Runs 12 times.
+
+```text
+SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
+```
+
+```sql
+SELECT h."id" COLLATE BINARY FROM "tag" h WHERE h."id" COLLATE BINARY > $from AND typeof(h."id" COLLATE BINARY) = 'text' ORDER BY h."id" COLLATE BINARY LIMIT 2 OFFSET $size - 1;
+```
+
+Runs 3 times.
+
+```text
+SEARCH h USING COVERING INDEX sqlite_autoindex_tag_1 (id>?)
+```
+
+```sql
+SELECT count(*), coalesce(sum(CASE WHEN NOT (h."name" IS NOT NULL AND h."name" <> '') THEN 1 ELSE 0 END), 0), 0 FROM "tag" h WHERE h."id" COLLATE BINARY > $from AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <= $to;
+```
+
+Runs 3 times.
+
+```text
+SEARCH h USING INDEX sqlite_autoindex_tag_1 (id>? AND id<?)
+```
+
+```sql
+INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('automerge', 0);
+```
+
+Runs 4 times.
+
+```sql
+SELECT count(*) FROM (SELECT 1 FROM lui_tags_entries WHERE sync_generation = -$gen LIMIT $size);
+```
+
+Runs 3 times.
+
+```text
+CO-ROUTINE (subquery-1)
+  SEARCH lui_tags_entries USING COVERING INDEX lui_tags_entries_sync_generation (sync_generation=?)
+SCAN (subquery-1)
+```
+
+```sql
+CREATE TEMP TABLE IF NOT EXISTS temp.lui_changed_keys (key TEXT PRIMARY KEY, text_hash INTEGER NOT NULL) WITHOUT ROWID;
+```
+
+Runs 3 times.
+
+```sql
+DELETE FROM temp.lui_changed_keys;
+```
+
+Runs 6 times.
+
+```sql
+INSERT INTO temp.lui_changed_keys(key, text_hash) SELECT h."id" COLLATE BINARY, lui_text_hash(CAST(h."name" AS BLOB)) FROM "tag" h LEFT JOIN lui_tags_entries s ON s.key = h."id" COLLATE BINARY WHERE h."id" COLLATE BINARY > $from AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <= $to AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '' AND (s.key IS NULL OR s.sort_rank IS NOT ((CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32)) OR (s.prefix_2 IS NOT replace(replace(s.prefix_2, char(65534), char(65533)), char(65535), char(65533)) AND s.prefix_2 IS NOT substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", char(65534), char(65533)), char(65535), char(65533)), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), ' ', ''), '!', ''), '"', ''), '#', ''), '$', ''), '%', ''), '&', ''), '''', ''), '(', ''), ')', ''), '*', ''), '+', ''), ',', ''), '-', ''), '.', ''), '/', ''), ':', ''), ';', ''), '<', ''), '=', ''), '>', ''), '?', ''), '@', ''), '[', ''), '\', ''), ']', ''), '^', ''), '_', ''), '`', ''), '{', ''), '|', ''), '}', ''), '~', ''), '	', ''), '
+', ''), '\u000D', ''), ' ', ''), '«', ''), '·', ''), '»', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), '​', ''), '‌', ''), '‍', ''), '‐', ''), '‑', ''), '‒', ''), '–', ''), '—', ''), '―', ''), '‘', ''), '’', ''), '‚', ''), '‛', ''), '“', ''), '”', ''), '„', ''), '•', ''), '…', ''), '‧', ''), '\u2028', ''), '\u2029', ''), ' ', ''), ' ', ''), '　', '')), 1, 2)) OR s.text_hash IS NOT lui_text_hash(CAST(h."name" AS BLOB)));
+```
+
+Runs 3 times.
+
+```text
+SEARCH h USING INDEX sqlite_autoindex_tag_1 (id>? AND id<?)
+SEARCH s USING INDEX sqlite_autoindex_lui_tags_entries_1 (key=?) LEFT-JOIN
+```
+
+```sql
+SELECT count(*) FROM temp.lui_changed_keys;
+```
+
+Runs 3 times.
+
+```text
+SCAN lui_changed_keys
+```
+
+```sql
+DELETE FROM lui_tags_fts WHERE rowid IN (SELECT s.fts_rowid FROM temp.lui_changed_keys c CROSS JOIN lui_tags_entries s ON s.key = c.key);
+```
+
+Runs 3 times.
+
+```text
+SCAN lui_tags_fts VIRTUAL TABLE INDEX 0:=
+LIST SUBQUERY 1
+  SCAN c
+  SEARCH s USING INDEX sqlite_autoindex_lui_tags_entries_1 (key=?)
+```
+
+```sql
+INSERT INTO lui_tags_entries(key, sort_rank, prefix_1, prefix_2, sync_generation, text_hash) SELECT h."id" COLLATE BINARY, ((CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32)), substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", char(65534), char(65533)), char(65535), char(65533)), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), ' ', ''), '!', ''), '"', ''), '#', ''), '$', ''), '%', ''), '&', ''), '''', ''), '(', ''), ')', ''), '*', ''), '+', ''), ',', ''), '-', ''), '.', ''), '/', ''), ':', ''), ';', ''), '<', ''), '=', ''), '>', ''), '?', ''), '@', ''), '[', ''), '\', ''), ']', ''), '^', ''), '_', ''), '`', ''), '{', ''), '|', ''), '}', ''), '~', ''), '	', ''), '
+', ''), '\u000D', ''), ' ', ''), '«', ''), '·', ''), '»', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), '​', ''), '‌', ''), '‍', ''), '‐', ''), '‑', ''), '‒', ''), '–', ''), '—', ''), '―', ''), '‘', ''), '’', ''), '‚', ''), '‛', ''), '“', ''), '”', ''), '„', ''), '•', ''), '…', ''), '‧', ''), '\u2028', ''), '\u2029', ''), ' ', ''), ' ', ''), '　', '')), 1, 1), substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", char(65534), char(65533)), char(65535), char(65533)), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), ' ', ''), '!', ''), '"', ''), '#', ''), '$', ''), '%', ''), '&', ''), '''', ''), '(', ''), ')', ''), '*', ''), '+', ''), ',', ''), '-', ''), '.', ''), '/', ''), ':', ''), ';', ''), '<', ''), '=', ''), '>', ''), '?', ''), '@', ''), '[', ''), '\', ''), ']', ''), '^', ''), '_', ''), '`', ''), '{', ''), '|', ''), '}', ''), '~', ''), '	', ''), '
+', ''), '\u000D', ''), ' ', ''), '«', ''), '·', ''), '»', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), '​', ''), '‌', ''), '‍', ''), '‐', ''), '‑', ''), '‒', ''), '–', ''), '—', ''), '―', ''), '‘', ''), '’', ''), '‚', ''), '‛', ''), '“', ''), '”', ''), '„', ''), '•', ''), '…', ''), '‧', ''), '\u2028', ''), '\u2029', ''), ' ', ''), ' ', ''), '　', '')), 1, 2), $gen, c.text_hash FROM temp.lui_changed_keys c CROSS JOIN "tag" h ON h."id" COLLATE BINARY = c.key WHERE true ORDER BY c.key ON CONFLICT(key) DO UPDATE SET sort_rank = excluded.sort_rank, prefix_1 = excluded.prefix_1, prefix_2 = excluded.prefix_2, sync_generation = excluded.sync_generation, text_hash = excluded.text_hash;
+```
+
+Runs 3 times.
+
+```text
+SCAN c
+SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
+```
+
+```sql
+UPDATE lui_tags_entries SET sync_generation = $gen WHERE key > $from AND key <= $to AND sync_generation <> $gen AND key NOT IN (SELECT key FROM temp.lui_changed_keys) AND EXISTS (SELECT 1 FROM "tag" h WHERE h."id" COLLATE BINARY = lui_tags_entries.key AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '');
+```
+
+Runs 3 times.
+
+```text
+SEARCH lui_tags_entries USING INDEX sqlite_autoindex_lui_tags_entries_1 (key>? AND key<?)
+USING INDEX sqlite_autoindex_lui_changed_keys_1 FOR IN-OPERATOR
+CORRELATED SCALAR SUBQUERY 2
+  SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
+```
+
+```sql
+INSERT INTO lui_tags_fts(rowid, search_text_compact) SELECT s.fts_rowid, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", char(65534), char(65533)), char(65535), char(65533)), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), ' ', ''), '!', ''), '"', ''), '#', ''), '$', ''), '%', ''), '&', ''), '''', ''), '(', ''), ')', ''), '*', ''), '+', ''), ',', ''), '-', ''), '.', ''), '/', ''), ':', ''), ';', ''), '<', ''), '=', ''), '>', ''), '?', ''), '@', ''), '[', ''), '\', ''), ']', ''), '^', ''), '_', ''), '`', ''), '{', ''), '|', ''), '}', ''), '~', ''), '	', ''), '
+', ''), '\u000D', ''), ' ', ''), '«', ''), '·', ''), '»', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), '​', ''), '‌', ''), '‍', ''), '‐', ''), '‑', ''), '‒', ''), '–', ''), '—', ''), '―', ''), '‘', ''), '’', ''), '‚', ''), '‛', ''), '“', ''), '”', ''), '„', ''), '•', ''), '…', ''), '‧', ''), '\u2028', ''), '\u2029', ''), ' ', ''), ' ', ''), '　', '') FROM temp.lui_changed_keys c CROSS JOIN lui_tags_entries s ON s.key = c.key CROSS JOIN "tag" h ON h."id" COLLATE BINARY = c.key ORDER BY s.fts_rowid;
+```
+
+Runs 3 times.
+
+```text
+SCAN c
+SEARCH s USING INDEX sqlite_autoindex_lui_tags_entries_1 (key=?)
+SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
+USE TEMP B-TREE FOR ORDER BY
+```
+
+```sql
+DELETE FROM lui_tags_pending WHERE key > $from AND key <= $to AND EXISTS (SELECT 1 FROM lui_tags_entries s WHERE s.key = lui_tags_pending.key AND +s.sync_generation = $gen);
+```
+
+Runs 3 times.
+
+```text
+SEARCH lui_tags_pending USING PRIMARY KEY (key>? AND key<?)
+CORRELATED SCALAR SUBQUERY 1
+  SEARCH s USING INDEX sqlite_autoindex_lui_tags_entries_1 (key=?)
+```
+
+```sql
+INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('automerge', 4);
+```
+
+Runs 4 times.
+
+```sql
+PRAGMA synchronous = NORMAL;
+```
+
+```sql
+SELECT CAST(h."name" AS BLOB), min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911) FROM "tag" h WHERE h."id" COLLATE BINARY = $id AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '';
+```
+
+```text
+SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
+```
+
+```sql
+DELETE FROM lui_tags_fts WHERE rowid = (SELECT fts_rowid FROM lui_tags_entries WHERE key = $id);
+```
+
+```text
+SCAN lui_tags_fts VIRTUAL TABLE INDEX 0:=
+SCALAR SUBQUERY 1
+  SEARCH lui_tags_entries USING INDEX sqlite_autoindex_lui_tags_entries_1 (key=?)
+```
+
+```sql
+DELETE FROM lui_tags_entries WHERE key = $id AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" COLLATE BINARY = $id AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '');
+```
+
+```text
+SEARCH lui_tags_entries USING INDEX sqlite_autoindex_lui_tags_entries_1 (key=?)
+SCALAR SUBQUERY 1
+  SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
+```
+
+```sql
+INSERT INTO lui_tags_entries(key, sort_rank, prefix_1, prefix_2, sync_generation, text_hash) SELECT h."id" COLLATE BINARY, ((CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32)), substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", char(65534), char(65533)), char(65535), char(65533)), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), ' ', ''), '!', ''), '"', ''), '#', ''), '$', ''), '%', ''), '&', ''), '''', ''), '(', ''), ')', ''), '*', ''), '+', ''), ',', ''), '-', ''), '.', ''), '/', ''), ':', ''), ';', ''), '<', ''), '=', ''), '>', ''), '?', ''), '@', ''), '[', ''), '\', ''), ']', ''), '^', ''), '_', ''), '`', ''), '{', ''), '|', ''), '}', ''), '~', ''), '	', ''), '
+', ''), '\u000D', ''), ' ', ''), '«', ''), '·', ''), '»', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), '​', ''), '‌', ''), '‍', ''), '‐', ''), '‑', ''), '‒', ''), '–', ''), '—', ''), '―', ''), '‘', ''), '’', ''), '‚', ''), '‛', ''), '“', ''), '”', ''), '„', ''), '•', ''), '…', ''), '‧', ''), '\u2028', ''), '\u2029', ''), ' ', ''), ' ', ''), '　', '')), 1, 1), substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", char(65534), char(65533)), char(65535), char(65533)), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), ' ', ''), '!', ''), '"', ''), '#', ''), '$', ''), '%', ''), '&', ''), '''', ''), '(', ''), ')', ''), '*', ''), '+', ''), ',', ''), '-', ''), '.', ''), '/', ''), ':', ''), ';', ''), '<', ''), '=', ''), '>', ''), '?', ''), '@', ''), '[', ''), '\', ''), ']', ''), '^', ''), '_', ''), '`', ''), '{', ''), '|', ''), '}', ''), '~', ''), '	', ''), '
+', ''), '\u000D', ''), ' ', ''), '«', ''), '·', ''), '»', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), '​', ''), '‌', ''), '‍', ''), '‐', ''), '‑', ''), '‒', ''), '–', ''), '—', ''), '―', ''), '‘', ''), '’', ''), '‚', ''), '‛', ''), '“', ''), '”', ''), '„', ''), '•', ''), '…', ''), '‧', ''), '\u2028', ''), '\u2029', ''), ' ', ''), ' ', ''), '　', '')), 1, 2), -(SELECT sync_generation FROM lui_meta WHERE index_name = 'tags'), $hash FROM "tag" h WHERE h."id" COLLATE BINARY = $id AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '' ON CONFLICT(key) DO UPDATE SET sort_rank = excluded.sort_rank, prefix_1 = excluded.prefix_1, prefix_2 = excluded.prefix_2, sync_generation = excluded.sync_generation, text_hash = excluded.text_hash;
+```
+
+```text
+SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
+SCALAR SUBQUERY 1
+  SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
+```
+
+```sql
+INSERT INTO lui_tags_fts(rowid, search_text_compact) SELECT s.fts_rowid, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", char(65534), char(65533)), char(65535), char(65533)), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), ' ', ''), '!', ''), '"', ''), '#', ''), '$', ''), '%', ''), '&', ''), '''', ''), '(', ''), ')', ''), '*', ''), '+', ''), ',', ''), '-', ''), '.', ''), '/', ''), ':', ''), ';', ''), '<', ''), '=', ''), '>', ''), '?', ''), '@', ''), '[', ''), '\', ''), ']', ''), '^', ''), '_', ''), '`', ''), '{', ''), '|', ''), '}', ''), '~', ''), '	', ''), '
+', ''), '\u000D', ''), ' ', ''), '«', ''), '·', ''), '»', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), '​', ''), '‌', ''), '‍', ''), '‐', ''), '‑', ''), '‒', ''), '–', ''), '—', ''), '―', ''), '‘', ''), '’', ''), '‚', ''), '‛', ''), '“', ''), '”', ''), '„', ''), '•', ''), '…', ''), '‧', ''), '\u2028', ''), '\u2029', ''), ' ', ''), ' ', ''), '　', '') FROM lui_tags_entries s JOIN "tag" h ON h."id" COLLATE BINARY = s.key WHERE s.key = $id ORDER BY s.fts_rowid;
+```
+
+```text
+SEARCH s USING INDEX sqlite_autoindex_lui_tags_entries_1 (key=?)
+SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
+```
+
+```sql
+DELETE FROM lui_tags_pending WHERE key = $id;
+```
+
+```text
+SEARCH lui_tags_pending USING PRIMARY KEY (key=?)
+```
+
+```sql
+DELETE FROM lui_tags_fts WHERE rowid IN (SELECT s.fts_rowid FROM lui_tags_entries s WHERE s.key > $from AND s.key <= $to AND s.sync_generation = -$gen AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" COLLATE BINARY = s.key AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> ''));
+```
+
+```text
+SCAN lui_tags_fts VIRTUAL TABLE INDEX 0:=
+LIST SUBQUERY 2
+  SEARCH s USING INDEX lui_tags_entries_sync_generation (sync_generation=?)
+  CORRELATED SCALAR SUBQUERY 1
+    SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
+```
+
+```sql
+DELETE FROM lui_tags_entries WHERE key > $from AND key <= $to AND sync_generation = -$gen AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" COLLATE BINARY = lui_tags_entries.key AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '');
+```
+
+```text
+SEARCH lui_tags_entries USING INDEX lui_tags_entries_sync_generation (sync_generation=?)
+CORRELATED SCALAR SUBQUERY 1
+  SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
+```
+
+```sql
+SELECT changes();
+```
+
+```text
+SCAN CONSTANT ROW
+```
+
+```sql
+SELECT (SELECT count(*) FROM "tag" h WHERE h."id" COLLATE BINARY IS NULL AND h."name" IS NOT NULL AND h."name" <> '') + (SELECT count(*) FROM "tag" h WHERE h."id" COLLATE BINARY = '' AND h."name" IS NOT NULL AND h."name" <> '') + (SELECT count(*) FROM "tag" h WHERE h."id" COLLATE BINARY >= x'' AND h."name" IS NOT NULL AND h."name" <> '');
+```
+
+```text
+SCAN CONSTANT ROW
+SCALAR SUBQUERY 1
+  SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
+SCALAR SUBQUERY 2
+  SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
+SCALAR SUBQUERY 3
+  SEARCH h USING INDEX sqlite_autoindex_tag_1 (id>?)
+```
+
+```sql
+SELECT doc_id, fts_rowid FROM lui_tags_entries WHERE sync_generation > -$gen AND sync_generation < $gen ORDER BY sync_generation, doc_id LIMIT $n;
+```
+
+```text
+SEARCH lui_tags_entries USING INDEX lui_tags_entries_sync_generation (sync_generation>? AND sync_generation<?)
+```
+
+```sql
+INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('usermerge', 2);
+```
+
+```sql
+PRAGMA page_count;
+```
+
+```sql
+PRAGMA page_size;
+```
+
+```sql
+SELECT total_changes();
+```
+
+Runs 4 times.
+
+```text
+SCAN CONSTANT ROW
+```
+
+```sql
+INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('merge', -$pages);
+```
+
+```sql
+INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('merge', $pages);
+```
+
+```sql
+UPDATE lui_meta SET needs_initial_sync = 0 WHERE index_name = $name;
+```
+
+```text
+SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
+```
+
+```sql
+SELECT count(*) FROM lui_tags_entries;
+```
+
+```text
+SCAN lui_tags_entries USING COVERING INDEX lui_tags_entries_sync_generation
+```
+
+```sql
+UPDATE lui_meta SET sync_lease_owner = NULL, sync_lease_expires = NULL WHERE index_name = $name AND sync_lease_owner = $owner;
+```
+
+```text
+SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
+```
+
+```sql
+PRAGMA journal_size_limit = -1;
+```
+
+## Sync: more rows than a batch holds are refreshed between its first batch and its second
+
+```sql
+PRAGMA journal_size_limit;
+```
+
+```sql
+PRAGMA journal_size_limit = 4194304;
+```
+
+```sql
+PRAGMA busy_timeout = 0;
+```
+
+Runs 7 times.
+
+```sql
+PRAGMA wal_checkpoint(RESTART);
+```
+
+Runs 7 times.
+
+```sql
+PRAGMA busy_timeout = 5000;
+```
+
+Runs 7 times.
+
+```sql
+BEGIN IMMEDIATE;
+```
+
+Runs 8 times.
+
+```sql
+PRAGMA schema_version;
+```
+
+Runs 8 times.
+
+```sql
+UPDATE lui_meta SET sync_generation = sync_generation + 1, sync_lease_owner = $owner, sync_lease_expires = $expires WHERE index_name = $name AND (sync_lease_owner IS NULL OR sync_lease_expires IS NULL OR sync_lease_expires <= $now);
+```
+
+```text
+SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
+```
+
+```sql
+SELECT sync_generation FROM lui_meta WHERE index_name = $name;
+```
+
+```text
+SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
+```
+
+```sql
+COMMIT;
+```
+
+Runs 8 times.
+
+```sql
+UPDATE lui_meta SET sync_lease_expires = $expires WHERE index_name = $name AND sync_lease_owner = $owner;
+```
+
+Runs 12 times.
+
+```text
+SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
+```
+
+```sql
+SELECT h."id" COLLATE BINARY FROM "tag" h WHERE h."id" COLLATE BINARY > $from AND typeof(h."id" COLLATE BINARY) = 'text' ORDER BY h."id" COLLATE BINARY LIMIT 2 OFFSET $size - 1;
+```
+
+Runs 3 times.
+
+```text
+SEARCH h USING COVERING INDEX sqlite_autoindex_tag_1 (id>?)
+```
+
+```sql
+SELECT count(*), coalesce(sum(CASE WHEN NOT (h."name" IS NOT NULL AND h."name" <> '') THEN 1 ELSE 0 END), 0), 0 FROM "tag" h WHERE h."id" COLLATE BINARY > $from AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <= $to;
+```
+
+Runs 3 times.
+
+```text
+SEARCH h USING INDEX sqlite_autoindex_tag_1 (id>? AND id<?)
+```
+
+```sql
+INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('automerge', 0);
+```
+
+Runs 4 times.
+
+```sql
+SELECT count(*) FROM (SELECT 1 FROM lui_tags_entries WHERE sync_generation = -$gen LIMIT $size);
+```
+
+Runs 3 times.
+
+```text
+CO-ROUTINE (subquery-1)
+  SEARCH lui_tags_entries USING COVERING INDEX lui_tags_entries_sync_generation (sync_generation=?)
+SCAN (subquery-1)
+```
+
+```sql
+CREATE TEMP TABLE IF NOT EXISTS temp.lui_changed_keys (key TEXT PRIMARY KEY, text_hash INTEGER NOT NULL) WITHOUT ROWID;
+```
+
+Runs 3 times.
+
+```sql
+DELETE FROM temp.lui_changed_keys;
+```
+
+Runs 6 times.
+
+```sql
+INSERT INTO temp.lui_changed_keys(key, text_hash) SELECT h."id" COLLATE BINARY, lui_text_hash(CAST(h."name" AS BLOB)) FROM "tag" h LEFT JOIN lui_tags_entries s ON s.key = h."id" COLLATE BINARY WHERE h."id" COLLATE BINARY > $from AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <= $to AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '' AND (s.key IS NULL OR s.sort_rank IS NOT ((CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32)) OR (s.prefix_2 IS NOT replace(replace(s.prefix_2, char(65534), char(65533)), char(65535), char(65533)) AND s.prefix_2 IS NOT substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", char(65534), char(65533)), char(65535), char(65533)), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), ' ', ''), '!', ''), '"', ''), '#', ''), '$', ''), '%', ''), '&', ''), '''', ''), '(', ''), ')', ''), '*', ''), '+', ''), ',', ''), '-', ''), '.', ''), '/', ''), ':', ''), ';', ''), '<', ''), '=', ''), '>', ''), '?', ''), '@', ''), '[', ''), '\', ''), ']', ''), '^', ''), '_', ''), '`', ''), '{', ''), '|', ''), '}', ''), '~', ''), '	', ''), '
+', ''), '\u000D', ''), ' ', ''), '«', ''), '·', ''), '»', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), '​', ''), '‌', ''), '‍', ''), '‐', ''), '‑', ''), '‒', ''), '–', ''), '—', ''), '―', ''), '‘', ''), '’', ''), '‚', ''), '‛', ''), '“', ''), '”', ''), '„', ''), '•', ''), '…', ''), '‧', ''), '\u2028', ''), '\u2029', ''), ' ', ''), ' ', ''), '　', '')), 1, 2)) OR s.text_hash IS NOT lui_text_hash(CAST(h."name" AS BLOB)));
+```
+
+Runs 3 times.
+
+```text
+SEARCH h USING INDEX sqlite_autoindex_tag_1 (id>? AND id<?)
+SEARCH s USING INDEX sqlite_autoindex_lui_tags_entries_1 (key=?) LEFT-JOIN
+```
+
+```sql
+SELECT count(*) FROM temp.lui_changed_keys;
+```
+
+Runs 3 times.
+
+```text
+SCAN lui_changed_keys
+```
+
+```sql
+DELETE FROM lui_tags_fts WHERE rowid IN (SELECT s.fts_rowid FROM temp.lui_changed_keys c CROSS JOIN lui_tags_entries s ON s.key = c.key);
+```
+
+Runs 3 times.
+
+```text
+SCAN lui_tags_fts VIRTUAL TABLE INDEX 0:=
+LIST SUBQUERY 1
+  SCAN c
+  SEARCH s USING INDEX sqlite_autoindex_lui_tags_entries_1 (key=?)
+```
+
+```sql
+INSERT INTO lui_tags_entries(key, sort_rank, prefix_1, prefix_2, sync_generation, text_hash) SELECT h."id" COLLATE BINARY, ((CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32)), substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", char(65534), char(65533)), char(65535), char(65533)), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), ' ', ''), '!', ''), '"', ''), '#', ''), '$', ''), '%', ''), '&', ''), '''', ''), '(', ''), ')', ''), '*', ''), '+', ''), ',', ''), '-', ''), '.', ''), '/', ''), ':', ''), ';', ''), '<', ''), '=', ''), '>', ''), '?', ''), '@', ''), '[', ''), '\', ''), ']', ''), '^', ''), '_', ''), '`', ''), '{', ''), '|', ''), '}', ''), '~', ''), '	', ''), '
+', ''), '\u000D', ''), ' ', ''), '«', ''), '·', ''), '»', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), '​', ''), '‌', ''), '‍', ''), '‐', ''), '‑', ''), '‒', ''), '–', ''), '—', ''), '―', ''), '‘', ''), '’', ''), '‚', ''), '‛', ''), '“', ''), '”', ''), '„', ''), '•', ''), '…', ''), '‧', ''), '\u2028', ''), '\u2029', ''), ' ', ''), ' ', ''), '　', '')), 1, 1), substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", char(65534), char(65533)), char(65535), char(65533)), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), ' ', ''), '!', ''), '"', ''), '#', ''), '$', ''), '%', ''), '&', ''), '''', ''), '(', ''), ')', ''), '*', ''), '+', ''), ',', ''), '-', ''), '.', ''), '/', ''), ':', ''), ';', ''), '<', ''), '=', ''), '>', ''), '?', ''), '@', ''), '[', ''), '\', ''), ']', ''), '^', ''), '_', ''), '`', ''), '{', ''), '|', ''), '}', ''), '~', ''), '	', ''), '
+', ''), '\u000D', ''), ' ', ''), '«', ''), '·', ''), '»', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), '​', ''), '‌', ''), '‍', ''), '‐', ''), '‑', ''), '‒', ''), '–', ''), '—', ''), '―', ''), '‘', ''), '’', ''), '‚', ''), '‛', ''), '“', ''), '”', ''), '„', ''), '•', ''), '…', ''), '‧', ''), '\u2028', ''), '\u2029', ''), ' ', ''), ' ', ''), '　', '')), 1, 2), $gen, c.text_hash FROM temp.lui_changed_keys c CROSS JOIN "tag" h ON h."id" COLLATE BINARY = c.key WHERE true ORDER BY c.key ON CONFLICT(key) DO UPDATE SET sort_rank = excluded.sort_rank, prefix_1 = excluded.prefix_1, prefix_2 = excluded.prefix_2, sync_generation = excluded.sync_generation, text_hash = excluded.text_hash;
+```
+
+Runs 3 times.
+
+```text
+SCAN c
+SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
+```
+
+```sql
+UPDATE lui_tags_entries SET sync_generation = $gen WHERE key > $from AND key <= $to AND sync_generation <> $gen AND key NOT IN (SELECT key FROM temp.lui_changed_keys) AND EXISTS (SELECT 1 FROM "tag" h WHERE h."id" COLLATE BINARY = lui_tags_entries.key AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '');
+```
+
+Runs 3 times.
+
+```text
+SEARCH lui_tags_entries USING INDEX sqlite_autoindex_lui_tags_entries_1 (key>? AND key<?)
+USING INDEX sqlite_autoindex_lui_changed_keys_1 FOR IN-OPERATOR
+CORRELATED SCALAR SUBQUERY 2
+  SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
+```
+
+```sql
+INSERT INTO lui_tags_fts(rowid, search_text_compact) SELECT s.fts_rowid, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", char(65534), char(65533)), char(65535), char(65533)), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), ' ', ''), '!', ''), '"', ''), '#', ''), '$', ''), '%', ''), '&', ''), '''', ''), '(', ''), ')', ''), '*', ''), '+', ''), ',', ''), '-', ''), '.', ''), '/', ''), ':', ''), ';', ''), '<', ''), '=', ''), '>', ''), '?', ''), '@', ''), '[', ''), '\', ''), ']', ''), '^', ''), '_', ''), '`', ''), '{', ''), '|', ''), '}', ''), '~', ''), '	', ''), '
+', ''), '\u000D', ''), ' ', ''), '«', ''), '·', ''), '»', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), '​', ''), '‌', ''), '‍', ''), '‐', ''), '‑', ''), '‒', ''), '–', ''), '—', ''), '―', ''), '‘', ''), '’', ''), '‚', ''), '‛', ''), '“', ''), '”', ''), '„', ''), '•', ''), '…', ''), '‧', ''), '\u2028', ''), '\u2029', ''), ' ', ''), ' ', ''), '　', '') FROM temp.lui_changed_keys c CROSS JOIN lui_tags_entries s ON s.key = c.key CROSS JOIN "tag" h ON h."id" COLLATE BINARY = c.key ORDER BY s.fts_rowid;
+```
+
+Runs 3 times.
+
+```text
+SCAN c
+SEARCH s USING INDEX sqlite_autoindex_lui_tags_entries_1 (key=?)
+SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
+USE TEMP B-TREE FOR ORDER BY
+```
+
+```sql
+DELETE FROM lui_tags_pending WHERE key > $from AND key <= $to AND EXISTS (SELECT 1 FROM lui_tags_entries s WHERE s.key = lui_tags_pending.key AND +s.sync_generation = $gen);
+```
+
+Runs 3 times.
+
+```text
+SEARCH lui_tags_pending USING PRIMARY KEY (key>? AND key<?)
+CORRELATED SCALAR SUBQUERY 1
+  SEARCH s USING INDEX sqlite_autoindex_lui_tags_entries_1 (key=?)
+```
+
+```sql
+INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('automerge', 4);
+```
+
+Runs 4 times.
+
+```sql
+SELECT CAST(h."name" AS BLOB), min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911) FROM "tag" h WHERE h."id" COLLATE BINARY = $id AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '';
+```
+
+Runs 16 times.
+
+```text
+SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
+```
+
+```sql
+DELETE FROM lui_tags_fts WHERE rowid = (SELECT fts_rowid FROM lui_tags_entries WHERE key = $id);
+```
+
+Runs 16 times.
+
+```text
+SCAN lui_tags_fts VIRTUAL TABLE INDEX 0:=
+SCALAR SUBQUERY 1
+  SEARCH lui_tags_entries USING INDEX sqlite_autoindex_lui_tags_entries_1 (key=?)
+```
+
+```sql
+DELETE FROM lui_tags_entries WHERE key = $id AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" COLLATE BINARY = $id AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '');
+```
+
+Runs 16 times.
+
+```text
+SEARCH lui_tags_entries USING INDEX sqlite_autoindex_lui_tags_entries_1 (key=?)
+SCALAR SUBQUERY 1
+  SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
+```
+
+```sql
+INSERT INTO lui_tags_entries(key, sort_rank, prefix_1, prefix_2, sync_generation, text_hash) SELECT h."id" COLLATE BINARY, ((CASE WHEN CAST(h."priority" AS INTEGER) BETWEEN 0 AND 3 THEN CAST(h."priority" AS INTEGER) ELSE 3 END << 61) | ((536870911 - min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911)) << 32)), substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", char(65534), char(65533)), char(65535), char(65533)), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), ' ', ''), '!', ''), '"', ''), '#', ''), '$', ''), '%', ''), '&', ''), '''', ''), '(', ''), ')', ''), '*', ''), '+', ''), ',', ''), '-', ''), '.', ''), '/', ''), ':', ''), ';', ''), '<', ''), '=', ''), '>', ''), '?', ''), '@', ''), '[', ''), '\', ''), ']', ''), '^', ''), '_', ''), '`', ''), '{', ''), '|', ''), '}', ''), '~', ''), '	', ''), '
+', ''), '\u000D', ''), ' ', ''), '«', ''), '·', ''), '»', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), '​', ''), '‌', ''), '‍', ''), '‐', ''), '‑', ''), '‒', ''), '–', ''), '—', ''), '―', ''), '‘', ''), '’', ''), '‚', ''), '‛', ''), '“', ''), '”', ''), '„', ''), '•', ''), '…', ''), '‧', ''), '\u2028', ''), '\u2029', ''), ' ', ''), ' ', ''), '　', '')), 1, 1), substr(lower(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", char(65534), char(65533)), char(65535), char(65533)), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), ' ', ''), '!', ''), '"', ''), '#', ''), '$', ''), '%', ''), '&', ''), '''', ''), '(', ''), ')', ''), '*', ''), '+', ''), ',', ''), '-', ''), '.', ''), '/', ''), ':', ''), ';', ''), '<', ''), '=', ''), '>', ''), '?', ''), '@', ''), '[', ''), '\', ''), ']', ''), '^', ''), '_', ''), '`', ''), '{', ''), '|', ''), '}', ''), '~', ''), '	', ''), '
+', ''), '\u000D', ''), ' ', ''), '«', ''), '·', ''), '»', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), '​', ''), '‌', ''), '‍', ''), '‐', ''), '‑', ''), '‒', ''), '–', ''), '—', ''), '―', ''), '‘', ''), '’', ''), '‚', ''), '‛', ''), '“', ''), '”', ''), '„', ''), '•', ''), '…', ''), '‧', ''), '\u2028', ''), '\u2029', ''), ' ', ''), ' ', ''), '　', '')), 1, 2), -(SELECT sync_generation FROM lui_meta WHERE index_name = 'tags'), $hash FROM "tag" h WHERE h."id" COLLATE BINARY = $id AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '' ON CONFLICT(key) DO UPDATE SET sort_rank = excluded.sort_rank, prefix_1 = excluded.prefix_1, prefix_2 = excluded.prefix_2, sync_generation = excluded.sync_generation, text_hash = excluded.text_hash;
+```
+
+Runs 16 times.
+
+```text
+SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
+SCALAR SUBQUERY 1
+  SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
+```
+
+```sql
+INSERT INTO lui_tags_fts(rowid, search_text_compact) SELECT s.fts_rowid, replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(h."name", char(65534), char(65533)), char(65535), char(65533)), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'), 'ß', 'ss'), 'ẞ', 'ss'), ' ', ''), '!', ''), '"', ''), '#', ''), '$', ''), '%', ''), '&', ''), '''', ''), '(', ''), ')', ''), '*', ''), '+', ''), ',', ''), '-', ''), '.', ''), '/', ''), ':', ''), ';', ''), '<', ''), '=', ''), '>', ''), '?', ''), '@', ''), '[', ''), '\', ''), ']', ''), '^', ''), '_', ''), '`', ''), '{', ''), '|', ''), '}', ''), '~', ''), '	', ''), '
+', ''), '\u000D', ''), ' ', ''), '«', ''), '·', ''), '»', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), ' ', ''), '​', ''), '‌', ''), '‍', ''), '‐', ''), '‑', ''), '‒', ''), '–', ''), '—', ''), '―', ''), '‘', ''), '’', ''), '‚', ''), '‛', ''), '“', ''), '”', ''), '„', ''), '•', ''), '…', ''), '‧', ''), '\u2028', ''), '\u2029', ''), ' ', ''), ' ', ''), '　', '') FROM lui_tags_entries s JOIN "tag" h ON h."id" COLLATE BINARY = s.key WHERE s.key = $id ORDER BY s.fts_rowid;
+```
+
+Runs 16 times.
+
+```text
+SEARCH s USING INDEX sqlite_autoindex_lui_tags_entries_1 (key=?)
+SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
+```
+
+```sql
+DELETE FROM lui_tags_pending WHERE key = $id;
+```
+
+Runs 16 times.
+
+```text
+SEARCH lui_tags_pending USING PRIMARY KEY (key=?)
+```
+
+```sql
+DELETE FROM lui_tags_fts WHERE rowid IN (SELECT s.fts_rowid FROM lui_tags_entries s WHERE s.key > $from AND s.key <= $to AND +s.sync_generation = -$gen AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" COLLATE BINARY = s.key AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> ''));
+```
+
+```text
+SCAN lui_tags_fts VIRTUAL TABLE INDEX 0:=
+LIST SUBQUERY 2
+  SEARCH s USING INDEX sqlite_autoindex_lui_tags_entries_1 (key>? AND key<?)
+  CORRELATED SCALAR SUBQUERY 1
+    SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
+```
+
+```sql
+DELETE FROM lui_tags_entries WHERE key > $from AND key <= $to AND +sync_generation = -$gen AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" COLLATE BINARY = lui_tags_entries.key AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '');
+```
+
+```text
+SEARCH lui_tags_entries USING INDEX sqlite_autoindex_lui_tags_entries_1 (key>? AND key<?)
+CORRELATED SCALAR SUBQUERY 1
+  SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
+```
+
+```sql
+SELECT changes();
+```
+
+Runs 2 times.
+
+```text
+SCAN CONSTANT ROW
+```
+
+```sql
+DELETE FROM lui_tags_fts WHERE rowid IN (SELECT s.fts_rowid FROM lui_tags_entries s WHERE s.key > $from AND s.key <= $to AND s.sync_generation = -$gen AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" COLLATE BINARY = s.key AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> ''));
+```
+
+```text
+SCAN lui_tags_fts VIRTUAL TABLE INDEX 0:=
+LIST SUBQUERY 2
+  SEARCH s USING INDEX lui_tags_entries_sync_generation (sync_generation=?)
+  CORRELATED SCALAR SUBQUERY 1
+    SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
+```
+
+```sql
+DELETE FROM lui_tags_entries WHERE key > $from AND key <= $to AND sync_generation = -$gen AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" COLLATE BINARY = lui_tags_entries.key AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '');
+```
+
+```text
+SEARCH lui_tags_entries USING INDEX lui_tags_entries_sync_generation (sync_generation=?)
+CORRELATED SCALAR SUBQUERY 1
+  SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
+```
+
+```sql
+SELECT (SELECT count(*) FROM "tag" h WHERE h."id" COLLATE BINARY IS NULL AND h."name" IS NOT NULL AND h."name" <> '') + (SELECT count(*) FROM "tag" h WHERE h."id" COLLATE BINARY = '' AND h."name" IS NOT NULL AND h."name" <> '') + (SELECT count(*) FROM "tag" h WHERE h."id" COLLATE BINARY >= x'' AND h."name" IS NOT NULL AND h."name" <> '');
+```
+
+```text
+SCAN CONSTANT ROW
+SCALAR SUBQUERY 1
+  SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
+SCALAR SUBQUERY 2
+  SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
+SCALAR SUBQUERY 3
+  SEARCH h USING INDEX sqlite_autoindex_tag_1 (id>?)
+```
+
+```sql
+SELECT doc_id, fts_rowid FROM lui_tags_entries WHERE sync_generation > -$gen AND sync_generation < $gen ORDER BY sync_generation, doc_id LIMIT $n;
+```
+
+```text
+SEARCH lui_tags_entries USING INDEX lui_tags_entries_sync_generation (sync_generation>? AND sync_generation<?)
+```
+
+```sql
+INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('usermerge', 2);
+```
+
+```sql
+PRAGMA page_count;
+```
+
+```sql
+PRAGMA page_size;
+```
+
+```sql
+SELECT total_changes();
+```
+
+Runs 4 times.
+
+```text
+SCAN CONSTANT ROW
+```
+
+```sql
+INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('merge', -$pages);
+```
+
+```sql
+INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('merge', $pages);
+```
+
+```sql
+UPDATE lui_meta SET needs_initial_sync = 0 WHERE index_name = $name;
+```
+
+```text
+SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
+```
+
+```sql
+SELECT count(*) FROM lui_tags_entries;
+```
+
+```text
+SCAN lui_tags_entries USING COVERING INDEX lui_tags_entries_sync_generation
+```
+
+```sql
+UPDATE lui_meta SET sync_lease_owner = NULL, sync_lease_expires = NULL WHERE index_name = $name AND sync_lease_owner = $owner;
+```
+
+```text
+SEARCH lui_meta USING INDEX sqlite_autoindex_lui_meta_1 (index_name=?)
+```
+
+```sql
+PRAGMA journal_size_limit = -1;
 ```
 
 ## Triggers: none

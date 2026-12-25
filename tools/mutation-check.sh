@@ -1278,6 +1278,39 @@ expect_caught "the-outbox-step-of-text-keys-reads-every-entry-of-the-generation"
   "FullyQualifiedName~LinkedUnchangedRowsTests.The_statement_that_takes_the_keys_of_a_batch_out_of_the_outbox_reads_only_the_entries_of_its_range" \
   "sed -i 's/AND EXISTS (SELECT 1 FROM {EntryTable} s WHERE s.key = {PendingTable}.key AND +s.sync_generation = \$gen);\";/AND key IN (SELECT key FROM {EntryTable} WHERE {EntriesOfTheBatch(\"key\")} AND sync_generation = \$gen);\";/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
 
+# 35zu-3. The statements with which a batch of text keys drops what very many refreshes wrote beside the sync go through the index on
+#          the generation (issue #430): every batch reads every entry written beside the sync.
+expect_caught "the-drop-of-a-batch-of-text-keys-by-the-key-goes-through-the-generation" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedUnchangedRowsTests.The_statements_that_drop_what_a_refresh_wrote_beside_the_sync_read_only_the_entries_of_the_range_of_their_batch" \
+  "sed -i 's/AND +s.sync_generation = -\$gen \"/AND s.sync_generation = -\$gen \"/; s/AND +sync_generation = -\$gen \"/AND sync_generation = -\$gen \"/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+
+# 35zu-4. A batch of text keys never takes the statements that read its range by the key (issue #430).
+expect_caught "a-batch-of-text-keys-always-drops-by-the-generation" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedTextKeyBesideSyncTests.A_batch_drops_what_a_refresh_wrote_beside_the_sync_with_the_statements_that_read_fewer_entries" \
+  "sed -i 's/        : writtenBeside < size ? \[BatchDropUnreachedFtsSql/        : writtenBeside < long.MaxValue ? [BatchDropUnreachedFtsSql/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+
+# 35zu-5. A batch of text keys takes the statements that read its range by the key beside a single refresh (issue #430): some ten
+#          thousand entries are read for one.
+expect_caught "a-batch-of-text-keys-always-drops-by-the-key" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedTextKeyBesideSyncTests.A_batch_drops_what_a_refresh_wrote_beside_the_sync_with_the_statements_that_read_fewer_entries" \
+  "sed -i 's/        : writtenBeside < size ? \[BatchDropUnreachedFtsSql/        : writtenBeside < 0 ? [BatchDropUnreachedFtsSql/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+
+# 35zu-6. A batch of text keys runs its two statements although no entry was written beside the sync (issue #430).
+expect_caught "a-batch-of-text-keys-drops-although-nothing-was-written-beside-the-sync" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedTextKeyBesideSyncTests.A_batch_drops_what_a_refresh_wrote_beside_the_sync_with_the_statements_that_read_fewer_entries" \
+  "sed -i 's/        writtenBeside == 0 ? \[\]/        writtenBeside < 0 ? []/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+
+# 35zu-7. Beside very many refreshes a batch of text keys drops nothing (issue #430): the entry of a row that is gone stays.
+expect_caught "a-batch-of-text-keys-drops-nothing-beside-many-refreshes" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedTextKeyBesideSyncTests.A_batch_drops_what_a_refresh_wrote_beside_the_sync_with_the_statements_that_read_fewer_entries" \
+  "sed -i 's/        : \[BatchDropUnreachedFtsByKeySql, BatchDropUnreachedEntriesByKeySql\];/        : [];/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+
+# 35zu-8. The count of the entries written beside the sync counts every entry (issue #430): a batch takes the statements by the key
+#          although nothing was refreshed.
+expect_caught "the-count-of-the-entries-written-beside-the-sync-counts-every-entry" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedTextKeyBesideSyncTests.A_batch_drops_what_a_refresh_wrote_beside_the_sync_with_the_statements_that_read_fewer_entries" \
+  "sed -i 's/(SELECT 1 FROM {EntryTable} WHERE sync_generation = -\$gen LIMIT \$size);/(SELECT 1 FROM {EntryTable} WHERE sync_generation <> -\$gen LIMIT \$size);/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+
 # 35zv. The generation column has no index (issue #271, ADR-0077): every step of the removal would read the whole table of the index.
 expect_caught "the-generation-column-has-no-index" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedBatchSyncTests.The_table_of_LUI_has_a_generation_column_that_cannot_be_null_and_an_index_on_it" \
@@ -1297,7 +1330,7 @@ expect_caught "the-linked-sync-clears-the-index-first" "${INTEGRATION_PROJECT}" 
 #       index, and the removal at the end leaves it too.
 expect_caught "a-batch-keeps-the-entry-of-a-row-that-is-gone" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedBatchSyncTests.A_row_that_a_refresh_wrote_beside_the_sync_and_that_is_deleted_before_its_batch_is_gone_after_the_sync" \
-  "sed -i 's/new\\[\\] { _source.BatchDropUnreachedFtsSql, _source.BatchDropUnreachedEntriesSql, /new[] { /' src/Nordmann.LUI/Indexes/LinkedSync.cs"
+  "sed -i 's/(string\\[\\])\\[.. drop, _source.BatchChangedSql,/(string[])[_source.BatchChangedSql,/' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # 35zz. The removal takes the entries that a refresh wrote beside the sync (issue #271, ADR-0077): a row refreshed in a range that is done would go with the old generation.
 expect_caught "the-removal-takes-the-entries-a-refresh-wrote" "${INTEGRATION_PROJECT}" \

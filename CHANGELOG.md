@@ -48,6 +48,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   gained between a quarter and 60 per cent. The result is the same, field by field, the count of the candidates included. Every other order, a query with a correction and a linked index are unchanged. The
   public API does not move.
 
+- **A linked sync over a table with text keys no longer reads every refreshed row in every batch** (#430). The two statements
+  of a batch that drop what a `Refresh` or `ApplyPending` wrote beside the running sync read every such entry, in every batch
+  — beside a sync of a million rows with 100,000 rows refreshed, 4 of its 10 seconds (measured: 6 s after). A batch now counts
+  those entries and reads whichever is fewer: them, or the entries of its own range by their key; when there is none it runs
+  neither statement. Beside fewer refreshed rows than a batch holds nothing changes. Tables with whole-number keys were not
+  affected. The schema, the file format and the public API do not move.
+
 - **A linked sync over a table with text keys no longer gets slower with every batch** (#321). The last statement of a batch,
   which takes the keys the batch brought in step out of the outbox, read every entry that the sync had reached so far — half
   of the time of a sync of a million rows that changed nothing (measured: 9.0 s before, 4.5 s after). It now reads the keys of

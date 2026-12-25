@@ -499,7 +499,8 @@ internal sealed class LinkedSync
         // FTS5 does not merge while the batch loads — one merge at the end, in steps — and the setting is back before the commit
         Execute(connection, transaction, _source.AutomergeSql(0));
         long dropped = 0, written = 0;
-        foreach (var sql in new[] { _source.BatchDropUnreachedFtsSql, _source.BatchDropUnreachedEntriesSql, _source.BatchChangedSql, _source.BatchDropReplacedSql, _source.BatchEntriesSql, _source.BatchKeepSql, _source.BatchSearchSql, _source.BatchForgetPendingSql, _source.BatchClearChangedSql })
+        var drop = DropUnreached(connection, transaction, size);
+        foreach (var sql in (string[])[.. drop, _source.BatchChangedSql, _source.BatchDropReplacedSql, _source.BatchEntriesSql, _source.BatchKeepSql, _source.BatchSearchSql, _source.BatchForgetPendingSql, _source.BatchClearChangedSql])
         {
             cancellationToken.ThrowIfCancellationRequested();
             using (var statement = Command(connection, transaction, sql))
@@ -515,7 +516,7 @@ internal sealed class LinkedSync
             }
 
             // what the batch removed and what it writes, for the report (issue #335): the dictionary is rebuilt only when it was more than nothing
-            if (string.Equals(sql, _source.BatchDropUnreachedEntriesSql, StringComparison.Ordinal))
+            if (drop.Length > 0 && ReferenceEquals(sql, drop[^1]))
             {
                 dropped = Count(connection, transaction, LinkedSource.ChangesSql);
             }
@@ -527,6 +528,23 @@ internal sealed class LinkedSync
 
         Execute(connection, transaction, _source.AutomergeSql(DefaultAutomerge));
         return new BatchResult(upper, read, withoutText, outOfRange, written, dropped);
+    }
+
+    /// <summary>
+    /// The statements with which this batch drops what a refresh wrote beside the sync. A source with text keys chooses them by the
+    /// number of such entries (issue #430), which is counted here.
+    /// </summary>
+    private string[] DropUnreached(SqliteConnection connection, SqliteTransaction transaction, int size)
+    {
+        if (_source.WrittenBesideTheSyncSql is not { } sql)
+        {
+            return _source.BatchDropUnreached(size, size);
+        }
+
+        using var count = Command(connection, transaction, sql);
+        count.Parameters.AddWithValue("$gen", _generation);
+        count.Parameters.AddWithValue("$size", size);
+        return _source.BatchDropUnreached((long)count.ExecuteScalar()!, size);
     }
 
     // ---- the removal ------------------------------------------------------------------------------------------------
