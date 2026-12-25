@@ -337,6 +337,55 @@ public sealed class LinkedUnchangedRowsTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_statements_that_drop_what_a_refresh_wrote_beside_the_sync_read_only_the_entries_of_the_range_of_their_batch(bool textKeys)
+    {
+        // an entry that a refresh wrote beside the sync carries the generation of the sync, negative. With text keys the index on the
+        // generation holds LUI's number of an entry and not its key: the two statements read every such entry in every batch — 8 of
+        // the 14 seconds of a sync of a million rows beside which 300,000 were refreshed (#430)
+        using var database = new TestDatabase();
+        using var items = Items.Create(database, textKeys, rows: 10);
+        var source = LinkedSource.For(
+            "items",
+            new IndexDefinition(LuiIndexKind.SingleWord, LinkedSource.SourceName, textKeys ? "string" : "long", GermanTransliteration: true, TokenizerFold.Version,
+                new LinkDefinition("item", "id", "name", "weight", Priority: null)));
+        using var connection = database.Connect();
+        foreach (var (sql, entries) in new[] { (source.BatchDropUnreachedFtsSql, "s"), (source.BatchDropUnreachedEntriesSql, "lui_items_entries") })
+        {
+            using var explain = connection.CreateCommand();
+            explain.CommandText = "EXPLAIN QUERY PLAN " + sql;
+            explain.Parameters.AddWithValue("$from", textKeys ? string.Empty : -1L);
+            explain.Parameters.AddWithValue("$to", textKeys ? "z" : 100L);
+            explain.Parameters.AddWithValue("$gen", 1L);
+            var plan = new List<string>();
+            using (var reader = explain.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    plan.Add(reader.GetString(3).Trim());
+                }
+            }
+
+            var described = $"{sql[..40]}…: {string.Join(" | ", plan)}";
+            if (textKeys)
+            {
+                // the entries of the range by the index on their key. The index on the generation only says whether there is an
+                // entry written beside the sync at all (the entries it reads are named g): once for the statement, not for the range
+                plan.ShouldContain(line => line.StartsWith($"SEARCH {entries} USING ", StringComparison.Ordinal) && line.EndsWith("(key>? AND key<?)", StringComparison.Ordinal), described);
+                plan.ShouldContain(line => line.StartsWith("SEARCH g ", StringComparison.Ordinal) && line.EndsWith("USING COVERING INDEX lui_items_entries_sync_generation (sync_generation=?)", StringComparison.Ordinal), described);
+                plan.ShouldNotContain(line => line.StartsWith("CORRELATED", StringComparison.Ordinal) && plan[plan.IndexOf(line) + 1].StartsWith("SEARCH g ", StringComparison.Ordinal), described);
+                plan.ShouldNotContain(line => line.Contains("sync_generation", StringComparison.Ordinal) && !line.StartsWith("SEARCH g ", StringComparison.Ordinal), described);
+            }
+            else
+            {
+                // the index on the generation ends with the number of the row, which is the key: it is read for the range only
+                plan.ShouldContain(line => line.StartsWith($"SEARCH {entries} USING ", StringComparison.Ordinal) && line.Contains("sync_generation=? AND rowid>? AND rowid<?", StringComparison.Ordinal), described);
+            }
+        }
+    }
+
     /// <summary>
     /// The search index as its blocks: equal when no search entry was written or removed. The structure record (id 10) without its first
     /// four bytes: a counter that FTS5 moves with every write of the structure, also one that changes nothing.

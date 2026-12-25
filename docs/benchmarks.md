@@ -464,6 +464,32 @@ empty outbox did not spare it — and its time grew from batch to batch. After, 
 each of its keys, and its time is the same in every batch. The last row's sync times differ by more between two runs of one side
 than between the sides; the statement itself is 3.5 s shorter there too.
 
+#### The entries a refresh wrote beside the sync (issue #430)
+
+The first two statements of a batch drop the entries of its range that a `Refresh` or `ApplyPending` wrote beside the running
+sync and whose row is gone since. Such an entry carries the generation of the sync, negative, until the batch of its range comes.
+With text keys the two statements went through the index on the generation, which holds LUI's number of an entry and not its
+key: every batch read every entry written beside the sync that no batch had reached yet. They now read the entries of the range
+of the batch by their key — and ask the index on the generation first whether there is such an entry at all. The table of
+1,000,000 rows with a text key as above, single-word, batch 10,000 (100 batches), nothing changed in the table; after the first
+transaction of the sync, rows spread evenly over the table are refreshed (`RefreshMany`, 10,000 a call), and the time of the two
+statements is taken around their execution. The time of the refreshes themselves is not in the time of the sync. One session,
+the container of this round, 4 cores, Release, two runs each (before / after):
+
+| Rows refreshed beside the sync | Sync, before | Sync, after | The two statements over all batches, before | The two statements, after | Their first · middle · last batch, before | Their batches, after |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 4.5 / 4.6 s | 4.5 / 4.3 s | 0.01 / 0.01 s | 0.07 / 0.07 s | 0.2 · 0.1 · 0.1 ms | 0.6 · 0.6 · 0.6 ms |
+| 10,000 | 6.5 / 7.0 s | 5.7 / 5.4 s | 1.4 / 1.5 s | 0.23 / 0.22 s | 26 · 13 · 0.6 ms | 2.0 · 2.4 · 2.0 ms |
+| 100,000 | 9.7 / 10.7 s | 6.1 / 6.4 s | 4.1 / 4.6 s | 0.39 / 0.41 s | 75 · 60 · 2.6 ms | 3.4 · 3.3 · 3.2 ms |
+| 300,000 | 13.9 / 15.2 s | 6.3 / 7.1 s | 8.1 / 8.8 s | 0.68 / 0.81 s | 222 · 71 · 0.2 ms | 10.5 · 10.2 · 0.8 ms |
+
+(The three batch times are of the first run.) Before, the time of the two statements grew with the rows refreshed beside the
+sync — at 300,000 it was more than half of the sync — and fell from batch to batch as the sync reached them. After, a batch
+reads the entries of its range once, 2 to 10 ms. Beside a sync without a refresh the two statements cost 0.6 ms a batch instead
+of 0.1 ms, 0.06 s of a sync of a million rows; without the question to the index on the generation it was 2 ms a batch (0.2 s).
+Tables with whole-number keys are not affected: there the index on the generation ends with the key, and the plan reads the
+range of the batch only.
+
 ### The batch
 
 `UpsertMany` (ADR-0013) against a loop of single `Upsert`s,

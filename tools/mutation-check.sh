@@ -1278,6 +1278,18 @@ expect_caught "the-outbox-step-of-text-keys-reads-every-entry-of-the-generation"
   "FullyQualifiedName~LinkedUnchangedRowsTests.The_statement_that_takes_the_keys_of_a_batch_out_of_the_outbox_reads_only_the_entries_of_its_range" \
   "sed -i 's/AND EXISTS (SELECT 1 FROM {EntryTable} s WHERE s.key = {PendingTable}.key AND +s.sync_generation = \$gen);\";/AND key IN (SELECT key FROM {EntryTable} WHERE {EntriesOfTheBatch(\"key\")} AND sync_generation = \$gen);\";/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
 
+# 35zu-3. The two statements that drop what a refresh wrote beside the sync go through the index on the generation again (issue #430):
+#          with text keys every batch reads every entry written beside the sync so far.
+expect_caught "the-drop-of-a-batch-of-text-keys-reads-every-entry-written-beside-the-sync" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedUnchangedRowsTests.The_statements_that_drop_what_a_refresh_wrote_beside_the_sync_read_only_the_entries_of_the_range_of_their_batch" \
+  "sed -i 's/\$\"+{generation} = -\$gen AND EXISTS/\$\"{generation} = -\$gen AND EXISTS/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+
+# 35zu-4. The two statements ask whether there is an entry at all, not whether one was written beside the sync (issue #430): beside a
+#          sync without a refresh every batch reads the entries of its range for nothing.
+expect_caught "the-drop-of-a-batch-of-text-keys-does-not-ask-whether-anything-was-written-beside-the-sync" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedUnchangedRowsTests.The_statements_that_drop_what_a_refresh_wrote_beside_the_sync_read_only_the_entries_of_the_range_of_their_batch" \
+  "sed -i 's/EXISTS (SELECT 1 FROM {EntryTable} g WHERE g.sync_generation = -\$gen)\";/EXISTS (SELECT 1 FROM {EntryTable} g)\";/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+
 # 35zv. The generation column has no index (issue #271, ADR-0077): every step of the removal would read the whole table of the index.
 expect_caught "the-generation-column-has-no-index" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedBatchSyncTests.The_table_of_LUI_has_a_generation_column_that_cannot_be_null_and_an_index_on_it" \
