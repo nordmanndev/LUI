@@ -25,6 +25,8 @@ internal sealed class EmbeddedSource : ContentSource
         TextsSql = $"SELECT text, weight FROM {ContentTable};";
     }
 
+    private string? _updateWeightsSql;
+
     internal override string ContentTable { get; }
 
     internal override string FtsTable { get; }
@@ -61,6 +63,26 @@ internal sealed class EmbeddedSource : ContentSource
     internal string PayloadsSql => $"SELECT key, payload FROM {ContentTable} ORDER BY doc_id;";
 
     internal string UpdateWeight => $"UPDATE {ContentTable} SET weight = $weight WHERE key = $key;";
+
+    // ---- the weights of many entries (ADR-0094, issue #435) ---------------------------------------------------------
+
+    /// <summary>
+    /// How many keys <see cref="UpdateWeightsSql"/> takes. Pieces of 500 were as fast and pieces of 2,000 slower (issue #435); a
+    /// small piece is a short statement to compile, and a short time in which the call cannot be cancelled.
+    /// </summary>
+    internal const int WeightsOfAPiece = 100;
+
+    /// <summary>
+    /// Gives <see cref="WeightsOfAPiece"/> entries their weights in one statement, and returns the key of every entry it found: the
+    /// search index then writes one segment for a change where a statement for each change writes two (measured in issue #435).
+    /// The pairs are the parameters <c>$k0</c>, <c>$w0</c> … — every key once. Each pair is one seek by the key, never a read of the
+    /// whole table: the planner chooses so with and without the statistics of <c>ANALYZE</c> (a test holds the plan), and the
+    /// <c>+</c> leaves it no other way.
+    /// </summary>
+    internal string UpdateWeightsSql => _updateWeightsSql ??=
+        "WITH w(key, weight) AS (VALUES "
+        + string.Join(", ", Enumerable.Range(0, WeightsOfAPiece).Select(i => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"($k{i}, $w{i})")))
+        + $") UPDATE {ContentTable} SET weight = w.weight FROM w WHERE {ContentTable}.key = +w.key RETURNING {ContentTable}.key;";
 
     internal string UpdatePriority => $"UPDATE {ContentTable} SET priority = $priority WHERE key = $key;";
 

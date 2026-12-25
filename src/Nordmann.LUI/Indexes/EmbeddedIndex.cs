@@ -316,9 +316,10 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
     }
 
     /// <summary>
-    /// The weights of many entries in one transaction (ADR-0094): the same statement as <see cref="UpdateWeight"/> for each
-    /// pair, so a key that is not there changes nothing and is not counted. What the batch saves is the transaction of each
-    /// change — its commit and the pages it writes into the log —, not the work in the search index.
+    /// The weights of many entries in one transaction (ADR-0094): what <see cref="UpdateWeight"/> does for each pair, so a key
+    /// that is not there changes nothing and is not counted. The batch saves the transaction of each change — its commit and
+    /// the pages it writes into the log — and, with one statement for a piece of a hundred keys, half of the segments that the
+    /// search index writes (issue #435, <see cref="WriteStatements.UpdateWeights"/>).
     /// </summary>
     public int UpdateWeightMany(
         IEnumerable<KeyValuePair<string, int>> weights,
@@ -335,7 +336,7 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
             {
                 var statements = StatementsFor(transaction);
                 CheckIn(transaction);
-                return UpdateWeights(statements, weights, transaction, cancellationToken);
+                return statements.UpdateWeights(weights, transaction, keepWhatCame: true, cancellationToken);
             }
 
             // the lock of the writes for the whole batch, as UpsertMany holds it
@@ -344,7 +345,7 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
                 using var connection = _database.OpenConnection();
                 using var own = connection.BeginTransaction(deferred: false);
                 _guard?.Check(connection, own);
-                var updated = UpdateWeights(OwnStatements(connection), weights, own, cancellationToken);
+                var updated = OwnStatements(connection).UpdateWeights(weights, own, keepWhatCame: false, cancellationToken);
                 own.Commit();
                 return updated;
             }
@@ -353,26 +354,6 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
         {
             throw _database.ReadOnlyRefusal("changing the weights of entries", Name, exception);
         }
-    }
-
-    private static int UpdateWeights(
-        WriteStatements statements,
-        IEnumerable<KeyValuePair<string, int>> weights,
-        SqliteTransaction transaction,
-        CancellationToken cancellationToken)
-    {
-        var updated = 0;
-        foreach (var (key, weight) in weights)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            RowId.ValidateWeight(weight);
-            if (statements.UpdateWeight(key, weight, transaction))
-            {
-                updated++;
-            }
-        }
-
-        return updated;
     }
 
     public bool UpdatePriority(string key, LuiPriority priority, SqliteTransaction? transaction = null)

@@ -360,6 +360,68 @@ in the order of their rowids was tried and not taken (ADR-0094): 3.9 to 4.6 s fo
 Two forms from the review of the pull request gain more for large batches — one statement for all rows (4.4 s), and two
 passes in the order of the rowids with the trigger off (2.0 s) — and are not taken either; the ADR says what each would cost.
 
+#### Many weights in one statement (issue #435)
+
+The form "one statement for all rows" of the paragraph above, taken: `UpdateWeightMany` takes its pairs in pieces of 10,000,
+notes a piece in a temporary table of its connection and writes it with one `UPDATE … FROM` that table. The same 200,000
+entries, the same pairs, one call of `UpdateWeightMany` before and after; the container of this round, 4 cores, Release, two
+timed runs each, the log and the segments in runs of their own:
+
+| Changes | Before | After | Log, before | Log, after | Segments after, before | Segments after, after |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1,000 (random keys) | 0.12 / 0.12 s | 0.09 / 0.09 s | 8.8 MB | 8.7 MB | 21 | 19 |
+| 10,000 (random keys) | 0.88 / 1.01 s | 0.50 / 0.48 s | 20.0 MB | 20.0 MB | 7 | 13 |
+| 100,000 (every second key) | 7.0 / 7.8 s | 4.3 / 4.2 s | 46.0 MB | 42.4 MB | 18 | 20 |
+
+**The segments written**, counted with the merges of FTS5 switched off for the run: 1,000 changes left 1,001 segments where
+there was one — one for a change. A statement for each change filled the 1,999 that a level holds: two for a change. That is
+where the time goes: the call is a quarter faster at 1,000 changes and 1.7 to 1.8 times as fast above. The segments that are
+left after the merges, and the log, are as they were.
+
+- **Pieces of 1,000 pairs** were 10 to 20 per cent slower than pieces of 10,000 (0.60 / 0.61 s for 10,000 changes, 4.5 / 4.8 s
+  for 100,000). A piece is one statement that cannot be cancelled while it runs: half a second at 10,000.
+- **A call of a few pairs** pays for the table and its statements, about 0.15 ms: one pair took 0.44 ms instead of 0.29 ms,
+  five 1.2 ms instead of 1.0 ms, twenty the same (3.4 to 3.6 ms), fifty 7.1 to 7.4 ms instead of 7.8 to 8.4 ms. So a call of
+  fewer than twenty pairs runs the statement of `UpdateWeight` for each, as before. With that in place (three rounds, before /
+  after): one pair 0.37 / 0.38 / 0.38 ms and 0.32 / 0.37 / 0.38 ms, nineteen 3.4 / 4.2 / 3.8 ms and 3.5 / 4.2 / 3.9 ms, twenty
+  3.6 / 4.6 / 4.4 ms and 3.8 / 4.9 / 4.2 ms, a hundred 18.2 / 19.2 / 17.9 ms and 16.4 / 18.4 / 17.5 ms.
+- **The form of two passes** (2.0 s for 100,000 changes as a prototype) is not taken: it changes how an embedded index is
+  written, and is the owner's to decide.
+
+#### Many weights in one statement (issue #435)
+
+The form "one statement for all rows" of the paragraph above, taken in pieces: `UpdateWeightMany` gathers its pairs in pieces
+of 100 keys, writes a full piece with one statement — the pairs are its parameters — and the keys that are left at the end
+with the statement of `UpdateWeight` each, as before. The same 200,000 entries, the same pairs, one call of `UpdateWeightMany`
+before and after; the container of this round, 4 cores, Release, three timed runs each, the log and the segments in runs of
+their own:
+
+| Changes | Before | After | Log, before | Log, after | Segments after, before | Segments after, after |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1,000 (random keys) | 0.17 / 0.13 / 0.12 s | 0.12 / 0.10 / 0.09 s | 8.8 MB | 8.7 MB | 21 | 14 |
+| 10,000 (random keys) | 0.98 / 0.88 / 0.93 s | 0.73 / 0.66 / 0.99 s | 20.0 MB | 20.2 MB | 7 | 18 |
+| 100,000 (every second key) | 7.8 / 7.4 / 7.2 s | 5.7 / 6.2 / 4.8 s | 46.0 MB | 45.3 MB | 18 | 22 |
+
+**The segments written**, counted with the merges of FTS5 switched off for the run: 1,000 changes left 1,011 segments where
+there was one — one for a change. A statement for each change filled the 1,999 that a level holds: two for a change. The call
+is a fifth to a third faster for it (one run of 10,000 was not); the log and the segments that are left after the merges are
+as they were.
+
+- **A call of fewer pairs than a piece runs what it ran before.** Medians of a call in its own transaction, two rounds, before
+  and after: one pair 0.14 / 0.15 ms and 0.14 / 0.14 ms, fifty 4.0 / 4.3 ms and 4.1 / 4.5 ms, ninety-nine 8.8 / 10.3 ms and
+  9.8 / 10.1 ms; a hundred — the first full piece — 9.7 / 9.0 ms and 8.4 / 7.8 ms, six hundred 72 / 73 ms and 67 / 68 ms. In a
+  transaction of the application, with a call of `UpdateWeight` after it: one pair 0.32 / 0.31 ms and 0.32 / 0.37 ms, ninety-nine
+  11.9 / 11.7 ms and 11.2 / 11.4 ms, a hundred 12.2 / 12.3 ms and 10.7 / 9.9 ms, six hundred 79 / 77 ms and 75 / 70 ms.
+- **The size of a piece:** pieces of 500 keys were as fast as pieces of 100 (0.66 to 0.70 s for 10,000 changes, 4.8 to 5.3 s for
+  100,000), pieces of 2,000 slower (0.76 s, 6.4 to 7.2 s). Sorting the keys of a piece changed nothing.
+- **A temporary table for the pairs** (10,000 a piece, one `UPDATE … FROM` it) was the first form of this change and faster
+  still: 0.5 s for 10,000 changes, 4.2 s for 100,000. Its review found what it costs on a connection of the application:
+  SQLite refuses to drop a table while a reader of the connection is open, making and dropping it has every prepared statement
+  of the connection compiled again (a call of 20 to 50 pairs was 10 to 40 per cent slower for it), and with the statistics of
+  `ANALYZE` in the file the planner read the whole content table for every piece. The form with parameters makes no table.
+- **The form of two passes** (2.0 s for 100,000 changes as a prototype) is not taken: it changes how an embedded index is
+  written, and is the owner's to decide.
+
 ### The linked index
 
 A `Linked` index over a table of the application (ADR-0015):

@@ -14,6 +14,19 @@
   - `docs/api.md`, `docs/benchmarks.md`, the CHANGELOG
 - **Issue:** #339
 
+> **Note (issue #435, 2026-12-25):** decision 3 says "the same statement". Since #435 the pairs are gathered in pieces of a
+> hundred keys: a full piece is written with one statement for all its entries (the pairs are its parameters; no table is made),
+> the keys that are left at the end with the statement of `UpdateWeight` each. It is the alternative "one statement for all rows"
+> below, without its temporary table; `docs/benchmarks.md` ("Many weights in one statement") has the measurement — a fifth to a
+> third faster, one segment for a change instead of two — and why the table was dropped. What holds as written: the range of
+> the weight, the count (a key that comes twice counts twice and gets its last weight), all or nothing in the transaction of
+> the call, and in a transaction of the application the pairs before a failure are part of it. What is new: **the pairs of a
+> piece are written together**, when the piece is full or the sequence ends — a sequence that reads what the call has written
+> (a weight computed from the weight the entry has in the same transaction) sees a pair only once its piece is written; and
+> when the statement of a full piece fails in a transaction of the application, none of its hundred keys is written. The
+> 7 to 8 seconds of the consequences are 5 to 6. Code: `src/Nordmann.LUI/Writing/WriteStatements.cs`,
+> `src/Nordmann.LUI/Schema/EmbeddedSource.cs`; tests: `UpdateWeightManyPiecesTests`.
+
 ## Context
 
 The weight of an entry is a part of the rowid of its search entry (ADR-0006). That makes a query by the weight a read in the order

@@ -678,19 +678,41 @@ expect_caught "the-hits-of-a-query-by-the-weight-alone-get-no-text" "${INTEGRATI
 #          out of its range; or commits what it wrote before it was cancelled.
 expect_caught "update-weight-many-counts-a-key-that-is-not-there" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~UpdateWeightManyTests.A_key_that_is_not_there_changes_nothing_and_is_not_counted" \
-  "sed -i '/private static int UpdateWeights(/,/return updated;/ s/if (statements.UpdateWeight(key, weight, transaction))/if (statements.UpdateWeight(key, weight, transaction) || true)/' src/Nordmann.LUI/Indexes/EmbeddedIndex.cs"
+  "sed -i 's/updated += UpdateWeight(key, weight, transaction) ? pairs : 0;/updated += UpdateWeight(key, weight, transaction) ? pairs : 1;/' src/Nordmann.LUI/Writing/WriteStatements.cs"
 
 expect_caught "update-weight-many-takes-a-weight-out-of-its-range" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~UpdateWeightManyTests.A_weight_out_of_its_range_changes_nothing_in_the_own_transaction_of_the_call" \
-  "sed -i '/private static int UpdateWeights(/,/return updated;/ s/RowId.ValidateWeight(weight);//' src/Nordmann.LUI/Indexes/EmbeddedIndex.cs"
+  "sed -i '/internal int UpdateWeights(/,/return updated + WriteEach/ s/RowId.ValidateWeight(weight);//' src/Nordmann.LUI/Writing/WriteStatements.cs"
 
 expect_caught "update-weight-many-is-not-cancelled" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~UpdateWeightManyTests.A_cancelled_call_changes_nothing" \
-  "sed -i '/private static int UpdateWeights(/,/return updated;/ s/cancellationToken.ThrowIfCancellationRequested();//' src/Nordmann.LUI/Indexes/EmbeddedIndex.cs"
+  "sed -i '/internal int UpdateWeights(/,/return updated + WriteEach/ s/cancellationToken.ThrowIfCancellationRequested();//' src/Nordmann.LUI/Writing/WriteStatements.cs"
 
 expect_caught "update-weight-many-does-not-check-the-index-in-a-transaction-of-the-application" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~StatementRecordTests.The_statements_of_an_embedded" \
-  "sed -i '/public int UpdateWeightMany(/,/return UpdateWeights(statements, weights, transaction, cancellationToken);/ s/CheckIn(transaction);//' src/Nordmann.LUI/Indexes/EmbeddedIndex.cs"
+  "sed -i '/public int UpdateWeightMany(/,/return statements.UpdateWeights(weights, transaction, keepWhatCame: true, cancellationToken);/ s/CheckIn(transaction);//' src/Nordmann.LUI/Indexes/EmbeddedIndex.cs"
+
+# 26c-2f. UpdateWeightMany in pieces (issue #435): a full piece is never written with one statement; a key that comes again in a
+#          piece keeps its first weight, or counts once; the statement of a piece counts a key and not its pairs; it changes
+#          every entry; in a transaction of the application the pairs that wait in a piece are lost with a failure.
+PIECES="FullyQualifiedName~UpdateWeightManyPiecesTests"
+expect_caught "update-weight-many-never-writes-a-full-piece-with-one-statement" "${INTEGRATION_PROJECT}" "${PIECES}.A_full_piece_of_keys_is_one_statement" \
+  "sed -i 's/if (piece.Count == EmbeddedSource.WeightsOfAPiece)/if (piece.Count == -1)/' src/Nordmann.LUI/Writing/WriteStatements.cs"
+
+expect_caught "a-key-that-comes-again-in-a-piece-keeps-its-first-weight" "${INTEGRATION_PROJECT}" "${PIECES}" \
+  "sed -i 's/piece\[key\] = (weight, piece.TryGetValue(key, out var before) ? before.Pairs + 1 : 1);/piece[key] = piece.TryGetValue(key, out var before) ? (before.Weight, before.Pairs + 1) : (weight, 1);/' src/Nordmann.LUI/Writing/WriteStatements.cs"
+
+expect_caught "a-key-that-comes-again-in-a-piece-counts-once" "${INTEGRATION_PROJECT}" "${PIECES}" \
+  "sed -i 's/piece\[key\] = (weight, piece.TryGetValue(key, out var before) ? before.Pairs + 1 : 1);/piece[key] = (weight, piece.TryGetValue(key, out var before) ? before.Pairs : 1);/' src/Nordmann.LUI/Writing/WriteStatements.cs"
+
+expect_caught "the-statement-of-a-piece-counts-a-key-and-not-its-pairs" "${INTEGRATION_PROJECT}" "${PIECES}.The_call_writes_and_counts" \
+  "sed -i 's/updated += piece\[found.GetString(0)\].Pairs;/updated += Math.Min(1, piece[found.GetString(0)].Pairs);/' src/Nordmann.LUI/Writing/WriteStatements.cs"
+
+expect_caught "the-statement-of-a-piece-changes-every-entry" "${INTEGRATION_PROJECT}" "${PIECES}.The_call_writes_and_counts" \
+  "sed -i 's/ FROM w WHERE {ContentTable}.key = +w.key RETURNING/ FROM w RETURNING/' src/Nordmann.LUI/Schema/EmbeddedSource.cs"
+
+expect_caught "a-failure-loses-the-pairs-that-wait-in-a-piece" "${INTEGRATION_PROJECT}" "${PIECES}.In_a_transaction_of_the_application_the_pairs_before_a_failure" \
+  "sed -i 's/catch (Exception) when (keepWhatCame \&\& piece.Count > 0)/catch (Exception) when (!keepWhatCame \&\& piece.Count > 0)/' src/Nordmann.LUI/Writing/WriteStatements.cs"
 
 # 26c-3. The merge of an embedded index is one transaction again, or its steps do not end where they should (issue #337,
 #        ADR-0093): one optimize holds the write lock for the whole search index and writes all of it to the log, whatever
