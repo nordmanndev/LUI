@@ -297,7 +297,7 @@ Runs 30 times.
 COMMIT;
 ```
 
-## UpdateWeightMany: twenty pairs or more, one statement for all of them
+## UpdateWeightMany: a full piece of a hundred keys in one statement, and one key that is left
 
 ```sql
 BEGIN IMMEDIATE;
@@ -308,39 +308,22 @@ PRAGMA schema_version;
 ```
 
 ```sql
-CREATE TEMP TABLE lui_weights_N (key TEXT PRIMARY KEY, weight INTEGER NOT NULL, pairs INTEGER NOT NULL) WITHOUT ROWID;
-```
-
-```sql
-INSERT INTO lui_weights_N(key, weight, pairs) VALUES ($key, $weight, 1) ON CONFLICT(key) DO UPDATE SET weight = excluded.weight, pairs = pairs + 1;
-```
-
-Runs 31 times.
-
-```sql
-SELECT coalesce(sum(w.pairs), 0) FROM lui_weights_N w JOIN lui_tags_content c ON c.key = w.key;
+WITH w(key, weight) AS (VALUES ($k0, $w0), ($k1, $w1), ($k2, $w2), ($k3, $w3), ($k4, $w4), ($k5, $w5), ($k6, $w6), ($k7, $w7), ($k8, $w8), ($k9, $w9), ($k10, $w10), ($k11, $w11), ($k12, $w12), ($k13, $w13), ($k14, $w14), ($k15, $w15), ($k16, $w16), ($k17, $w17), ($k18, $w18), ($k19, $w19), ($k20, $w20), ($k21, $w21), ($k22, $w22), ($k23, $w23), ($k24, $w24), ($k25, $w25), ($k26, $w26), ($k27, $w27), ($k28, $w28), ($k29, $w29), ($k30, $w30), ($k31, $w31), ($k32, $w32), ($k33, $w33), ($k34, $w34), ($k35, $w35), ($k36, $w36), ($k37, $w37), ($k38, $w38), ($k39, $w39), ($k40, $w40), ($k41, $w41), ($k42, $w42), ($k43, $w43), ($k44, $w44), ($k45, $w45), ($k46, $w46), ($k47, $w47), ($k48, $w48), ($k49, $w49), ($k50, $w50), ($k51, $w51), ($k52, $w52), ($k53, $w53), ($k54, $w54), ($k55, $w55), ($k56, $w56), ($k57, $w57), ($k58, $w58), ($k59, $w59), ($k60, $w60), ($k61, $w61), ($k62, $w62), ($k63, $w63), ($k64, $w64), ($k65, $w65), ($k66, $w66), ($k67, $w67), ($k68, $w68), ($k69, $w69), ($k70, $w70), ($k71, $w71), ($k72, $w72), ($k73, $w73), ($k74, $w74), ($k75, $w75), ($k76, $w76), ($k77, $w77), ($k78, $w78), ($k79, $w79), ($k80, $w80), ($k81, $w81), ($k82, $w82), ($k83, $w83), ($k84, $w84), ($k85, $w85), ($k86, $w86), ($k87, $w87), ($k88, $w88), ($k89, $w89), ($k90, $w90), ($k91, $w91), ($k92, $w92), ($k93, $w93), ($k94, $w94), ($k95, $w95), ($k96, $w96), ($k97, $w97), ($k98, $w98), ($k99, $w99)) UPDATE lui_tags_content SET weight = w.weight FROM w WHERE lui_tags_content.key = +w.key RETURNING lui_tags_content.key;
 ```
 
 ```text
-SCAN w
-SEARCH c USING COVERING INDEX sqlite_autoindex_lui_tags_content_1 (key=?)
-```
-
-```sql
-UPDATE lui_tags_content SET weight = w.weight FROM lui_weights_N w WHERE lui_tags_content.key = w.key;
-```
-
-```text
+MATERIALIZE w
+  SCAN 100 CONSTANT ROWS
 SCAN w
 SEARCH lui_tags_content USING COVERING INDEX sqlite_autoindex_lui_tags_content_1 (key=?)
 ```
 
 ```sql
-DELETE FROM lui_weights_N;
+UPDATE lui_tags_content SET weight = $weight WHERE key = $key;
 ```
 
-```sql
-DROP TABLE IF EXISTS temp.lui_weights_N;
+```text
+SEARCH lui_tags_content USING INDEX sqlite_autoindex_lui_tags_content_1 (key=?)
 ```
 
 ```sql

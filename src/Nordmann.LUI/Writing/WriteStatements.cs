@@ -21,6 +21,7 @@ internal sealed class WriteStatements(SqliteConnection connection, EmbeddedSourc
 {
     private Prepared? _upsert;
     private Prepared? _updateWeight;
+    private SqliteCommand? _updateWeights;
     private Prepared? _updatePriority;
     private Prepared? _remove;
 
@@ -50,17 +51,17 @@ internal sealed class WriteStatements(SqliteConnection connection, EmbeddedSourc
     }
 
     /// <summary>
-    /// The weights of many entries (ADR-0094): the pairs are taken in pieces of <see cref="WeightBatch.WeightsOfAPiece"/>, and a piece is one
-    /// statement for all its entries (<see cref="WeightBatch"/>, issue #435). Between two pieces the call can be cancelled, and
-    /// the table of the call never holds more than one piece. A call of fewer than <see cref="WeightBatch.FewWeights"/> pairs runs
-    /// the statement of <see cref="UpdateWeight"/> for each, which is faster for so few.
+    /// The weights of many entries (ADR-0094). The pairs are gathered in pieces of <see cref="EmbeddedSource.WeightsOfAPiece"/>
+    /// keys; a full piece is written with one statement (issue #435), and the keys that are left at the end each with the statement
+    /// of <see cref="UpdateWeight"/> — so a call of fewer pairs than a piece runs what it ran before. A key that comes again in a
+    /// piece keeps the weight of its last pair and counts for each of them.
     /// </summary>
     /// <param name="weights">The pairs of a key and a weight.</param>
     /// <param name="transaction">The transaction the statements run in.</param>
     /// <param name="keepWhatCame">
-    /// In a transaction of the application the pairs before a failure are part of it (ADR-0094, decision 5): the pairs of the piece
-    /// that was not full yet are written before the failure goes on. In a transaction of the call itself nothing is kept, and
-    /// nothing is written for it.
+    /// In a transaction of the application the pairs before a failure are part of it (ADR-0094, decision 5): the pairs that were
+    /// gathered are written before the failure goes on. In a transaction of the call itself nothing is kept, and nothing is
+    /// written for it.
     /// </param>
     /// <param name="cancellationToken">Asked before every pair.</param>
     /// <returns>How many pairs named an entry of the index.</returns>
@@ -70,50 +71,91 @@ internal sealed class WriteStatements(SqliteConnection connection, EmbeddedSourc
         bool keepWhatCame,
         CancellationToken cancellationToken)
     {
-        using var batch = new WeightBatch(connection, sql, transaction, gate);
-        var piece = new List<KeyValuePair<string, int>>();
+        var piece = new Dictionary<string, (int Weight, int Pairs)>(EmbeddedSource.WeightsOfAPiece, StringComparer.Ordinal);
         var updated = 0;
         try
         {
-            foreach (var pair in weights)
+            foreach (var (key, weight) in weights)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                RowId.ValidateWeight(pair.Value);
-                piece.Add(pair);
-                if (piece.Count == WeightBatch.WeightsOfAPiece)
+                RowId.ValidateWeight(weight);
+                piece[key] = (weight, piece.TryGetValue(key, out var before) ? before.Pairs + 1 : 1);
+                if (piece.Count == EmbeddedSource.WeightsOfAPiece)
                 {
-                    updated += batch.Write(piece);
-                    piece.Clear();
+                    // the piece is empty before it is written: a statement that fails is not run again by the catch below
+                    var full = piece;
+                    piece = new Dictionary<string, (int Weight, int Pairs)>(EmbeddedSource.WeightsOfAPiece, StringComparer.Ordinal);
+                    updated += WritePiece(full, transaction);
                 }
             }
         }
-        catch (Exception) when (keepWhatCame && piece.Count is > 0 and < WeightBatch.WeightsOfAPiece)
+        catch (Exception) when (keepWhatCame && piece.Count > 0)
         {
-            WriteTheLast(batch, piece, transaction);
+            try
+            {
+                WriteEach(piece, transaction);
+            }
+            catch (SqliteException)
+            {
+                // the failure that goes on is the first one
+            }
+
             throw;
         }
 
-        return updated + WriteTheLast(batch, piece, transaction);
+        return updated + WriteEach(piece, transaction);
     }
 
-    /// <summary>The pairs after the last full piece: one statement for all of them, or one for each when the call has only a few.</summary>
-    private int WriteTheLast(WeightBatch batch, List<KeyValuePair<string, int>> piece, SqliteTransaction transaction)
+    /// <summary>The keys after the last full piece, each with the statement of <see cref="UpdateWeight"/>.</summary>
+    private int WriteEach(Dictionary<string, (int Weight, int Pairs)> piece, SqliteTransaction transaction)
     {
-        if (batch.Began || piece.Count >= WeightBatch.FewWeights)
-        {
-            return piece.Count > 0 ? batch.Write(piece) : 0;
-        }
-
         var updated = 0;
-        foreach (var (key, weight) in piece)
+        foreach (var (key, (weight, pairs)) in piece)
         {
-            if (UpdateWeight(key, weight, transaction))
-            {
-                updated++;
-            }
+            updated += UpdateWeight(key, weight, transaction) ? pairs : 0;
         }
 
         return updated;
+    }
+
+    /// <summary>Writes the weights of a full piece with one statement.</summary>
+    /// <returns>How many pairs of the piece named an entry of the index.</returns>
+    private int WritePiece(Dictionary<string, (int Weight, int Pairs)> piece, SqliteTransaction transaction)
+    {
+        lock (gate)
+        {
+            _updateWeights ??= PieceOfWeights();
+            var slot = 0;
+            foreach (var (key, (weight, _)) in piece)
+            {
+                _updateWeights.Parameters[2 * slot].Value = key;
+                _updateWeights.Parameters[(2 * slot) + 1].Value = weight;
+                slot++;
+            }
+
+            var updated = 0;
+            _updateWeights.Transaction = transaction;
+            using var found = _updateWeights.ExecuteReader();
+            while (found.Read())
+            {
+                updated += piece[found.GetString(0)].Pairs;
+            }
+
+            return updated;
+        }
+    }
+
+    private SqliteCommand PieceOfWeights()
+    {
+        var command = connection.CreateCommand();
+        command.CommandText = sql.UpdateWeightsSql;
+        for (var slot = 0; slot < EmbeddedSource.WeightsOfAPiece; slot++)
+        {
+            command.Parameters.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"$k{slot}"), SqliteType.Text);
+            command.Parameters.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"$w{slot}"), SqliteType.Integer);
+        }
+
+        return command;
     }
 
     internal bool UpdatePriority(string key, int priority, SqliteTransaction? transaction)

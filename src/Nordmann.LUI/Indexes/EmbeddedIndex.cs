@@ -316,9 +316,10 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
     }
 
     /// <summary>
-    /// The weights of many entries in one transaction (ADR-0094): the same statement as <see cref="UpdateWeight"/> for each
-    /// pair, so a key that is not there changes nothing and is not counted. What the batch saves is the transaction of each
-    /// change — its commit and the pages it writes into the log —, not the work in the search index.
+    /// The weights of many entries in one transaction (ADR-0094): what <see cref="UpdateWeight"/> does for each pair, so a key
+    /// that is not there changes nothing and is not counted. The batch saves the transaction of each change — its commit and
+    /// the pages it writes into the log — and, with one statement for a piece of a hundred keys, half of the segments that the
+    /// search index writes (issue #435, <see cref="WriteStatements.UpdateWeights"/>).
     /// </summary>
     public int UpdateWeightMany(
         IEnumerable<KeyValuePair<string, int>> weights,

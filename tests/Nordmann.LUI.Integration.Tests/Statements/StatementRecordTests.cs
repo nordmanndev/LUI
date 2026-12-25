@@ -137,8 +137,8 @@ public sealed class StatementRecordTests
         record.Run("Remove", () => tags.Remove(1)).ShouldBeTrue();
         record.Run("UpsertMany", () => tags.UpsertMany(Entries(1, 30))).ShouldBe(30);
         record.Run(
-            "UpdateWeightMany: twenty pairs or more, one statement for all of them",
-            () => tags.UpdateWeightMany(Enumerable.Range(1, 31).Select(key => KeyValuePair.Create((long)key, key)))).ShouldBe(30);
+            "UpdateWeightMany: a full piece of a hundred keys in one statement, and one key that is left",
+            () => tags.UpdateWeightMany(Enumerable.Range(1, 101).Select(key => KeyValuePair.Create((long)key, key)))).ShouldBe(30);
         InATransactionOfTheApplication(
             record,
             database,
