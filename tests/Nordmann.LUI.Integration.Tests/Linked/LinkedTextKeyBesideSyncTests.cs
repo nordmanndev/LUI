@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using Microsoft.Data.Sqlite;
+using Nordmann.LUI.Storage;
 using Shouldly;
 using static Nordmann.LUI.Integration.Tests.Linked.LinkedTable;
 
@@ -65,6 +67,50 @@ public sealed class LinkedTextKeyBesideSyncTests
         articles.Count().ShouldBe(Rows - 2);
         articles.Search("kuchen25").Hits.ShouldBeEmpty();
         articles.Search("kuchen26").Hits.ShouldBeEmpty();
+        Scalar(database, "SELECT count(*) FROM lui_articles_fts_docsize").ShouldBe(Rows - 2, "and no search entry is left behind");
+        articles.Check().Problems.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(0, "")]
+    [InlineData(1, "generation")]
+    [InlineData(9, "generation generation")]
+    [InlineData(10, "key generation")]
+    [InlineData(15, "key generation")]
+    public void A_batch_drops_what_a_refresh_wrote_beside_the_sync_with_the_statements_that_read_fewer_entries(int refreshed, string expected)
+    {
+        // issue #430: the statements that go through the index on the generation read every entry written beside the sync, the ones
+        // that go through the index on the key every entry of the range of the batch — ten here. A batch counts the entries written
+        // beside the sync and runs the pair that reads fewer, and neither when there is none. The expectation names the pair of the
+        // second batch (ten rows from k10 on: to k21, as two are gone) and of the third, which finds what the second did not take over
+        using var database = Filled();
+        using var catalog = database.Open();
+        var ran = new ConcurrentQueue<string>();
+        catalog.Database.CommandCounter = new CommandCounter { Running = command => ran.Enqueue(command.CommandText) };
+        var articles = catalog.Create(Definition);
+        articles.Sync();
+        ran.Clear();
+
+        // the rows from k15 on are refreshed after the first batch (k00 … k09); the first two of them are gone before their batch
+        var keys = Enumerable.Range(15, refreshed).Select(i => $"k{i:D2}").ToArray();
+        articles.Sync(InBatches(afterTheFirst: () =>
+        {
+            articles.RefreshMany(keys).ShouldBe(refreshed);
+            Run(database, "DELETE FROM article WHERE id IN ('k15', 'k16');");
+        }));
+
+        // the statement on the search index, then the one on the entries: a pair for every batch that ran one
+        var drops = ran.Where(sql => sql.Contains("-$gen", StringComparison.Ordinal) && sql.StartsWith("DELETE FROM lui_articles_", StringComparison.Ordinal))
+            .Select(sql => sql.Contains("+s.sync_generation", StringComparison.Ordinal) || sql.Contains("+sync_generation", StringComparison.Ordinal) ? "key" : "generation")
+            .ToList();
+        (drops.Count % 2).ShouldBe(0);
+        drops.Where((_, i) => i % 2 == 0).ShouldBe(drops.Where((_, i) => i % 2 == 1), "the two statements of a batch are of one pair");
+        string.Join(' ', drops.Where((_, i) => i % 2 == 0)).ShouldBe(expected);
+
+        // and whichever pair ran, the two rows that are gone are gone from the index
+        articles.Count().ShouldBe(Rows - 2);
+        articles.Search("kuchen15").Hits.ShouldBeEmpty();
+        articles.Search("kuchen16").Hits.ShouldBeEmpty();
         Scalar(database, "SELECT count(*) FROM lui_articles_fts_docsize").ShouldBe(Rows - 2, "and no search entry is left behind");
         articles.Check().Problems.ShouldBeEmpty();
     }

@@ -204,6 +204,19 @@ internal class LinkedSource : ContentSource
         + $"AND NOT EXISTS (SELECT 1 FROM {ContentTable} h WHERE {_key} = {EntryTable}.doc_id AND {Indexable});";
 
     /// <summary>
+    /// A statement that counts the entries written beside the sync (<c>$gen</c>, up to <c>$size</c>), for a source whose batch chooses
+    /// its statements by that number (<see cref="BatchDropUnreached"/>); <see langword="null"/> for a source that does not.
+    /// </summary>
+    internal virtual string? WrittenBesideTheSyncSql => null;
+
+    /// <summary>
+    /// The statements with which a batch of <paramref name="size"/> rows drops what a refresh wrote beside the sync: the search entries
+    /// first, then the entries. With whole-number keys the index on the generation ends with the key, and the two statements read the
+    /// range of the batch only: they run in every batch.
+    /// </summary>
+    internal virtual string[] BatchDropUnreached(long writtenBeside, int size) => [BatchDropUnreachedFtsSql, BatchDropUnreachedEntriesSql];
+
+    /// <summary>
     /// Whether the entry <c>s</c> has the prefix keys of LUI 0.7.0 or an earlier version, which stored U+FFFE and U+FFFF where this one
     /// stores U+FFFD (ADR-0091); the fingerprint of the text does not tell. Two questions. The first reads the two stored letters alone,
     /// and is false for every other entry: whether the folding changes them — not whether they hold the character, because in a

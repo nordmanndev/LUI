@@ -248,6 +248,39 @@ public sealed class StatementRecordTests
             database,
             "Refresh: in a transaction of the application, on its connection",
             transaction => tags.Refresh(key(13), transaction).ShouldBeTrue());
+
+        // a batch drops what a refresh wrote beside the sync; with text keys it chooses its statements by how much that is (issue #430)
+        record.Run(
+            "Sync: a row is refreshed between its first batch and its second",
+            () => tags.Sync(RefreshingAfterTheFirstBatch(tags, [key(15)])));
+        record.Run(
+            "Sync: more rows than a batch holds are refreshed between its first batch and its second",
+            () => tags.Sync(RefreshingAfterTheFirstBatch(tags, [.. Enumerable.Range(12, 16).Select(key)])));
+    }
+
+    /// <summary>A sync in batches of ten rows that refreshes <paramref name="keys"/> once, between the first batch and the second.</summary>
+    private static LuiSyncOptions RefreshingAfterTheFirstBatch<TKey>(LuiLinkedIndex<TKey, string> tags, TKey[] keys)
+        where TKey : notnull
+    {
+        var done = false;
+        return new LuiSyncOptions
+        {
+            BatchSize = 10,
+            Progress = new Inline(report =>
+            {
+                if (report.Batches == 1 && !report.Merged && !done)
+                {
+                    done = true;
+                    tags.RefreshMany(keys);
+                }
+            }),
+        };
+    }
+
+    /// <summary>A progress that runs on the thread of the sync, between two of its transactions.</summary>
+    private sealed class Inline(Action<LuiSyncReport> report) : IProgress<LuiSyncReport>
+    {
+        public void Report(LuiSyncReport value) => report(value);
     }
 
     /// <summary>The triggers of a linked index and the outbox they fill.</summary>

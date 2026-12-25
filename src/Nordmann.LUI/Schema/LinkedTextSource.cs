@@ -108,23 +108,41 @@ internal sealed class LinkedTextSource : LinkedSource
         + $"WHERE {RowsOfTheBatch("$from")} AND {Key} <= $to;";
 
     internal override string BatchDropUnreachedFtsSql =>
-        $"DELETE FROM {FtsTable} WHERE rowid IN (SELECT s.fts_rowid FROM {EntryTable} s WHERE {EntriesOfTheBatch("s.key")} AND {WrittenBesideTheSync("s.sync_generation")} "
+        $"DELETE FROM {FtsTable} WHERE rowid IN (SELECT s.fts_rowid FROM {EntryTable} s WHERE {EntriesOfTheBatch("s.key")} AND s.sync_generation = -$gen "
         + $"AND NOT EXISTS (SELECT 1 FROM {ContentTable} h WHERE {Key} = s.key AND {Indexable}));";
 
     internal override string BatchDropUnreachedEntriesSql =>
-        $"DELETE FROM {EntryTable} WHERE doc_id IN (SELECT s.doc_id FROM {EntryTable} s WHERE {EntriesOfTheBatch("s.key")} AND {WrittenBesideTheSync("s.sync_generation")} "
-        + $"AND NOT EXISTS (SELECT 1 FROM {ContentTable} h WHERE {Key} = s.key AND {Indexable}));";
+        $"DELETE FROM {EntryTable} WHERE {EntriesOfTheBatch("key")} AND sync_generation = -$gen "
+        + $"AND NOT EXISTS (SELECT 1 FROM {ContentTable} h WHERE {Key} = {EntryTable}.key AND {Indexable});";
 
     /// <summary>
-    /// The entries of the range of a batch that a refresh wrote beside the sync (<c>sync_generation = -$gen</c>), read by their key.
-    /// The index on the generation holds LUI's number of an entry and not its key: a statement that went through it read every entry
-    /// written beside the sync so far, in every batch (issue #430) — the <c>+</c> keeps SQLite from it, and the entries of the
-    /// range are read by the index on the key. That is some ten thousand entries a batch whether one was refreshed or not, so the
-    /// statement first asks the index on the generation whether there is such an entry at all: beside most syncs there is none, and
-    /// the range is not read. Both statements select the entries in a subquery, where SQLite makes that question the outer loop.
+    /// <see cref="BatchDropUnreachedFtsSql"/> with another plan: the entries of the range of the batch, read by the index on their key
+    /// (the <c>+</c> keeps SQLite from the index on the generation). What it removes is the same.
     /// </summary>
-    private string WrittenBesideTheSync(string generation) =>
-        $"+{generation} = -$gen AND EXISTS (SELECT 1 FROM {EntryTable} g WHERE g.sync_generation = -$gen)";
+    internal string BatchDropUnreachedFtsByKeySql =>
+        $"DELETE FROM {FtsTable} WHERE rowid IN (SELECT s.fts_rowid FROM {EntryTable} s WHERE {EntriesOfTheBatch("s.key")} AND +s.sync_generation = -$gen "
+        + $"AND NOT EXISTS (SELECT 1 FROM {ContentTable} h WHERE {Key} = s.key AND {Indexable}));";
+
+    /// <summary><see cref="BatchDropUnreachedEntriesSql"/> with the plan of <see cref="BatchDropUnreachedFtsByKeySql"/>.</summary>
+    internal string BatchDropUnreachedEntriesByKeySql =>
+        $"DELETE FROM {EntryTable} WHERE {EntriesOfTheBatch("key")} AND +sync_generation = -$gen "
+        + $"AND NOT EXISTS (SELECT 1 FROM {ContentTable} h WHERE {Key} = {EntryTable}.key AND {Indexable});";
+
+    /// <summary>How many entries a refresh wrote beside the sync and no batch has taken over, counted up to <c>$size</c>.</summary>
+    internal override string WrittenBesideTheSyncSql =>
+        $"SELECT count(*) FROM (SELECT 1 FROM {EntryTable} WHERE sync_generation = -$gen LIMIT $size);";
+
+    /// <summary>
+    /// With text keys the index on the generation holds LUI's number of an entry and not its key. The statements that go through it
+    /// read every entry written beside the sync, in every batch: little beside a few refreshes, and seconds of every sync beside
+    /// very many (issue #430). The statements that go through the index on the key read every entry of the range of the batch, which
+    /// is as much whether one was refreshed or not. A batch runs the pair that reads fewer entries — and neither when no entry was
+    /// written beside the sync, which is most syncs.
+    /// </summary>
+    internal override string[] BatchDropUnreached(long writtenBeside, int size) =>
+        writtenBeside == 0 ? []
+        : writtenBeside < size ? [BatchDropUnreachedFtsSql, BatchDropUnreachedEntriesSql]
+        : [BatchDropUnreachedFtsByKeySql, BatchDropUnreachedEntriesByKeySql];
 
     /// <summary>The changed rows of the batch by their key: <c>(key, text_hash)</c> (<see cref="LinkedSource.BatchChangedSql"/>).</summary>
     internal override string BatchChangedSql =>
