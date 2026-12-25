@@ -121,8 +121,13 @@ creation, and LUI does nothing on its own. An application — or the host of #26
     its own transaction, without a limit of pages. 0.4.0 had the same exposure. A first pass
     with a positive `N` alone, before a negative one, was tried and dropped too: its last step finishes a large merge at once and held the lock for 1.7–2.2 s
     in the second and third sync. In the A/B run of #298 the query without a hit was within the tolerance of 0.3.0 again, the sync was not slower, and the
-    longest merge step of the third sync fell from 1.35–2.21 s to 0.47–0.69 s, about one batch. The step that finds
-    nothing left is the **last step of the sync**: in its transaction `needs_initial_sync` is cleared, the entries are counted for the report and the
+    longest merge step of the third sync fell from 1.35–2.21 s to 0.47–0.69 s, about one batch. **Changed by issue #428 (2026-12-25):** a step that finds nothing left
+    is not the only end. Two threads that refresh without a pause commit two segments between any two steps (the write lock is handed on in order, ADR-0092; a refresh
+    writes its row anew whether it changed or not), and with `usermerge` 2 that is work for every step: a sync beside them took 16,465 steps in 45 seconds and did not
+    end. The merge now also ends after the steps that the bytes of the whole file take, and sixteen more — the rule of the merge of an embedded index (ADR-0093,
+    decision 3), in one place for both (`src/Nordmann.LUI/Indexes/MergeSteps.cs`); what the refreshes left beside the merged index stays, a few small segments.
+    The test `A_sync_ends_while_threads_refresh_without_a_pause` and the mutation `the-merge-of-a-linked-sync-ends-only-with-a-step-that-finds-nothing-left` hold it.
+    The step the merge is through with is the **last step of the sync**: in its transaction `needs_initial_sync` is cleared, the entries are counted for the report and the
     lease is released — the content, the flag and the lease commit together or not at all (decision 4). `N` is **4,096 pages** (`LinkedSync.DefaultMergePages`):
     a probe on a trigram index of 400,000 rows took 130–190 ms for a step of that size against about 700 ms for a batch of 10,000 rows, so a step stays below a batch
     — the order the plan asks for; the million-row measurement of #275 looks at it again (it reports the longest step). A built typo dictionary is rebuilt once,

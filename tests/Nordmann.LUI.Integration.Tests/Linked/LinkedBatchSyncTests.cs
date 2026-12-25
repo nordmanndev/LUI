@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Microsoft.Data.Sqlite;
 using Nordmann.LUI.Indexes;
 using Nordmann.LUI.Schema;
@@ -919,6 +920,66 @@ public sealed class LinkedBatchSyncTests
         tags.Search("torte5").Hits.Select(hit => hit.Key).ShouldContain(5L, "a refresh beside the merge is in the index");
     }
 
+    [Theory]
+    [Trait("Category", "Timing")]
+    [InlineData(2)]
+    [InlineData(4)]
+    public async Task A_sync_ends_while_threads_refresh_without_a_pause(int writers)
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Fill(database, 20_000);
+        using var catalog = database.Open(new LuiCatalogOptions { Pragmas = new LuiPragmas { BusyTimeout = TimeSpan.FromMinutes(1) } });
+        var tags = catalog.Create(LinkedTags);
+        tags.Sync(new LuiSyncOptions { BatchSize = 2_000 });
+        var file = database.Scalar<long>("PRAGMA page_count");
+        catalog.Database.MergePages = 16;
+        var steps = 0;
+        catalog.Database.AfterSyncTransaction = phase =>
+        {
+            if (string.Equals(phase, "merge", StringComparison.Ordinal))
+            {
+                Interlocked.Increment(ref steps);
+            }
+        };
+
+        // issue #428: a refresh writes its row anew whether it changed or not, a small segment each time. The write lock goes to
+        // the threads in the order they asked (ADR-0092), so with two threads that refresh, two segments are committed between any
+        // two steps of the merge — work for a step with usermerge 2. A merge that ended only with a step that found nothing left
+        // did not end while they refreshed (seen: 16,465 steps in 45 seconds, and no end)
+        using var stop = new CancellationTokenSource();
+        var refreshed = new StrongBox<int>();
+        var refreshing = RefreshWithoutAPause(tags, writers, rows: 20_000, refreshed, stop.Token);
+        try
+        {
+            await Refreshed(refreshed, writers * 4, refreshing);
+            Run(database, "UPDATE tag SET name = 'torte' WHERE id = 7;");
+            var sync = Task.Run(() => tags.Sync(new LuiSyncOptions { BatchSize = 2_000 }), TestContext.Current.CancellationToken);
+            await sync.WaitAsync(TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken);
+
+            // a step writes at least its number of leaves of about 4,050 bytes, and the merge writes no more of them than the search
+            // index holds: after the steps that the bytes of the whole file take, and sixteen more, the merge is through — the number
+            // does not grow with the time the threads refresh (the pages of this file are 4,096 bytes)
+            Volatile.Read(ref steps).ShouldBeLessThanOrEqualTo((int)(2 * file / 16) + 16, $"the merge beside a file of {file} pages ended");
+            tags.NeedsInitialSync.ShouldBeFalse("the last step of the merge cleared the flag");
+        }
+        finally
+        {
+            // a thread that failed is not allowed to cover what the test found: its exception is looked at after the assertions
+            await stop.CancelAsync();
+            await Task.WhenAll(refreshing).ContinueWith(_ => { }, TestContext.Current.CancellationToken, TaskContinuationOptions.None, TaskScheduler.Default);
+        }
+
+        refreshing.ShouldAllBe(writer => writer.IsCompletedSuccessfully, "every thread refreshed until it was told to stop");
+
+        // the lease went with the last step: the next sync takes it, and with the threads gone its merge leaves one segment
+        tags.Search("torte").Hits.Select(hit => hit.Key).ShouldContain(7L);
+        catalog.Database.AfterSyncTransaction = null;
+        tags.Sync(new LuiSyncOptions { BatchSize = 2_000 });
+        Entries(database, "SELECT count(DISTINCT segid) FROM lui_tags_fts_idx").ShouldBe(1);
+        tags.Check().IsHealthy.ShouldBeTrue();
+    }
+
     [Fact]
     public void A_merge_that_a_refresh_leaves_fewer_segments_beside_than_it_merges_is_gone_on_with_to_its_end()
     {
@@ -1604,6 +1665,32 @@ public sealed class LinkedBatchSyncTests
             + $"INSERT INTO tag(id, name, usage_count) SELECT i, '{prefix}' || i, i % 7 FROM n;");
 
     /// <summary>The <c>busy_timeout</c> of write connections of the pool, as they are handed out — three at once, so that the one the sync used is among them.</summary>
+    /// <summary>Threads that refresh the rows of the table one after the other, without a pause, until they are told to stop.</summary>
+    private static Task[] RefreshWithoutAPause(LuiLinkedIndex<long> tags, int threads, int rows, StrongBox<int> refreshed, CancellationToken stop) =>
+    [
+        .. Enumerable.Range(0, threads).Select(thread => Task.Run(
+            () =>
+            {
+                for (var i = 0; !stop.IsCancellationRequested; i++)
+                {
+                    tags.Refresh(1 + (((thread * 1_000) + i) % rows)).ShouldBeTrue();
+                    Interlocked.Increment(ref refreshed.Value);
+                }
+            },
+            TestContext.Current.CancellationToken)),
+    ];
+
+    private static async Task Refreshed(StrongBox<int> refreshed, int enough, Task[] refreshing)
+    {
+        var deadline = DateTime.UtcNow.AddMinutes(1);
+        while (Volatile.Read(ref refreshed.Value) < enough)
+        {
+            refreshing.ShouldAllBe(thread => !thread.IsCompleted, "the threads refresh");
+            DateTime.UtcNow.ShouldBeLessThan(deadline, "the threads get to refresh");
+            await Task.Delay(1, TestContext.Current.CancellationToken);
+        }
+    }
+
     private static List<long> BusyTimeoutsOfThePool(LuiCatalog catalog) => PragmaOfThePool(catalog, "busy_timeout");
 
     /// <summary>The <c>journal_size_limit</c> of write connections of the pool, as they are handed out.</summary>
