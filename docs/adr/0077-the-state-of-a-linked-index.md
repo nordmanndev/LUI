@@ -10,6 +10,7 @@
   [0071](./0071-the-freeze-comes-with-1-0-0.md) (a break before 1.0.0 needs a reason, a migration note and a record)
 - **Affects:**
   - `src/Nordmann.LUI/Schema/Meta.cs` — the columns `needs_initial_sync`, `sync_generation`, `sync_lease_owner` and `sync_lease_expires` of `lui_meta`
+  - `src/Nordmann.LUI/Indexes/MergeSteps.cs` (new, #428) — the steps of a merge and their end, for the linked sync and the embedded index
   - `src/Nordmann.LUI/Indexes/LinkedSync.cs`, `src/Nordmann.LUI/Indexes/SyncLease.cs` (new, #271) — the sync in batches, the generation, the lease, the removal, the merge in steps
   - `src/Nordmann.LUI/Schema/LinkedSource.cs` — `gen INTEGER NOT NULL` and its index on LUI's table of a linked index, the statements of a batch, of the removal and of a merge step
   - `src/Nordmann.LUI/LuiSyncInProgressException.cs` (new, #271), `src/Nordmann.LUI/LuiLinkedSyncReport.cs` — `Batches`, `Removed`, `LongestLock`
@@ -115,7 +116,7 @@ creation, and LUI does nothing on its own. An application — or the host of #26
     the steps the merge needs kept the sync from ending (reviews of #315; a limit of steps for the negative ones was tried and dropped: the steps up to it were
     work thrown away whenever another writer committed). A positive step goes on with the merge in progress: beside a busy writer the sync ends with the merged
     index and at most one segment of the writer per level (observed, not guaranteed: a merge of a single segment beside a single new one can still end
-    early, and the sync's loop has no limit besides cancellation — in the probes of the fifth review of #315 every sync beside a writer that refreshed a row
+    early, and the sync's loop has no limit besides cancellation (until issue #428, below) — in the probes of the fifth review of #315 every sync beside a writer that refreshed a row
     after every step ended, after some 32 steps at most). What the steps cannot bound is FTS5's own **crisis merge**: when the segments of the sync were all
     on level 0 (at most fifteen batches), FTS5 keeps the merge on that level, and a writer whose commit brings it to `crisismerge` (16) segments merges it in
     its own transaction, without a limit of pages. 0.4.0 had the same exposure. A first pass
@@ -126,7 +127,9 @@ creation, and LUI does nothing on its own. An application — or the host of #26
     writes its row anew whether it changed or not), and with `usermerge` 2 that is work for every step: a sync beside them took 16,465 steps in 45 seconds and did not
     end. The merge now also ends after the steps that the bytes of the whole file take, and sixteen more — the rule of the merge of an embedded index (ADR-0093,
     decision 3), in one place for both (`src/Nordmann.LUI/Indexes/MergeSteps.cs`); what the refreshes left beside the merged index stays, a few small segments.
-    The test `A_sync_ends_while_threads_refresh_without_a_pause` and the mutation `the-merge-of-a-linked-sync-ends-only-with-a-step-that-finds-nothing-left` hold it.
+    The file of a linked index holds the tables of the application too, so the number is generous and still small: a file of 10 GB allows some 630 steps of
+    4,096 pages. The tests `A_sync_ends_when_two_rows_are_refreshed_after_every_step_of_its_merge` (without threads) and
+    `A_sync_ends_while_threads_refresh_without_a_pause`, and the mutation `the-merge-of-a-linked-sync-ends-only-with-a-step-that-finds-nothing-left` hold it.
     The step the merge is through with is the **last step of the sync**: in its transaction `needs_initial_sync` is cleared, the entries are counted for the report and the
     lease is released — the content, the flag and the lease commit together or not at all (decision 4). `N` is **4,096 pages** (`LinkedSync.DefaultMergePages`):
     a probe on a trigram index of 400,000 rows took 130–190 ms for a step of that size against about 700 ms for a batch of 10,000 rows, so a step stays below a batch

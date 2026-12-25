@@ -730,9 +730,10 @@ expect_caught "the-embedded-merge-ends-only-with-a-step-that-finds-nothing-left"
   "FullyQualifiedName~EmbeddedMergeTests.A_merge_ends_while_threads_write_single_entries_without_a_pause" \
   "sed -i 's/|| ++_steps >= _most;/|| ++_steps >= long.MaxValue;/' src/Nordmann.LUI/Indexes/MergeSteps.cs"
 
-# The same rule ends the merge of a linked sync (issue #428): two threads that refresh without a pause commit two segments between any two steps.
+# The same rule ends the merge of a linked sync (issue #428): two refreshes between any two steps are work for every step. The test
+# refreshes in the hook after a step, without threads: whether threads line their commits up that way is luck, and a mutation needs none.
 expect_caught "the-merge-of-a-linked-sync-ends-only-with-a-step-that-finds-nothing-left" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests.A_sync_ends_while_threads_refresh_without_a_pause" \
+  "FullyQualifiedName~LinkedBatchSyncTests.A_sync_ends_when_two_rows_are_refreshed_after_every_step_of_its_merge" \
   "sed -i 's/|| ++_steps >= _most;/|| ++_steps >= long.MaxValue;/' src/Nordmann.LUI/Indexes/MergeSteps.cs"
 
 # 26d. An action is used by its tag again (issue #74, ADR-0047): a tag can be moved by whoever owns the action, a

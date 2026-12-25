@@ -1015,7 +1015,9 @@ The report of a `Sync` of a linked index:
   outbox (`ApplyPending()`) or by the next sync: **create the triggers before the first sync** — what `Initialize()` does by its order.
 - **The merge, in steps.** FTS5's automatic merge is off while a batch loads and back on before its commit. At the end the search index is
   merged by FTS5's `merge` command in steps of 4,096 pages, each in a transaction of its own, until a step reports that nothing is left —
-  not by one `optimize`, which over a large index is one long write transaction. The transaction of the last step clears
+  not by one `optimize`, which over a large index is one long write transaction. Beside threads that refresh without a pause a step can
+  always find work; the merge then ends after the steps that the size of the file sets, and a few small segments stay beside the merged
+  index until the next sync or `Optimize()`. The transaction of the last step clears
   `NeedsInitialSync`. A built typo dictionary is rebuilt once, after it — when the sync wrote or removed a row, or an earlier sync ended half way (ADR-0083).
 - **One sync at a time.** A sync takes a **lease** on its index — the owner and the time it expires (60 seconds, in UTC, from the clock of
   the catalog) in `lui_meta` — and renews it in every transaction. A second `Sync()` of the same index — in this process or another —

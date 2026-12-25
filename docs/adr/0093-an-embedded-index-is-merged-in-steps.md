@@ -8,6 +8,7 @@
 - **Amends:** [0016](./0016-sync-check-rebuild.md) — the merge at the end of an embedded sync and `Optimize()` of an embedded index are no
   longer one `optimize` of FTS5
 - **Affects:**
+  - `src/Nordmann.LUI/Indexes/MergeSteps.cs` (new, #428: the steps and their end, shared with the linked sync)
   - `src/Nordmann.LUI/Indexes/EmbeddedMerge.cs` (new: the merge in steps), `EmbeddedSync.cs` (the end of a sync), `EmbeddedCheck.cs` (`Optimize`)
   - `tests/Nordmann.LUI.Integration.Tests/Embedded/EmbeddedMergeTests.cs` (new), the recorded statements of the embedded indexes,
     `tools/mutation-check.sh` (ten mutations)

@@ -643,9 +643,6 @@ internal sealed class LinkedSync
         ReleaseIn(connection, transaction);
     }
 
-    private static long Total(SqliteConnection connection, SqliteTransaction transaction) =>
-        Count(connection, transaction, LinkedSource.TotalChangesSql);
-
     private static long Count(SqliteConnection connection, SqliteTransaction transaction, string sql)
     {
         using var command = Command(connection, transaction, sql);

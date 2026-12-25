@@ -920,6 +920,44 @@ public sealed class LinkedBatchSyncTests
         tags.Search("torte5").Hits.Select(hit => hit.Key).ShouldContain(5L, "a refresh beside the merge is in the index");
     }
 
+    [Fact]
+    public void A_sync_ends_when_two_rows_are_refreshed_after_every_step_of_its_merge()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Fill(database, 20_000);
+        using var catalog = database.Open();
+        var tags = catalog.Create(LinkedTags);
+        tags.Sync(new LuiSyncOptions { BatchSize = 2_000 });
+        var file = database.Scalar<long>("PRAGMA page_count");
+        Run(database, "UPDATE tag SET name = 'torte' WHERE id = 7;");
+        catalog.Database.MergePages = 16;
+
+        // issue #428 without threads and without a clock: two refreshes after every step are the two segments that two threads
+        // commit between any two steps. Each is work for the next step with usermerge 2, so no step finds nothing left — the merge
+        // ends by the steps the bytes of the file take, and sixteen more (the pages of this file are 4,096 bytes; twice the file
+        // for what the sync itself adds). Past that number the test refreshes no more, so that a merge without this end fails
+        // here and does not hang
+        var most = (int)(2 * file / 16) + 16;
+        var steps = 0;
+        catalog.Database.AfterSyncTransaction = phase =>
+        {
+            if (string.Equals(phase, "merge", StringComparison.Ordinal) && ++steps <= most)
+            {
+                tags.Refresh(1 + (2 * steps));
+                tags.Refresh(2 + (2 * steps));
+            }
+        };
+
+        tags.Sync(new LuiSyncOptions { BatchSize = 2_000 });
+
+        steps.ShouldBeLessThanOrEqualTo(most, $"the merge beside a file of {file} pages ended");
+        steps.ShouldBeGreaterThan(2, "the refreshes were work for the steps: the merge did not end with a step that found nothing left");
+        tags.NeedsInitialSync.ShouldBeFalse("the last step of the merge cleared the flag");
+        catalog.Database.AfterSyncTransaction = null;
+        AfterTheRefreshes(database, catalog, tags);
+    }
+
     [Theory]
     [Trait("Category", "Timing")]
     [InlineData(2)]
@@ -979,10 +1017,10 @@ public sealed class LinkedBatchSyncTests
         }
 
         refreshing.ShouldAllBe(writer => writer.IsCompletedSuccessfully, "every thread refreshed until it was told to stop");
-        AfterTheThreads(database, catalog, tags);
+        AfterTheRefreshes(database, catalog, tags);
     }
 
-    private static void AfterTheThreads(TestDatabase database, LuiCatalog catalog, LuiLinkedIndex<long> tags)
+    private static void AfterTheRefreshes(TestDatabase database, LuiCatalog catalog, LuiLinkedIndex<long> tags)
     {
         // the lease went with the last step: the next sync takes it, and with the threads gone its merge leaves one segment
         tags.Search("torte").Hits.Select(hit => hit.Key).ShouldContain(7L);
@@ -1676,7 +1714,6 @@ public sealed class LinkedBatchSyncTests
             $"WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < {count}) "
             + $"INSERT INTO tag(id, name, usage_count) SELECT i, '{prefix}' || i, i % 7 FROM n;");
 
-    /// <summary>The <c>busy_timeout</c> of write connections of the pool, as they are handed out — three at once, so that the one the sync used is among them.</summary>
     /// <summary>Threads that refresh the rows of the table one after the other, without a pause, until they are told to stop.</summary>
     private static Task[] RefreshWithoutAPause(LuiLinkedIndex<long> tags, int threads, int rows, StrongBox<int> refreshed, CancellationToken stop) =>
     [
@@ -1703,6 +1740,7 @@ public sealed class LinkedBatchSyncTests
         }
     }
 
+    /// <summary>The <c>busy_timeout</c> of write connections of the pool, as they are handed out — three at once, so that the one the sync used is among them.</summary>
     private static List<long> BusyTimeoutsOfThePool(LuiCatalog catalog) => PragmaOfThePool(catalog, "busy_timeout");
 
     /// <summary>The <c>journal_size_limit</c> of write connections of the pool, as they are handed out.</summary>
