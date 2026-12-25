@@ -933,13 +933,20 @@ public sealed class LinkedBatchSyncTests
         var tags = catalog.Create(LinkedTags);
         tags.Sync(new LuiSyncOptions { BatchSize = 2_000 });
         var file = database.Scalar<long>("PRAGMA page_count");
-        catalog.Database.MergePages = 16;
+        catalog.Database.MergePages = 64;
+
+        // a step writes at least its number of leaves of about 4,050 bytes, and the merge writes no more of them than the search
+        // index holds: after the steps that the bytes of the whole file take, and sixteen more, the merge is through — the number
+        // does not grow with the time the threads refresh (the pages of this file are 4,096 bytes). The test counts the steps and
+        // not the time: a sync that takes more of them is cancelled, so that a merge without an end fails here and does not hang
+        var most = (int)(2 * file / 64) + 16;
         var steps = 0;
+        using var tooMany = new CancellationTokenSource();
         catalog.Database.AfterSyncTransaction = phase =>
         {
-            if (string.Equals(phase, "merge", StringComparison.Ordinal))
+            if (string.Equals(phase, "merge", StringComparison.Ordinal) && Interlocked.Increment(ref steps) > most)
             {
-                Interlocked.Increment(ref steps);
+                tooMany.Cancel();
             }
         };
 
@@ -956,13 +963,12 @@ public sealed class LinkedBatchSyncTests
         try
         {
             await Refreshed(refreshed, writers * 4, refreshing);
-            var sync = Task.Run(() => tags.Sync(new LuiSyncOptions { BatchSize = 2_000 }), TestContext.Current.CancellationToken);
-            await sync.WaitAsync(TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken);
+            var sync = Task.Run(() => tags.Sync(new LuiSyncOptions { BatchSize = 20_000 }, tooMany.Token), TestContext.Current.CancellationToken);
+            await sync.WaitAsync(TimeSpan.FromMinutes(5), TestContext.Current.CancellationToken).ContinueWith(
+                _ => { }, TestContext.Current.CancellationToken, TaskContinuationOptions.None, TaskScheduler.Default);
 
-            // a step writes at least its number of leaves of about 4,050 bytes, and the merge writes no more of them than the search
-            // index holds: after the steps that the bytes of the whole file take, and sixteen more, the merge is through — the number
-            // does not grow with the time the threads refresh (the pages of this file are 4,096 bytes)
-            Volatile.Read(ref steps).ShouldBeLessThanOrEqualTo((int)(2 * file / 16) + 16, $"the merge beside a file of {file} pages ended");
+            Volatile.Read(ref steps).ShouldBeLessThanOrEqualTo(most, $"the merge beside a file of {file} pages ended");
+            sync.IsCompletedSuccessfully.ShouldBeTrue("the sync ended, and by itself");
             tags.NeedsInitialSync.ShouldBeFalse("the last step of the merge cleared the flag");
         }
         finally
@@ -973,7 +979,11 @@ public sealed class LinkedBatchSyncTests
         }
 
         refreshing.ShouldAllBe(writer => writer.IsCompletedSuccessfully, "every thread refreshed until it was told to stop");
+        AfterTheThreads(database, catalog, tags);
+    }
 
+    private static void AfterTheThreads(TestDatabase database, LuiCatalog catalog, LuiLinkedIndex<long> tags)
+    {
         // the lease went with the last step: the next sync takes it, and with the threads gone its merge leaves one segment
         tags.Search("torte").Hits.Select(hit => hit.Key).ShouldContain(7L);
         catalog.Database.AfterSyncTransaction = null;
