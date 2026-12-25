@@ -947,13 +947,15 @@ public sealed class LinkedBatchSyncTests
         // the threads in the order they asked (ADR-0092), so with two threads that refresh, two segments are committed between any
         // two steps of the merge — work for a step with usermerge 2. A merge that ended only with a step that found nothing left
         // did not end while they refreshed (seen: 16,465 steps in 45 seconds, and no end)
+        // the row the sync has to bring in changes before the threads start: a write of the application goes past the write lock of
+        // LUI, and beside threads that take the file one after the other it would wait for the file itself, for as long as they go on
+        Run(database, "UPDATE tag SET name = 'torte' WHERE id = 7;");
         using var stop = new CancellationTokenSource();
         var refreshed = new StrongBox<int>();
         var refreshing = RefreshWithoutAPause(tags, writers, rows: 20_000, refreshed, stop.Token);
         try
         {
             await Refreshed(refreshed, writers * 4, refreshing);
-            Run(database, "UPDATE tag SET name = 'torte' WHERE id = 7;");
             var sync = Task.Run(() => tags.Sync(new LuiSyncOptions { BatchSize = 2_000 }), TestContext.Current.CancellationToken);
             await sync.WaitAsync(TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken);
 
