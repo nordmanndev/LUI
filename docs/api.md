@@ -1014,7 +1014,7 @@ The report of a `Sync` of a linked index:
   of the previous state goes. A row that the application deletes *during* the sync, in a range that is done, is removed by the triggers'
   outbox (`ApplyPending()`) or by the next sync: **create the triggers before the first sync** — what `Initialize()` does by its order.
 - **The merge, in steps.** FTS5's automatic merge is off while a batch loads and back on before its commit. At the end the search index is
-  merged by FTS5's `merge` command in steps of 4,096 pages, each in a transaction of its own, until a step reports that nothing is left —
+  merged by FTS5's `merge` command in steps of 4,096 pages, each in a transaction of its own, until a step reports that nothing is left or the steps are used up —
   not by one `optimize`, which over a large index is one long write transaction. Beside threads that refresh without a pause a step can
   always find work; the merge then ends after the steps that the size of the file sets, and a few small segments stay beside the merged
   index until the next sync or `Optimize()`. The transaction of the last step clears

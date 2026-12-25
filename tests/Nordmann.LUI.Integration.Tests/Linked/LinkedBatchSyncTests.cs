@@ -944,17 +944,17 @@ public sealed class LinkedBatchSyncTests
         {
             if (string.Equals(phase, "merge", StringComparison.Ordinal) && ++steps <= most)
             {
-                tags.Refresh(1 + (2 * steps));
-                tags.Refresh(2 + (2 * steps));
+                tags.Refresh(101 + (2 * steps));
+                tags.Refresh(102 + (2 * steps));
             }
         };
 
         tags.Sync(new LuiSyncOptions { BatchSize = 2_000 });
 
         steps.ShouldBeLessThanOrEqualTo(most, $"the merge beside a file of {file} pages ended");
-        steps.ShouldBeGreaterThan(2, "the refreshes were work for the steps: the merge did not end with a step that found nothing left");
+        Entries(database, "SELECT count(DISTINCT segid) FROM lui_tags_fts_idx").ShouldBeGreaterThan(
+            1, "the refreshes were work for the steps: a merge that ends with a step that found nothing left leaves one segment");
         tags.NeedsInitialSync.ShouldBeFalse("the last step of the merge cleared the flag");
-        catalog.Database.AfterSyncTransaction = null;
         AfterTheRefreshes(database, catalog, tags);
     }
 
@@ -992,6 +992,7 @@ public sealed class LinkedBatchSyncTests
         // the threads in the order they asked (ADR-0092), so with two threads that refresh, two segments are committed between any
         // two steps of the merge — work for a step with usermerge 2. A merge that ended only with a step that found nothing left
         // did not end while they refreshed (seen: 16,465 steps in 45 seconds, and no end)
+        //
         // the row the sync has to bring in changes before the threads start: a write of the application goes past the write lock of
         // LUI, and beside threads that take the file one after the other it would wait for the file itself, for as long as they go on
         Run(database, "UPDATE tag SET name = 'torte' WHERE id = 7;");
@@ -1011,8 +1012,10 @@ public sealed class LinkedBatchSyncTests
         }
         finally
         {
-            // a thread that failed is not allowed to cover what the test found: its exception is looked at after the assertions
+            // a thread that failed is not allowed to cover what the test found: its exception is looked at after the assertions.
+            // A sync that is still running is cancelled before its token is disposed
             await stop.CancelAsync();
+            await tooMany.CancelAsync();
             await Task.WhenAll(refreshing).ContinueWith(_ => { }, TestContext.Current.CancellationToken, TaskContinuationOptions.None, TaskScheduler.Default);
         }
 
@@ -1022,7 +1025,7 @@ public sealed class LinkedBatchSyncTests
 
     private static void AfterTheRefreshes(TestDatabase database, LuiCatalog catalog, LuiLinkedIndex<long> tags)
     {
-        // the lease went with the last step: the next sync takes it, and with the threads gone its merge leaves one segment
+        // the lease went with the last step: the next sync takes it, and with nothing refreshed beside it its merge leaves one segment
         tags.Search("torte").Hits.Select(hit => hit.Key).ShouldContain(7L);
         catalog.Database.AfterSyncTransaction = null;
         tags.Sync(new LuiSyncOptions { BatchSize = 2_000 });
