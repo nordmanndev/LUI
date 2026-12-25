@@ -70,6 +70,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   packages, together. **The bundled SQLite moves with it, from 3.53.3 to 3.54.0** (`SQLitePCLRaw` 2.1.13 to 2.1.14). LUI folds the
   characters as before (ADR-0091), and no index has to be built again, except as 0.7.1 says. The public API does not move.
 
+### Fixed
+
+- **A sync of a linked index ends while threads refresh without a pause** (#428). The merge at the end of the sync ended only
+  with a step that found nothing left to merge. Two or more threads that call `Refresh` on the index all the
+  time commit new segments between any two steps, so every step had work: the sync did not end while they went on (seen: 16,465
+  steps in 45 seconds), kept its lease and left `NeedsInitialSync` as it was. The merge now also ends after a number of steps
+  that the size of the file sets, as the merge of an embedded index does (ADR-0093); the two share one rule. What the refreshes
+  wrote beside the merged index stays in a few small segments, which the next sync or `Optimize()` takes in. No change of the
+  file format or of the public API.
+
 ## [0.7.1] — 2026-12-22
 
 A patch for one fault: **LUI opens a catalog with SQLite 3.54**, which `Microsoft.Data.Sqlite` 10.0.16 brings. The public API, the

@@ -8,6 +8,7 @@
 - **Amends:** [0016](./0016-sync-check-rebuild.md) — the merge at the end of an embedded sync and `Optimize()` of an embedded index are no
   longer one `optimize` of FTS5
 - **Affects:**
+  - `src/Nordmann.LUI/Indexes/MergeSteps.cs` (new, #428: the steps and their end, shared with the linked sync)
   - `src/Nordmann.LUI/Indexes/EmbeddedMerge.cs` (new: the merge in steps), `EmbeddedSync.cs` (the end of a sync), `EmbeddedCheck.cs` (`Optimize`)
   - `tests/Nordmann.LUI.Integration.Tests/Embedded/EmbeddedMergeTests.cs` (new), the recorded statements of the embedded indexes,
     `tools/mutation-check.sh` (ten mutations)
@@ -101,7 +102,9 @@ pages is 16 MB, and a search index of 14 MB is merged in one of them — one tra
    bytes of the file over 4,000 bytes and over the leaves of a step, and sixteen more: after them the merge the first step began
    is through. What writers left beside the merged index stays — a few small segments, which the next merge takes in. (The first
    form counted the pages of the file. In a file with pages of 16 KB a merge then ended before it was through with no writer
-   beside it — 26 segments after a first sync of 250,000 entries, round 2 of the review.)
+   beside it — 26 segments after a first sync of 250,000 entries, round 2 of the review.) **Since issue #428** the steps and
+   their end are a class of their own, `src/Nordmann.LUI/Indexes/MergeSteps.cs`, which the merge of a linked sync uses as
+   well: it did not end beside two threads that refresh without a pause, for the same reason.
 4. **A step is 1,024 pages**, about 4 MB: the size from which SQLite checkpoints the log on its own. Smaller steps do not make the
    log smaller; larger ones make it larger.
 5. **An embedded sync merges when it changed anything** (`Added + Changed + Removed > 0`), **as before, and down to one segment.**

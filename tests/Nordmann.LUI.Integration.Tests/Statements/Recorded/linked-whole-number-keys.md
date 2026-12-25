@@ -532,6 +532,14 @@ INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('usermerge', 2);
 ```
 
 ```sql
+PRAGMA page_count;
+```
+
+```sql
+PRAGMA page_size;
+```
+
+```sql
 SELECT total_changes();
 ```
 
@@ -830,6 +838,14 @@ SEARCH lui_tags_entries USING INDEX lui_tags_entries_sync_generation (sync_gener
 
 ```sql
 INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('usermerge', 2);
+```
+
+```sql
+PRAGMA page_count;
+```
+
+```sql
+PRAGMA page_size;
 ```
 
 ```sql
@@ -1137,6 +1153,14 @@ SEARCH lui_tags_entries USING INTEGER PRIMARY KEY (rowid=?)
 
 ```sql
 INSERT INTO lui_tags_fts(lui_tags_fts, rank) VALUES ('usermerge', 2);
+```
+
+```sql
+PRAGMA page_count;
+```
+
+```sql
+PRAGMA page_size;
 ```
 
 ```sql

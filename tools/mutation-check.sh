@@ -705,30 +705,36 @@ expect_caught "optimize-of-an-embedded-index-is-one-transaction" "${INTEGRATION_
   "sed -i 's/        new EmbeddedMerge(database, source, guard).Run(writer);/        using (database.EnterWriter()) { Execute(writer, null, source.OptimizeSql); }/' src/Nordmann.LUI/Indexes/EmbeddedCheck.cs"
 expect_caught "a-step-of-the-embedded-merge-ignores-its-pages" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~EmbeddedMergeTests.The_merge_of_a_sync_runs_in_steps_each_in_a_transaction_of_its_own" \
-  "sed -i 's/            merge.Parameters.AddWithValue(\"\$pages\", pages);/            merge.Parameters.AddWithValue(\"\$pages\", 1_000_000);/' src/Nordmann.LUI/Indexes/EmbeddedMerge.cs"
+  "sed -i 's/            merge.Parameters.AddWithValue(\"\$pages\", pages);/            merge.Parameters.AddWithValue(\"\$pages\", 1_000_000);/' src/Nordmann.LUI/Indexes/MergeSteps.cs"
 expect_caught "the-embedded-merge-stops-after-one-step" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~EmbeddedMergeTests.A_sync_that_changed_one_entry_merges_its_segment_and_the_merged_index_into_one" \
-  "sed -i 's/        return Total(connection, transaction) - before <= 1;/        return Total(connection, transaction) - before <= 1_000_000_000;/' src/Nordmann.LUI/Indexes/EmbeddedMerge.cs"
+  "sed -i 's/        return Total(connection, transaction) - before <= 1;/        return Total(connection, transaction) - before <= 1_000_000_000;/' src/Nordmann.LUI/Indexes/MergeSteps.cs"
 expect_caught "the-embedded-merge-holds-the-write-lock-between-its-steps" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~EmbeddedMergeTests.A_write_of_another_thread_between_the_steps_of_the_merge_gets_the_lock_and_the_merge_ends" \
-  "sed -i 's/        var pages = database.MergePages ?? DefaultPages;/        using var held = database.EnterWriter();\n        var pages = database.MergePages ?? DefaultPages;/' src/Nordmann.LUI/Indexes/EmbeddedMerge.cs"
+  "sed -i 's/        var steps = new MergeSteps(source.FtsTable, database.MergePages ?? DefaultPages);/        using var held = database.EnterWriter();\n        var steps = new MergeSteps(source.FtsTable, database.MergePages ?? DefaultPages);/' src/Nordmann.LUI/Indexes/EmbeddedMerge.cs"
 expect_caught "the-embedded-merge-starts-over-on-every-step" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~EmbeddedMergeTests.A_write_of_another_thread_between_the_steps_of_the_merge_gets_the_lock_and_the_merge_ends" \
-  "sed -i 's/first ? LinkedSource.MergeSql(source.FtsTable) : LinkedSource.LevelMergeSql(source.FtsTable)/LinkedSource.MergeSql(source.FtsTable)/' src/Nordmann.LUI/Indexes/EmbeddedMerge.cs"
+  "sed -i 's/_first ? LinkedSource.MergeSql(ftsTable) : LinkedSource.LevelMergeSql(ftsTable)/LinkedSource.MergeSql(ftsTable)/' src/Nordmann.LUI/Indexes/MergeSteps.cs"
 expect_caught "the-embedded-merge-leaves-usermerge-as-it-is" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~EmbeddedMergeTests.A_merge_of_two_segments_that_two_writes_come_beside_is_gone_on_with_to_its_end" \
-  "sed -i '/                    Execute(writer, transaction, LinkedSource.UserMergeSql(source.FtsTable));/d' src/Nordmann.LUI/Indexes/EmbeddedMerge.cs"
+  "sed -i '/            Execute(connection, transaction, LinkedSource.UserMergeSql(ftsTable));/d' src/Nordmann.LUI/Indexes/MergeSteps.cs"
 expect_caught "the-embedded-merge-counts-its-steps-by-the-pages-of-the-file" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~EmbeddedMergeTests.A_merge_goes_to_its_end_in_a_file_of_any_page_size" \
-  "sed -i 's/\"PRAGMA page_count;\") \* Scalar(connection, transaction, \"PRAGMA page_size;\");/\"PRAGMA page_count;\") * LeafBytes;/' src/Nordmann.LUI/Indexes/EmbeddedMerge.cs"
+  "sed -i 's/\"PRAGMA page_count;\") \* Scalar(connection, transaction, \"PRAGMA page_size;\");/\"PRAGMA page_count;\") * LeafBytes;/' src/Nordmann.LUI/Indexes/MergeSteps.cs"
 
 expect_caught "the-embedded-merge-takes-a-quarter-of-its-steps" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~EmbeddedMergeTests.A_merge_goes_to_its_end_when_the_search_index_is_a_large_part_of_the_file" \
-  "sed -i 's|return (bytes / LeafBytes / pages) + StepsBeside;|return (bytes / LeafBytes / pages / 4) + StepsBeside;|' src/Nordmann.LUI/Indexes/EmbeddedMerge.cs"
+  "sed -i 's|return (bytes / LeafBytes / pages) + StepsBeside;|return (bytes / LeafBytes / pages / 4) + StepsBeside;|' src/Nordmann.LUI/Indexes/MergeSteps.cs"
 
 expect_caught "the-embedded-merge-ends-only-with-a-step-that-finds-nothing-left" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~EmbeddedMergeTests.A_merge_ends_while_threads_write_single_entries_without_a_pause" \
-  "sed -i 's/|| ++steps >= most;/|| ++steps >= long.MaxValue;/' src/Nordmann.LUI/Indexes/EmbeddedMerge.cs"
+  "sed -i 's/|| ++_steps >= _most;/|| ++_steps >= long.MaxValue;/' src/Nordmann.LUI/Indexes/MergeSteps.cs"
+
+# The same rule ends the merge of a linked sync (issue #428): two refreshes between any two steps are work for every step. The test
+# refreshes in the hook after a step, without threads: whether threads line their commits up that way is luck, and a mutation needs none.
+expect_caught "the-merge-of-a-linked-sync-ends-only-with-a-step-that-finds-nothing-left" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedBatchSyncTests.A_sync_ends_when_two_rows_are_refreshed_after_every_step_of_its_merge" \
+  "sed -i 's/|| ++_steps >= _most;/|| ++_steps >= long.MaxValue;/' src/Nordmann.LUI/Indexes/MergeSteps.cs"
 
 # 26d. An action is used by its tag again (issue #74, ADR-0047): a tag can be moved by whoever owns the action, a
 #      commit cannot. The guard of the workflows has to name it. The pattern names no commit and no version: the pins
@@ -1249,7 +1255,7 @@ expect_caught "a-batch-of-the-sync-is-not-guarded" "${INTEGRATION_PROJECT}" \
 # 35zr. The merge ends after its first step (issue #271, ADR-0077): an index that was written in a hundred segments stays in a hundred segments, and the flag is cleared by a step that was not the last.
 expect_caught "the-merge-stops-after-one-step" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedBatchSyncTests.The_merge_is_done_when_the_sync_returns_and_the_flag_is_cleared_by_its_last_step" \
-  "sed -i 's/        return Total(connection, transaction) - before <= 1;/        return Total(connection, transaction) - before <= 1_000_000_000;/' src/Nordmann.LUI/Indexes/LinkedSync.cs"
+  "sed -i 's/        return Total(connection, transaction) - before <= 1;/        return Total(connection, transaction) - before <= 1_000_000_000;/' src/Nordmann.LUI/Indexes/MergeSteps.cs"
 
 # 35zs. A single refresh writes generation 0 (issue #271, ADR-0077): the row that a refresh wrote beside a sync is removed with the old generation at its end.
 expect_caught "a-refresh-writes-the-wrong-generation" "${INTEGRATION_PROJECT}" \
@@ -1649,13 +1655,13 @@ expect_caught "the-merge-of-a-sync-leaves-several-segments" "${INTEGRATION_PROJE
 #      an application that writes more often than the merge needs steps keeps the sync from ever ending.
 expect_caught "every-step-of-the-merge-is-negative" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedBatchSyncTests.A_refresh_between_the_steps_of_the_merge_does_not_keep_the_sync_from_ending" \
-  "sed -i '/^                first = false;\$/d' src/Nordmann.LUI/Indexes/LinkedSync.cs"
+  "sed -i '/^        _first = false;\$/d' src/Nordmann.LUI/Indexes/MergeSteps.cs"
 
 # 38c. The merge keeps FTS5's usermerge of 4 (issue #298, fourth review of #315): a level of two or three segments that refreshes commit beside the merge
 #      in progress is taken first, found too small, and a step says nothing is left with the merge unfinished — the sync ends with five segments.
 expect_caught "the-merge-keeps-a-usermerge-of-four" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedBatchSyncTests.A_merge_that_a_refresh_leaves_fewer_segments_beside_than_it_merges_is_gone_on_with_to_its_end" \
-  "sed -i '/^                    Execute(connection, transaction, LinkedSource.UserMergeSql(_source.FtsTable));\$/d' src/Nordmann.LUI/Indexes/LinkedSync.cs"
+  "sed -i '/^            Execute(connection, transaction, LinkedSource.UserMergeSql(ftsTable));\$/d' src/Nordmann.LUI/Indexes/MergeSteps.cs"
 
 # 38d. A sync takes a row whose text changed for an unchanged one (issue #298, ADR-0081): the prefix keys and the weight stay, only the fingerprint of the
 #      text tells the change — without it the search entry of the old text stays, whole-number keys and text keys alike.

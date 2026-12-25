@@ -597,30 +597,24 @@ internal sealed class LinkedSync
     /// set by the first step, so that a level of two or three segments that another writer (a refresh, <c>ApplyPending</c>) commits
     /// beside it is merged too and is never taken for "nothing left" while the merge is unfinished. A negative number on every step can
     /// start the merge over when another writer commits a segment between two steps (reviews of #315); a positive one goes on with it and
-    /// leaves at most one segment of the writer per level beside it. The step that finds nothing
-    /// left is the last one of the sync: in its transaction the sync is complete — <c>NeedsInitialSync</c> is cleared, the lease is
+    /// leaves at most one segment of the writer per level beside it. The steps and their end are in one place for both kinds of
+    /// index (<see cref="MergeSteps"/>): the merge is through when a step finds nothing left, or after as many steps as the bytes of
+    /// the file take — the rule that ends it beside threads that refresh without a pause (issue #428). The step it is through with
+    /// is the last one of the sync: in its transaction the sync is complete — <c>NeedsInitialSync</c> is cleared, the lease is
     /// released — or none of it is.
     /// </summary>
     private void Merge(SqliteConnection writer, LuiSyncOptions options, CancellationToken cancellationToken)
     {
-        var pages = _database.MergePages ?? DefaultMergePages;
-        var first = true;
+        var steps = new MergeSteps(_source.FtsTable, _database.MergePages ?? DefaultMergePages);
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var done = false;
             InTransaction(writer, "merge", ownsTheLease: true, (connection, transaction) =>
             {
-                if (first)
-                {
-                    // the positive steps merge a level from two segments on: a few segments that other writers commit beside the merge
-                    // the first step began do not end it early (one rare case aside: a merge of a single segment beside a single new one)
-                    Execute(connection, transaction, LinkedSource.UserMergeSql(_source.FtsTable));
-                }
-
-                var sql = first ? LinkedSource.MergeSql(_source.FtsTable) : LinkedSource.LevelMergeSql(_source.FtsTable);
-                first = false;
-                if (MergeStep(connection, transaction, sql, pages))
+                // through: a step found nothing left, or the merge took the steps that the bytes of the file allow (MergeSteps) — the
+                // rule that ends it beside threads that refresh without a pause (issue #428)
+                if (steps.Step(connection, transaction))
                 {
                     Complete(connection, transaction);
                     done = true;
@@ -637,20 +631,6 @@ internal sealed class LinkedSync
         }
     }
 
-    /// <summary>One step of a merge; whether it found nothing left.</summary>
-    private static bool MergeStep(SqliteConnection connection, SqliteTransaction transaction, string sql, int pages)
-    {
-        // FTS5 does its work in its own tables: what it changed shows in total_changes(), not in changes() (LinkedMergeStepTests)
-        var before = Total(connection, transaction);
-        using (var merge = Command(connection, transaction, sql))
-        {
-            merge.Parameters.AddWithValue("$pages", pages);
-            merge.ExecuteNonQuery();
-        }
-
-        return Total(connection, transaction) - before <= 1;
-    }
-
     /// <summary>The end of the sync, in the transaction of its last step: the flag, the count of the report and the lease commit together.</summary>
     private void Complete(SqliteConnection connection, SqliteTransaction transaction)
     {
@@ -662,9 +642,6 @@ internal sealed class LinkedSync
 
         ReleaseIn(connection, transaction);
     }
-
-    private static long Total(SqliteConnection connection, SqliteTransaction transaction) =>
-        Count(connection, transaction, LinkedSource.TotalChangesSql);
 
     private static long Count(SqliteConnection connection, SqliteTransaction transaction, string sql)
     {
