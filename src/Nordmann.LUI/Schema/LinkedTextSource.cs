@@ -112,15 +112,16 @@ internal sealed class LinkedTextSource : LinkedSource
         + $"AND NOT EXISTS (SELECT 1 FROM {ContentTable} h WHERE {Key} = s.key AND {Indexable}));";
 
     internal override string BatchDropUnreachedEntriesSql =>
-        $"DELETE FROM {EntryTable} WHERE {EntriesOfTheBatch("key")} AND {WrittenBesideTheSync("sync_generation")} "
-        + $"AND NOT EXISTS (SELECT 1 FROM {ContentTable} h WHERE {Key} = {EntryTable}.key AND {Indexable});";
+        $"DELETE FROM {EntryTable} WHERE doc_id IN (SELECT s.doc_id FROM {EntryTable} s WHERE {EntriesOfTheBatch("s.key")} AND {WrittenBesideTheSync("s.sync_generation")} "
+        + $"AND NOT EXISTS (SELECT 1 FROM {ContentTable} h WHERE {Key} = s.key AND {Indexable}));";
 
     /// <summary>
     /// The entries of the range of a batch that a refresh wrote beside the sync (<c>sync_generation = -$gen</c>), read by their key.
     /// The index on the generation holds LUI's number of an entry and not its key: a statement that went through it read every entry
     /// written beside the sync so far, in every batch (issue #430) — the <c>+</c> keeps SQLite from it, and the entries of the
     /// range are read by the index on the key. That is some ten thousand entries a batch whether one was refreshed or not, so the
-    /// statement first asks the index on the generation whether there is such an entry at all: beside most syncs there is none.
+    /// statement first asks the index on the generation whether there is such an entry at all: beside most syncs there is none, and
+    /// the range is not read. Both statements select the entries in a subquery, where SQLite makes that question the outer loop.
     /// </summary>
     private string WrittenBesideTheSync(string generation) =>
         $"+{generation} = -$gen AND EXISTS (SELECT 1 FROM {EntryTable} g WHERE g.sync_generation = -$gen)";

@@ -467,28 +467,31 @@ than between the sides; the statement itself is 3.5 s shorter there too.
 #### The entries a refresh wrote beside the sync (issue #430)
 
 The first two statements of a batch drop the entries of its range that a `Refresh` or `ApplyPending` wrote beside the running
-sync and whose row is gone since. Such an entry carries the generation of the sync, negative, until the batch of its range comes.
-With text keys the two statements went through the index on the generation, which holds LUI's number of an entry and not its
-key: every batch read every entry written beside the sync that no batch had reached yet. They now read the entries of the range
-of the batch by their key — and ask the index on the generation first whether there is such an entry at all. The table of
-1,000,000 rows with a text key as above, single-word, batch 10,000 (100 batches), nothing changed in the table; after the first
-transaction of the sync, rows spread evenly over the table are refreshed (`RefreshMany`, 10,000 a call), and the time of the two
-statements is taken around their execution. The time of the refreshes themselves is not in the time of the sync. One session,
-the container of this round, 4 cores, Release, two runs each (before / after):
+sync and whose row is gone since. Such an entry carries the generation of the sync, negative — until the batch of its range
+comes, or to the end of the sync when its range was done already. With text keys the two statements went through the index on
+the generation, which holds LUI's number of an entry and not its key: every batch read every entry written beside the sync so
+far that still carried that mark. They now ask the index on the generation whether there is such an entry at all, and only then
+read the entries of the range of the batch, by their key. The table of 1,000,000 rows with a text key as above, single-word,
+batch 10,000 (100 batches), nothing changed in the table; after the first transaction of the sync, rows spread evenly over the
+whole table are refreshed (`RefreshMany`, 10,000 a call), and the time of the two statements is taken around their execution.
+The time of the refreshes themselves is not in the time of the sync. One session, the container of this round, 4 cores, Release,
+two runs each (before / after):
 
 | Rows refreshed beside the sync | Sync, before | Sync, after | The two statements over all batches, before | The two statements, after | Their first · middle · last batch, before | Their batches, after |
 |---:|---:|---:|---:|---:|---:|---:|
-| 0 | 4.5 / 4.6 s | 4.5 / 4.3 s | 0.01 / 0.01 s | 0.07 / 0.07 s | 0.2 · 0.1 · 0.1 ms | 0.6 · 0.6 · 0.6 ms |
-| 10,000 | 6.5 / 7.0 s | 5.7 / 5.4 s | 1.4 / 1.5 s | 0.23 / 0.22 s | 26 · 13 · 0.6 ms | 2.0 · 2.4 · 2.0 ms |
-| 100,000 | 9.7 / 10.7 s | 6.1 / 6.4 s | 4.1 / 4.6 s | 0.39 / 0.41 s | 75 · 60 · 2.6 ms | 3.4 · 3.3 · 3.2 ms |
-| 300,000 | 13.9 / 15.2 s | 6.3 / 7.1 s | 8.1 / 8.8 s | 0.68 / 0.81 s | 222 · 71 · 0.2 ms | 10.5 · 10.2 · 0.8 ms |
+| 0 | 4.4 / 4.5 s | 4.7 / 4.4 s | 0.01 / 0.01 s | 0.02 / 0.02 s | 0.1 · 0.1 · 0.1 ms | 0.2 · 0.1 · 0.2 ms |
+| 100 | 5.6 / 5.8 s | 6.5 / 5.5 s | 0.03 / 0.03 s | 0.21 / 0.19 s | 0.6 · 0.3 · 0.1 ms | 2.8 · 1.6 · 2.8 ms |
+| 10,000 | 7.3 / 6.8 s | 6.5 / 6.4 s | 1.5 / 1.5 s | 0.26 / 0.24 s | 26 · 14 · 0.5 ms | 3.2 · 2.4 · 3.2 ms |
+| 100,000 | 11.0 / 11.2 s | 6.1 / 6.3 s | 4.7 / 4.6 s | 0.38 / 0.41 s | 80 · 41 · 3.8 ms | 3.3 · 3.3 · 3.0 ms |
+| 300,000 | 17.1 / 13.7 s | 6.6 / 6.5 s | 10.9 / 8.5 s | 0.72 / 0.69 s | 251 · 82 · 6.5 ms | 10.4 · 6.3 · 6.2 ms |
 
 (The three batch times are of the first run.) Before, the time of the two statements grew with the rows refreshed beside the
 sync — at 300,000 it was more than half of the sync — and fell from batch to batch as the sync reached them. After, a batch
-reads the entries of its range once, 2 to 10 ms. Beside a sync without a refresh the two statements cost 0.6 ms a batch instead
-of 0.1 ms, 0.06 s of a sync of a million rows; without the question to the index on the generation it was 2 ms a batch (0.2 s).
-Tables with whole-number keys are not affected: there the index on the generation ends with the key, and the plan reads the
-range of the batch only.
+reads the entries of its range once: 2 to 3 ms, and what it finds there on top. Beside a sync without a refresh nothing is read,
+as before. **The price is a sync beside which only a few rows are refreshed**: one entry written beside the sync is enough for
+every later batch to read its range, 2 ms a batch — 0.2 s of a sync of a million rows where it was 0.03 s. The two forms cost
+the same at about one refreshed row in a hundred. Tables with whole-number keys are not affected: there the index on the
+generation ends with the key, and the plan reads the range of the batch only.
 
 ### The batch
 

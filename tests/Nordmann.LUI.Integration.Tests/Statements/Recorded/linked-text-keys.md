@@ -386,17 +386,18 @@ LIST SUBQUERY 3
 ```
 
 ```sql
-DELETE FROM lui_tags_entries WHERE key > $from AND key <= $to AND +sync_generation = -$gen AND EXISTS (SELECT 1 FROM lui_tags_entries g WHERE g.sync_generation = -$gen) AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" COLLATE BINARY = lui_tags_entries.key AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '');
+DELETE FROM lui_tags_entries WHERE doc_id IN (SELECT s.doc_id FROM lui_tags_entries s WHERE s.key > $from AND s.key <= $to AND +s.sync_generation = -$gen AND EXISTS (SELECT 1 FROM lui_tags_entries g WHERE g.sync_generation = -$gen) AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" COLLATE BINARY = s.key AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> ''));
 ```
 
 Runs 4 times.
 
 ```text
-SEARCH lui_tags_entries USING INDEX sqlite_autoindex_lui_tags_entries_1 (key>? AND key<?)
-SCALAR SUBQUERY 1
-  SEARCH g USING COVERING INDEX lui_tags_entries_sync_generation (sync_generation=?)
-CORRELATED SCALAR SUBQUERY 2
-  SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
+SEARCH lui_tags_entries USING INTEGER PRIMARY KEY (rowid=?)
+LIST SUBQUERY 3
+  SEARCH g EXISTS USING COVERING INDEX lui_tags_entries_sync_generation (sync_generation=?)
+  SEARCH s USING INDEX sqlite_autoindex_lui_tags_entries_1 (key>? AND key<?)
+  CORRELATED SCALAR SUBQUERY 2
+    SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
 ```
 
 ```sql
@@ -716,17 +717,18 @@ LIST SUBQUERY 3
 ```
 
 ```sql
-DELETE FROM lui_tags_entries WHERE key > $from AND key <= $to AND +sync_generation = -$gen AND EXISTS (SELECT 1 FROM lui_tags_entries g WHERE g.sync_generation = -$gen) AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" COLLATE BINARY = lui_tags_entries.key AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '');
+DELETE FROM lui_tags_entries WHERE doc_id IN (SELECT s.doc_id FROM lui_tags_entries s WHERE s.key > $from AND s.key <= $to AND +s.sync_generation = -$gen AND EXISTS (SELECT 1 FROM lui_tags_entries g WHERE g.sync_generation = -$gen) AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" COLLATE BINARY = s.key AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> ''));
 ```
 
 Runs 4 times.
 
 ```text
-SEARCH lui_tags_entries USING INDEX sqlite_autoindex_lui_tags_entries_1 (key>? AND key<?)
-SCALAR SUBQUERY 1
-  SEARCH g USING COVERING INDEX lui_tags_entries_sync_generation (sync_generation=?)
-CORRELATED SCALAR SUBQUERY 2
-  SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
+SEARCH lui_tags_entries USING INTEGER PRIMARY KEY (rowid=?)
+LIST SUBQUERY 3
+  SEARCH g EXISTS USING COVERING INDEX lui_tags_entries_sync_generation (sync_generation=?)
+  SEARCH s USING INDEX sqlite_autoindex_lui_tags_entries_1 (key>? AND key<?)
+  CORRELATED SCALAR SUBQUERY 2
+    SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
 ```
 
 ```sql
@@ -1034,17 +1036,18 @@ LIST SUBQUERY 3
 ```
 
 ```sql
-DELETE FROM lui_tags_entries WHERE key > $from AND key <= $to AND +sync_generation = -$gen AND EXISTS (SELECT 1 FROM lui_tags_entries g WHERE g.sync_generation = -$gen) AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" COLLATE BINARY = lui_tags_entries.key AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '');
+DELETE FROM lui_tags_entries WHERE doc_id IN (SELECT s.doc_id FROM lui_tags_entries s WHERE s.key > $from AND s.key <= $to AND +s.sync_generation = -$gen AND EXISTS (SELECT 1 FROM lui_tags_entries g WHERE g.sync_generation = -$gen) AND NOT EXISTS (SELECT 1 FROM "tag" h WHERE h."id" COLLATE BINARY = s.key AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> ''));
 ```
 
 Runs 4 times.
 
 ```text
-SEARCH lui_tags_entries USING INDEX sqlite_autoindex_lui_tags_entries_1 (key>? AND key<?)
-SCALAR SUBQUERY 1
-  SEARCH g USING COVERING INDEX lui_tags_entries_sync_generation (sync_generation=?)
-CORRELATED SCALAR SUBQUERY 2
-  SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
+SEARCH lui_tags_entries USING INTEGER PRIMARY KEY (rowid=?)
+LIST SUBQUERY 3
+  SEARCH g EXISTS USING COVERING INDEX lui_tags_entries_sync_generation (sync_generation=?)
+  SEARCH s USING INDEX sqlite_autoindex_lui_tags_entries_1 (key>? AND key<?)
+  CORRELATED SCALAR SUBQUERY 2
+    SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
 ```
 
 ```sql
