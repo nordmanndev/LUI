@@ -136,6 +136,9 @@ public sealed class StatementRecordTests
         record.Run("UpdatePriority", () => tags.UpdatePriority(1, LuiPriority.High)).ShouldBeTrue();
         record.Run("Remove", () => tags.Remove(1)).ShouldBeTrue();
         record.Run("UpsertMany", () => tags.UpsertMany(Entries(1, 30))).ShouldBe(30);
+        record.Run(
+            "UpdateWeightMany: twenty pairs or more, one statement for all of them",
+            () => tags.UpdateWeightMany(Enumerable.Range(1, 31).Select(key => KeyValuePair.Create((long)key, key)))).ShouldBe(30);
         InATransactionOfTheApplication(
             record,
             database,

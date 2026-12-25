@@ -678,19 +678,51 @@ expect_caught "the-hits-of-a-query-by-the-weight-alone-get-no-text" "${INTEGRATI
 #          out of its range; or commits what it wrote before it was cancelled.
 expect_caught "update-weight-many-counts-a-key-that-is-not-there" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~UpdateWeightManyTests.A_key_that_is_not_there_changes_nothing_and_is_not_counted" \
-  "sed -i '/private static int UpdateWeights(/,/return updated;/ s/if (statements.UpdateWeight(key, weight, transaction))/if (statements.UpdateWeight(key, weight, transaction) || true)/' src/Nordmann.LUI/Indexes/EmbeddedIndex.cs"
+  "sed -i '/private int WriteTheLast(/,/return updated;/ s/if (UpdateWeight(key, weight, transaction))/if (UpdateWeight(key, weight, transaction) || true)/' src/Nordmann.LUI/Writing/WriteStatements.cs"
 
 expect_caught "update-weight-many-takes-a-weight-out-of-its-range" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~UpdateWeightManyTests.A_weight_out_of_its_range_changes_nothing_in_the_own_transaction_of_the_call" \
-  "sed -i '/private static int UpdateWeights(/,/return updated;/ s/RowId.ValidateWeight(weight);//' src/Nordmann.LUI/Indexes/EmbeddedIndex.cs"
+  "sed -i '/internal int UpdateWeights(/,/return updated + WriteTheLast/ s/RowId.ValidateWeight(pair.Value);//' src/Nordmann.LUI/Writing/WriteStatements.cs"
 
 expect_caught "update-weight-many-is-not-cancelled" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~UpdateWeightManyTests.A_cancelled_call_changes_nothing" \
-  "sed -i '/private static int UpdateWeights(/,/return updated;/ s/cancellationToken.ThrowIfCancellationRequested();//' src/Nordmann.LUI/Indexes/EmbeddedIndex.cs"
+  "sed -i '/internal int UpdateWeights(/,/return updated + WriteTheLast/ s/cancellationToken.ThrowIfCancellationRequested();//' src/Nordmann.LUI/Writing/WriteStatements.cs"
 
 expect_caught "update-weight-many-does-not-check-the-index-in-a-transaction-of-the-application" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~StatementRecordTests.The_statements_of_an_embedded" \
-  "sed -i '/public int UpdateWeightMany(/,/return UpdateWeights(statements, weights, transaction, cancellationToken);/ s/CheckIn(transaction);//' src/Nordmann.LUI/Indexes/EmbeddedIndex.cs"
+  "sed -i '/public int UpdateWeightMany(/,/return statements.UpdateWeights(weights, transaction, keepWhatCame: true, cancellationToken);/ s/CheckIn(transaction);//' src/Nordmann.LUI/Indexes/EmbeddedIndex.cs"
+
+# 26c-2f. UpdateWeightMany in pieces (issue #435): a call of twenty pairs still runs a statement for each; the pairs after a full
+#          piece are a statement each; a key that comes again keeps its first weight, or counts once; the count takes every pair
+#          for an entry; the table is not emptied between two pieces; a piece is never full; in a transaction of the application
+#          the pairs of a piece that is not full are lost with a failure; the table of the call stays on the connection.
+PIECES="FullyQualifiedName~UpdateWeightManyPiecesTests"
+expect_caught "update-weight-many-runs-a-statement-each-for-twenty-pairs" "${INTEGRATION_PROJECT}" "${PIECES}.A_few_pairs_are_a_statement_each" \
+  "sed -i 's/if (batch.Began || piece.Count >= WeightBatch.FewWeights)/if (batch.Began || piece.Count > WeightBatch.FewWeights)/' src/Nordmann.LUI/Writing/WriteStatements.cs"
+
+expect_caught "update-weight-many-runs-a-statement-each-after-a-full-piece" "${INTEGRATION_PROJECT}" "${PIECES}.A_few_pairs_are_a_statement_each" \
+  "sed -i 's/if (batch.Began || piece.Count >= WeightBatch.FewWeights)/if (piece.Count >= WeightBatch.FewWeights)/' src/Nordmann.LUI/Writing/WriteStatements.cs"
+
+expect_caught "update-weight-many-never-writes-a-full-piece" "${INTEGRATION_PROJECT}" "${PIECES}.A_few_pairs_are_a_statement_each" \
+  "sed -i 's/if (piece.Count == WeightBatch.WeightsOfAPiece)/if (piece.Count == -1)/' src/Nordmann.LUI/Writing/WriteStatements.cs"
+
+expect_caught "a-key-that-comes-again-in-a-piece-keeps-its-first-weight" "${INTEGRATION_PROJECT}" "${PIECES}.The_call_writes_and_counts" \
+  "sed -i 's/DO UPDATE SET weight = excluded.weight, pairs = pairs + 1;/DO UPDATE SET pairs = pairs + 1;/' src/Nordmann.LUI/Schema/EmbeddedSource.cs"
+
+expect_caught "a-key-that-comes-again-in-a-piece-counts-once" "${INTEGRATION_PROJECT}" "${PIECES}.The_call_writes_and_counts" \
+  "sed -i 's/DO UPDATE SET weight = excluded.weight, pairs = pairs + 1;/DO UPDATE SET weight = excluded.weight;/' src/Nordmann.LUI/Schema/EmbeddedSource.cs"
+
+expect_caught "the-count-of-a-piece-takes-a-key-that-is-not-there" "${INTEGRATION_PROJECT}" "${PIECES}.The_call_writes_and_counts" \
+  "sed -i 's/FROM {weights} w JOIN {ContentTable} c ON c.key = w.key;/FROM {weights} w LEFT JOIN {ContentTable} c ON c.key = w.key;/' src/Nordmann.LUI/Schema/EmbeddedSource.cs"
+
+expect_caught "the-table-of-the-weights-is-not-emptied-between-two-pieces" "${INTEGRATION_PROJECT}" "${PIECES}.The_call_writes_and_counts" \
+  "sed -i 's/            _clear!.ExecuteNonQuery();//' src/Nordmann.LUI/Writing/WeightBatch.cs"
+
+expect_caught "a-failure-loses-the-pairs-of-a-piece-that-is-not-full" "${INTEGRATION_PROJECT}" "${PIECES}.In_a_transaction_of_the_application_the_pairs_before_a_failure" \
+  "sed -i 's/catch (Exception) when (keepWhatCame \&\& piece.Count is > 0 and < WeightBatch.WeightsOfAPiece)/catch (Exception) when (!keepWhatCame \&\& piece.Count is > 0 and < WeightBatch.WeightsOfAPiece)/' src/Nordmann.LUI/Writing/WriteStatements.cs"
+
+expect_caught "the-table-of-the-weights-stays-on-the-connection" "${INTEGRATION_PROJECT}" "${PIECES}" \
+  "sed -i 's/using var drop = Command(EmbeddedSource.DropTempSql(_table));/using var drop = Command(\"SELECT 1;\");/' src/Nordmann.LUI/Writing/WeightBatch.cs"
 
 # 26c-3. The merge of an embedded index is one transaction again, or its steps do not end where they should (issue #337,
 #        ADR-0093): one optimize holds the write lock for the whole search index and writes all of it to the log, whatever

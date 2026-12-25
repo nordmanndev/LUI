@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   nothing. Measured at 200,000 entries: 1,000 changes in 0.12 s instead of 0.31 s with 8.8 MB of log instead of 49.6 MB,
   100,000 changes in 7 s instead of 27 s with 46 MB instead of 4.8 GB. The call holds the lock of the writes while it runs, so
   very many weights are best passed in pieces. Nothing that exists changes.
+  A call of twenty pairs or more writes them with one statement for every 10,000 (#435), which halves what the search index
+  writes: 1,000 changes in 0.09 s, 10,000 in 0.5 s instead of 0.9 s, 100,000 in 4.3 s instead of 7 s. The result and the count
+  are the same.
 
 ### Changed
 

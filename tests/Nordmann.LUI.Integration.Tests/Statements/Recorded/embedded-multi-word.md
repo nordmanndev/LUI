@@ -299,6 +299,56 @@ Runs 30 times.
 COMMIT;
 ```
 
+## UpdateWeightMany: twenty pairs or more, one statement for all of them
+
+```sql
+BEGIN IMMEDIATE;
+```
+
+```sql
+PRAGMA schema_version;
+```
+
+```sql
+CREATE TEMP TABLE lui_weights_N (key TEXT PRIMARY KEY, weight INTEGER NOT NULL, pairs INTEGER NOT NULL) WITHOUT ROWID;
+```
+
+```sql
+INSERT INTO lui_weights_N(key, weight, pairs) VALUES ($key, $weight, 1) ON CONFLICT(key) DO UPDATE SET weight = excluded.weight, pairs = pairs + 1;
+```
+
+Runs 31 times.
+
+```sql
+SELECT coalesce(sum(w.pairs), 0) FROM lui_weights_N w JOIN lui_tags_content c ON c.key = w.key;
+```
+
+```text
+SCAN w
+SEARCH c USING COVERING INDEX sqlite_autoindex_lui_tags_content_1 (key=?)
+```
+
+```sql
+UPDATE lui_tags_content SET weight = w.weight FROM lui_weights_N w WHERE lui_tags_content.key = w.key;
+```
+
+```text
+SCAN w
+SEARCH lui_tags_content USING COVERING INDEX sqlite_autoindex_lui_tags_content_1 (key=?)
+```
+
+```sql
+DELETE FROM lui_weights_N;
+```
+
+```sql
+DROP TABLE IF EXISTS temp.lui_weights_N;
+```
+
+```sql
+COMMIT;
+```
+
 ## Upsert, UpdateWeight, UpdateWeightMany, UpdatePriority and Remove: in a transaction of the application, on its connection
 
 ```sql

@@ -134,8 +134,8 @@ internal sealed partial class StatementRecord
         return text.ToString();
     }
 
-    /// <summary>The names LUI counts up per process: the temporary tables of a sync and of a check.</summary>
-    [GeneratedRegex(@"lui_(?<kind>sync|check)_\d+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1_000)]
+    /// <summary>The names LUI counts up per process: the temporary tables of a sync, of a check and of a call of <c>UpdateWeightMany</c>.</summary>
+    [GeneratedRegex(@"lui_(?<kind>sync|check|weights)_\d+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1_000)]
     private static partial Regex CountedName();
 
     private void Open(string title)

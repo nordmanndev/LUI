@@ -62,6 +62,34 @@ internal sealed class EmbeddedSource : ContentSource
 
     internal string UpdateWeight => $"UPDATE {ContentTable} SET weight = $weight WHERE key = $key;";
 
+    // ---- the weights of many entries (ADR-0094, issue #435) ---------------------------------------------------------
+
+    /// <summary>
+    /// The table of a call of <c>UpdateWeightMany</c>, on its connection (a temporary table lives and dies with its connection): the
+    /// pairs of a piece of the call — a key once, with the weight of its last pair and the number of its pairs.
+    /// </summary>
+    internal static string CreateWeightsSql(string weights) =>
+        $"CREATE TEMP TABLE {weights} (key TEXT PRIMARY KEY, weight INTEGER NOT NULL, pairs INTEGER NOT NULL) WITHOUT ROWID;";
+
+    /// <summary>Notes the pair <c>($key, $weight)</c>: a key that comes again gets the weight of this pair and counts once more.</summary>
+    internal static string NoteWeightSql(string weights) =>
+        $"INSERT INTO {weights}(key, weight, pairs) VALUES ($key, $weight, 1) "
+        + "ON CONFLICT(key) DO UPDATE SET weight = excluded.weight, pairs = pairs + 1;";
+
+    /// <summary>How many of the noted pairs name an entry of the index — what a call of <c>UpdateWeight</c> for each would have answered with <c>true</c>.</summary>
+    internal string CountWeightsSql(string weights) =>
+        $"SELECT coalesce(sum(w.pairs), 0) FROM {weights} w JOIN {ContentTable} c ON c.key = w.key;";
+
+    /// <summary>
+    /// Gives every entry that has a noted pair its weight, in one statement: the search index then writes one segment for a change
+    /// where a statement for each change writes two (measured in issue #435).
+    /// </summary>
+    internal string UpdateWeightsSql(string weights) =>
+        $"UPDATE {ContentTable} SET weight = w.weight FROM {weights} w WHERE {ContentTable}.key = w.key;";
+
+    /// <summary>Empties the table of the call for its next piece.</summary>
+    internal static string ClearWeightsSql(string weights) => $"DELETE FROM {weights};";
+
     internal string UpdatePriority => $"UPDATE {ContentTable} SET priority = $priority WHERE key = $key;";
 
     internal string Remove => $"DELETE FROM {ContentTable} WHERE key = $key;";

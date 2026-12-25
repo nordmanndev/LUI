@@ -14,6 +14,14 @@
   - `docs/api.md`, `docs/benchmarks.md`, the CHANGELOG
 - **Issue:** #339
 
+> **Note (issue #435, 2026-12-25):** decision 3 says "the same statement". Since #435 a call of twenty pairs or more writes
+> them in pieces of 10,000, each with one statement for all its rows — the alternative "one statement for all rows" below,
+> measured again in `docs/benchmarks.md` ("Many weights in one statement"): 1.7 to 1.8 times as fast above 1,000 changes, one
+> segment for a change instead of two. Everything else of the decision holds as written: the range of the weight, the count
+> (a key that comes twice counts twice and gets its last weight), all or nothing in the transaction of the call, and in a
+> transaction of the application the pairs before a failure are part of it. The 7 to 8 seconds of the consequences are 4.
+> Fewer than twenty pairs run the statement of `UpdateWeight` for each, as before.
+
 ## Context
 
 The weight of an entry is a part of the rowid of its search entry (ADR-0006). That makes a query by the weight a read in the order

@@ -335,7 +335,7 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
             {
                 var statements = StatementsFor(transaction);
                 CheckIn(transaction);
-                return UpdateWeights(statements, weights, transaction, cancellationToken);
+                return statements.UpdateWeights(weights, transaction, keepWhatCame: true, cancellationToken);
             }
 
             // the lock of the writes for the whole batch, as UpsertMany holds it
@@ -344,7 +344,7 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
                 using var connection = _database.OpenConnection();
                 using var own = connection.BeginTransaction(deferred: false);
                 _guard?.Check(connection, own);
-                var updated = UpdateWeights(OwnStatements(connection), weights, own, cancellationToken);
+                var updated = OwnStatements(connection).UpdateWeights(weights, own, keepWhatCame: false, cancellationToken);
                 own.Commit();
                 return updated;
             }
@@ -353,26 +353,6 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
         {
             throw _database.ReadOnlyRefusal("changing the weights of entries", Name, exception);
         }
-    }
-
-    private static int UpdateWeights(
-        WriteStatements statements,
-        IEnumerable<KeyValuePair<string, int>> weights,
-        SqliteTransaction transaction,
-        CancellationToken cancellationToken)
-    {
-        var updated = 0;
-        foreach (var (key, weight) in weights)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            RowId.ValidateWeight(weight);
-            if (statements.UpdateWeight(key, weight, transaction))
-            {
-                updated++;
-            }
-        }
-
-        return updated;
     }
 
     public bool UpdatePriority(string key, LuiPriority priority, SqliteTransaction? transaction = null)

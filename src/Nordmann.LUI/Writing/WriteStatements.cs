@@ -49,6 +49,73 @@ internal sealed class WriteStatements(SqliteConnection connection, EmbeddedSourc
         }
     }
 
+    /// <summary>
+    /// The weights of many entries (ADR-0094): the pairs are taken in pieces of <see cref="WeightBatch.WeightsOfAPiece"/>, and a piece is one
+    /// statement for all its entries (<see cref="WeightBatch"/>, issue #435). Between two pieces the call can be cancelled, and
+    /// the table of the call never holds more than one piece. A call of fewer than <see cref="WeightBatch.FewWeights"/> pairs runs
+    /// the statement of <see cref="UpdateWeight"/> for each, which is faster for so few.
+    /// </summary>
+    /// <param name="weights">The pairs of a key and a weight.</param>
+    /// <param name="transaction">The transaction the statements run in.</param>
+    /// <param name="keepWhatCame">
+    /// In a transaction of the application the pairs before a failure are part of it (ADR-0094, decision 5): the pairs of the piece
+    /// that was not full yet are written before the failure goes on. In a transaction of the call itself nothing is kept, and
+    /// nothing is written for it.
+    /// </param>
+    /// <param name="cancellationToken">Asked before every pair.</param>
+    /// <returns>How many pairs named an entry of the index.</returns>
+    internal int UpdateWeights(
+        IEnumerable<KeyValuePair<string, int>> weights,
+        SqliteTransaction transaction,
+        bool keepWhatCame,
+        CancellationToken cancellationToken)
+    {
+        using var batch = new WeightBatch(connection, sql, transaction, gate);
+        var piece = new List<KeyValuePair<string, int>>();
+        var updated = 0;
+        try
+        {
+            foreach (var pair in weights)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                RowId.ValidateWeight(pair.Value);
+                piece.Add(pair);
+                if (piece.Count == WeightBatch.WeightsOfAPiece)
+                {
+                    updated += batch.Write(piece);
+                    piece.Clear();
+                }
+            }
+        }
+        catch (Exception) when (keepWhatCame && piece.Count is > 0 and < WeightBatch.WeightsOfAPiece)
+        {
+            WriteTheLast(batch, piece, transaction);
+            throw;
+        }
+
+        return updated + WriteTheLast(batch, piece, transaction);
+    }
+
+    /// <summary>The pairs after the last full piece: one statement for all of them, or one for each when the call has only a few.</summary>
+    private int WriteTheLast(WeightBatch batch, List<KeyValuePair<string, int>> piece, SqliteTransaction transaction)
+    {
+        if (batch.Began || piece.Count >= WeightBatch.FewWeights)
+        {
+            return piece.Count > 0 ? batch.Write(piece) : 0;
+        }
+
+        var updated = 0;
+        foreach (var (key, weight) in piece)
+        {
+            if (UpdateWeight(key, weight, transaction))
+            {
+                updated++;
+            }
+        }
+
+        return updated;
+    }
+
     internal bool UpdatePriority(string key, int priority, SqliteTransaction? transaction)
     {
         lock (gate)
