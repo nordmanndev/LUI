@@ -344,7 +344,7 @@ public sealed class LinkedUnchangedRowsTests
     {
         // an entry that a refresh wrote beside the sync carries the generation of the sync, negative. With text keys the index on the
         // generation holds LUI's number of an entry and not its key: statements that go through it read every such entry in every
-        // batch — 8 to 11 of the 14 to 17 seconds of a sync of a million rows beside which 300,000 were refreshed (#430). Beside
+        // batch — 8 to 9 of the 14 to 15 seconds of a sync of a million rows beside which 300,000 were refreshed (#430). Beside
         // that many, a batch runs the pair of statements that reads the entries of its range by their key
         using var database = new TestDatabase();
         using var items = Items.Create(database, textKeys, rows: 10);

@@ -490,9 +490,9 @@ the sync. One session, the container of this round, 4 cores, Release, two runs e
 | 300,000 | 13.7 / 14.6 s | 6.8 / 5.9 s | 8.5 / 9.1 s | 0.82 / 0.71 s | 181 · 81 · 5.4 ms | 7.7 · 6.9 · 6.6 ms |
 
 (The three batch times are of the first run.) Before, the time grew with the rows refreshed beside the sync without a bound —
-at 300,000 it was more than half of the sync. After, a batch reads at most as many entries as it has rows: beside up to a batch
+at 300,000 it was more than half of the sync. After, a batch reads fewer entries written beside the sync than it has rows, or the entries of its own range: beside up to a batch
 of refreshed rows nothing changes (the rows to 10,000; beside none, the two statements do not run), beside more the time stays
-at 4 to 8 ms a batch. The row of 10,000 is the worst case that is left: one batch reads by the key, the others find a few
+at 3 to 8 ms a batch. The row of 10,000 is the worst case that is left: one batch reads by the key, the others find a few
 fewer than their size and read them all, 1.5 s as before. Read by the key, that row took 0.25 s in an earlier form of this
 change — which read the range of every batch as soon as one row was refreshed, 2 ms a batch, where the statements by the
 generation take 0.1 ms.
