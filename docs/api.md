@@ -724,10 +724,11 @@ a time belongs to its machine, and the memory grows with the number of different
   other**, so that the peak is the largest dictionary and not the sum, and only for the indexes of its run (`LuiInitializeOptions.Indexes`, or `WarmUpTypoDictionaries = false`).
 - **The cost adds up.** Several typo-tolerant indexes cost their times and their memory together; give typo tolerance to the indexes whose users misspell
   (names, titles) and not to the ones they pick from (tags, hashtags). Two errors cost 2.0 times the memory of one error and about 2.5 times the time.
-- **A single write costs the corrected queries little.** It adds its words to the dictionary in about 14 µs (60 µs at p99.9); once
-  in tens of thousands of writes a table of the dictionary grows and one write holds the queries for 16 to 44 ms. What is learned
-  stays in memory, so at many single writes a second the collections of the runtime stop the process for longer. Write many
-  entries at once with `UpsertMany` ([the measurement](./benchmarks.md#single-writes-beside-corrected-queries-issues-341-436)).
+- **A write is learned under the lock of the corrected queries.** A single write holds it for 4 to 15 µs at the median (the German word list of
+  685,829 words, 2026-12-27; a word whose beginnings are all new is the upper end), and each time a table of the dictionary has doubled, one write
+  holds it for 16 to 44 ms. What is learned stays in memory: at many single writes of new words a second the collections of the runtime stop the
+  process for about twice as long. `UpsertMany` adds the words of the whole call under one hold — 8 to 19 ms for 1,000 entries, 48 to 186 ms for
+  10,000 —, so pass very many entries a few thousand at a time ([the measurement](./benchmarks.md#single-writes-beside-corrected-queries-issues-341-436)).
 - **It only grows.** A word written after the build is learned at once by this process; a word that is removed stays until `RebuildTypoDictionary()`, and the writes of another process reach
   this process only through `RebuildTypoDictionary()`.
 
