@@ -198,6 +198,7 @@ public sealed class TypoReachTests
     [InlineData("11")]
     [InlineData("0")]
     [InlineData("400")]
+    [InlineData("13")]
     [InlineData("\"11\"")]
     public void A_stored_reach_that_is_none_of_the_steps_is_no_definition_of_this_version(string stored)
     {

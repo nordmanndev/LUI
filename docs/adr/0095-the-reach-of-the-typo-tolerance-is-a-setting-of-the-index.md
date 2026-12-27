@@ -1,6 +1,6 @@
 # 0095 — The reach of the typo tolerance is a setting of the index, with three steps
 
-- **Status:** Proposed
+- **Status:** Accepted (owner, 2026-12-27)
 - **Date:** 2026-12-27
 - **Builds on:** [0012](./0012-typo-tolerance.md) (the dictionary of the word beginnings, three to ten letters),
   [0020](./0020-the-performance-budgets-measured.md) (the budget of the dictionary),
