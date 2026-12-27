@@ -880,13 +880,13 @@ expect_caught "the-distance-does-not-survive-a-restart" "${INTEGRATION_PROJECT}"
 #       its definition says. The index that forgives nothing would build a dictionary — and pay for it.
 expect_caught "the-distance-of-the-index-never-reaches-its-dictionary" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~An_index_that_forgives_nothing_builds_no_dictionary" \
-  "sed -i 's|Distance: distance));|Distance: LuiTypoDistance.OneError));|' src/Nordmann.LUI/Typos/TypoDictionaries.cs"
+  "sed -i 's|Distance: distance, Reach: reach));|Distance: LuiTypoDistance.OneError, Reach: reach));|' src/Nordmann.LUI/Typos/TypoDictionaries.cs"
 
 # 26z. The correction always forgives one error (ADR-0054): the enumeration is a number again, and the index that
 #       forgives two errors forgives one. The typo of two errors has to stay uncorrected.
 expect_caught "the-correction-always-forgives-one-error" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~A_typo_of_two_errors_is_corrected_by_the_index_that_forgives_two_and_by_no_other" \
-  "sed -i 's|suggestions.Add(Suggest(symSpell, search.AsSpan(word.Start, word.Length), (int)_distance, edits));|suggestions.Add(Suggest(symSpell, search.AsSpan(word.Start, word.Length), 1, edits));|' src/Nordmann.LUI/Typos/TypoDictionary.cs"
+  "sed -i 's|suggestions.Add(Suggest(symSpell, search.AsSpan(word.Start, word.Length), (int)_distance, _longestBeginning, edits));|suggestions.Add(Suggest(symSpell, search.AsSpan(word.Start, word.Length), 1, _longestBeginning, edits));|' src/Nordmann.LUI/Typos/TypoDictionary.cs"
 
 # 26aa. The guard of the distance None sits in the caller that asks, not in the thing that builds
 #       (ADR-0054, review of pull request #126, I1): the guard fires only when the dictionary is already
@@ -1130,7 +1130,7 @@ expect_caught "the-registry-is-not-frozen" "${UNIT_PROJECT}" \
 # 35u. The format is not part of the stored definition (issue #260, ADR-0072): the same type in another format is read silently.
 expect_caught "the-format-is-not-part-of-the-fingerprint" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~PayloadFingerprintTests.The_same_type_in_another_format_throws_a_mismatch_naming_both_formats" \
-  "sed -i 's|PayloadFormat: payload?.Format)|PayloadFormat: null)|' src/Nordmann.LUI/Schema/IndexDescription.cs"
+  "sed -i 's|PayloadFormat: payload?.Format,|PayloadFormat: null,|' src/Nordmann.LUI/Schema/IndexDescription.cs"
 
 # 35v. A second way to serialize appears in the options (issue #260, ADR-0072, #268): a catalog has one way to serialize payloads, the registry.
 expect_caught "a-second-serializer-option-appears" "${INTEGRATION_PROJECT}" \
