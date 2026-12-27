@@ -487,12 +487,12 @@ expect_caught "the-payload-is-not-loaded-with-the-query" "${INTEGRATION_PROJECT}
 # 24b4. A map that returns null is no failure (ADR-0074): the null check is skipped for a payload that was built.
 expect_caught "a-map-that-returns-null-is-no-failure" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~HitPayloadTests" \
-  "sed -i -e 's|^        stored is null\$|        stored is null \&\& serialized|' -e 's|: Read<T>(stored, key);|: Read<T>(stored!, key);|' src/Nordmann.LUI/Querying/PayloadSource.cs"
+  "sed -i -e 's|^        if (stored is null)\$|        if (stored is null \&\& serialized)|' -e 's|stored.GetType()|stored!.GetType()|' -e 's|(byte\[\])stored,|(byte[])stored!,|' src/Nordmann.LUI/Querying/PayloadSource.cs"
 
 # 24b5. An entry whose payload is not stored is read as a payload (ADR-0074): the null check is skipped for stored bytes.
 expect_caught "a-payload-that-is-not-stored-is-no-failure" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~CheckPayloadsTests" \
-  "sed -i -e 's|^        stored is null\$|        stored is null \&\& !serialized|' -e 's|: Read<T>(stored, key);|: Read<T>(stored!, key);|' src/Nordmann.LUI/Querying/PayloadSource.cs"
+  "sed -i -e 's|^        if (stored is null)\$|        if (stored is null \&\& !serialized)|' -e 's|stored.GetType()|stored!.GetType()|' -e 's|(byte\[\])stored,|(byte[])stored!,|' src/Nordmann.LUI/Querying/PayloadSource.cs"
 
 # 24b6. A map that throws escapes as it threw (ADR-0074): the query does not name the index, the key and the type.
 expect_caught "a-throwing-map-is-not-wrapped" "${INTEGRATION_PROJECT}" \
@@ -520,7 +520,13 @@ expect_caught "check-payloads-skips-the-guard" "${INTEGRATION_PROJECT}" \
 # 24b9. CheckPayloads stops at the first entry it cannot read (ADR-0074): the list is not every entry.
 expect_caught "check-payloads-stops-at-the-first-unreadable-entry" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~CheckPayloadsTests" \
-  "sed -i 's|                        unreadable.Add(new LuiUnreadablePayload<TKey> { Key = typedKey, Message = exception.Message });|                        if (unreadable.Count == 0) { unreadable.Add(new LuiUnreadablePayload<TKey> { Key = typedKey, Message = exception.Message }); }|' src/Nordmann.LUI/LuiEmbeddedIndexOfKeyAndPayload.cs"
+  "sed -i 's|                        unreadable.Add(new LuiUnreadablePayload<TKey> { Key = typedKey, Message = failure.Message });|                        if (unreadable.Count == 0) { unreadable.Add(new LuiUnreadablePayload<TKey> { Key = typedKey, Message = failure.Message }); }|' src/Nordmann.LUI/LuiEmbeddedIndexOfKeyAndPayload.cs"
+
+# 24b9a. CheckPayloads throws the exception of an entry it cannot read, and catches it (issue #440): on an index whose payload type
+#        changed, one exception of the library for every entry, beside the one of the serializer.
+expect_caught "check-payloads-throws-for-every-unreadable-entry" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~CheckPayloadsTests.CheckPayloads_throws_no_exception_of_its_own_for_an_entry_it_cannot_read" \
+  "perl -0pi -e 's|if \(payloads\.Failure<TPayload>\(bytes, key\) is \{ \} failure\)|LuiPayloadException? failure = null; try { _ = payloads.Require<TPayload>(bytes, key); } catch (LuiPayloadException thrown) { failure = thrown; } if (failure is not null)|' src/Nordmann.LUI/LuiEmbeddedIndexOfKeyAndPayload.cs"
 
 # 24d1. The index layer holds a type parameter (ADR-0035, ADR-0073): the way an application type enters it. The tree builds, and only the
 #       guard of the layer can react.
@@ -1142,7 +1148,7 @@ expect_caught "a-second-serializer-option-appears" "${INTEGRATION_PROJECT}" \
 #      asked of the registry when the index is created or opened.)
 expect_caught "a-payload-error-is-made-a-configuration-error" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~PayloadFingerprintTests.A_payload_that_cannot_be_read_is_a_payload_exception_and_not_a_configuration_exception" \
-  "sed -i 's|throw new LuiPayloadException(indexName, key, typeof(T), exception.Message, exception);|throw new LuiConfigurationException(exception.Message, exception);|' src/Nordmann.LUI/Querying/PayloadSource.cs"
+  "perl -0pi -e 's|failure = new LuiPayloadException\(indexName, key, typeof\(T\), exception.Message, exception\);\n            return default;|throw new LuiConfigurationException(exception.Message, exception);|' src/Nordmann.LUI/Querying/PayloadSource.cs"
 
 # 35x. The name of a payload type carries the assembly version (issue #260, ADR-0072): a rebuild with another version is a changed definition.
 expect_caught "the-name-of-a-payload-type-carries-the-assembly-version" "${UNIT_PROJECT}" \
