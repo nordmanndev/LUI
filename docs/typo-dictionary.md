@@ -149,10 +149,10 @@ with `WarmUpTypoDictionary()`, or with `catalog.Initialize()` at the start of th
   a word that is written after the build is learned at once, a word that is
   removed stays until the dictionary is built anew.
 - **A single write is learned under the lock of the corrected queries** (issue #436). With nothing else running it holds
-  the lock for 4 µs at the median and 38 µs at p99.9 for a word of the German word list, and for 14 µs and 60 to 91 µs for a
+  the lock for 4 µs at the median and 38 µs at p99.9 for a word of the German word list, and for 14 to 15 µs and 60 to 91 µs for a
   string of random letters, whose every beginning is new; beside three threads of queries the median was 23 to 29 µs. A longer
   hold is rare: a collection of the runtime that falls into the call (not the dictionary's work — it stops the queries whoever
-  holds the lock), or the call in which a table of the dictionary doubles, 16 to 47 ms. What the dictionary learns stays in
+  holds the lock), or the call in which a table of the dictionary doubles, 16 to 47 ms (55 ms on a busy machine). What the dictionary learns stays in
   memory, so many single writes make the collections of the runtime longer: about twice in sum at 1,000 writes of random
   strings a second, the worst case (not measured with words of the list). The collector is the application's; with the server
   collector a pause was about a fifth as long and there were twice as many (one run). `UpsertMany` saves the transactions and

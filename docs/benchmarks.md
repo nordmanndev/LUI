@@ -703,7 +703,7 @@ dotnet test tests/Nordmann.LUI.Performance.Tests -c Release --filter TypoPerform
 
 A single write (`Upsert`) of a typo-tolerant index adds the word beginnings of its text to the dictionary, alone under the
 lock that the corrected queries share. Measured on 2026-12-27: the 685,829 words of the German word list, one error, a Linux
-container of four cores, .NET 10, Release, the workstation collector of the runtime as it comes (concurrent; its youngest
+container of four cores, .NET 10, Release, the workstation collector of the runtime as it comes (its youngest
 generation is collected after about 250 MB here). Two measurements, the second by the review of the pull request, on a
 machine that was busier.
 
@@ -721,9 +721,10 @@ they are the two measurements, each one quiet run; the second column is one run 
 | — a table of the dictionary grows to twice its size | 3 (after about 3,400, 32,100 and 114,100 words): 16 ms, 32–33 ms, 38–42 ms | none: the dictionary of five sixths has room for them (below) |
 | — a collection of the runtime falls into the call | 2 and 3: 298 to 652 ms | none |
 
-Two more runs of the random strings while the machine was busy: mean 30 and 36 µs, median 18 and 19 µs, 13 and 32 calls over
-3 ms — most of them about 4 ms with neither a growth nor a collection in them —, growths of up to 55 ms, a collection of 727 ms.
-The long call is the package's call that makes the entry (`CreateDictionaryEntry`); the lookup before it took 0.01 ms in each.
+Two more runs of the random strings while the machine was busy: mean 30 and 36 µs, median 18 and 19 µs, 32 and 6 calls over
+3 ms — 26 of the 32 about 4 ms with neither a growth nor a collection in them —, growths of up to 55 ms, a collection of 727 ms.
+The long call is the package's call that makes the entry (`CreateDictionaryEntry`), unless a collection falls into another
+part of the hold; the lookup before it took 0.01 ms in each.
 
 **Beside three threads of corrected queries**, 1,000 single writes of random strings a second for 20 to 30 seconds, with the
 addition to the dictionary and with it switched off (the first measurement; the second in brackets, eight runs each way):
@@ -734,7 +735,7 @@ addition to the dictionary and with it switched off (the first measurement; the 
 | corrected queries over 50 ms in a run | 6 to 9 (8–40) | 3 to 7 (4–34) |
 | collections in a run, and their pauses together | 2 to 5, 400 to 800 ms (2–4, 398–1,302 ms) | 2, 190 to 400 ms (1–3, 185–546 ms) |
 | a call of the addition, median / mean / p99 | 24–29 µs / 30–46 µs / 69–89 µs (23–29 µs / 39–74 µs / 108–264 µs) | — |
-| calls of the addition over 20 ms in a run | 1 to 3: one growth of a table (33 to 44 ms), the others a collection (161 to 308 ms) (0 to 4: a growth of 16 to 47 ms, collections of 134 to 514 ms) | — |
+| calls of the addition over 20 ms in a run | 1 to 3: one growth of a table (33 to 44 ms), the others a collection (161 to 308 ms) (0 to 4: a growth of 24 to 47 ms, collections of 134 to 514 ms) | — |
 
 - **The long holds are a collection, or a table that grows.** Beside the queries every call over 50 ms had a collection of
   the runtime in it, and the time of the call was the pause of that collection (once a growth and a collection fell into one
@@ -752,7 +753,7 @@ addition to the dictionary and with it switched off (the first measurement; the 
   fifteenth-slowest, and four or five collections stop three threads each — twelve to fifteen queries. One collection more or
   fewer moves it across. The measurement is a closed loop, too: three threads count one stop as three slow queries however
   long it lasts, so "up to p99 the queries were the same" (median 4.4 to 5.1 ms, p99 15.8 to 18.3 ms in the first measurement;
-  5.0 to 7.1 ms and 21 to 41 ms in the second) says less than the pauses do.
+  4.8 to 7.1 ms and 21 to 41 ms in the second) says less than the pauses do.
 - **The collector is the application's.** When the runtime collects and how long it stops for is set there. One run of the
   dictionary alone with the server collector (`DOTNET_gcServer=1`): each pause was about a fifth as long (77 to 96 ms against
   298 to 727 ms) and there were twice as many (10 against 5), two fifths in sum (1.0 s against 2.5 to 2.9 s).
@@ -769,7 +770,8 @@ addition to the dictionary and with it switched off (the first measurement; the 
   the lock — 8 ms (words of the list) to 19 ms (random strings) for 1,000 entries of one word, 48 to 186 ms for 10,000, and
   longer when a collection falls into it (334 and 585 ms were seen) —, during which a query that needs a correction waits. A
   call of a few thousand words at a time keeps that hold short. The same holds for a batch of a `Sync` of an embedded index
-  (`LuiSyncOptions.BatchSize`, 10,000 entries by default) and for the words a linked sync or `RefreshMany` teaches the dictionary.
+  (`LuiSyncOptions.BatchSize`, 10,000 entries by default) and for the words `RefreshMany` or `ApplyPending` (1,000 keys a batch) teaches the
+  dictionary of a linked index; a linked sync builds a new dictionary beside the old one and holds the lock only to exchange them.
 
 ---
 
