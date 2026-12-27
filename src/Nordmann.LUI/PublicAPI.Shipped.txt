@@ -89,6 +89,7 @@ Nordmann.LUI.LuiEmbeddedIndex<TKey, TPayload>.Sync(System.Collections.Generic.IA
 Nordmann.LUI.LuiEmbeddedIndex<TKey, TPayload>.Sync(System.Collections.Generic.IEnumerable<Nordmann.LUI.LuiEntry<TKey, TPayload>!>! entries, Nordmann.LUI.LuiSyncOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nordmann.LUI.LuiSyncReport!
 Nordmann.LUI.LuiEmbeddedIndex<TKey, TPayload>.UpdatePriority(TKey key, Nordmann.LUI.LuiPriority priority, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null) -> bool
 Nordmann.LUI.LuiEmbeddedIndex<TKey, TPayload>.UpdateWeight(TKey key, int weight, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null) -> bool
+Nordmann.LUI.LuiEmbeddedIndex<TKey, TPayload>.UpdateWeightMany(System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<TKey, int>>! weights, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> int
 Nordmann.LUI.LuiEmbeddedIndex<TKey, TPayload>.Upsert(Nordmann.LUI.LuiEntry<TKey, TPayload>! entry, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null) -> void
 Nordmann.LUI.LuiEmbeddedIndex<TKey, TPayload>.Upsert(TKey key, string! text, TPayload payload, int weight = 0, Nordmann.LUI.LuiPriority priority = Nordmann.LUI.LuiPriority.Normal, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null) -> void
 Nordmann.LUI.LuiEmbeddedIndex<TKey, TPayload>.UpsertMany(System.Collections.Generic.IEnumerable<Nordmann.LUI.LuiEntry<TKey, TPayload>!>! entries, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> int
@@ -100,6 +101,7 @@ Nordmann.LUI.LuiEmbeddedIndex<TKey>.Sync(System.Collections.Generic.IAsyncEnumer
 Nordmann.LUI.LuiEmbeddedIndex<TKey>.Sync(System.Collections.Generic.IEnumerable<Nordmann.LUI.LuiEntry<TKey>!>! entries, Nordmann.LUI.LuiSyncOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nordmann.LUI.LuiSyncReport!
 Nordmann.LUI.LuiEmbeddedIndex<TKey>.UpdatePriority(TKey key, Nordmann.LUI.LuiPriority priority, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null) -> bool
 Nordmann.LUI.LuiEmbeddedIndex<TKey>.UpdateWeight(TKey key, int weight, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null) -> bool
+Nordmann.LUI.LuiEmbeddedIndex<TKey>.UpdateWeightMany(System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<TKey, int>>! weights, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> int
 Nordmann.LUI.LuiEmbeddedIndex<TKey>.Upsert(Nordmann.LUI.LuiEntry<TKey>! entry, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null) -> void
 Nordmann.LUI.LuiEmbeddedIndex<TKey>.Upsert(TKey key, string! text, int weight = 0, Nordmann.LUI.LuiPriority priority = Nordmann.LUI.LuiPriority.Normal, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null) -> void
 Nordmann.LUI.LuiEmbeddedIndex<TKey>.UpsertMany(System.Collections.Generic.IEnumerable<Nordmann.LUI.LuiEntry<TKey>!>! entries, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> int
@@ -107,6 +109,7 @@ Nordmann.LUI.LuiEmbeddedIndexBuilder
 Nordmann.LUI.LuiEmbeddedIndexBuilder.GermanTransliteration(bool enabled) -> Nordmann.LUI.LuiEmbeddedIndexBuilder!
 Nordmann.LUI.LuiEmbeddedIndexBuilder.LinkTo(string! table, string! key, string! text, string? weight = null, string? priority = null) -> Nordmann.LUI.LuiLinkedIndexBuilder!
 Nordmann.LUI.LuiEmbeddedIndexBuilder.Similarity(Nordmann.LUI.ILuiSimilarity! similarity) -> Nordmann.LUI.LuiEmbeddedIndexBuilder!
+Nordmann.LUI.LuiEmbeddedIndexBuilder.TypoReach(Nordmann.LUI.LuiTypoReach reach) -> Nordmann.LUI.LuiEmbeddedIndexBuilder!
 Nordmann.LUI.LuiEmbeddedIndexBuilder.TypoTolerance(Nordmann.LUI.LuiTypoDistance distance = Nordmann.LUI.LuiTypoDistance.OneError) -> Nordmann.LUI.LuiEmbeddedIndexBuilder!
 Nordmann.LUI.LuiEntry<TKey, TPayload>
 Nordmann.LUI.LuiEntry<TKey, TPayload>.<Clone>$() -> Nordmann.LUI.LuiEntry<TKey, TPayload>!
@@ -189,6 +192,7 @@ Nordmann.LUI.LuiIndex<TKey, TPayload>.RebuildTypoDictionary(System.Threading.Can
 Nordmann.LUI.LuiIndex<TKey, TPayload>.Search(string! text, Nordmann.LUI.LuiQueryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nordmann.LUI.LuiResult<TKey, TPayload>!
 Nordmann.LUI.LuiIndex<TKey, TPayload>.TypoDictionaryState.get -> Nordmann.LUI.LuiTypoDictionaryState
 Nordmann.LUI.LuiIndex<TKey, TPayload>.TypoDistance.get -> Nordmann.LUI.LuiTypoDistance
+Nordmann.LUI.LuiIndex<TKey, TPayload>.TypoReach.get -> Nordmann.LUI.LuiTypoReach
 Nordmann.LUI.LuiIndex<TKey, TPayload>.WarmUpTypoDictionary(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> void
 Nordmann.LUI.LuiIndex<TKey>
 Nordmann.LUI.LuiIndex<TKey>.Check() -> Nordmann.LUI.LuiIntegrityReport!
@@ -201,6 +205,7 @@ Nordmann.LUI.LuiIndex<TKey>.RebuildTypoDictionary(System.Threading.CancellationT
 Nordmann.LUI.LuiIndex<TKey>.Search(string! text, Nordmann.LUI.LuiQueryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nordmann.LUI.LuiResult<TKey>!
 Nordmann.LUI.LuiIndex<TKey>.TypoDictionaryState.get -> Nordmann.LUI.LuiTypoDictionaryState
 Nordmann.LUI.LuiIndex<TKey>.TypoDistance.get -> Nordmann.LUI.LuiTypoDistance
+Nordmann.LUI.LuiIndex<TKey>.TypoReach.get -> Nordmann.LUI.LuiTypoReach
 Nordmann.LUI.LuiIndex<TKey>.WarmUpTypoDictionary(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> void
 Nordmann.LUI.LuiIndexDefinition<TKey, TPayload>
 Nordmann.LUI.LuiIndexDefinition<TKey, TPayload>.LuiIndexDefinition(string! name, System.Func<Nordmann.LUI.LuiIndexKindBuilder!, Nordmann.LUI.LuiEmbeddedIndexBuilder!>! index) -> void
@@ -233,6 +238,8 @@ Nordmann.LUI.LuiIndexInfo.TypoDictionaryState.get -> Nordmann.LUI.LuiTypoDiction
 Nordmann.LUI.LuiIndexInfo.TypoDictionaryState.init -> void
 Nordmann.LUI.LuiIndexInfo.TypoDistance.get -> Nordmann.LUI.LuiTypoDistance
 Nordmann.LUI.LuiIndexInfo.TypoDistance.init -> void
+Nordmann.LUI.LuiIndexInfo.TypoReach.get -> Nordmann.LUI.LuiTypoReach
+Nordmann.LUI.LuiIndexInfo.TypoReach.init -> void
 Nordmann.LUI.LuiIndexKind
 Nordmann.LUI.LuiIndexKind.MultiWord = 1 -> Nordmann.LUI.LuiIndexKind
 Nordmann.LUI.LuiIndexKind.SingleWord = 0 -> Nordmann.LUI.LuiIndexKind
@@ -368,11 +375,13 @@ Nordmann.LUI.LuiLinkedIndex<TKey>.TriggerScript() -> string!
 Nordmann.LUI.LuiLinkedIndexBuilder
 Nordmann.LUI.LuiLinkedIndexBuilder.GermanTransliteration(bool enabled) -> Nordmann.LUI.LuiLinkedIndexBuilder!
 Nordmann.LUI.LuiLinkedIndexBuilder.Similarity(Nordmann.LUI.ILuiSimilarity! similarity) -> Nordmann.LUI.LuiLinkedIndexBuilder!
+Nordmann.LUI.LuiLinkedIndexBuilder.TypoReach(Nordmann.LUI.LuiTypoReach reach) -> Nordmann.LUI.LuiLinkedIndexBuilder!
 Nordmann.LUI.LuiLinkedIndexBuilder.TypoTolerance(Nordmann.LUI.LuiTypoDistance distance = Nordmann.LUI.LuiTypoDistance.OneError) -> Nordmann.LUI.LuiLinkedIndexBuilder!
 Nordmann.LUI.LuiLinkedIndexBuilder.WithPayload<TPayload>(System.Collections.Generic.IReadOnlyList<string!>! columns, System.Func<Nordmann.LUI.LuiPayloadRow!, TPayload>! map) -> Nordmann.LUI.LuiLinkedIndexBuilder<TPayload>!
 Nordmann.LUI.LuiLinkedIndexBuilder<TPayload>
 Nordmann.LUI.LuiLinkedIndexBuilder<TPayload>.GermanTransliteration(bool enabled) -> Nordmann.LUI.LuiLinkedIndexBuilder<TPayload>!
 Nordmann.LUI.LuiLinkedIndexBuilder<TPayload>.Similarity(Nordmann.LUI.ILuiSimilarity! similarity) -> Nordmann.LUI.LuiLinkedIndexBuilder<TPayload>!
+Nordmann.LUI.LuiLinkedIndexBuilder<TPayload>.TypoReach(Nordmann.LUI.LuiTypoReach reach) -> Nordmann.LUI.LuiLinkedIndexBuilder<TPayload>!
 Nordmann.LUI.LuiLinkedIndexBuilder<TPayload>.TypoTolerance(Nordmann.LUI.LuiTypoDistance distance = Nordmann.LUI.LuiTypoDistance.OneError) -> Nordmann.LUI.LuiLinkedIndexBuilder<TPayload>!
 Nordmann.LUI.LuiLinkedIndexDefinition<TKey, TPayload>
 Nordmann.LUI.LuiLinkedIndexDefinition<TKey, TPayload>.LuiLinkedIndexDefinition(string! name, System.Func<Nordmann.LUI.LuiIndexKindBuilder!, Nordmann.LUI.LuiLinkedIndexBuilder<TPayload>!>! index) -> void
@@ -586,6 +595,10 @@ Nordmann.LUI.LuiTypoDistance
 Nordmann.LUI.LuiTypoDistance.None = 0 -> Nordmann.LUI.LuiTypoDistance
 Nordmann.LUI.LuiTypoDistance.OneError = 1 -> Nordmann.LUI.LuiTypoDistance
 Nordmann.LUI.LuiTypoDistance.TwoErrors = 2 -> Nordmann.LUI.LuiTypoDistance
+Nordmann.LUI.LuiTypoReach
+Nordmann.LUI.LuiTypoReach.FifteenLetters = 15 -> Nordmann.LUI.LuiTypoReach
+Nordmann.LUI.LuiTypoReach.TenLetters = 10 -> Nordmann.LUI.LuiTypoReach
+Nordmann.LUI.LuiTypoReach.TwelveLetters = 12 -> Nordmann.LUI.LuiTypoReach
 Nordmann.LUI.LuiUnreadablePayload<TKey>
 Nordmann.LUI.LuiUnreadablePayload<TKey>.<Clone>$() -> Nordmann.LUI.LuiUnreadablePayload<TKey>!
 Nordmann.LUI.LuiUnreadablePayload<TKey>.Equals(Nordmann.LUI.LuiUnreadablePayload<TKey>? other) -> bool
