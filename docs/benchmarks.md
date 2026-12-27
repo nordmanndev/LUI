@@ -1525,6 +1525,54 @@ tools/fetch-wordlist.sh   # once: the full word list
 tools/benchmarks.sh       # runs everything, copies the reports, renders the tables, runs the guard
 ```
 
+## The payload path and `CheckPayloads()` (issue #440)
+
+Six small observations of #280 that had no number. Measured on 2026-12-27 with an integration test that was not committed
+(`GC.GetAllocatedBytesForCurrentThread` around the typed call, 3,000 calls after 300 warm-up calls; a count of bytes is the same
+on every run): 200,000 words of the German word list, single-word, no typo tolerance, a Linux container of four cores, .NET 10,
+Release. The payload is the one of `PayloadQueryBenchmarks`, 189 bytes of JSON on average; the small one is a struct of two
+`int` in eight bytes.
+
+**A query with twenty hits** (`sch`, `berg`, `haus`; with ten hits every number below is half):
+
+| | bytes a query | of it the point | share of the query |
+|---|---:|---:|---:|
+| embedded, no payload | 25,712 – 38,832 | | |
+| embedded, payload of 189 bytes | 40,712 – 53,896 (+14,864 to +15,064) | 1. the stored bytes copied into a `byte[]`: 216 B a hit, 4,320 B | 8 – 11 % (29 % of what the payload adds) |
+| | | 2. the `object?[]` of the payloads of the hits: 184 B | 0.3 – 0.5 % |
+| embedded, payload of 8 bytes | +808 | 1. 32 B a hit, 640 B | 1.6 – 2.4 % |
+| linked, no payload | 25,848 – 38,632 | | |
+| linked, one text column as the payload | +1,456 | 3. the `LuiPayloadRow` of a hit: 32 B, 640 B | 1.6 – 2.3 % |
+
+The rest of what a payload of 189 bytes adds — about 530 B a hit — is the payload itself: the object, its three strings, and
+what the serializer needs to read them. The time of the query was the same with and without the payload within the scatter of
+the session (503 to 560 µs for `sch` and `haus`), as in `PayloadQueryBenchmarks`.
+
+**A write with a payload that is a value type** (4.): a single `Upsert` allocates 4,771 B with the struct and 4,780 B without a
+payload — the box of 24 B is not seen. `UpsertMany` of 10,000 entries: 1,019 B an entry against 955 B; of the 64 B, 24 B are
+the box (2.4 %) and 32 B the eight bytes the serializer returns.
+
+**None of the four is changed.** The copy of the stored bytes (1.) is the one that is seen, a tenth of what a query with a
+payload of this size allocates and nothing in its time. Reading without it means a buffer of a pool for every hit, held until the
+hit is made, in the path of every query with a payload; that is more code in the hot path than a tenth of the bytes is worth.
+The other three are below 3 %.
+
+**`CheckPayloads()` on an index where no payload can be read** (6.): 100,000 entries, a serializer that throws for each. The
+check threw and caught an exception of its own for every entry, beside the one of the serializer. It now asks for the reason
+instead of catching it; the list is the same, entry by entry and message by message (a test compares the message with the one
+of the query, and counts the exceptions). The base and the change alternating, two runs each of three calls:
+
+| | 100,000 entries, none readable | allocated |
+|---|---:|---:|
+| before | 650 / 677 / 656 ms · 667 / 671 / 711 ms | 107.6 MB |
+| after | 446 / 470 / 366 ms · 460 / 464 / 357 ms | 100.4 MB |
+
+A third faster. What is left is the read (82 to 190 ms when every payload reads) and the exception of the serializer, which is
+the application's — 100,000 exceptions thrown and caught take about 300 ms on this machine by themselves.
+
+**The one snapshot of `CheckPayloads()`** (5.) is described in [`api.md`](./api.md#finding-the-payloads-that-cannot-be-read);
+the call is not changed.
+
 ## The A/B run of the 0.5.0 schema package (issue #333)
 
 The three schema changes of [ADR-0082](adr/0082-the-schema-of-0-5-0-drops-what-no-statement-reads.md) — no unique index on the packed rowid (#331), no

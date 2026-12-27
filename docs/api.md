@@ -509,7 +509,12 @@ and their replacement are in the migration notes of the [changelog](../CHANGELOG
 entries that do not read — keyed by `TKey`, with the reason — in the order of the rows of the index. It is a full read of the index, for
 maintenance and not for every probe: one read connection, one snapshot, the check of the handle inside it as for any operation (a
 dropped index is a `LuiIndexNotFoundException`, another definition a `LuiDefinitionMismatchException`), cancellable between the entries,
-and a catalog that was opened read-only may call it. `Check()` stays the **structural** check — a report without keys that reads **no
+and a catalog that was opened read-only may call it. **Beside writes the log grows while it runs:** the call reads in one
+snapshot, so its list is of one state of the index — and with write-ahead logging the log cannot be reset behind a snapshot that is open,
+so what is written during the call stays in the log until the call has ended and a later checkpoint resets it. The call takes one to two
+milliseconds for a thousand entries plus what the serializer needs (100,000 small payloads in 0.1 to 0.2 s, issue #440); on a large index
+with many writes, call it when few are written, or reckon with a log of the size of what is written meanwhile. An entry that cannot be
+read costs the exception of the serializer and none of the library. `Check()` stays the **structural** check — a report without keys that reads **no
 payload** and calls **no map** (it holds the write lock of the file for FTS5's integrity check, see [maintenance by name](#maintenance-by-name--without-a-definition-or-a-payload-type)). A linked index has no `CheckPayloads()`: its payload is not stored.
 
 ```csharp

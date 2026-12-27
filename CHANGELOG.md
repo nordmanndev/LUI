@@ -27,6 +27,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`CheckPayloads()` is a third faster on an index whose payloads cannot be read** (#440). It threw and caught an exception
+  of its own for every such entry, beside the one of the serializer; it now asks for the reason. The list it returns is the same.
+  Measured at 100,000 entries, none readable: 0.36 to 0.47 s instead of 0.65 to 0.71 s. `docs/api.md` says what the one
+  snapshot of the call means for the write-ahead log beside writes. The allocations of the payload path of a query and of a
+  write were measured and are left as they are (`docs/benchmarks.md`).
+
 - **A sync of a linked index is 6 to 9 per cent faster, and leaves up to 4 MB of write-ahead log beside the file** (#342). Before
   each of its transactions the sync started the log over and cut the file to nothing; it now starts the log over and lets a
   limit of 4 MB cut the file, so the file is not grown again for every transaction. Measured at a million rows: a first sync

@@ -234,6 +234,44 @@ public sealed class CheckPayloadsTests
     }
 
     [Fact]
+    public void CheckPayloads_throws_no_exception_of_its_own_for_an_entry_it_cannot_read()
+    {
+        using var database = new TestDatabase();
+        WriteTheFirstRelease(database);
+        using var catalog = database.Open(new LuiCatalogOptions { Payloads = new LuiPayloadRegistry().Use(DishWithoutMinutesJsonContext.Default) });
+        var dishes = catalog.Index(LeanDishes);
+        var message = Should.Throw<LuiPayloadException>(() => dishes.Search("pasta")).Message;
+
+        // the exceptions that are thrown on this thread while the check runs: the serializer's, one for every entry — and none of the library
+        // (issue #440: on an index whose payload type changed, that was a second exception for every entry)
+        var thread = Environment.CurrentManagedThreadId;
+        var thrown = new List<Exception>();
+        void Record(object? sender, System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs raised)
+        {
+            if (Environment.CurrentManagedThreadId == thread)
+            {
+                thrown.Add(raised.Exception);
+            }
+        }
+
+        LuiPayloadCheck<long> check;
+        AppDomain.CurrentDomain.FirstChanceException += Record;
+        try
+        {
+            check = dishes.CheckPayloads();
+        }
+        finally
+        {
+            AppDomain.CurrentDomain.FirstChanceException -= Record;
+        }
+
+        check.Unreadable.Count.ShouldBe(6);
+        thrown.OfType<LuiPayloadException>().ShouldBeEmpty();
+        // and the list says what the query says: the message of the exception that was not thrown
+        check.Unreadable[0].Message.ShouldBe(message);
+    }
+
+    [Fact]
     public void A_field_added_with_a_default_keeps_old_entries_readable()
     {
         using var database = new TestDatabase();

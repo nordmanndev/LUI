@@ -276,13 +276,10 @@ public sealed class LuiEmbeddedIndex<TKey, TPayload> : LuiIndex<TKey, TPayload>
                 {
                     // the key of every row is converted before its payload is read, as the query does: a damaged key is a LuiKeyException
                     var typedKey = KeyConversion.FromText<TKey>(key, Name);
-                    try
+                    // asked, not thrown: on an index whose payload type changed that would be one exception for every entry (issue #440)
+                    if (payloads.Failure<TPayload>(bytes, key) is { } failure)
                     {
-                        _ = payloads.Require<TPayload>(bytes, key);
-                    }
-                    catch (LuiPayloadException exception)
-                    {
-                        unreadable.Add(new LuiUnreadablePayload<TKey> { Key = typedKey, Message = exception.Message });
+                        unreadable.Add(new LuiUnreadablePayload<TKey> { Key = typedKey, Message = failure.Message });
                     }
                 },
                 cancellationToken);
