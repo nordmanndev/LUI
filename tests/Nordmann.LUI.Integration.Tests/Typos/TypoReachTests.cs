@@ -63,7 +63,17 @@ public sealed class TypoReachTests
     {
         var dictionary = Dictionary(reach, LuiTypoDistance.OneError, Word);
 
-        Corrects(dictionary, typed, Word).ShouldBe(corrected, $"{typed} at {reach}");
+        // the dictionary has one word: its first correction is that word, or there is none at all
+        var corrections = dictionary.Corrections(typed);
+        if (corrected)
+        {
+            corrections.ShouldNotBeEmpty($"{typed} at {reach}");
+            corrections[0].ShouldBe(Word, $"{typed} at {reach}");
+        }
+        else
+        {
+            corrections.ShouldBeEmpty($"{typed} at {reach}");
+        }
     }
 
     [Theory]
@@ -140,6 +150,72 @@ public sealed class TypoReachTests
         words.Search("donaudampfsxhifffahrt").CorrectedTo.ShouldBe(corrected ? Word : null, "a single write");
         words.Search("zitronenkuxhenrezept").CorrectedTo.ShouldBe(corrected ? "zitronenkuchenrezept" : null, "many entries at once");
         words.Search("doxaudampfschifffahrt").CorrectedTo.ShouldBe(Word, "an early error, at every reach");
+    }
+
+    [Theory]
+    [InlineData("\"TenLetters\"")]
+    [InlineData("10")]
+    [InlineData("null")]
+    public void A_stored_definition_that_names_the_default_is_the_definition_without_a_reach(string stored)
+    {
+        using var database = new TestDatabase();
+        var definition = new LuiIndexDefinition<long>("city", index => index.SingleWord().TypoTolerance());
+        using (var first = database.Open())
+        {
+            first.Create(definition).Upsert(1, "Donaudampfschifffahrt", 1);
+        }
+
+        Run(database, $"UPDATE lui_meta SET definition = replace(definition, '}}', ',\"typoReach\":{stored}}}') WHERE index_name = 'city';");
+
+        using var catalog = database.Open();
+        var index = catalog.Index(definition);
+
+        index.TypoReach.ShouldBe(LuiTypoReach.TenLetters);
+        catalog.Indexes().Single().TypoReach.ShouldBe(LuiTypoReach.TenLetters);
+        catalog.WarmUpTypoDictionaries();
+        index.Search("donaudsmpfschifffahrt").CorrectedTo.ShouldBe(Word);
+    }
+
+    [Fact]
+    public void A_stored_reach_of_an_index_that_corrects_nothing_is_not_compared()
+    {
+        using var database = new TestDatabase();
+        var definition = new LuiIndexDefinition<long>("city", index => index.SingleWord());
+        using (var first = database.Open())
+        {
+            first.Create(definition);
+        }
+
+        Run(database, "UPDATE lui_meta SET definition = replace(definition, '}', ',\"typoReach\":\"FifteenLetters\"}') WHERE index_name = 'city';");
+
+        using var catalog = database.Open();
+
+        Should.NotThrow(() => catalog.Index(definition));
+        catalog.Indexes().Single().TypoReach.ShouldBe(LuiTypoReach.TenLetters);
+    }
+
+    [Theory]
+    [InlineData("11")]
+    [InlineData("0")]
+    [InlineData("400")]
+    [InlineData("\"11\"")]
+    public void A_stored_reach_that_is_none_of_the_steps_is_no_definition_of_this_version(string stored)
+    {
+        using var database = new TestDatabase();
+        var definition = new LuiIndexDefinition<long>("city", index => index.SingleWord().TypoTolerance().TypoReach(LuiTypoReach.TwelveLetters));
+        using (var first = database.Open())
+        {
+            first.Create(definition).Upsert(1, "Donaudampfschifffahrt", 1);
+        }
+
+        Run(database, $"UPDATE lui_meta SET definition = replace(definition, '\"TwelveLetters\"', '{stored}') WHERE index_name = 'city';");
+
+        using var catalog = database.Open();
+
+        var mismatch = Should.Throw<LuiDefinitionMismatchException>(() => catalog.Index(definition));
+        mismatch.Message.ShouldContain("no JSON of this version");
+        // and no dictionary is built with it: the warm-up of the indexes of the file refuses it as loudly
+        Should.Throw<LuiDefinitionMismatchException>(() => catalog.WarmUpTypoDictionaries()).Message.ShouldContain("no JSON of this version");
     }
 
     [Fact]
@@ -232,7 +308,7 @@ public sealed class TypoReachTests
             "behind", index => index.SingleWord().LinkTo("tag", "id", "name").TypoTolerance().TypoReach(LuiTypoReach.TwelveLetters)));
         var payload = catalog.Create(new LuiLinkedIndexDefinition<long, string>(
             "payload",
-            index => index.SingleWord().LinkTo("tag", "id", "name").WithPayload(["color"], row => row.IsNull("color") ? "none" : row.GetString("color")).TypoTolerance().TypoReach(LuiTypoReach.TwelveLetters)));
+            index => index.SingleWord().LinkTo("tag", "id", "name").TypoReach(LuiTypoReach.TwelveLetters).WithPayload(["color"], row => row.IsNull("color") ? "none" : row.GetString("color")).TypoTolerance()));
 
         foreach (var name in new[] { "before", "behind", "payload" })
         {

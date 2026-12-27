@@ -25,7 +25,7 @@ public enum LuiTypoReach
 
     /// <summary>
     /// The first twelve letters. Measured with one error: about a third more memory than <see cref="TenLetters"/> (177 to 185 MB
-    /// against 130 to 138 MB) and a fifth more time for the build; 61 per cent of the errors in the letters 11 and 12 were corrected.
+    /// against 130 to 138 MB) and a fifth to two fifths more time for the build; 61 per cent of the errors in the letters 11 and 12 were corrected.
     /// </summary>
     TwelveLetters = 12,
 

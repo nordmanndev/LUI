@@ -730,7 +730,7 @@ default; twelve and fifteen cost more and correct errors further back. Measured 
 | `FifteenLetters` | 203–212 MB | 3.9–4.4 s | 99.7 % | 78 % |
 
 With two errors the memory is 232, 319 and 383–391 MB. **The numbers are of one word list**: the cost and the gain grow with the share of long words, and a list
-of short words pays and gains nothing. The budget of the dictionary (ADR-0020) is for the default; a longer reach is over it on this list, as two errors are.
+of short words pays and gains nothing. The budget of the dictionary (ADR-0020) is for the default: on this list twelve letters with one error stay under its 200 MB, and fifteen letters are over it, as two errors are at every reach.
 
 - **Per index and per process.** Every typo-tolerant index has a dictionary of its own — a query on one index never corrects towards the words of another —, and every process that
   searches the file builds its own: two processes hold two dictionaries. A catalog opened with `OpenReadOnly` builds its own too.
@@ -1386,7 +1386,7 @@ The outbox loop is a service of the host, not a thread of the library: the host 
 
 ## The whole surface
 
-Sixty-five public type names in `Nordmann.LUI` (seventy-five types: a generic type counts once for each number of type parameters), two in `Nordmann.LUI.Hosting`. Nothing else is public.
+Sixty-six public type names in `Nordmann.LUI` (seventy-six types: a generic type counts once for each number of type parameters), two in `Nordmann.LUI.Hosting`. Nothing else is public.
 
 | Type | Kind | Where it is described |
 |---|---|---|

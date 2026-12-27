@@ -13,6 +13,10 @@
 > is `CandidateRead`, the linked overload of `AddIndex` is `AddLinkedIndex`, and `Check()`, `WarmUpTypoDictionary` and
 > `RebuildTypoDictionary` are on the write interfaces, not on `ILuiIndex`. The text below is history.
 
+> **Note (ADR-0095, 2026-12-27):** the ten letters of this record are the **default** of a setting of the index now, its
+> reach: `TypoReach` takes ten, twelve or fifteen letters. Where the text below says ten letters, read the reach of the
+> index.
+
 > **Note (issue #381, 2026-12-10):** the limit *"in a word of ten letters or more a letter left out … is not found"* is
 > lifted for a letter left out of the first nine of a word of eleven letters or more (an input of ten or more) — when the
 > first ten letters find nothing at one edit. `Suggest` then also

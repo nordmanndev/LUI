@@ -1901,6 +1901,19 @@ expect_caught "a-dictionary-that-is-replaced-is-built-with-ten-letters" "${INTEG
   "FullyQualifiedName~TypoReachTests.A_dictionary_that_replaces_one_of_another_definition_has_the_reach_of_its_own" \
   "sed -i 's#: new TypoDictionary(normalization, texts, distance, reach);#: new TypoDictionary(normalization, texts, distance);#' src/Nordmann.LUI/Typos/TypoDictionaries.cs"
 
+# A stored definition is read into the form in which it is written (ADR-0095, decision 10; review of pull request #443).
+expect_caught "a-stored-default-reach-is-another-definition" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~TypoReachTests.A_stored_definition_that_names_the_default_is_the_definition_without_a_reach" \
+  "sed -i 's#return reach == LuiTypoReach.TenLetters || definition.TypoDistance == LuiTypoDistance.None#return definition.TypoDistance == LuiTypoDistance.None#' src/Nordmann.LUI/Schema/IndexDefinition.cs"
+
+expect_caught "a-stored-reach-of-an-index-that-corrects-nothing-is-compared" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~TypoReachTests.A_stored_reach_of_an_index_that_corrects_nothing_is_not_compared" \
+  "sed -i 's#return reach == LuiTypoReach.TenLetters || definition.TypoDistance == LuiTypoDistance.None#return reach == LuiTypoReach.TenLetters#' src/Nordmann.LUI/Schema/IndexDefinition.cs"
+
+expect_caught "a-stored-reach-that-is-no-step-is-read" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~TypoReachTests.A_stored_reach_that_is_none_of_the_steps_is_no_definition_of_this_version" \
+  "sed -i 's#if (reach is not (LuiTypoReach.TenLetters or LuiTypoReach.TwelveLetters or LuiTypoReach.FifteenLetters))#if (json.Length == 0 \&\& reach is not (LuiTypoReach.TenLetters or LuiTypoReach.TwelveLetters or LuiTypoReach.FifteenLetters))#' src/Nordmann.LUI/Schema/IndexDefinition.cs"
+
 expect_caught "the-reach-is-not-stored" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~TypoReachTests.The_reach_is_part_of_the_stored_definition" \
   "sed -i 's#Options.TypoReach == LuiTypoReach.TenLetters ? null : Options.TypoReach;#Options.TypoReach == LuiTypoReach.TenLetters ? null : LuiTypoReach.TenLetters;#' src/Nordmann.LUI/Schema/IndexDescription.cs"

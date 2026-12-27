@@ -4,7 +4,8 @@ namespace Nordmann.LUI.Typos;
 
 /// <summary>
 /// The typo dictionary of one index (ADR-0012): SymSpell over the <b>word beginnings</b> of the
-/// normalised texts, 3 … 10 letters each, with the weights as frequency, one edit.
+/// normalised texts, 3 letters up to the reach of the index each (ten by default, ADR-0095), with the weights as frequency,
+/// at the distance of the index.
 /// <para>
 /// Why beginnings: a user types the start of a word. SymSpell over whole words corrects a word that is not
 /// finished hardly at all (11 %); over the beginnings it reaches 40 % — most of what is possible without a
@@ -32,7 +33,6 @@ internal sealed class TypoDictionary
 {
     /// <summary>A word of fewer letters is not looked up (ADR-0012).</summary>
     internal const int MinimumWordLength = 3;
-
 
     /// <summary>The most corrections that are searched (ADR-0012).</summary>
     internal const int MaxVariants = 3;
@@ -347,7 +347,7 @@ internal sealed class TypoDictionary
                 // left out. A shorter beginning would fix a letter in the head while a second typo stays in the rest, and push the
                 // right correction out (review of #386). They are looked up with all their distances and filtered before the
                 // nearest are kept: the closest of the head may be a beginning of another length, or the head itself, and would
-                // hide the beginnings of ten letters (review round 3 of #386). A ten-letter beginning is never at distance 0.
+                // hide the beginnings of the full reach (review round 3 of #386). A beginning of the full reach is never at distance 0.
                 var tens = symSpell.Lookup(shorter, SymSpell.Verbosity.All, distance)
                     .FindAll(item => CodePointCount(item.term) == longestBeginning);
                 if (tens.Count > 0)
@@ -366,7 +366,7 @@ internal sealed class TypoDictionary
         // The beginnings of one word share its frequency, and a shorter beginning is never rarer than a longer one:
         // by frequency alone `apfe` would beat `apfel` for `apfle`. So among the nearest the terms of the length that
         // was typed come first (two letters swapped, one wrong), then the most frequent. A beginning of a shorter head is never
-        // of the length that was typed, so at the same distance a same-length beginning of the head of ten comes first; beyond
+        // of the length that was typed, so at the same distance a same-length beginning of the full head comes first; beyond
         // that the heads are not ranked against each other — measured over the whole word list, preferring the longer head put
         // the right correction first less often (review of #386). Two heads never give the same text: their rests differ in length.
         return [.. nearest

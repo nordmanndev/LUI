@@ -62,6 +62,26 @@ internal sealed record IndexDefinition(
 
     internal string ToJson() => JsonSerializer.Serialize(this, LuiJsonContext.Default.IndexDefinition);
 
-    internal static IndexDefinition? FromJson(string json) =>
-        JsonSerializer.Deserialize(json, LuiJsonContext.Default.IndexDefinition);
+    /// <summary>
+    /// Reads a stored definition. The reach is read into the form in which it is written (ADR-0095): the default and the
+    /// reach of an index that corrects nothing are no reach, so that a text that names them is the definition it means.
+    /// A reach that is none of the steps is no definition of this version — a dictionary is never built with it.
+    /// </summary>
+    internal static IndexDefinition? FromJson(string json)
+    {
+        var definition = JsonSerializer.Deserialize(json, LuiJsonContext.Default.IndexDefinition);
+        if (definition?.TypoReach is not { } reach)
+        {
+            return definition;
+        }
+
+        if (reach is not (LuiTypoReach.TenLetters or LuiTypoReach.TwelveLetters or LuiTypoReach.FifteenLetters))
+        {
+            throw new JsonException($"The reach {(int)reach} is none of the steps of {nameof(LuiTypoReach)}.");
+        }
+
+        return reach == LuiTypoReach.TenLetters || definition.TypoDistance == LuiTypoDistance.None
+            ? definition with { TypoReach = null }
+            : definition;
+    }
 }

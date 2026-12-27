@@ -79,6 +79,11 @@ gains nothing and pays nothing, a list of long words pays a third to a half more
 9. **The budget of ADR-0020 is for the default.** A longer reach costs more than it, as two errors do; the docs say so
    with the numbers of each step, and say that they are of one word list. The budget run measures the default and is
    unchanged.
+10. **A stored definition is read into the form in which it is written.** A text that names the default, or a reach for
+    an index that corrects nothing, is the definition without a reach — the library never writes such a text, but a
+    file may carry one, and it must not be a mismatch that names no field. A reach that is none of the steps (a number
+    that is no member of the enumeration) is no definition of this version, as an unknown name is: no dictionary is
+    built with it.
 
 ## Consequences
 

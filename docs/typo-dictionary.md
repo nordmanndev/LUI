@@ -46,7 +46,8 @@ seven letters, and the correction looks a word up by its first ten letters
 (the reach of the index; ten by default), so a word longer than ten letters is corrected by its
 beginning and keeps the rest.
 
-**What the ten letters mean for an input** (ADR-0012):
+**What the ten letters mean for an input** (ADR-0012; with a longer reach, ADR-0095, read twelve or fifteen for the ten,
+and one fewer for the nine):
 
 - A typo in the first ten letters is corrected; a typo after the tenth is not — the rest of the word is kept as it was
   typed. `apfelkuchxn` is corrected, `apfelkuchenxbrötchen` is not.
