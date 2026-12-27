@@ -19,6 +19,9 @@ read as they are, and no index has to be built again.
 application whose writes wait longer than that behind a long `UpsertMany`, `Rebuild` or sync repeats the write or sets a longer
 timeout.
 
+The packages now ask for the patch 10.0.16 of `Microsoft.Data.Sqlite`, `System.IO.Hashing` and the `Microsoft.Extensions`
+abstractions, where 0.7.1 asked for 10.0.15 (#415, below): an application that pins one of them at 10.0.15 moves its pin.
+
 ### Added
 
 - **`UpdateWeightMany` changes the weights of many entries of an embedded index in one transaction** (#339, ADR-0094):
