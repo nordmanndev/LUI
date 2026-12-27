@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-12-27
+
+The round of **0.8.0**: two additions to the public API — **`UpdateWeightMany`**, which changes the weights of many entries in
+one transaction, and **`TypoReach`**, which sets how far into a word a typo is corrected — and a round of measurements that made
+the syncs, the query ordered by the weight alone and `CheckPayloads()` faster. The LUI format stays 3, files of 0.5.0 to 0.7.1 are
+read as they are, and no index has to be built again.
+
+**One thing to look at when upgrading:** a write that waits for another write of its own process now gives up after
+`LuiPragmas.BusyTimeout` (five seconds by default) with `SQLITE_BUSY`, where it waited without a limit (#340, below). An
+application whose writes wait longer than that behind a long `UpsertMany`, `Rebuild` or sync repeats the write or sets a longer
+timeout.
+
 ### Added
 
 - **`UpdateWeightMany` changes the weights of many entries of an embedded index in one transaction** (#339, ADR-0094):
@@ -1850,7 +1862,8 @@ The sections below are the changes made on the way to it.
   - The package no longer depends on `Microsoft.Extensions.DependencyInjection.Abstractions`,
     `Microsoft.Extensions.Hosting.Abstractions` and `Microsoft.Extensions.Logging.Abstractions`: no code used them.
 
-[Unreleased]: https://github.com/nordmanndev/LUI/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/nordmanndev/LUI/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/nordmanndev/LUI/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/nordmanndev/LUI/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/nordmanndev/LUI/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/nordmanndev/LUI/compare/v0.5.0...v0.6.0
