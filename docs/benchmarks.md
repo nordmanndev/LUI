@@ -699,6 +699,80 @@ dotnet test tests/Nordmann.LUI.Performance.Tests -c Release --filter TypoPerform
   (69 / 69 / 86 / 92 %) which are not reached (25 / 53 / 69 / 82 %) because the cases are drawn uniformly here and by popularity there; the
   absolute figures agree. Details in ADR-0012.
 
+### Single writes beside corrected queries (issues #341, #436)
+
+A single write (`Upsert`) of a typo-tolerant index adds the word beginnings of its text to the dictionary, alone under the
+lock that the corrected queries share. Measured on 2026-12-27: the 685,829 words of the German word list, one error, a Linux
+container of four cores, .NET 10, Release, the workstation collector of the runtime as it comes (its youngest
+generation is collected after about 250 MB here). Two measurements, the second by the review of the pull request, on a
+machine that was busier.
+
+**The dictionary alone**, words added one after the other, nothing else running. The words are **strings of random letters**
+(8 to 14), so that every beginning is new — the worst case; the second column builds the dictionary from five sixths of the
+list and adds the other 114,304 words, most of whose beginnings are there already. Where a cell has two values or a range,
+they are the two measurements, each one quiet run; the second column is one run of the second measurement:
+
+| | 120,000 random strings | 114,304 words of the list |
+|---|---:|---:|
+| new beginnings a write | 6.5 | 0.36 |
+| allocated a write | about 10 KB | about 2.2 KB |
+| a call, mean / median / p99.9 | 23–29 µs / 14–15 µs / 60–91 µs | 5.1 µs / 4.1 µs / 37.5 µs |
+| calls over 3 ms | 5 and 6 | none (the longest 1.3 ms) |
+| — a table of the dictionary grows to twice its size | 3 (after about 3,400, 32,100 and 114,100 words): 16 ms, 32–33 ms, 38–42 ms | none: the dictionary of five sixths has room for them (below) |
+| — a collection of the runtime falls into the call | 2 and 3: 298 to 652 ms | none |
+
+Two more runs of the random strings while the machine was busy: mean 30 and 36 µs, median 18 and 19 µs, 32 and 6 calls over
+3 ms — 26 of the 32 about 4 ms with neither a growth nor a collection in them —, growths of up to 55 ms, a collection of 727 ms.
+The long call is the package's call that makes the entry (`CreateDictionaryEntry`), unless a collection falls into another
+part of the hold; the lookup before it took 0.01 ms in each.
+
+**Beside three threads of corrected queries**, 1,000 single writes of random strings a second for 20 to 30 seconds, with the
+addition to the dictionary and with it switched off (the first measurement; the second in brackets, eight runs each way):
+
+| | with the addition | without |
+|---|---:|---:|
+| corrected queries, p99.9 | 26.6 / 26.0 / 32.7 / 35.2 ms (36–83 ms) | 25.8 / 27.0 / 26.2 ms (35–67 ms) |
+| corrected queries over 50 ms in a run | 6 to 9 (8–40) | 3 to 7 (4–34) |
+| collections in a run, and their pauses together | 2 to 5, 400 to 800 ms (2–4, 398–1,302 ms) | 2, 190 to 400 ms (1–3, 185–546 ms) |
+| a call of the addition, median / mean / p99 | 24–29 µs / 30–46 µs / 69–89 µs (23–29 µs / 39–74 µs / 108–264 µs) | — |
+| calls of the addition over 20 ms in a run | 1 to 3: one growth of a table (33 to 44 ms), the others a collection (161 to 308 ms) (0 to 4: a growth of 24 to 47 ms, collections of 134 to 514 ms) | — |
+
+- **The long holds are a collection, or a table that grows.** Beside the queries every call over 50 ms had a collection of
+  the runtime in it, and the time of the call was the pause of that collection (once a growth and a collection fell into one
+  call: 514 ms for a pause of 470 ms). A collection stops every thread, whoever holds the lock: the queries wait for it with
+  the addition and without (an index without typo tolerance had them too: a pause of about 120 ms in two runs of three). On a
+  busy machine a third kind shows, of 4 to 17 ms with neither in it: most likely the writer loses its core while it holds the lock.
+- **What the addition adds:** what it allocates stays — the dictionary keeps it —, so the collections have more to move.
+  Their pauses together were about twice as long with the addition, and vary widely from run to run (the first run of a
+  process has more of them, whatever it does). That is the cost to an application whose requests arrive by themselves: the
+  share of the time in which the process stands, 1.3 to 4.3 per cent with the addition against 0.6 to 1.8 per cent without, at
+  1,000 writes of random strings a second — the worst case. Beside the queries it was not measured with words of the list, which
+  allocate a fifth of that.
+- **The earlier round** (issue #341) saw the p99.9 of the corrected queries at 110 to 150 ms with the addition and 41 to 47 ms
+  without. These rounds do not, and the arithmetic says why it can go either way: the p99.9 of about 15,000 queries is the
+  fifteenth-slowest, and four or five collections stop three threads each — twelve to fifteen queries. One collection more or
+  fewer moves it across. The measurement is a closed loop, too: three threads count one stop as three slow queries however
+  long it lasts, so "up to p99 the queries were the same" (median 4.4 to 5.1 ms, p99 15.8 to 18.3 ms in the first measurement;
+  4.8 to 7.1 ms and 21 to 41 ms in the second) says less than the pauses do.
+- **The collector is the application's.** When the runtime collects and how long it stops for is set there. One run of the
+  dictionary alone with the server collector (`DOTNET_gcServer=1`): each pause was about a fifth as long (77 to 96 ms against
+  298 to 727 ms) and there were twice as many (10 against 5), two fifths in sum (1.0 s against 2.5 to 2.9 s).
+- **The tables that grow belong to the package of the dictionary.** Its one setting, the first size, is the size of both
+  tables, and the number of beginnings is not known before the build has read the words. A first size of 1,400,000 where
+  there are 65,536 today left one growth (44 ms) in 120,000 additions where there were three, and cost 34 MB more after the
+  build (172 MB against 138 MB; after the 120,000 additions it was the smaller one, about 278 MB against 296 MB): it moves the
+  doubling, it does not remove it. It is not taken. After the build of this list the table of the words is 96 per cent full
+  (647,948 of 672,827), which is why the first growth comes after about 3,400 writes of random strings. With words of the
+  list's own kind (0.36 new beginnings a write) it would come after about 70,000 writes; the run of 114,304 started from a
+  dictionary of five sixths of the list, whose table was 90 per cent full, and saw none.
+- **Many entries at once: `UpsertMany`, in pieces.** It saves the transaction of each write, which is most of what a single
+  write costs ([the batch](#the-batch)). It does not save the dictionary's part: the words of the whole call are added under one hold of
+  the lock — 8 ms (words of the list) to 19 ms (random strings) for 1,000 entries of one word, 48 to 186 ms for 10,000, and
+  longer when a collection falls into it (334 and 585 ms were seen) —, during which a query that needs a correction waits. A
+  call of a few thousand words at a time keeps that hold short. The same holds for a batch of a `Sync` of an embedded index
+  (`LuiSyncOptions.BatchSize`, 10,000 entries by default) and for the words `RefreshMany` or `ApplyPending` (1,000 keys a batch) teaches the
+  dictionary of a linked index; a linked sync builds a new dictionary beside the old one and holds the lock only to exchange them.
+
 ---
 
 ## Results: the budgets of ADR-0020 (PR-009)
