@@ -780,6 +780,7 @@ public sealed class LuiCatalog : IDisposable
                     PayloadFormat = definition.PayloadFormat,
                     KeyType = KeyCodec.TypeOf(definition.KeyType),
                     TypoDistance = definition.TypoDistance,
+                    TypoReach = definition.Reach,
                     TypoDictionaryState = typoState,
                     NeedsInitialization = needs,
                 });

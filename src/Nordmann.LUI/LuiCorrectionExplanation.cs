@@ -18,8 +18,8 @@ public sealed class LuiCorrectionExplanation
 
     /// <summary>
     /// The edits between the input and <see cref="CorrectedTo"/>; <see langword="null"/> when nothing was corrected. The edits are
-    /// counted by the dictionary, on the beginning of each word it looked up — at most its first ten letters — and summed over
-    /// the words; a typo after the tenth letter is never corrected, so it is never counted either (ADR-0012).
+    /// counted by the dictionary, on the beginning of each word it looked up — at most its first ten letters, or the reach of the
+    /// index (ADR-0095) — and summed over the words; a typo behind the reach is never corrected, so it is never counted either (ADR-0012).
     /// </summary>
     public int? Distance { get; init; }
 

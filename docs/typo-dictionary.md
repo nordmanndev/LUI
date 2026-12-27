@@ -16,7 +16,7 @@ dictionary of the **word beginnings** of the index.
 | Step | What happens |
 |---|---|
 | The text of every entry | is normalised into its search form — the same form FTS5 indexes ([the normalisation](./normalization.md)) |
-| Its words | are cut: every word of three letters or more contributes its **beginnings of 3 to 10 letters** (`apf`, `apfe`, `apfel`, …, `apfelkuche`) |
+| Its words | are cut: every word of three letters or more contributes its **beginnings of 3 to 10 letters** (`apf`, `apfe`, `apfel`, …, `apfelkuche`) — to 12 or 15 with a longer reach of the index ([below](#what-every-reach-costs-adr-0095)) |
 | Every beginning | goes into a [SymSpell](https://github.com/wolfgarbe/SymSpell) dictionary, with the weight of its text |
 
 The dictionary of SymSpell is a **symmetric delete** dictionary: for every word
@@ -43,10 +43,11 @@ anything.
 
 The prefix length of the dictionary is **7**: SymSpell keys a word by its first
 seven letters, and the correction looks a word up by its first ten letters
-(`LongestBeginning`), so a word longer than ten letters is corrected by its
+(the reach of the index; ten by default), so a word longer than ten letters is corrected by its
 beginning and keeps the rest.
 
-**What the ten letters mean for an input** (ADR-0012):
+**What the ten letters mean for an input** (ADR-0012; with a longer reach, ADR-0095, read twelve or fifteen for the ten,
+and one fewer for the nine):
 
 - A typo in the first ten letters is corrected; a typo after the tenth is not — the rest of the word is kept as it was
   typed. `apfelkuchxn` is corrected, `apfelkuchenxbrötchen` is not.
@@ -133,6 +134,40 @@ column of `fetch-wordlist.sh` of section 2 was measured again on 2026-12-07 (iss
 The memory is the size of the dictionary, not the size of the index: the index
 of 685,739 words is in the file, and the file is not in the heap.
 
+### What every reach costs (ADR-0095)
+
+The reach of an index (`TypoReach`: `TenLetters`, `TwelveLetters`, `FifteenLetters`) is the longest beginning its dictionary
+holds and the head a correction looks a word up by. Everything above is the default, ten letters. Issue #384 measured the
+three steps on the list of `fetch-wordlist.sh` (685,829 words, 380,875 of them longer than ten letters; a Linux container of
+four cores, .NET 10, two runs; a third with the setting itself, issue #437, gave the same corrections to the word), with 2,000 inputs that carry an error in the letters 3 to 8 and 3,000 that carry one in the
+letters 11 to 15:
+
+| Reach | Errors | Memory | Build | Early error: found | Late error: corrected | Corrected query, late error: p50 / p95 |
+|---|---:|---:|---:|---:|---:|---:|
+| `TenLetters` | 1 | 130 / 138 / 138 MB | 3.1 / 3.2 / 2.7 s | 1,881 of 2,000 | 0 of 3,000 | 0.3 / 2.0 ms |
+| `TwelveLetters` | 1 | 177 / 177 / 185 MB | 3.7 / 3.8 / 3.8 s | 1,952 | 726 | 1.0 / 5.2 ms |
+| `FifteenLetters` | 1 | 203 / 203 / 212 MB | 4.3 / 4.4 / 3.9 s | 1,964 | 2,600 | 2.3 / 6.2 ms |
+| `TenLetters` | 2 | 232 MB | 6.8 / 7.7 / 6.6 s | 1,881 | 0 | 0.3 / 2.2 ms |
+| `TwelveLetters` | 2 | 319 MB | 9.1 / 10.2 / 9.6 s | 1,952 | 726 | 0.9 / 5.5 ms |
+| `FifteenLetters` | 2 | 383 / 391 / 383 MB | 11.1 / 13.5 / 11.6 s | 1,964 | 2,600 | 2.7 / 8.8 ms |
+
+| Reach | Error in the letters 11 and 12 (1,194) | Error in the letters 13 to 15 (1,806) |
+|---|---:|---:|
+| `TenLetters` | 0 | 0 |
+| `TwelveLetters` | 726 corrected (61 %) | 0 |
+| `FifteenLetters` | 1,190 corrected (99.7 %) | 1,410 corrected (78 %) |
+
+- **The numbers are of one word list.** The cost and the gain grow with the share of long words: a word only has the
+  beginnings it has, so a list of short words pays nothing for a longer reach and gains nothing from it.
+- **An early error is not slower**, and is found a little more often: a longer head tells more words apart. A late error that
+  is corrected costs the time of a corrected query; one that is not costs almost nothing, and finds nothing.
+- **The last letter of the reach is its weak spot**, as the tenth letter is at ten (section 1): at twelve, 61 per cent of the
+  errors in the letters 11 and 12 are corrected, at fifteen 99.7 per cent.
+- **The budget of ADR-0020 is for the default.** On this list `TwelveLetters` with one error stays under its 200 MB (177 to
+  185 MB) and `FifteenLetters` does not (203 to 212 MB); with two errors every step is over it. The budget run measures the
+  default. The memory of a run differs by up to 9 MB here: the heap of the process before and after the build, in a test host.
+- **Another reach is another definition** (ADR-0095): an index that exists is dropped and created again to change it.
+
 ## 3. What the application pays for
 
 The dictionary is **not** built by a query — the application asks for it
@@ -181,4 +216,7 @@ with `WarmUpTypoDictionary()`, or with `catalog.Initialize()` at the start of th
 - **`None` builds no dictionary.** 194 MB (the corpus) for a correction that is never made
   is not a setting.
 
-The decision itself is ADR-0054.
+- **The reach is an enumeration too** (`TenLetters`, `TwelveLetters`, `FifteenLetters`; ADR-0095), beside the distance and
+  part of the stored definition unless it is the default: the steps are the ones that were measured.
+
+The decisions themselves are ADR-0054 and ADR-0095.

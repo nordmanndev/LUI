@@ -121,6 +121,7 @@ What `Indexes()` returns: a sealed record, one per index, a snapshot with named 
 | `string? PayloadFormat { get; init; }` | the format of the serializer that wrote the payloads; `null` exactly when `PayloadType` is |
 | `required LuiKeyType KeyType { get; init; }` | the stored key type: `Long`, `Int`, `String` or `Guid` |
 | `required LuiTypoDistance TypoDistance { get; init; }` | how many errors the index forgives |
+| `LuiTypoReach TypoReach { get; init; }` | how far into a word the index corrects a typo (ADR-0095): the reach of the stored definition, `TenLetters` when it stores none and for an index that corrects nothing |
 | `required LuiTypoDictionaryState TypoDictionaryState { get; init; }` | `NotBuilt`, `Building` or `Current`, in this catalog, when `Indexes()` was called |
 | `required LuiInitializationNeeds NeedsInitialization { get; init; }` | what the index still needs at the start of a process — `None` when it is ready; `[Flags]`: `Triggers`, `StaleTriggers`, `InitialSync`, `InitialSyncRunningElsewhere`, `TypoDictionary`; read from the state like `Initialize()` reads it (see [Initializing](#initializing--the-start-of-a-process)). On a read-only catalog the file steps are reported too: a reader asks `NeedsInitialization.HasFlag(LuiInitializationNeeds.TypoDictionary)`. |
 
@@ -364,6 +365,7 @@ run it on a thread that may block.
 | `string Name { get; }` | the name of the index |
 | `LuiIndexKind Kind { get; }` | `SingleWord` or `MultiWord` |
 | `LuiTypoDistance TypoDistance { get; }` | how many errors the index forgives |
+| `LuiTypoReach TypoReach { get; }` | how far into a word a typo is corrected: ten, twelve or fifteen letters (ADR-0095) |
 | `LuiTypoDictionaryState TypoDictionaryState { get; }` | `NotBuilt`, `Building` or `Current` |
 | `long Count()` | the number of the entries |
 | `LuiQuery<TKey> Query(string text)` | a query that is configured step by step and then executed; `Execute` returns a `LuiResult<TKey>` |
@@ -434,7 +436,7 @@ that is set when `Search` or `Execute` returns — see [the payload of a hit](#t
 
 #### `LuiIndex<TKey, TPayload>` — the read side
 
-Abstract, with no constructor another assembly can call; the members are those of `LuiIndex<TKey>` — `Name`, `Kind`, `TypoDistance`,
+Abstract, with no constructor another assembly can call; the members are those of `LuiIndex<TKey>` — `Name`, `Kind`, `TypoDistance`, `TypoReach`,
 `TypoDictionaryState`, `Count()`, `WarmUpTypoDictionary(ct)`, `RebuildTypoDictionary(ct)`, `Optimize()`, `Check()` — with:
 
 | Member | What it is |
@@ -717,6 +719,19 @@ shorter words costs less ([both lists](./typo-dictionary.md#2-what-every-distanc
 a time belongs to its machine, and the memory grows with the number of different words — measure on your own data. The method and the numbers are in
 [`typo-dictionary.md`](./typo-dictionary.md).
 
+**The reach** (`TypoReach`, ADR-0095) is how far into a word a typo is corrected — the longest beginning the dictionary holds. Ten letters is the
+default; twelve and fifteen cost more and correct errors further back. Measured with one error on the German word list of `tools/fetch-wordlist.sh`
+(685,829 words, 380,875 of them longer than ten letters; issues #384 and #437, three runs):
+
+| `LuiTypoReach` | Memory | Built in | Errors in the letters 11 and 12 corrected | Errors in the letters 13 to 15 corrected |
+|---|---:|---:|---:|---:|
+| `TenLetters` (the default) | 130–138 MB | 2.7–3.2 s | none | none |
+| `TwelveLetters` | 177–185 MB | 3.7–3.8 s | 61 % | none |
+| `FifteenLetters` | 203–212 MB | 3.9–4.4 s | 99.7 % | 78 % |
+
+With two errors the memory is 232, 319 and 383–391 MB. **The numbers are of one word list**: the cost and the gain grow with the share of long words, and a list
+of short words pays and gains nothing. The budget of the dictionary (ADR-0020) is for the default: on this list twelve letters with one error stay under its 200 MB, and fifteen letters are over it, as two errors are at every reach.
+
 - **Per index and per process.** Every typo-tolerant index has a dictionary of its own — a query on one index never corrects towards the words of another —, and every process that
   searches the file builds its own: two processes hold two dictionaries. A catalog opened with `OpenReadOnly` builds its own too.
 - **Nothing builds it on its own, and a query never does.** Without a dictionary a query answers with what the input found and sets `TypoDictionaryNotReady`. The application asks for it:
@@ -756,6 +771,7 @@ returns the builder, so the chain reads as one sentence.
 | `LuiEmbeddedIndexBuilder Similarity(ILuiSimilarity similarity)` | the measure of the ranking. The default of the kind is used when it is left out. |
 | `LuiEmbeddedIndexBuilder GermanTransliteration(bool enabled)` | `ä` → `ae`, `ü` → `ue`, `ß` → `ss`. On by default. |
 | `LuiEmbeddedIndexBuilder TypoTolerance(LuiTypoDistance distance = LuiTypoDistance.OneError)` | how many errors are forgiven: `None`, `OneError` or `TwoErrors`. Off by default — the dictionary of the word beginnings costs 194 MB for 685,739 words with one error (the first 685,739 entries of the corpus `words.txt`; 138 MB for the shorter words of the list of `tools/fetch-wordlist.sh`), and more with two ([`docs/typo-dictionary.md`](./typo-dictionary.md)). The distance is part of the stored definition: an index that is opened again forgives what it forgave before. |
+| `LuiEmbeddedIndexBuilder TypoReach(LuiTypoReach reach)` | how far into a word a typo is corrected (ADR-0095): `TenLetters` (the default), `TwelveLetters` or `FifteenLetters` — the longest beginning the dictionary holds; an error behind it is not corrected. A longer reach costs memory and build time ([the steps](#the-cost-of-the-typo-dictionaries)). Beside `TypoTolerance`, in any order. Part of the stored definition unless it is the default: an index that exists is not created again with another reach (`LuiDefinitionMismatchException`, field `typoReach`). Means nothing with `LuiTypoDistance.None`. Another value throws `ArgumentOutOfRangeException` (from `Create`: inside a `LuiConfigurationException`) |
 
 ### `LuiLinkedIndexBuilder`
 
@@ -775,6 +791,7 @@ same option methods, so the order of `WithPayload` and the options is free. It d
 | `LuiLinkedIndexBuilder<TPayload> Similarity(ILuiSimilarity similarity)` | the measure of the ranking — runtime only |
 | `LuiLinkedIndexBuilder<TPayload> GermanTransliteration(bool enabled)` | `ä` → `ae`, `ü` → `ue`, `ß` → `ss`. On by default. |
 | `LuiLinkedIndexBuilder<TPayload> TypoTolerance(LuiTypoDistance distance = LuiTypoDistance.OneError)` | how many errors are forgiven |
+| `LuiLinkedIndexBuilder<TPayload> TypoReach(LuiTypoReach reach)` | how far into a word a typo is corrected, as on the embedded builder |
 
 ---
 
@@ -899,7 +916,7 @@ What the typo correction of one query did. A sealed class with reference equalit
 |---|---|
 | `LuiCorrectionOutcome Outcome { get; init; }` | corrected, nothing near, or the reason the correction did not run (below) |
 | `string? CorrectedTo { get; init; }` | the correction the result names — the same text as `result.CorrectedTo` |
-| `int? Distance { get; init; }` | the edits between the input and `CorrectedTo`; `null` when nothing was corrected. Counted by the dictionary on the beginning of each word it looked up — **at most its first ten letters** — and summed over the words: a typo after the tenth letter is never corrected, so it is never counted ([the typo dictionary](typo-dictionary.md)) |
+| `int? Distance { get; init; }` | the edits between the input and `CorrectedTo`; `null` when nothing was corrected. Counted by the dictionary on the beginning of each word it looked up — **at most its first ten letters**, or the reach of the index (`TypoReach`) — and summed over the words: a typo behind the reach is never corrected, so it is never counted ([the typo dictionary](typo-dictionary.md)) |
 | `IReadOnlyList<LuiCorrectionVariant> Variants { get; init; }` | the corrections that were searched, best first, at most three; empty when the correction did not run or the dictionary gave no correction; under `NothingNear` it may list corrections whose candidates were none or were capped away |
 
 `LuiCorrectionVariant` is a sealed record: `Text` (the correction, in search form), `Distance` (counted as above) and `Candidates`
@@ -1232,6 +1249,7 @@ The four measures of the library — all of them its own, without a dictionary p
 | `LuiTypoDictionaryState` | `NotBuilt`, `Building`, `Current` | the state of the dictionary of the typos |
 | `LuiCorrectionOutcome` | `Corrected`, `NothingNear`, `FoundAtWordStart`, `TooShort`, `SwitchedOff`, `DictionaryNotReady` | what the typo correction of a query did — [the explanation](#luicorrectionexplanation) |
 | `LuiTypoDistance` | `None`, `OneError`, `TwoErrors` | how many errors an index forgives. An enumeration and not a number: the dictionary of the word beginnings grows with every additional error, so the distances are the ones that were measured ([`docs/typo-dictionary.md`](./typo-dictionary.md)) |
+| `LuiTypoReach` | `TenLetters` (10), `TwelveLetters` (12), `FifteenLetters` (15) | how far into a word an index corrects a typo (ADR-0095): the longest beginning its dictionary holds. An enumeration and not a number, as the distance is: the steps are the ones that were measured ([`docs/typo-dictionary.md`](./typo-dictionary.md)) |
 
 ---
 
@@ -1374,7 +1392,7 @@ The outbox loop is a service of the host, not a thread of the library: the host 
 
 ## The whole surface
 
-Sixty-five public type names in `Nordmann.LUI` (seventy-five types: a generic type counts once for each number of type parameters), two in `Nordmann.LUI.Hosting`. Nothing else is public.
+Sixty-six public type names in `Nordmann.LUI` (seventy-six types: a generic type counts once for each number of type parameters), two in `Nordmann.LUI.Hosting`. Nothing else is public.
 
 | Type | Kind | Where it is described |
 |---|---|---|
@@ -1430,6 +1448,7 @@ Sixty-five public type names in `Nordmann.LUI` (seventy-five types: a generic ty
 | `LuiTriggerState` | enum | [the enumerations](#the-enumerations) |
 | `LuiTypoDictionaryState` | enum | [the enumerations](#the-enumerations) |
 | `LuiTypoDistance` | enum | [the enumerations](#the-enumerations) |
+| `LuiTypoReach` | enum | [the enumerations](#the-enumerations) |
 | `LuiException` | class | [the exceptions](#the-exceptions) |
 | `LuiEnvironmentException` | class | [the exceptions](#the-exceptions) |
 | `LuiDefinitionMismatchException` | class | [the exceptions](#the-exceptions) |

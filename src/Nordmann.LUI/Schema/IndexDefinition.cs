@@ -31,6 +31,12 @@ namespace Nordmann.LUI.Schema;
 /// A definition written before this field carries <see cref="LuiTypoDistance.None"/> — an index that
 /// corrected nothing.
 /// </param>
+/// <param name="TypoReach">
+/// How far into a word a typo is corrected (ADR-0095): the longest beginning of the dictionary. <see langword="null"/> is the
+/// reach of ten letters — the default is not stored, so the definition of an index that does not set it is the text it
+/// always was, and a definition written before this field reads as ten. <see langword="null"/> too for an index that
+/// corrects nothing: it has no dictionary.
+/// </param>
 /// <param name="PayloadTypeName">
 /// The stable name of the payload type of an embedded index (<see cref="LuiPayloadNameAttribute"/> or the computed name);
 /// <see langword="null"/> for an index without a declared payload type, and for every linked index.
@@ -48,10 +54,34 @@ internal sealed record IndexDefinition(
     LinkDefinition? Link = null,
     LuiTypoDistance TypoDistance = LuiTypoDistance.None,
     string? PayloadTypeName = null,
-    string? PayloadFormat = null)
+    string? PayloadFormat = null,
+    LuiTypoReach? TypoReach = null)
 {
+    /// <summary>The reach of the typo dictionary of the index: the stored one, ten letters when none is stored.</summary>
+    internal LuiTypoReach Reach => TypoReach ?? LuiTypoReach.TenLetters;
+
     internal string ToJson() => JsonSerializer.Serialize(this, LuiJsonContext.Default.IndexDefinition);
 
-    internal static IndexDefinition? FromJson(string json) =>
-        JsonSerializer.Deserialize(json, LuiJsonContext.Default.IndexDefinition);
+    /// <summary>
+    /// Reads a stored definition. The reach is read into the form in which it is written (ADR-0095): the default and the
+    /// reach of an index that corrects nothing are no reach, so that a text that names them is the definition it means.
+    /// A reach that is none of the steps is no definition of this version — a dictionary is never built with it.
+    /// </summary>
+    internal static IndexDefinition? FromJson(string json)
+    {
+        var definition = JsonSerializer.Deserialize(json, LuiJsonContext.Default.IndexDefinition);
+        if (definition?.TypoReach is not { } reach)
+        {
+            return definition;
+        }
+
+        if (reach is not (LuiTypoReach.TenLetters or LuiTypoReach.TwelveLetters or LuiTypoReach.FifteenLetters))
+        {
+            throw new JsonException($"The reach {(int)reach} is none of the steps of {nameof(LuiTypoReach)}.");
+        }
+
+        return reach == LuiTypoReach.TenLetters || definition.TypoDistance == LuiTypoDistance.None
+            ? definition with { TypoReach = null }
+            : definition;
+    }
 }

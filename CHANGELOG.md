@@ -15,6 +15,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   nothing. Measured at 200,000 entries: 1,000 changes in 0.12 s instead of 0.31 s with 8.8 MB of log instead of 49.6 MB,
   100,000 changes in 7 s instead of 27 s with 46 MB instead of 4.8 GB. The call holds the lock of the writes while it runs, so
   very many weights are best passed in pieces. Nothing that exists changes.
+- **How far into a word a typo is corrected is a setting of the index: `TypoReach`** (#437, ADR-0095).
+  `index.SingleWord().TypoTolerance().TypoReach(LuiTypoReach.TwelveLetters)` — the steps are `TenLetters` (the default, what
+  every index did before), `TwelveLetters` and `FifteenLetters`, on the embedded and both linked builders. The typo dictionary
+  holds the beginnings of every word up to the reach, and an error behind it is not corrected. Measured on a German word list
+  of 685,829 words with one error (#384): ten letters 130–138 MB and none of the errors in the letters 11 to 15 corrected,
+  twelve 177–185 MB and 61 per cent of those in the letters 11 and 12, fifteen 203–212 MB and 99.7 per cent of those and 78 per cent of
+  those in the letters 13 to 15. The numbers are of one word list: short words pay and gain nothing. The reach is part of the
+  stored definition unless it is the default, so an index of an earlier version opens unchanged; an index that exists is not
+  created again with another reach (`DropIndex` first). `LuiIndex.TypoReach` and `LuiIndexInfo.TypoReach` read it.
 
 ### Changed
 

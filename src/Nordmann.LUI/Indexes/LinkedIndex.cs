@@ -51,7 +51,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
         _source = source;
         Name = source.IndexName;
         Kind = source.Rules.Kind;
-        _typos = typoDictionaries.For(Name, source.Normalization, () => TypoSource.Read(database, source.TextsSql), typoDistance, source.Definition.ToJson());
+        _typos = typoDictionaries.For(Name, source.Normalization, () => TypoSource.Read(database, source.TextsSql), typoDistance, source.Definition.ToJson(), source.Definition.Reach);
         _runner = new QueryRunner(database, source, payload, similarity, _typos, typoDistance, guard);
         _payloadColumns = payload.Columns;
     }
@@ -61,6 +61,8 @@ internal sealed class LinkedIndex : IMaintainedIndex
     public LuiIndexKind Kind { get; }
 
     public LuiTypoDistance TypoDistance => _runner.TypoDistance;
+
+    public LuiTypoReach TypoReach => _source.Definition.Reach;
 
     public LuiTypoDictionaryState TypoDictionaryState => _typos.State;
 

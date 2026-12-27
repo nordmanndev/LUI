@@ -14,7 +14,12 @@ namespace Nordmann.LUI.Schema;
 /// <param name="Similarity">The similarity measure; <see langword="null"/> takes the default of the kind.</param>
 /// <param name="GermanTransliteration">Whether <c>ä → ae</c>, <c>ß → ss</c> is applied.</param>
 /// <param name="TypoDistance">How many errors a query forgives; <see cref="LuiTypoDistance.None"/> is no correction.</param>
-internal sealed record IndexOptions(ILuiSimilarity? Similarity, bool GermanTransliteration, LuiTypoDistance TypoDistance)
+/// <param name="TypoReach">How far into a word a typo is corrected (ADR-0095); ten letters unless the definition says otherwise.</param>
+internal sealed record IndexOptions(
+    ILuiSimilarity? Similarity,
+    bool GermanTransliteration,
+    LuiTypoDistance TypoDistance,
+    LuiTypoReach TypoReach = LuiTypoReach.TenLetters)
 {
     /// <summary>The options of a description that changed none: the kind's similarity, transliteration on, no correction.</summary>
     internal static IndexOptions Default { get; } = new(Similarity: null, GermanTransliteration: true, TypoDistance: LuiTypoDistance.None);

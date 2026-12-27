@@ -12,6 +12,8 @@ internal interface IMaintainedIndex
 
     LuiTypoDistance TypoDistance { get; }
 
+    LuiTypoReach TypoReach { get; }
+
     LuiTypoDictionaryState TypoDictionaryState { get; }
 
     long Count();

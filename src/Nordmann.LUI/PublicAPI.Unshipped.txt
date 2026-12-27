@@ -1,3 +1,14 @@
 #nullable enable
 Nordmann.LUI.LuiEmbeddedIndex<TKey>.UpdateWeightMany(System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<TKey, int>>! weights, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> int
 Nordmann.LUI.LuiEmbeddedIndex<TKey, TPayload>.UpdateWeightMany(System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<TKey, int>>! weights, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> int
+Nordmann.LUI.LuiEmbeddedIndexBuilder.TypoReach(Nordmann.LUI.LuiTypoReach reach) -> Nordmann.LUI.LuiEmbeddedIndexBuilder!
+Nordmann.LUI.LuiIndex<TKey, TPayload>.TypoReach.get -> Nordmann.LUI.LuiTypoReach
+Nordmann.LUI.LuiIndex<TKey>.TypoReach.get -> Nordmann.LUI.LuiTypoReach
+Nordmann.LUI.LuiIndexInfo.TypoReach.get -> Nordmann.LUI.LuiTypoReach
+Nordmann.LUI.LuiIndexInfo.TypoReach.init -> void
+Nordmann.LUI.LuiLinkedIndexBuilder.TypoReach(Nordmann.LUI.LuiTypoReach reach) -> Nordmann.LUI.LuiLinkedIndexBuilder!
+Nordmann.LUI.LuiLinkedIndexBuilder<TPayload>.TypoReach(Nordmann.LUI.LuiTypoReach reach) -> Nordmann.LUI.LuiLinkedIndexBuilder<TPayload>!
+Nordmann.LUI.LuiTypoReach
+Nordmann.LUI.LuiTypoReach.FifteenLetters = 15 -> Nordmann.LUI.LuiTypoReach
+Nordmann.LUI.LuiTypoReach.TenLetters = 10 -> Nordmann.LUI.LuiTypoReach
+Nordmann.LUI.LuiTypoReach.TwelveLetters = 12 -> Nordmann.LUI.LuiTypoReach

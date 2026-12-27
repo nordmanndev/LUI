@@ -41,6 +41,9 @@ public abstract class LuiIndex<TKey, TPayload>
     /// <summary>How many errors the index forgives: <c>None</c>, <c>OneError</c> or <c>TwoErrors</c>. It belongs to the index; a query switches the correction on or off.</summary>
     public LuiTypoDistance TypoDistance => _inner.TypoDistance;
 
+    /// <summary>How far into a word the index corrects a typo (ADR-0095): ten, twelve or fifteen letters. It belongs to the index, beside the distance.</summary>
+    public LuiTypoReach TypoReach => _inner.TypoReach;
+
     /// <summary>The state of the typo dictionary: <c>NotBuilt</c>, <c>Building</c> or <c>Current</c>.</summary>
     public LuiTypoDictionaryState TypoDictionaryState => _inner.TypoDictionaryState;
 
