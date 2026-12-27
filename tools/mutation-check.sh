@@ -1854,24 +1854,86 @@ expect_caught "a-refresh-decodes-a-utf-16-file-as-utf-8" "${INTEGRATION_PROJECT}
 #      asked, and `zitrnenkuchen` finds nothing again.
 expect_caught "a-letter-left-out-of-a-long-word-is-not-corrected" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~A_letter_left_out_of_a_long_word_is_corrected" \
-  "sed -i 's#length >= LongestBeginning - distance; length--#length >= LongestBeginning; length--#' src/Nordmann.LUI/Typos/TypoDictionary.cs"
+  "sed -i 's#length >= longestBeginning - distance; length--#length >= longestBeginning; length--#' src/Nordmann.LUI/Typos/TypoDictionary.cs"
 
 # 45b. A shorter head offers every beginning it finds (review of #386): a letter fixed in the head of nine, with a second typo kept in
 #      the rest, pushes the right correction of the head of ten out.
 expect_caught "a-shorter-head-pushes-the-right-correction-out" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~Two_letters_wrong_in_a_long_word_are_not_pushed_out_by_a_shorter_head" \
-  "sed -i 's#.FindAll(item => CodePointCount(item.term) == LongestBeginning);#.FindAll(item => item.distance > 0);#' src/Nordmann.LUI/Typos/TypoDictionary.cs"
+  "sed -i 's#.FindAll(item => CodePointCount(item.term) == longestBeginning);#.FindAll(item => item.distance > 0);#' src/Nordmann.LUI/Typos/TypoDictionary.cs"
 
 # 45c. At two errors the head of eight is never asked (review of #386): two letters left out of a long word are not corrected.
 expect_caught "two-letters-left-out-are-not-corrected-at-two-errors" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~At_two_errors_two_letters_left_out_of_a_long_word_are_corrected" \
-  "sed -i 's#length >= LongestBeginning - distance; length--#length >= LongestBeginning - 1; length--#' src/Nordmann.LUI/Typos/TypoDictionary.cs"
+  "sed -i 's#length >= longestBeginning - distance; length--#length >= longestBeginning - 1; length--#' src/Nordmann.LUI/Typos/TypoDictionary.cs"
 
 # 45d. A shorter head keeps only its closest suggestions before the filter (review round 3 of #386): a beginning of another length one
 #      edit away hides the beginning of ten letters two edits away.
 expect_caught "a-nearer-beginning-hides-the-beginning-of-ten" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~At_two_errors_two_letters_left_out_of_a_long_word_are_corrected" \
   "sed -i 's#symSpell.Lookup(shorter, SymSpell.Verbosity.All, distance)#symSpell.Lookup(shorter, SymSpell.Verbosity.Closest, distance)#' src/Nordmann.LUI/Typos/TypoDictionary.cs"
+
+# 45e. The reach of the typo tolerance (issue #437, ADR-0095): the dictionary is built with ten letters whatever the index says;
+#      a single write learns ten letters; the head of a lookup stays at ten; the reach is not stored, or the default is; another
+#      reach is not a mismatch; the reach of an index that corrects nothing is stored; a value outside the steps is taken; the
+#      distance set again takes the reach back; the linked builders do not take it.
+expect_caught "the-dictionary-is-built-with-ten-letters-whatever-the-reach" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~TypoReachTests.An_error_is_corrected_as_far_into_the_word_as_the_reach_goes" \
+  "sed -i 's#_longestBeginning = (int)reach;#_longestBeginning = 10;#' src/Nordmann.LUI/Typos/TypoDictionary.cs"
+
+expect_caught "the-words-of-the-dictionary-stop-at-ten-letters" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~TypoReachTests" \
+  "sed -i 's#if (++codePoints > _longestBeginning)#if (++codePoints > 10)#' src/Nordmann.LUI/Typos/TypoDictionary.cs"
+
+expect_caught "the-head-of-a-lookup-stays-at-ten-letters" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~TypoReachTests" \
+  "sed -i 's#(int)_distance, _longestBeginning, edits)#(int)_distance, 10, edits)#' src/Nordmann.LUI/Typos/TypoDictionary.cs"
+
+expect_caught "the-reach-does-not-reach-the-dictionary-of-an-embedded-index" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~TypoReachTests.A_single_write_is_learned_with_the_reach_of_the_index" \
+  "sed -i 's#typoDistance, source.Definition.ToJson(), source.Definition.Reach);#typoDistance, source.Definition.ToJson());#' src/Nordmann.LUI/Indexes/EmbeddedIndex.cs"
+
+expect_caught "the-reach-does-not-reach-the-dictionary-of-a-linked-index" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~TypoReachTests.A_linked_index_takes_the_reach" \
+  "sed -i 's#typoDistance, source.Definition.ToJson(), source.Definition.Reach);#typoDistance, source.Definition.ToJson());#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
+
+expect_caught "a-dictionary-that-is-replaced-is-built-with-ten-letters" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~TypoReachTests.A_dictionary_that_replaces_one_of_another_definition_has_the_reach_of_its_own" \
+  "sed -i 's#: new TypoDictionary(normalization, texts, distance, reach);#: new TypoDictionary(normalization, texts, distance);#' src/Nordmann.LUI/Typos/TypoDictionaries.cs"
+
+expect_caught "the-reach-is-not-stored" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~TypoReachTests.The_reach_is_part_of_the_stored_definition" \
+  "sed -i 's#Options.TypoReach == LuiTypoReach.TenLetters ? null : Options.TypoReach;#Options.TypoReach == LuiTypoReach.TenLetters ? null : LuiTypoReach.TenLetters;#' src/Nordmann.LUI/Schema/IndexDescription.cs"
+
+expect_caught "the-default-reach-is-stored" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~TypoReachTests.The_reach_is_part_of_the_stored_definition" \
+  "sed -i 's#Options.TypoDistance == LuiTypoDistance.None || Options.TypoReach == LuiTypoReach.TenLetters ? null#Options.TypoDistance == LuiTypoDistance.None ? null#' src/Nordmann.LUI/Schema/IndexDescription.cs"
+
+expect_caught "the-reach-of-an-index-that-corrects-nothing-is-stored" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~TypoReachTests" \
+  "sed -i 's#Options.TypoDistance == LuiTypoDistance.None || Options.TypoReach == LuiTypoReach.TenLetters ? null#Options.TypoReach == LuiTypoReach.TenLetters ? null#' src/Nordmann.LUI/Schema/IndexDescription.cs"
+
+expect_caught "another-reach-is-not-a-mismatch" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~TypoReachTests.An_index_that_exists_is_not_created_again_or_opened_with_another_reach" \
+  "sed -i '/Add(fields, \"typoReach\", stored.Reach, declared.Reach);/d' src/Nordmann.LUI/Indexes/IndexStore.cs"
+
+expect_caught "the-list-of-the-indexes-says-ten-letters-for-every-index" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~TypoReachTests" \
+  "sed -i '/TypoReach = definition.Reach,/d' src/Nordmann.LUI/LuiCatalog.cs"
+
+for builder in LuiEmbeddedIndexBuilder LuiLinkedIndexBuilder LuiLinkedIndexBuilderOfPayload; do
+  expect_caught "a-reach-outside-the-steps-is-taken-${builder}" "${INTEGRATION_PROJECT}" \
+    "FullyQualifiedName~TypoReachTests.A_reach_that_is_none_of_the_steps_is_refused" \
+    "sed -i 's#if (reach is not (LuiTypoReach.TenLetters or LuiTypoReach.TwelveLetters or LuiTypoReach.FifteenLetters))#if (reach is (LuiTypoReach)(-1))#' src/Nordmann.LUI/${builder}.cs"
+
+  expect_caught "the-builder-drops-the-reach-${builder}" "${INTEGRATION_PROJECT}" \
+    "FullyQualifiedName~TypoReachTests" \
+    "sed -i 's#_options = _options with { TypoReach = reach };#_ = reach;#' src/Nordmann.LUI/${builder}.cs"
+
+  expect_caught "the-distance-set-again-takes-the-reach-back-${builder}" "${INTEGRATION_PROJECT}" \
+    "FullyQualifiedName~TypoReachTests" \
+    "sed -i 's#_options = _options with { TypoDistance = distance };#_options = _options with { TypoDistance = distance, TypoReach = LuiTypoReach.TenLetters };#' src/Nordmann.LUI/${builder}.cs"
+done
 
 # 46a. A query that asks for an explanation gets none (#380, ADR-0085): the switch is read nowhere.
 expect_caught "a-query-that-asks-for-an-explanation-gets-none" "${INTEGRATION_PROJECT}" \

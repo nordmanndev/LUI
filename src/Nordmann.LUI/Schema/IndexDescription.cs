@@ -35,7 +35,8 @@ internal sealed record IndexDescription(
                 TokenizerFold.Version,
                 TypoDistance: Options.TypoDistance,
                 PayloadTypeName: payload?.TypeName,
-                PayloadFormat: payload?.Format)
+                PayloadFormat: payload?.Format,
+                TypoReach: StoredReach)
             : new IndexDefinition(
                 Kind,
                 LinkedSource.SourceName,
@@ -43,5 +44,10 @@ internal sealed record IndexDescription(
                 Options.GermanTransliteration,
                 TokenizerFold.Version,
                 Link: Link,
-                TypoDistance: Options.TypoDistance);
+                TypoDistance: Options.TypoDistance,
+                TypoReach: StoredReach);
+
+    // The default is not stored, and an index that corrects nothing has no dictionary to reach anywhere (ADR-0095).
+    private LuiTypoReach? StoredReach =>
+        Options.TypoDistance == LuiTypoDistance.None || Options.TypoReach == LuiTypoReach.TenLetters ? null : Options.TypoReach;
 }

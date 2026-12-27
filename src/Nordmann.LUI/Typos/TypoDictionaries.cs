@@ -22,21 +22,23 @@ internal sealed class TypoDictionaries
     /// <param name="texts">Reads <c>(text, weight)</c> of every entry, when the dictionary is built.</param>
     /// <param name="distance">How many errors the dictionary forgives — the distance of the index.</param>
     /// <param name="fingerprint">What says which definition the dictionary is for: the stored definition, as text.</param>
+    /// <param name="reach">How far into a word the dictionary corrects — the reach of the index (ADR-0095).</param>
     internal TypoDictionary For(
         string indexName,
         NormalizationOptions normalization,
         Func<IEnumerable<(string Text, int Weight)>> texts,
         LuiTypoDistance distance,
-        string fingerprint = "")
+        string fingerprint = "",
+        LuiTypoReach reach = LuiTypoReach.TenLetters)
     {
         var entry = _byIndex.GetOrAdd(
             indexName,
-            static (_, state) => new Entry(state.Fingerprint, new TypoDictionary(state.Normalization, state.Texts, state.Distance)),
-            (Fingerprint: fingerprint, Normalization: normalization, Texts: texts, Distance: distance));
+            static (_, state) => new Entry(state.Fingerprint, new TypoDictionary(state.Normalization, state.Texts, state.Distance, state.Reach)),
+            (Fingerprint: fingerprint, Normalization: normalization, Texts: texts, Distance: distance, Reach: reach));
 
         return string.Equals(entry.Fingerprint, fingerprint, StringComparison.Ordinal)
             ? entry.Dictionary
-            : Replace(indexName, fingerprint, normalization, texts, distance);
+            : Replace(indexName, fingerprint, normalization, texts, distance, reach);
     }
 
     /// <summary>
@@ -48,7 +50,8 @@ internal sealed class TypoDictionaries
         string fingerprint,
         NormalizationOptions normalization,
         Func<IEnumerable<(string Text, int Weight)>> texts,
-        LuiTypoDistance distance)
+        LuiTypoDistance distance,
+        LuiTypoReach reach)
     {
         BeforeReplace?.Invoke();
         lock (_replace)
@@ -60,7 +63,7 @@ internal sealed class TypoDictionaries
                 return known.Dictionary;
             }
 
-            var dictionary = found && known!.Fingerprint.Length == 0 ? known.Dictionary : new TypoDictionary(normalization, texts, distance);
+            var dictionary = found && known!.Fingerprint.Length == 0 ? known.Dictionary : new TypoDictionary(normalization, texts, distance, reach);
             _byIndex[indexName] = new Entry(fingerprint, dictionary);
             return dictionary;
         }

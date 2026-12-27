@@ -33,8 +33,6 @@ internal sealed class TypoDictionary
     /// <summary>A word of fewer letters is not looked up (ADR-0012).</summary>
     internal const int MinimumWordLength = 3;
 
-    /// <summary>The longest beginning in the dictionary (ADR-0012).</summary>
-    internal const int LongestBeginning = 10;
 
     /// <summary>The most corrections that are searched (ADR-0012).</summary>
     internal const int MaxVariants = 3;
@@ -57,6 +55,9 @@ internal sealed class TypoDictionary
     /// <summary>How many errors the dictionary forgives — the distance it was built with (ADR-0012).</summary>
     private readonly LuiTypoDistance _distance;
 
+    /// <summary>The longest beginning in the dictionary, in letters — the reach of the index (ADR-0012, ADR-0095).</summary>
+    private readonly int _longestBeginning;
+
     private SymSpell? _symSpell;
     private Queue<(string Text, int Weight)>? _pending;
 
@@ -69,11 +70,16 @@ internal sealed class TypoDictionary
     // the initial capacity of the staging area of a build, the one SymSpell's own loaders use
     private const int StagingCapacity = 16384;
 
-    internal TypoDictionary(NormalizationOptions normalization, Func<IEnumerable<(string Text, int Weight)>> source, LuiTypoDistance distance)
+    internal TypoDictionary(
+        NormalizationOptions normalization,
+        Func<IEnumerable<(string Text, int Weight)>> source,
+        LuiTypoDistance distance,
+        LuiTypoReach reach = LuiTypoReach.TenLetters)
     {
         _normalization = normalization;
         _source = source;
         _distance = distance;
+        _longestBeginning = (int)reach;
     }
 
     private volatile bool _behind;
@@ -251,9 +257,9 @@ internal sealed class TypoDictionary
     /// <summary>
     /// The corrected inputs, best first, at most <see cref="MaxVariants"/>, none equal to the input
     /// (ADR-0012): every word of three or more letters is looked up (closest, one edit); the k-th variant takes
-    /// the k-th suggestion of every word that has one. A word longer than ten letters is looked up by
-    /// its first ten and keeps the rest; when that finds nothing at one edit, also by its first nine (and, at two
-    /// errors, eight), for a letter left out (issue #381). Empty when the dictionary is not built or nothing is near.
+    /// the k-th suggestion of every word that has one. A word longer than the reach of the index (ten letters
+    /// by default, ADR-0095) is looked up by its first letters up to the reach and keeps the rest; when that finds nothing at
+    /// one edit, also by one letter fewer (and, at two errors, two fewer), for a letter left out (issue #381). Empty when the dictionary is not built or nothing is near.
     /// </summary>
     /// <param name="search">The input in search form.</param>
     /// <param name="distances">
@@ -280,7 +286,7 @@ internal sealed class TypoDictionary
             var edits = distances is null ? null : new List<int[]?>(words.Count);
             foreach (var word in words)
             {
-                suggestions.Add(Suggest(symSpell, search.AsSpan(word.Start, word.Length), (int)_distance, edits));
+                suggestions.Add(Suggest(symSpell, search.AsSpan(word.Start, word.Length), (int)_distance, _longestBeginning, edits));
             }
 
             return Variants(search, words, suggestions, edits, distances);
@@ -295,9 +301,9 @@ internal sealed class TypoDictionary
     /// The corrections of one word, best first. With <paramref name="edits"/> the distance of each is added to it as one entry
     /// for the word — <c>null</c> when the word has no correction.
     /// </summary>
-    private static string[]? Suggest(SymSpell symSpell, ReadOnlySpan<char> word, int distance, List<int[]?>? edits)
+    private static string[]? Suggest(SymSpell symSpell, ReadOnlySpan<char> word, int distance, int longestBeginning, List<int[]?>? edits)
     {
-        var terms = Suggest(symSpell, word, distance, out var nearest);
+        var terms = Suggest(symSpell, word, distance, longestBeginning, out var nearest);
         edits?.Add(terms is null ? null : Edits(terms, nearest!));
         return terms;
     }
@@ -310,11 +316,12 @@ internal sealed class TypoDictionary
         SymSpell symSpell,
         ReadOnlySpan<char> word,
         int distance,
+        int longestBeginning,
         out List<(string Term, int Distance, int SameLength, long Count)>? nearest)
     {
         nearest = null;
         var text = word.ToString();
-        var head = CodePointPrefix(text, LongestBeginning);
+        var head = CodePointPrefix(text, longestBeginning);
 
         var found = symSpell.Lookup(head, SymSpell.Verbosity.Closest, distance);
 
@@ -328,20 +335,21 @@ internal sealed class TypoDictionary
         Collect(nearest, found, head, text);
 
         // A letter left out of a long word (issue #381): the beginning it should match is one letter longer than the head,
-        // and the dictionary stops at ten. When the head finds nothing at one edit, the shorter heads are asked — down to
-        // ten minus the distance — each with the rest of the word kept: `zitrnenku` finds `zitronenku`, and `chen` follows.
-        if (CodePointCount(head) == LongestBeginning && (nearest.Count == 0 || nearest[0].Distance > 1))
+        // and the dictionary stops at its reach (ten, in the example). When the head finds nothing at one edit, the shorter heads
+        // are asked — down to the reach minus the distance — each with the rest of the word kept: `zitrnenku` finds `zitronenku`,
+        // and `chen` follows.
+        if (CodePointCount(head) == longestBeginning && (nearest.Count == 0 || nearest[0].Distance > 1))
         {
-            for (var length = LongestBeginning - 1; length >= LongestBeginning - distance; length--)
+            for (var length = longestBeginning - 1; length >= longestBeginning - distance; length--)
             {
                 var shorter = CodePointPrefix(text, length);
-                // From a shorter head only the beginnings of ten letters count — the ones the head of ten cannot reach, a letter
+                // From a shorter head only the beginnings of the full reach (ten letters, by default) count — the ones the full head cannot reach, a letter
                 // left out. A shorter beginning would fix a letter in the head while a second typo stays in the rest, and push the
                 // right correction out (review of #386). They are looked up with all their distances and filtered before the
                 // nearest are kept: the closest of the head may be a beginning of another length, or the head itself, and would
                 // hide the beginnings of ten letters (review round 3 of #386). A ten-letter beginning is never at distance 0.
                 var tens = symSpell.Lookup(shorter, SymSpell.Verbosity.All, distance)
-                    .FindAll(item => CodePointCount(item.term) == LongestBeginning);
+                    .FindAll(item => CodePointCount(item.term) == longestBeginning);
                 if (tens.Count > 0)
                 {
                     var least = tens.Min(item => item.distance);
@@ -542,7 +550,7 @@ internal sealed class TypoDictionary
                     continue;
                 }
 
-                if (++codePoints > LongestBeginning)
+                if (++codePoints > _longestBeginning)
                 {
                     break;
                 }

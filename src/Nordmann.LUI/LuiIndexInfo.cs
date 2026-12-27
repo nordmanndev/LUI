@@ -35,6 +35,12 @@ public sealed record LuiIndexInfo
     public required LuiTypoDistance TypoDistance { get; init; }
 
     /// <summary>
+    /// How far into a word the index corrects a typo (ADR-0095): the reach of the stored definition, <see cref="LuiTypoReach.TenLetters"/>
+    /// when it stores none — and for an index that corrects nothing.
+    /// </summary>
+    public LuiTypoReach TypoReach { get; init; } = LuiTypoReach.TenLetters;
+
+    /// <summary>
     /// Where the typo dictionary of the index stands in this catalog (ADR-0012, ADR-0025) when <c>Indexes()</c> was called: the dictionary
     /// lives in the memory of the process, one per index and definition, so <c>NotBuilt</c> says that this catalog has not built it.
     /// </summary>

@@ -361,6 +361,7 @@ internal static class IndexStore
         Add(fields, "germanTransliteration", stored.GermanTransliteration, declared.GermanTransliteration);
         Add(fields, "foldTable", stored.FoldTable, declared.FoldTable);
         Add(fields, "typoDistance", stored.TypoDistance, declared.TypoDistance);
+        Add(fields, "typoReach", stored.Reach, declared.Reach);
         Add(fields, "payloadTypeName", stored.PayloadTypeName, declared.PayloadTypeName);
         Add(fields, "payloadFormat", stored.PayloadFormat, declared.PayloadFormat);
 

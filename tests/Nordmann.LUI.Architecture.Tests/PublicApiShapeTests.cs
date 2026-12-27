@@ -332,7 +332,8 @@ public sealed class PublicApiShapeTests
         // statement per index for a list that is called often. A property that joins them is named here in its pull request, with its ADR.
         typeof(LuiIndexInfo).GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
             .Select(property => property.Name).Order(StringComparer.Ordinal).ToArray()
-            .ShouldBe(["KeyType", "Kind", "Name", "NeedsInitialization", "PayloadFormat", "PayloadType", "Source", "TypoDictionaryState", "TypoDistance"], "the properties of LuiIndexInfo");
+            .ShouldBe(["KeyType", "Kind", "Name", "NeedsInitialization", "PayloadFormat", "PayloadType", "Source", "TypoDictionaryState", "TypoDistance", "TypoReach"],
+                "the properties of LuiIndexInfo; TypoReach with ADR-0095 (issue #437), not required");
     }
 
     [Fact]
@@ -463,7 +464,7 @@ public sealed class PublicApiShapeTests
             .ShouldBe(
             [
                 "Check", "Count", "Kind", "Name", "Optimize", "Query", "RebuildTypoDictionary", "Search", "TypoDictionaryState", "TypoDistance",
-                "WarmUpTypoDictionary",
+                "TypoReach", "WarmUpTypoDictionary",
             ]);
         Members(typeof(LuiIndex<,>)).Order(StringComparer.Ordinal).ShouldBe(Members(typeof(LuiIndex<>)).Order(StringComparer.Ordinal).ToArray());
 

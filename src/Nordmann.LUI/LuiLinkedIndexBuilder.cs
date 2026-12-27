@@ -102,6 +102,28 @@ public sealed class LuiLinkedIndexBuilder
         return this;
     }
 
+    /// <summary>
+    /// How far into a word a typo is corrected (ADR-0095), beside the distance of <c>TypoTolerance</c>: the dictionary holds the
+    /// beginnings of every word up to the reach, so an error behind it is not corrected — and a longer reach costs memory and
+    /// time for the build (<c>docs/typo-dictionary.md</c> has the numbers of each step). Without this call the reach is ten
+    /// letters. The reach is part of the stored definition, as the distance is: an index that exists is not created again with
+    /// another one. An index that corrects nothing (<see cref="LuiTypoDistance.None"/>) has no dictionary, and its reach means
+    /// nothing: it is not stored, and the index reads ten letters.
+    /// </summary>
+    /// <param name="reach">Ten, twelve or fifteen letters.</param>
+    /// <returns>The builder.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="reach"/> is none of the steps.</exception>
+    public LuiLinkedIndexBuilder TypoReach(LuiTypoReach reach)
+    {
+        if (reach is not (LuiTypoReach.TenLetters or LuiTypoReach.TwelveLetters or LuiTypoReach.FifteenLetters))
+        {
+            throw new ArgumentOutOfRangeException(nameof(reach), reach, "The reach of the typo tolerance is ten, twelve or fifteen letters.");
+        }
+
+        _options = _options with { TypoReach = reach };
+        return this;
+    }
+
     /// <summary>What the chain described so far — what the catalog creates from.</summary>
     /// <returns>The description.</returns>
     internal IndexDescription Describe() =>
