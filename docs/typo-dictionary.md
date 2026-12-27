@@ -148,14 +148,16 @@ with `WarmUpTypoDictionary()`, or with `catalog.Initialize()` at the start of th
 - **The dictionary only grows** (ADR-0025):
   a word that is written after the build is learned at once, a word that is
   removed stays until the dictionary is built anew.
-- **A single write is learned under the lock of the corrected queries** (issue #436): 4 µs at the median and 38 µs at p99.9
-  for a word of the German word list, 14 µs and 60 to 90 µs for a string of random letters, whose every beginning is new.
-  A longer hold is rare and not the dictionary's work — a collection of the runtime that falls into the call (it stops the
-  queries whoever holds the lock), or, each time a table of the dictionary has doubled, one call of 16 to 44 ms. What the
-  dictionary learns stays in memory, so many single writes of new words make the collections of the runtime longer (about
-  twice in sum, at 1,000 a second); the collector is the application's, and the server collector had pauses of a tenth to a
-  third. `UpsertMany` saves the transactions and adds its words under one hold of the lock — 8 to 19 ms for 1,000 entries,
-  48 to 186 ms for 10,000 —, so very many entries are best passed a few thousand at a time. The measurement:
+- **A single write is learned under the lock of the corrected queries** (issue #436). With nothing else running it holds
+  the lock for 4 µs at the median and 38 µs at p99.9 for a word of the German word list, and for 14 µs and 60 to 91 µs for a
+  string of random letters, whose every beginning is new; beside three threads of queries the median was 23 to 29 µs. A longer
+  hold is rare: a collection of the runtime that falls into the call (not the dictionary's work — it stops the queries whoever
+  holds the lock), or the call in which a table of the dictionary doubles, 16 to 47 ms. What the dictionary learns stays in
+  memory, so many single writes make the collections of the runtime longer: about twice in sum at 1,000 writes of random
+  strings a second, the worst case (not measured with words of the list). The collector is the application's; with the server
+  collector a pause was about a fifth as long and there were twice as many (one run). `UpsertMany` saves the transactions and
+  adds its words under one hold of the lock — 8 to 19 ms for 1,000 words, 48 to 186 ms for 10,000 —, so very many entries are
+  best passed a few thousand words at a time; a batch of a `Sync` of an embedded index holds it the same way. The measurement:
   [`benchmarks.md`](./benchmarks.md#single-writes-beside-corrected-queries-issues-341-436).
 - **A linked sync rebuilds it only when it changed something** (ADR-0083): after a `Sync()` that wrote or removed at least one row
   (`LuiLinkedSyncReport.Written`, `Removed`), or after one that follows a sync that ended half way or ended while the dictionary was being built, a built dictionary is built anew from the table; after a sync that changed nothing it is left as it is,
