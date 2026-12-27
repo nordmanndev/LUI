@@ -148,6 +148,12 @@ with `WarmUpTypoDictionary()`, or with `catalog.Initialize()` at the start of th
 - **The dictionary only grows** (ADR-0025):
   a word that is written after the build is learned at once, a word that is
   removed stays until the dictionary is built anew.
+- **A single write is learned under the lock of the corrected queries** (issue #436): 14 µs at the median, 60 µs at p99.9 for
+  a new word, on the corpus of the German word list. A longer hold is rare and not the dictionary's work — a collection of
+  the runtime that falls into the call (it stops the queries whoever holds the lock), or, each time a table of the dictionary
+  has doubled, one call of 16 to 44 ms. What the dictionary learns stays in memory, so many single writes make the
+  collections of the runtime longer (one and a half to two times, at 1,000 a second). Many entries at once belong in `UpsertMany`. The
+  measurement: [`benchmarks.md`](./benchmarks.md#single-writes-beside-corrected-queries-issues-341-436).
 - **A linked sync rebuilds it only when it changed something** (ADR-0083): after a `Sync()` that wrote or removed at least one row
   (`LuiLinkedSyncReport.Written`, `Removed`), or after one that follows a sync that ended half way or ended while the dictionary was being built, a built dictionary is built anew from the table; after a sync that changed nothing it is left as it is,
   and a word of a row that `Refresh` removed lingers until the next sync that changes something, `RebuildTypoDictionary()` or a restart. Rows that another catalog or process wrote are not seen by a sync

@@ -699,6 +699,48 @@ dotnet test tests/Nordmann.LUI.Performance.Tests -c Release --filter TypoPerform
   (69 / 69 / 86 / 92 %) which are not reached (25 / 53 / 69 / 82 %) because the cases are drawn uniformly here and by popularity there; the
   absolute figures agree. Details in ADR-0012.
 
+### Single writes beside corrected queries (issues #341, #436)
+
+A single write (`Upsert`) of a typo-tolerant index adds the word beginnings of its text to the dictionary, alone under the
+lock that the corrected queries share. Measured on 2026-12-27: the 685,829 words of the German word list, one error, a Linux
+container of four cores, .NET 10, Release, the workstation collector of the runtime as it comes (concurrent; its youngest
+generation is collected after about 250 MB here).
+
+**The dictionary alone**, 120,000 new words of 8 to 14 letters added one after the other, nothing else running:
+
+| | |
+|---|---:|
+| a call, mean / median / p99 / p99.9 | 23 µs / 14 µs / 37 µs / 60 µs |
+| calls over 3 ms | 5 of 120,000 |
+| — a table of the dictionary grows to twice its size (after 3,417, 32,155 and 114,155 words) | 16 ms, 32 ms, 38 ms |
+| — a collection of the runtime falls into the call (after 60,721 and 91,395 words) | 455 ms, 459 ms |
+
+**Beside three threads of corrected queries**, 1,000 single writes a second for 20 to 30 seconds, with the addition to the
+dictionary and with it switched off:
+
+| | with the addition | without |
+|---|---:|---:|
+| corrected queries, p99.9 (four runs / three runs) | 26.6 / 26.0 / 32.7 / 35.2 ms | 25.8 / 27.0 / 26.2 ms |
+| corrected queries over 50 ms in a run | 6 to 9 | 3 to 7 |
+| collections in a run, and their pauses together | 2 to 5, 400 to 800 ms | 2, 190 to 400 ms |
+| calls of the addition over 20 ms in a run | 1 to 3: one growth of a table (33 to 44 ms), the others a collection (160 to 310 ms) | — |
+
+- **The long holds are not the dictionary's work.** Every call over 50 ms had a collection of the runtime in it, and the
+  time of the call was the pause of that collection. A collection stops every thread, whoever holds the lock: the queries
+  wait for it with the addition and without (an index without typo tolerance had them too: a pause of about 120 ms in two runs of three).
+- **What the addition adds:** what it allocates stays — the dictionary keeps it —, so the collections have more to move: their
+  pauses together were one and a half to two times as long. And each time a table of the dictionary has doubled, one call holds the lock for
+  16 to 44 ms at this size.
+- **The earlier round** (issue #341, another day of the same container) saw the p99.9 of the corrected queries at 110 to
+  150 ms with the addition and 41 to 47 ms without. This round does not: with two to five collections in a run, whether the
+  thousandth-slowest query is one of the stopped ones is a matter of a few queries.
+- **Not in the library's reach:** when the runtime collects, and how long it stops for, is set by the collector of the
+  application (workstation or server, concurrent or not, its limits). The tables that grow belong to the package of the
+  dictionary, which gives no way to set room aside.
+- **For the application:** many entries at once belong in `UpsertMany` — one transaction, and the lock of the dictionary is
+  taken once for all of them. Up to p99 the corrected queries were the same with the addition and without (median 4.4 to
+  5.1 ms, p99 15.8 to 18.3 ms at 1,000 single writes a second).
+
 ---
 
 ## Results: the budgets of ADR-0020 (PR-009)

@@ -724,6 +724,10 @@ a time belongs to its machine, and the memory grows with the number of different
   other**, so that the peak is the largest dictionary and not the sum, and only for the indexes of its run (`LuiInitializeOptions.Indexes`, or `WarmUpTypoDictionaries = false`).
 - **The cost adds up.** Several typo-tolerant indexes cost their times and their memory together; give typo tolerance to the indexes whose users misspell
   (names, titles) and not to the ones they pick from (tags, hashtags). Two errors cost 2.0 times the memory of one error and about 2.5 times the time.
+- **A single write costs the corrected queries little.** It adds its words to the dictionary in about 14 µs (60 µs at p99.9); once
+  in tens of thousands of writes a table of the dictionary grows and one write holds the queries for 16 to 44 ms. What is learned
+  stays in memory, so at many single writes a second the collections of the runtime stop the process for longer. Write many
+  entries at once with `UpsertMany` ([the measurement](./benchmarks.md#single-writes-beside-corrected-queries-issues-341-436)).
 - **It only grows.** A word written after the build is learned at once by this process; a word that is removed stays until `RebuildTypoDictionary()`, and the writes of another process reach
   this process only through `RebuildTypoDictionary()`.
 
