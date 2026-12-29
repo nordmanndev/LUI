@@ -11,8 +11,7 @@ namespace Nordmann.LUI.Architecture.Tests.Documentation;
 /// is no difference): a paragraph that is copied with one sentence more shares all the others with its original, and an
 /// exact comparison of the paragraphs would not see it.
 /// <para>
-/// Tables, code and the rendered benchmark section are no prose: a table repeats its own words by design, and the
-/// section is rendered from the reports (<see cref="ReadmeBenchmarksTests"/>).
+/// Tables and code are no prose: a table repeats its own words by design.
 /// </para>
 /// </summary>
 public sealed class ReadmeProseTests
@@ -23,11 +22,6 @@ public sealed class ReadmeProseTests
     private static readonly Regex Whitespace = new(@"\s+", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     private static readonly Regex EndOfSentence = new(@"(?<=[.!?])\s+", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
-
-    private static readonly Regex Rendered = new(
-        @"<!-- benchmarks:begin -->.*?<!-- benchmarks:end -->",
-        RegexOptions.CultureInvariant | RegexOptions.Singleline,
-        TimeSpan.FromSeconds(1));
 
     /// <summary>A heading ("# Title", "## Title") — and not a line that wraps before "#176".</summary>
     private static readonly Regex Heading = new(@"^\s*#{1,6}\s", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
@@ -90,7 +84,6 @@ public sealed class ReadmeProseTests
     private static IEnumerable<string> ParagraphsOfTheProse()
     {
         var text = File.ReadAllText(Path.Combine(Repository.RootPath, "README.md")).Replace("\r\n", "\n", StringComparison.Ordinal);
-        text = Rendered.Replace(text, string.Empty);
         text = Fence.Replace(text, string.Empty);
 
         foreach (var block in text.Split("\n\n", StringSplitOptions.RemoveEmptyEntries))

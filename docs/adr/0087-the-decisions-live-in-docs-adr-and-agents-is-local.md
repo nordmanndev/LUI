@@ -15,7 +15,7 @@
     `tests/Nordmann.LUI.Architecture.Tests/Documentation/AdrPathTests.cs`, `tests/Nordmann.LUI.Architecture.Tests/ReleaseThreeTests.cs` (**deleted** with #453),
     `tests/Nordmann.LUI.Architecture.Tests/SpecificationIsGoneTests.cs` (**deleted** with #453),
     `tests/Nordmann.LUI.Architecture.Tests/History/RemovedMembersTests.cs`,
-    `tests/Nordmann.LUI.Architecture.Tests/Documentation/ReadmeBenchmarksTests.cs`, `tests/Nordmann.LUI.Architecture.Tests/Build/LtsLineTests.cs`,
+    `tests/Nordmann.LUI.Architecture.Tests/Documentation/BenchmarkTablesTests.cs`, `tests/Nordmann.LUI.Architecture.Tests/Build/LtsLineTests.cs`,
     `tools/link-check.py`, `tools/mutation-check.sh`, `tools/perf-record.sh` — the records in their new place, and the
     local folder left out
 - **Issues:** [#393](https://github.com/nordmanndev/LUI/issues/393) (Feature

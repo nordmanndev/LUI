@@ -56,7 +56,7 @@ The switches of the environment, all of them off in an ordinary run:
 |---|---|
 | `LUI_WORDLIST` | where the whole word list is, when it is not in `artifacts/wordlist/` |
 | `LUI_RECORD_STATEMENTS=1` | the recorded statements are written anew instead of compared |
-| `LUI_UPDATE_README=1` | the benchmark tables of the README are written anew instead of compared — set by `tools/benchmarks.sh` |
+| `LUI_UPDATE_README=1` | the benchmark tables of `docs/benchmarks.md` are written anew instead of compared — set by `tools/benchmarks.sh` |
 | `LUI_ALLOCATION_PROBE` | the probe of the measured window runs — set by its tool and its lane alone |
 
 ## The rules every test follows
@@ -145,7 +145,7 @@ sample: one fetch boundary, no `innerHTML`).
 *Red means:* the change broke a rule of the design. Read the decision the test names before you change the test.
 
 **`Documentation` — guards of the pages.** `PublicApiDocumentationTests` (`docs/api.md` names every public type and
-nothing that does not exist), `ReadmeBenchmarksTests` and `ReadmeBudgetsTests` (the tables equal the reports and the
+nothing that does not exist), `BenchmarkTablesTests` and `ReadmeBudgetsTests` (the tables equal the reports and the
 budget file), `ReadmeProseTests`, `LinkCheckTests`, `AdrIndexTests`, `AdrPathTests`, `TestLandscapeTests` (the map
 below).
 *Red means:* a page and the code disagree. The usual fix is the page: a new public type gets its row in `docs/api.md`, a
@@ -191,7 +191,7 @@ night and by hand) writes its own before it measures. Change the file for a run 
 
 **The benchmarks** ([`benchmarks/Nordmann.LUI.Benchmarks`](../benchmarks/Nordmann.LUI.Benchmarks), BenchmarkDotNet) give
 the means of a query, a write and an open; [`tools/benchmarks.sh`](../tools/benchmarks.sh) runs them (about forty
-minutes) and writes the reports the README shows. The numbers, the machine and the rules of a comparison are in
+minutes) and writes the reports whose tables the record shows. The numbers, the machine and the rules of a comparison are in
 [`docs/benchmarks.md`](./benchmarks.md).
 
 **When one is red.** A missed size is a regression: find the change. A missed time on the machine of the record is one
@@ -327,7 +327,7 @@ a single file proves is the comment of its class — the guard holds that every 
 | [`Statements`](../tests/Nordmann.LUI.Integration.Tests/Statements) | Integration | every statement LUI runs, with its plan, equals the record |
 | [`Allocation`](../tests/Nordmann.LUI.Integration.Tests/Allocation) | Integration | what a write and a query allocate: a write takes a connection of the pool and no more, a query lends its buffers again |
 | [`Code`](../tests/Nordmann.LUI.Architecture.Tests/Code) | Architecture | the rules of the code: the direction of the namespaces, a folder is a namespace, the design of the public API, the trait of the clock, the pools of the connections, the client of the sample |
-| [`Documentation`](../tests/Nordmann.LUI.Architecture.Tests/Documentation) | Architecture | the pages equal the code: the API page, the tables of the README, the links, the index and the paths of the decisions, this map |
+| [`Documentation`](../tests/Nordmann.LUI.Architecture.Tests/Documentation) | Architecture | the pages equal the code: the API page, the tables of the benchmarks and of the budgets, the links, the index and the paths of the decisions, this map |
 | [`Build`](../tests/Nordmann.LUI.Architecture.Tests/Build) | Architecture | the wiring of the repository: one place for versions, the line of .NET, the pipelines, the lane of the measurements, the file of the budgets |
 | [`History`](../tests/Nordmann.LUI.Architecture.Tests/History) | Architecture | no page teaches a member that was removed |
 | [`Lui.Sample.Tests`](../samples/Lui.Sample.Tests) | Sample | the sample application against its API |
