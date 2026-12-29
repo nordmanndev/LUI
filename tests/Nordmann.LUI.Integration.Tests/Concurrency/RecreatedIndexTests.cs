@@ -16,7 +16,7 @@ namespace Nordmann.LUI.Integration.Tests.Concurrency;
 /// either completes on the index it checked, or throws the proper exception — and nothing lands in the new index.
 /// </para>
 /// </summary>
-public sealed class AtomicCheckTests
+public sealed class RecreatedIndexTests
 {
     private static readonly LuiIndexDefinition<long> Tags = new("tags", index => index.SingleWord());
 

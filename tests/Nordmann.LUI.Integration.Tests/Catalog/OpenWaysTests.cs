@@ -384,4 +384,100 @@ public sealed class OpenWaysTests
     /// <summary>The hash of the bytes of the file.</summary>
     private static string Hash(TestDatabase database) =>
         Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(database.FilePath)));
+
+    [Fact]
+    public void Open_twice_on_the_same_database_is_fine()
+    {
+        using var database = new TestDatabase();
+        using var first = database.Open();
+        using var second = database.Open();
+
+        first.Path.ShouldBe(second.Path);
+    }
+
+    // ADR-0066: Open opens a file that is there and never creates one
+    [Fact]
+    public void Open_refuses_a_file_that_is_not_there_and_creates_nothing()
+    {
+        using var database = new TestDatabase();
+
+        var exception = Should.Throw<LuiCatalogNotFoundException>(() => LuiCatalog.Open(database.FilePath));
+
+        exception.Path.ShouldBe(Path.GetFullPath(database.FilePath));
+        File.Exists(database.FilePath).ShouldBeFalse("Open does not create the file");
+    }
+
+    [Fact]
+    public void OpenReadOnly_refuses_a_file_that_is_not_there_and_creates_nothing()
+    {
+        using var database = new TestDatabase();
+
+        Should.Throw<LuiCatalogNotFoundException>(() => LuiCatalog.OpenReadOnly(database.FilePath));
+
+        File.Exists(database.FilePath).ShouldBeFalse("OpenReadOnly does not create the file");
+    }
+
+    [Fact]
+    public void OpenReadOnly_refuses_an_empty_file_as_no_catalogue_and_leaves_it_empty()
+    {
+        using var database = new TestDatabase();
+        File.WriteAllBytes(database.FilePath, []);
+
+        Should.Throw<LuiCatalogNotFoundException>(() => LuiCatalog.OpenReadOnly(database.FilePath))
+            .Message.ShouldContain("lui_meta");
+
+        new FileInfo(database.FilePath).Length.ShouldBe(0, "a read-only catalog writes nothing");
+    }
+
+    [Fact]
+    public void OpenOrCreate_does_not_create_the_directory_of_the_file()
+    {
+        using var database = new TestDatabase();
+        var path = Path.Combine(Path.GetTempPath(), $"lui-missing-{Guid.NewGuid():N}", "app.db");
+
+        Should.Throw<DirectoryNotFoundException>(() => LuiCatalog.OpenOrCreate(path));
+
+        Directory.Exists(Path.GetDirectoryName(path)).ShouldBeFalse("LUI creates the file, not its directory");
+    }
+
+    // ADR-0066: of several processes that open a missing file at once, one creates it — all of them open it
+    [Fact]
+    public void Several_OpenOrCreate_on_a_missing_file_all_open_it_and_the_file_is_in_wal_mode()
+    {
+        using var database = new TestDatabase();
+
+        var catalogs = Enumerable.Range(0, 8)
+            .AsParallel()
+            .WithDegreeOfParallelism(8)
+            .Select(_ => LuiCatalog.OpenOrCreate(database.FilePath))
+            .ToArray();
+
+        try
+        {
+            catalogs.Length.ShouldBe(8);
+            database.Scalar<string>("PRAGMA journal_mode").ShouldBe("wal");
+        }
+        finally
+        {
+            foreach (var catalog in catalogs)
+            {
+                catalog.Dispose();
+            }
+        }
+    }
+
+    [Fact]
+    public void Open_opens_a_catalog_that_OpenOrCreate_made()
+    {
+        using var database = new TestDatabase();
+        using (var created = LuiCatalog.OpenOrCreate(database.FilePath))
+        {
+            created.Create(new LuiIndexDefinition<long>("tags", index => index.SingleWord())).Upsert(1, "vegan");
+        }
+
+        using var catalog = LuiCatalog.Open(database.FilePath);
+
+        catalog.Index(new LuiIndexDefinition<long>("tags", index => index.SingleWord())).Search("vegan").Hits.ShouldHaveSingleItem();
+        database.Scalar<string>("PRAGMA journal_mode").ShouldBe("wal", "the file LUI created stays in the mode LUI gave it");
+    }
 }

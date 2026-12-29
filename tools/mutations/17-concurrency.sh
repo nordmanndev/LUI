@@ -69,13 +69,13 @@ expect_caught "a-query-that-does-not-ask-the-guard" "${INTEGRATION_PROJECT}" \
 # the write lands in the new index, or fails with a bare SQLite error. The test that swaps the index between the two has
 # to see it.
 expect_caught "a-write-that-does-not-hold-the-lock-between-check-and-statement" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~AtomicCheckTests.Upsert_never_lands_in_an_index_that_was_created_again_between_the_check_and_the_write" \
+  "FullyQualifiedName~RecreatedIndexTests.Upsert_never_lands_in_an_index_that_was_created_again_between_the_check_and_the_write" \
   "sed -i 's|^            var transaction = connection.BeginTransaction(deferred: false);|            var transaction = connection.BeginTransaction(deferred: true);|' src/Nordmann.LUI/Indexes/EmbeddedIndex.cs"
 
 # A count that checks outside its snapshot (issue #265, review of pull request 286): the check and the read are two
 # snapshots, and the count can be the one of the index that was created again.
 expect_caught "a-count-that-checks-outside-its-snapshot" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~AtomicCheckTests.Count_answers_for_the_index_it_checked_or_throws_and_never_reads_the_new_one" \
+  "FullyQualifiedName~RecreatedIndexTests.Count_answers_for_the_index_it_checked_or_throws_and_never_reads_the_new_one" \
   "sed -i 's|        _guard?.Check(connection, snapshot);|        _guard?.Check(connection);|' src/Nordmann.LUI/Indexes/EmbeddedIndex.cs"
 
 # A decision that is made on a snapshot another thread has replaced (issue #265, review of pull request 286): the open
@@ -88,7 +88,7 @@ expect_caught "an-open-call-that-throws-from-a-replaced-snapshot" "${INTEGRATION
 # A dictionary that is not looked at after it was built (issue #265, review of pull request 286): the texts of an index that
 # was created again under the handle are the dictionary of the old one.
 expect_caught "a-dictionary-that-is-not-checked-after-its-build" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~AtomicCheckTests.The_typo_dictionary_of_a_handle_does_not_take_in_the_texts_of_an_index_that_was_created_again_under_it" \
+  "FullyQualifiedName~RecreatedIndexTests.The_typo_dictionary_of_a_handle_does_not_take_in_the_texts_of_an_index_that_was_created_again_under_it" \
   "sed -i 's|            CheckAfterTheWork();|            _ = _guard;|' src/Nordmann.LUI/Indexes/EmbeddedIndex.cs"
 
 # A call that builds its handle on a snapshot that DropIndex has replaced (issue #265, ADR-0075, review of pull request 286):

@@ -104,7 +104,7 @@ public sealed class TestDatabase : IDisposable
     public static void ClearPoolOf(string path)
     {
         // the connection strings of a catalog are the ones of Database.BuildConnectionString: the full path, the mode,
-        // pooling and a private cache; PoolIsolationTests holds the two in step. The read-only pool goes first: a read-only
+        // pooling and a private cache; ConnectionPoolPerFileTests holds the two in step. The read-only pool goes first: a read-only
         // connection that closes last cannot checkpoint the log and remove it (ADR-0067, ADR-0070).
         var fullPath = Path.GetFullPath(path);
         string OfTheCatalog(SqliteOpenMode mode) =>

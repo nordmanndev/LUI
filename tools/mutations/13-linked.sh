@@ -6,7 +6,7 @@
 # The merge of a linked sync ends only with a step that finds nothing left, as the one of an embedded index does (issue #428): two refreshes between any two steps are work for every step. The test
 # refreshes in the hook after a step, without threads: whether threads line their commits up that way is luck, and a mutation needs none.
 expect_caught "the-merge-of-a-linked-sync-ends-only-with-a-step-that-finds-nothing-left" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests.A_sync_ends_when_two_rows_are_refreshed_after_every_step_of_its_merge" \
+  "FullyQualifiedName~LinkedSyncMergeTests.A_sync_ends_when_two_rows_are_refreshed_after_every_step_of_its_merge" \
   "sed -i 's/|| ++_steps >= _most;/|| ++_steps >= long.MaxValue;/' src/Nordmann.LUI/Indexes/MergeSteps.cs"
 
 # The payload row reads an integer as an Int32 (issue #104): it compiles — an int widens to a long — and a count
@@ -47,7 +47,7 @@ expect_caught "the-typed-path-forgets-the-distance-of-the-linked-index" "${INTEG
 # The first sync clears the flag before it has run (issue #272, ADR-0077; the sync of #271 in LinkedSync): a sync that is cancelled after some batches would leave the
 # index reporting that it is synced — an index that is half filled, which the application believes it need not fill.
 expect_caught "a-cancelled-sync-clears-the-initial-sync-flag" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests.A_cancelled_sync_keeps_its_batches_leaves_NeedsInitialSync_true_and_releases_the_lease" \
+  "FullyQualifiedName~LinkedSyncCancelTests.A_cancelled_sync_keeps_its_batches_leaves_NeedsInitialSync_true_and_releases_the_lease" \
   "sed -i 's|            _taken = true;|            _taken = true;\n            IndexStore.MarkSynced(connection, transaction, _name);|' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # A complete sync does not clear the flag (issue #272, ADR-0077): the application would sync at every start.
@@ -76,58 +76,58 @@ expect_caught "create-installs-the-triggers-of-a-linked-index" "${INTEGRATION_PR
 # The sync does not look at its lease (issue #271, ADR-0077): a sync that was stopped for longer than the lease and whose lease another sync took over would
 # write its next batch beside the new owner — two syncs of one index, and the removal of the first would delete what the second wrote.
 expect_caught "a-batch-does-not-check-the-lease" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests.A_lease_that_was_taken_over_stops_the_old_owner_and_the_old_owner_leaves_the_lease_of_the_new_one_alone" \
+  "FullyQualifiedName~LinkedSyncLeaseTests.A_lease_that_was_taken_over_stops_the_old_owner_and_the_old_owner_leaves_the_lease_of_the_new_one_alone" \
   "sed -i '/Renew(writer, transaction, throwWhenLost: true);/d' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # A sync takes a lease that another sync still holds (issue #271, ADR-0077): two syncs of one index at once.
 expect_caught "a-sync-takes-a-lease-that-is-still-valid" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests.A_second_concurrent_sync_throws_sync_in_progress_naming_the_owner_and_the_expiry" \
+  "FullyQualifiedName~LinkedSyncLeaseTests.A_second_concurrent_sync_throws_sync_in_progress_naming_the_owner_and_the_expiry" \
   "sed -i 's/ AND (sync_lease_owner IS NULL OR sync_lease_expires IS NULL OR sync_lease_expires <= \$now)//' src/Nordmann.LUI/Indexes/SyncLease.cs"
 
 # A sync releases a lease that is not its own (issue #271, ADR-0077): the old owner that was taken over would free the lease of the new one in its finally.
 expect_caught "a-release-frees-a-lease-of-another-owner" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests.A_lease_that_was_taken_over_stops_the_old_owner_and_the_old_owner_leaves_the_lease_of_the_new_one_alone" \
+  "FullyQualifiedName~LinkedSyncLeaseTests.A_lease_that_was_taken_over_stops_the_old_owner_and_the_old_owner_leaves_the_lease_of_the_new_one_alone" \
   "sed -i 's/ WHERE index_name = \$name AND sync_lease_owner = \$owner;\";/ WHERE index_name = \$name;\";/' src/Nordmann.LUI/Indexes/SyncLease.cs"
 
 # The removal of the old generation runs before the batches (issue #271, ADR-0077): a sync that is cancelled would have deleted the previous state
 # before the new one is complete.
 expect_caught "the-old-generation-is-removed-before-the-batches-are-done" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests.A_cancelled_sync_deletes_no_row_of_the_previous_generation" \
+  "FullyQualifiedName~LinkedSyncCancelTests.A_cancelled_sync_deletes_no_row_of_the_previous_generation" \
   "perl -0pi -e 's|(                WriteBatches\\(writer, options, cancellationToken\\);\\n)(                RemoveWhatIsOld\\(writer, options, cancellationToken\\);\\n)|\$2\$1|' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # The removal takes the current generation with the old ones (issue #271, ADR-0077): everything the batches wrote is removed again.
 expect_caught "the-removal-takes-the-current-generation-too" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests.After_the_sync_the_index_holds_exactly_the_rows_of_the_table" \
+  "FullyQualifiedName~LinkedSyncBatchTests.After_the_sync_the_index_holds_exactly_the_rows_of_the_table" \
   "sed -i 's/WHERE sync_generation > -\$gen AND sync_generation < \$gen ORDER BY/WHERE sync_generation > -\$gen AND sync_generation <= \$gen ORDER BY/' src/Nordmann.LUI/Schema/LinkedSource.cs"
 
 # A batch does not set FTS5's automerge back (issue #271, ADR-0077, ADR-0016): the index would not merge on its own after the sync.
 expect_caught "a-batch-leaves-the-automerge-off" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests.The_automatic_merge_of_FTS5_is_back_on_after_every_batch_and_every_step_of_the_removal" \
+  "FullyQualifiedName~LinkedSyncMergeTests.The_automatic_merge_of_FTS5_is_back_on_after_every_batch_and_every_step_of_the_removal" \
   "sed -i '0,/        Execute(connection, transaction, _source.AutomergeSql(DefaultAutomerge));/{//d}' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # A step of the removal does not set automerge back (issue #271, ADR-0077).
 expect_caught "a-removal-step-leaves-the-automerge-off" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests.The_automatic_merge_of_FTS5_is_back_on_after_every_batch_and_every_step_of_the_removal" \
+  "FullyQualifiedName~LinkedSyncMergeTests.The_automatic_merge_of_FTS5_is_back_on_after_every_batch_and_every_step_of_the_removal" \
   "perl -0pi -e 's|        Execute\\(connection, transaction, _source.AutomergeSql\\(DefaultAutomerge\\)\\);\\n        return stale.Count;|        return stale.Count;|' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # A batch is not guarded (issue #271, ADR-0075, ADR-0077): the index that another process created again between two batches would be written with the old definition's statements.
 expect_caught "a-batch-of-the-sync-is-not-guarded" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests.An_index_created_again_with_another_definition_between_two_batches_is_a_definition_mismatch" \
+  "FullyQualifiedName~LinkedSyncRecreatedIndexTests.An_index_created_again_with_another_definition_between_two_batches_is_a_definition_mismatch" \
   "sed -i '/            _guard?.Check(writer, transaction);/d' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # The merge ends after its first step (issue #271, ADR-0077): an index that was written in a hundred segments stays in a hundred segments, and the flag is cleared by a step that was not the last.
 expect_caught "the-merge-stops-after-one-step" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests.The_merge_is_done_when_the_sync_returns_and_the_flag_is_cleared_by_its_last_step" \
+  "FullyQualifiedName~LinkedSyncMergeTests.The_merge_is_done_when_the_sync_returns_and_the_flag_is_cleared_by_its_last_step" \
   "sed -i 's/        return Total(connection, transaction) - before <= 1;/        return Total(connection, transaction) - before <= 1_000_000_000;/' src/Nordmann.LUI/Indexes/MergeSteps.cs"
 
 # A single refresh writes generation 0 (issue #271, ADR-0077): the row that a refresh wrote beside a sync is removed with the old generation at its end.
 expect_caught "a-refresh-writes-the-wrong-generation" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests.A_row_that_a_refresh_wrote_beside_the_sync_stays_when_the_old_generation_is_removed" \
+  "FullyQualifiedName~LinkedSyncBatchTests.A_row_that_a_refresh_wrote_beside_the_sync_stays_when_the_old_generation_is_removed" \
   "sed -i 's|substr({Prefix}, 1, 2), {CurrentGeneration}, \$hash \"|substr({Prefix}, 1, 2), 0, \$hash \"|' src/Nordmann.LUI/Schema/LinkedSource.cs"
 
 # The lease reads the system clock and not the one of the catalog (issue #271, ADR-0077): a test — and an application that fakes its time — cannot say when a lease expires.
 expect_caught "the-lease-ignores-the-clock-of-the-catalog" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests.A_lease_is_a_row_of_lui_meta_in_utc_and_it_is_renewed_with_every_batch" \
+  "FullyQualifiedName~LinkedSyncLeaseTests.A_lease_is_a_row_of_lui_meta_in_utc_and_it_is_renewed_with_every_batch" \
   "sed -i 's/private long Now() => _database.TimeProvider.GetUtcNow().ToUnixTimeMilliseconds();/private long Now() => _database.TimeProvider is null ? 0 : DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();/' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # The keys a batch brought in step stay in the outbox (issue #271, ADR-0077): ApplyPending would do the work of the sync again.
@@ -176,62 +176,62 @@ expect_caught "the-count-of-the-entries-written-beside-the-sync-counts-every-ent
 
 # The generation column has no index (issue #271, ADR-0077): every step of the removal would read the whole table of the index.
 expect_caught "the-generation-column-has-no-index" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests.The_table_of_LUI_has_a_generation_column_that_cannot_be_null_and_an_index_on_it" \
+  "FullyQualifiedName~LinkedSyncBatchTests.The_table_of_LUI_has_a_generation_column_that_cannot_be_null_and_an_index_on_it" \
   "sed -i '/CREATE INDEX {EntryTable}_sync_generation ON {EntryTable}(sync_generation);/d' src/Nordmann.LUI/Schema/LinkedSource.cs"
 
 # The linked sync clears the table before it fills it (issue #271, ADR-0077): a search during the sync would see an empty index.
 expect_caught "the-linked-sync-clears-the-index-first" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests.A_search_during_the_sync_never_sees_an_empty_index" \
+  "FullyQualifiedName~LinkedSyncBatchTests.A_search_during_the_sync_never_sees_an_empty_index" \
   "perl -0pi -e 's|            _taken = true;\\n|            _taken = true;\\n            Execute(connection, transaction, \\x22DELETE FROM lui_\\x22 + _name + \\x22; INSERT INTO lui_\\x22 + _name + \\x22_fts(lui_\\x22 + _name + \\x22_fts) VALUES (\\x27delete-all\\x27);\\x22);\\n|' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # A batch does not remove the entry that a refresh wrote for a row that is gone before its batch (issue #271, review of pull request 291, B1): the row stays in the
 # index, and the removal at the end leaves it too.
 expect_caught "a-batch-keeps-the-entry-of-a-row-that-is-gone" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests.A_row_that_a_refresh_wrote_beside_the_sync_and_that_is_deleted_before_its_batch_is_gone_after_the_sync" \
+  "FullyQualifiedName~LinkedSyncBatchTests.A_row_that_a_refresh_wrote_beside_the_sync_and_that_is_deleted_before_its_batch_is_gone_after_the_sync" \
   "sed -i 's/(string\\[\\])\\[.. drop, _source.BatchChangedSql,/(string[])[_source.BatchChangedSql,/' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # The removal takes the entries that a refresh wrote beside the sync (issue #271, ADR-0077): a row refreshed in a range that is done would go with the old generation.
 expect_caught "the-removal-takes-the-entries-a-refresh-wrote" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests.A_row_that_a_refresh_wrote_beside_the_sync_stays_when_the_old_generation_is_removed" \
+  "FullyQualifiedName~LinkedSyncBatchTests.A_row_that_a_refresh_wrote_beside_the_sync_stays_when_the_old_generation_is_removed" \
   "sed -i 's/WHERE sync_generation > -\$gen AND sync_generation < \$gen ORDER BY/WHERE sync_generation < \$gen ORDER BY/' src/Nordmann.LUI/Schema/LinkedSource.cs"
 
 # The sync does not give the write-ahead log back before a transaction (issue #271, review of pull request 291, B2): with another writer committing between the batches the log
 # is not started over and grows to the size of the whole index.
 expect_caught "the-sync-does-not-give-the-log-back" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests.The_write_ahead_log_is_not_the_whole_index_when_another_writer_commits_between_the_batches" \
+  "FullyQualifiedName~LinkedSyncLogAndLockTests.The_write_ahead_log_is_not_the_whole_index_when_another_writer_commits_between_the_batches" \
   "sed -i '/^            ResetTheLog(writer);/d' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # The sync leaves the busy timeout of its connection at 0 after its checkpoint (issue #271, ADR-0077 decision 13, review of pull request 291, round 2): the connection goes back to the pool
 # configured, and every later write of LUI on it fails at once under contention for the life of the pool.
 expect_caught "the-sync-leaves-the-busy-timeout-at-zero" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests.The_connection_of_a_sync_goes_back_to_the_pool_with_the_busy_timeout_of_the_catalog" \
+  "FullyQualifiedName~LinkedSyncLogAndLockTests.The_connection_of_a_sync_goes_back_to_the_pool_with_the_busy_timeout_of_the_catalog" \
   "sed -i 's/PRAGMA busy_timeout = {_database.BusyTimeoutMilliseconds};/PRAGMA busy_timeout = {_database.BusyTimeoutMilliseconds * 0};/' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # The same mutation, seen from a write: a write of LUI after the sync fails after the retry of the provider instead of waiting for a lock that is held for a while.
 expect_caught "a-write-after-the-sync-does-not-wait-for-the-lock" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests.A_write_of_LUI_after_a_sync_waits_for_a_lock_that_is_held_for_a_while_and_does_not_fail_at_once" \
+  "FullyQualifiedName~LinkedSyncLogAndLockTests.A_write_of_LUI_after_a_sync_waits_for_a_lock_that_is_held_for_a_while_and_does_not_fail_at_once" \
   "sed -i 's/PRAGMA busy_timeout = {_database.BusyTimeoutMilliseconds};/PRAGMA busy_timeout = {_database.BusyTimeoutMilliseconds * 0};/' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # The checkpoint of the sync waits for a reader that holds a snapshot of the log (issue #271, ADR-0077 decision 13, review of pull request 291, round 3): it takes SQLite's writer lock and
 # waits the busy timeout in every transaction of the sync, and the writers of the application are locked out.
 expect_caught "the-checkpoint-waits-for-a-reader" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests.The_checkpoint_of_the_sync_does_not_wait_for_a_reader_that_holds_a_snapshot_of_the_log" \
+  "FullyQualifiedName~LinkedSyncLogAndLockTests.The_checkpoint_of_the_sync_does_not_wait_for_a_reader_that_holds_a_snapshot_of_the_log" \
   "sed -i '/Execute(writer, null, \"PRAGMA busy_timeout = 0;\");/d' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # The sync starts the log over and sets no limit for it (issue #342): the file keeps the size of the largest transaction of the sync for good.
 expect_caught "the-sync-sets-no-limit-for-the-log" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests.A_sync_leaves_no_more_of_the_write_ahead_log_than_its_limit_however_large_its_largest_transaction_was" \
+  "FullyQualifiedName~LinkedSyncLogAndLockTests.A_sync_leaves_no_more_of_the_write_ahead_log_than_its_limit_however_large_its_largest_transaction_was" \
   "sed -i '/^            SetTheLimitOfTheLog(writer, LogLimitBytes);/d' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # The sync leaves its limit of the log on the connection (issue #342): the connection goes back to the pool configured, and every later write of LUI on it
 # cuts the log of the application.
 expect_caught "the-sync-leaves-its-limit-of-the-log-on-the-connection" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests.The_connection_of_a_sync_goes_back_to_the_pool_with_the_limit_of_the_log_it_had" \
+  "FullyQualifiedName~LinkedSyncLogAndLockTests.The_connection_of_a_sync_goes_back_to_the_pool_with_the_limit_of_the_log_it_had" \
   "sed -i '/^                GiveTheLimitOfTheLogBack(writer, limitOfTheLog);/d' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # LongestLock counts the time the sync waited for the lock of the application (issue #271, review of pull request 291, round 3, B2): it is no time that the sync held it.
 expect_caught "longest-lock-counts-the-wait-for-the-lock" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests.LongestLock_does_not_count_the_time_the_sync_waited_for_the_lock_of_the_application" \
+  "FullyQualifiedName~LinkedSyncLogAndLockTests.LongestLock_does_not_count_the_time_the_sync_waited_for_the_lock_of_the_application" \
   "sed -i 's/var held = Stopwatch.StartNew();/var held = checkpoint;/' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # The text keys of a linked index (issue #267, ADR-0080).
@@ -303,19 +303,19 @@ expect_caught "create-checks-the-table-before-the-stored-definition" "${INTEGRAT
 # of the index looks up each of them — the query that finds nothing was 23 % slower than on 0.3.0, which ended a sync with one optimize. The
 # test of FTS5 and the test of the two levels at the level of the sync each catch it on its own.
 expect_caught "the-merge-of-a-sync-leaves-several-segments" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedMergeStepTests.One_negative_step_and_positive_steps_after_it_go_on_where_FTS5s_own_measure_stops_down_to_one_segment|FullyQualifiedName~LinkedBatchSyncTests.A_sync_that_writes_one_segment_beside_a_merged_index_merges_the_two_levels_into_one" \
+  "FullyQualifiedName~LinkedMergeStepTests.One_negative_step_and_positive_steps_after_it_go_on_where_FTS5s_own_measure_stops_down_to_one_segment|FullyQualifiedName~LinkedSyncMergeTests.A_sync_that_writes_one_segment_beside_a_merged_index_merges_the_two_levels_into_one" \
   "sed -i \"s/VALUES ('merge', -\\\$pages);/VALUES ('merge', \\\$pages);/\" src/Nordmann.LUI/Schema/LinkedSource.cs"
 
 # Every step of the merge is negative (issue #298, reviews of #315): a segment that a refresh commits between two steps starts the merge over, and
 # an application that writes more often than the merge needs steps keeps the sync from ever ending.
 expect_caught "every-step-of-the-merge-is-negative" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests.A_refresh_between_the_steps_of_the_merge_does_not_keep_the_sync_from_ending" \
+  "FullyQualifiedName~LinkedSyncMergeTests.A_refresh_between_the_steps_of_the_merge_does_not_keep_the_sync_from_ending" \
   "sed -i '/^        _first = false;\$/d' src/Nordmann.LUI/Indexes/MergeSteps.cs"
 
 # The merge keeps FTS5's usermerge of 4 (issue #298, fourth review of #315): a level of two or three segments that refreshes commit beside the merge
 # in progress is taken first, found too small, and a step says nothing is left with the merge unfinished — the sync ends with five segments.
 expect_caught "the-merge-keeps-a-usermerge-of-four" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests.A_merge_that_a_refresh_leaves_fewer_segments_beside_than_it_merges_is_gone_on_with_to_its_end" \
+  "FullyQualifiedName~LinkedSyncMergeTests.A_merge_that_a_refresh_leaves_fewer_segments_beside_than_it_merges_is_gone_on_with_to_its_end" \
   "sed -i '/^            Execute(connection, transaction, LinkedSource.UserMergeSql(ftsTable));\$/d' src/Nordmann.LUI/Indexes/MergeSteps.cs"
 
 # A sync takes a row whose text changed for an unchanged one (issue #298, ADR-0081): the prefix keys and the weight stay, only the fingerprint of the
@@ -372,55 +372,55 @@ expect_caught "the-statements-of-the-changed-keys-start-from-the-whole-table" "$
 
 # The unique index on fts_rowid comes back in a linked index with whole-number keys (issue #331, ADR-0082).
 expect_caught "a-linked-index-keeps-a-unique-constraint-on-the-packed-rowid" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedIndexTests" \
+  "FullyQualifiedName~LinkedDefinitionTests" \
   "sed -i 's|            fts_rowid       INTEGER NOT NULL,|            fts_rowid       INTEGER NOT NULL UNIQUE,|' src/Nordmann.LUI/Schema/LinkedSource.cs"
 
 # A sync rebuilds a built typo dictionary after every run again (issue #335, ADR-0083): 5.4 s that change nothing after an unchanged sync.
 expect_caught "a-sync-that-changed-nothing-rebuilds-the-typo-dictionary" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests" \
+  "FullyQualifiedName~Linked.LinkedSync&FullyQualifiedName!~Linked.LinkedSyncTests" \
   "sed -i 's#(result.Written > 0 || result.Removed > 0 || _typos.Behind)#(true || _typos.Behind)#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
 # The rows a sync removed do not count for the rebuild: their words stay in the dictionary.
 expect_caught "a-sync-that-removed-a-row-leaves-its-words-in-the-typo-dictionary" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests" \
+  "FullyQualifiedName~Linked.LinkedSync&FullyQualifiedName!~Linked.LinkedSyncTests" \
   "sed -i 's# || result.Removed > 0##' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
 # A sync that ended half way is forgotten: the next one writes nothing and leaves the words of the first out of the dictionary.
 expect_caught "a-sync-after-one-that-ended-half-way-leaves-the-typo-dictionary-behind" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests" \
+  "FullyQualifiedName~Linked.LinkedSync&FullyQualifiedName!~Linked.LinkedSyncTests" \
   "sed -i 's# || _typos.Behind)# || (_typos.Behind \&\& false))#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
 # The batches count no written row: the report says 0 and no changed text reaches the dictionary.
 expect_caught "a-sync-reports-no-written-row" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests" \
+  "FullyQualifiedName~Linked.LinkedSync&FullyQualifiedName!~Linked.LinkedSyncTests" \
   "sed -i 's#written = Count(connection, transaction, _source.BatchChangedCountSql);#written = 0;#' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # The entries a batch dropped are not counted: the report says 0 for a refresh beside the sync whose row is gone.
 expect_caught "a-sync-does-not-count-the-entries-a-batch-dropped" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests" \
+  "FullyQualifiedName~Linked.LinkedSync&FullyQualifiedName!~Linked.LinkedSyncTests" \
   "sed -i 's#            _removed += batch.Dropped;#            _removed += 0;#' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # The mark of a half sync is never cleared: every later sync rebuilds the dictionary, changed or not.
 expect_caught "a-sync-never-clears-the-mark-of-a-sync-that-ended-half-way" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests" \
+  "FullyQualifiedName~Linked.LinkedSync&FullyQualifiedName!~Linked.LinkedSyncTests" \
   "sed -i 's#            _typos.Behind = false;#            _typos.Behind = _typos.Behind;#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
 # A sync that ends while the dictionary is being built forgets that the build may have missed its rows.
 expect_caught "a-sync-during-the-build-of-the-typo-dictionary-is-forgotten" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests" \
+  "FullyQualifiedName~Linked.LinkedSync&FullyQualifiedName!~Linked.LinkedSyncTests" \
   "sed -i 's#_typos.State == LuiTypoDictionaryState.Building#false#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
 # A refresh takes the fingerprint of other bytes than a sync does: the next sync writes the row again.
 expect_caught "a-refresh-takes-another-fingerprint-than-a-sync" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests" \
+  "FullyQualifiedName~Linked.LinkedSync&FullyQualifiedName!~Linked.LinkedSyncTests" \
   "sed -i 's#hash = TextHash.Compute(bytes)!;#hash = TextHash.Compute(Encoding.Unicode.GetBytes(Encoding.UTF8.GetString(bytes)))!;#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
 # A refresh decodes the bytes of the text as another encoding: the dictionary learns garbled words.
 expect_caught "a-refresh-decodes-the-text-wrongly-for-the-dictionary" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests" \
+  "FullyQualifiedName~Linked.LinkedSync&FullyQualifiedName!~Linked.LinkedSyncTests" \
   "sed -i 's#learned.Add((_encoding.GetString(bytes)#learned.Add((Encoding.Latin1.GetString(bytes)#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
 # A refresh decodes the bytes of the text as UTF-8 whatever the file stores (a UTF-16 file of the application): the dictionary learns garbage.
 expect_caught "a-refresh-decodes-a-utf-16-file-as-utf-8" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedBatchSyncTests" \
+  "FullyQualifiedName~Linked.LinkedSync&FullyQualifiedName!~Linked.LinkedSyncTests" \
   "sed -i 's#\"UTF-16LE\" => Encoding.Unicode,#\"UTF-16LE\" => Encoding.UTF8,#; s#\"UTF-16BE\" => Encoding.BigEndianUnicode,#\"UTF-16BE\" => Encoding.UTF8,#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"

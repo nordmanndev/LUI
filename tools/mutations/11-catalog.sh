@@ -18,25 +18,25 @@ expect_caught "a-null-string-key-reaches-the-provider" "${INTEGRATION_PROJECT}" 
 # An open call that forgets the handle it handed out (issue #265, ADR-0075): every call builds a handle, and the thin
 # handle — the same instance for the same definition, nothing allocated — is gone.
 expect_caught "an-open-call-that-forgets-its-handle" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~ThinHandleTests.Index_returns_the_same_instance_for_the_same_definition" \
+  "FullyQualifiedName~HandleLookupTests.Index_returns_the_same_instance_for_the_same_definition" \
   "sed -i 's|            _handles.AddOrUpdate(definition, new HandleOfDefinition(handle, runtime.Guard));|            _ = new HandleOfDefinition(handle, runtime.Guard);|' src/Nordmann.LUI/LuiCatalog.cs"
 
 # A name that is not remembered as missing (issue #265, ADR-0075): the unknown name reloads the definitions at every
 # call, and a request for an index that is not there is a read of the whole of lui_meta.
 expect_caught "a-missing-name-that-is-not-remembered" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~ThinHandleTests.An_unknown_name_reloads_once_then_throws_and_does_not_reload_again_while_the_counter_is_unchanged" \
+  "FullyQualifiedName~HandleLookupTests.An_unknown_name_reloads_once_then_throws_and_does_not_reload_again_while_the_counter_is_unchanged" \
   "sed -i 's|            _ = snapshot.Missing.TryAdd(name, 0);|            _ = snapshot.Missing.Count;|' src/Nordmann.LUI/Indexes/StoredIndexes.cs"
 
 # A drop that leaves the runtime of the index alive (issue #265, ADR-0075): the handle of the dropped index is not
 # stale, and the next index of that name gets the typo dictionary and the handle of the old one.
 expect_caught "a-drop-that-leaves-the-runtime-alive" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~ThinHandleTests.A_handle_of_an_index_that_this_catalog_dropped_stays_dropped_and_the_open_call_gives_a_new_one" \
+  "FullyQualifiedName~HandleLookupTests.A_handle_of_an_index_that_this_catalog_dropped_stays_dropped_and_the_open_call_gives_a_new_one" \
   "sed -i 's|        StaleHandlesOf(name);|        _ = name;|' src/Nordmann.LUI/LuiCatalog.cs"
 
 # A guard that judges the newest definitions and not the snapshot of its operation (issue #265, review of pull request 286):
 # a read that pinned its snapshot between a drop and a create runs on tables that are not there.
 expect_caught "a-guard-that-judges-another-snapshot-than-the-operation" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~GuardTests.A_read_that_pinned_its_snapshot_between_a_drop_and_a_create_ends_in_the_proper_exception" \
+  "FullyQualifiedName~StaleHandleTests.A_read_that_pinned_its_snapshot_between_a_drop_and_a_create_ends_in_the_proper_exception" \
   "sed -i 's|IndexStore.ReadIndex(connection, transaction, Name);|IndexStore.ReadIndex(_stored.Database, Name);|' src/Nordmann.LUI/Indexes/IndexGuard.cs"
 
 # The open does not look for the column of the state (issue #272, ADR-0077, review of pull request 290): a file of an early build

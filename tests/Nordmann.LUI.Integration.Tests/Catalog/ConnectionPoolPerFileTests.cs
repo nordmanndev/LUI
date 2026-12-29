@@ -8,7 +8,7 @@ namespace Nordmann.LUI.Integration.Tests.Catalog;
 /// closed the connections of the whole process changed the bytes of another test's file — and
 /// <c>ReadPathTests.Opening_an_index_writes_nothing</c>, which compares those bytes, saw a write that nothing had made.
 /// </summary>
-public sealed class PoolIsolationTests
+public sealed class ConnectionPoolPerFileTests
 {
     private static readonly LuiIndexDefinition<long> Tags = new("tags", index => index.SingleWord());
 

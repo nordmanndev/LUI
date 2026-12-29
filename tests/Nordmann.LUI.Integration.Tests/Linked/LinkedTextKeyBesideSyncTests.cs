@@ -9,8 +9,8 @@ namespace Nordmann.LUI.Integration.Tests.Linked;
 /// <summary>
 /// A linked index with text keys while a sync runs beside the application (issue #267, step 3; ADR-0080, ADR-0077): what a refresh, the
 /// triggers and <c>ApplyPending</c> write between two batches, rows that are deleted or lose their text, keys that move from a range the
-/// sync is done with into one it has still to come to and back, and a sync that is cancelled. The cases of <c>LinkedBatchSyncTests</c>
-/// for whole numbers, with the ranges of text keys — and the document ids, which a whole-number index does not have.
+/// sync is done with into one it has still to come to and back, and a sync that is cancelled. The cases of the sync in batches
+/// (<c>LinkedSyncBatchTests</c> and its neighbours) for whole numbers, with the ranges of text keys — and the document ids, which a whole-number index does not have.
 /// <para>
 /// The table holds the keys <c>k00</c> … <c>k29</c>; a sync in batches of ten takes <c>k00</c> … <c>k09</c> first, so after the first
 /// batch a key before <c>k10</c> is in a range that is done and a key after <c>k19</c> in one that is still to come.

@@ -1,6 +1,6 @@
 using Shouldly;
 
-namespace Nordmann.LUI.Integration.Tests.Querying;
+namespace Nordmann.LUI.Integration.Tests.Allocation;
 
 /// <summary>
 /// The pool of the buffers of the candidates (issue #30, ADR-0032): the buffers of a query are lent
