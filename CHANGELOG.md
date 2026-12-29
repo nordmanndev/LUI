@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 The round of **0.9.0**: the test set-up, put on a basis that can be read. **The library is unchanged** — no member of the
 public API, no behaviour and no number of the format differs from 0.8.0, and an application has nothing to do but take the
 version. What changed is around it: the tests are named and ordered by what they prove, one page says for every kind of test
-why it exists and how to read a failure, the mutation check is one file per theme and a third faster, one place asserts a
+why it exists and how to read a failure, the mutation check is one file per theme and takes a quarter less time, one place asserts a
 budget, and a checkout carries 26 MB of corpora instead of 162 MB.
 
 ### Removed
@@ -82,6 +82,15 @@ budget, and a checkout carries 26 MB of corpora instead of 162 MB.
   check and what the compiler already checks. The testing strategy (`docs/testing-strategy.md`) is a part of it and no page
   of its own any more. The map of the tests has a row per folder instead of a row per file; what a file proves is the
   comment of its class, and the guard of the map holds that every test file has one.
+- **The mutation check checks its own controls in seconds** (#451): `tools/mutation-check.sh --check` applies every
+  mutation and builds nothing; a control whose pattern no longer matches its line is named before the long run. The CI
+  runs it before the build, and `--list` prints every control.
+
+### Fixed
+
+- **A test of the N-gram Dice no longer fails now and then** (#325), in the tests only: `A_comparison_allocates_nothing`
+  measured one window, and an allocation of the runtime in it failed the test. It asks for one clean window now, and
+  the bound is 0 bytes where it was 1,000.
 
 ## [0.8.0] — 2026-12-27
 
