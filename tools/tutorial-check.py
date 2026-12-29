@@ -14,6 +14,11 @@ and the message names the page and the block.
 The pages are compiled against the library of the repository (the source, not the package):
 the promise of the tutorial is about the API, and the API is the source.
 
+The pages run in the order of their names and in one folder, so they share one database file,
+app.db - as the tutorial says: every step builds on the step before (issue #328). A step that
+breaks a later one - an index of the same name with another definition - fails the check at
+the later page. A page that is skipped writes nothing, and no page after it may need its file.
+
 Two kinds of block are special, and both are written down in the pages themselves:
 
   - a block that continues the block above it says so in its first line
@@ -322,7 +327,7 @@ def build(project: Path) -> subprocess.CompletedProcess:
 
 
 def run(project: Path, directory: Path, page: Path) -> subprocess.CompletedProcess:
-    """The program of a page, in the folder of the page: the database of the page is its own."""
+    """The program of a page, in the one folder of the tutorial: a page finds the file the pages before it wrote."""
     directory.mkdir(parents=True, exist_ok=True)
     assemblies = sorted((project / "bin" / "Release").glob("*/TutorialCheck.dll"))
     if not assemblies:
@@ -445,7 +450,7 @@ def main() -> int:
                 if not compilation.runs:
                     continue
 
-                result = run(project, temporary / "pages" / page.stem, page)
+                result = run(project, temporary / "application", page)
                 if result.returncode != 0:
                     problems.append(
                         f"{page.relative_to(ROOT).as_posix()}: the program of the page failed\n{result.stderr.strip()}"
