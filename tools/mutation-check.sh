@@ -20,8 +20,8 @@
 # A run has one copy of the repository, under git, and every mutation starts
 # on the tree as it was: git puts the copy back before the next one, or the run
 # stops. What the build wrote (bin, obj) stays, so a control builds what its
-# mutation changed and no more — a copy per mutation built everything again,
-# 326 times, and caught nothing more (issue #458). Two runs of the script
+# mutation changed and no more — a copy per mutation built everything again
+# for every mutation, and caught nothing more (issue #458). Two runs of the script
 # have two copies: against the same files they would destroy each other's
 # evidence.
 #
@@ -137,7 +137,8 @@ under_git() {
 
 # prepare_copy <name> — prints the path of the copy of the run, with the tree as the repository has it. The first
 # call makes the copy; every later one puts it back: the files of the tree as they were, and no file beside them
-# except what the build wrote (bin, obj). A copy that kept the mutation of the control before would decide the
+# except what is in a directory called bin or obj — the output of the build, also that of a project a mutation
+# made. The repository ignores both names, so git calls the copy clean with them. A copy that kept the mutation of the control before would decide the
 # result of this one, so the run stops when git cannot put it back — the callers stop with it, because the function
 # runs in a subshell and its exit ends only that.
 prepare_copy() {
@@ -145,16 +146,16 @@ prepare_copy() {
   local target="${WORK}/tree"
 
   if [ -d "${target}/.git" ]; then
-    git -C "${target}" reset -q --hard && git -C "${target}" clean -fdxq -e bin -e obj \
+    git -C "${target}" reset -q --hard && git -C "${target}" clean -ffdxq -e bin -e obj \
       && [ -z "$(git -C "${target}" status --porcelain --untracked-files=all)" ] \
       || { echo "ABORT the copy of the run could not be put back before ${name}" >&2; exit 2; }
   else
-    mkdir -p "${target}"
-    tar -C "${ROOT}" \
-      --exclude=bin --exclude=obj --exclude=artifacts --exclude=.git \
-      -cf - . | tar -C "${target}" -xf -
-    under_git "${target}" \
-      || { echo "ABORT the copy of the run could not be put under git" >&2; exit 2; }
+    mkdir -p "${target}" \
+      && tar -C "${ROOT}" \
+           --exclude=bin --exclude=obj --exclude=artifacts --exclude=.git \
+           -cf - . | tar -C "${target}" -xf - \
+      && under_git "${target}" \
+      || { echo "ABORT the copy of the run could not be made and put under git" >&2; exit 2; }
   fi
 
   echo "${target}"
@@ -190,10 +191,12 @@ looked_at() {
   return 1
 }
 
-# changed_nothing <copy> — true when the copy of a control equals the repository: its mutation did not change a file.
-# Asked only when a control failed, to say which of the two failures it is.
+# changed_nothing <copy> — true when the copy is the tree before a mutation: the mutation of the control did not
+# change a file. Asked only when a control failed, to say which of the two failures it is. git answers, as it does
+# for --check: what the build wrote is ignored by the repository (bin, obj, the results of the tests), and the
+# declaration of a changed public API is left out for the reason given there.
 changed_nothing() {
-  diff -rq -x bin -x obj -x artifacts -x .git -x TestResults -x PublicAPI.Unshipped.txt "${ROOT}" "$1" >/dev/null 2>&1
+  [ -z "$(git -C "$1" status --porcelain --untracked-files=all -- . ':(exclude)src/Nordmann.LUI/PublicAPI.Unshipped.txt')" ]
 }
 
 # expect_caught <name> <project-file> <test-filter> <mutation-command>
