@@ -1,7 +1,7 @@
 using Nordmann.LUI.Testing;
 using Shouldly;
 
-namespace Nordmann.LUI.Architecture.Tests;
+namespace Nordmann.LUI.Architecture.Tests.Build;
 
 /// <summary>
 /// The repository's build wiring is part of the contract: one place for

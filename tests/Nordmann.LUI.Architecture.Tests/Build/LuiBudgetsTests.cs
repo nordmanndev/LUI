@@ -2,7 +2,7 @@ using System.Text.Json;
 using Nordmann.LUI.Testing;
 using Shouldly;
 
-namespace Nordmann.LUI.Architecture.Tests;
+namespace Nordmann.LUI.Architecture.Tests.Build;
 
 /// <summary>
 /// The budgets of the repository live in one file (ADR-0056) — the promise, its scenario and nothing else. This test

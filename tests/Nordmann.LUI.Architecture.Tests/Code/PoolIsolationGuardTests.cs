@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 using Nordmann.LUI.Testing;
 using Shouldly;
 
-namespace Nordmann.LUI.Architecture.Tests;
+namespace Nordmann.LUI.Architecture.Tests.Code;
 
 /// <summary>
 /// No code that runs in the test processes closes the connections of the whole process (issue #311). The test classes run in
@@ -26,7 +26,7 @@ public sealed class PoolIsolationGuardTests
     [Fact]
     public void No_code_of_the_tests_the_library_or_the_sample_clears_the_pools_of_the_whole_process()
     {
-        var self = Path.Combine(Repository.RootPath, "tests", "Nordmann.LUI.Architecture.Tests", nameof(PoolIsolationGuardTests) + ".cs");
+        var self = Path.Combine(Repository.RootPath, "tests", "Nordmann.LUI.Architecture.Tests", "Code", nameof(PoolIsolationGuardTests) + ".cs");
         var sources = Roots
             .SelectMany(directory => Repository.SourceFiles(Path.Combine(Repository.RootPath, directory)))
             .Where(file => !string.Equals(Path.GetFullPath(file), Path.GetFullPath(self), StringComparison.Ordinal))

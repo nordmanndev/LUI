@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 using Nordmann.LUI.Testing;
 using Shouldly;
 
-namespace Nordmann.LUI.Architecture.Tests;
+namespace Nordmann.LUI.Architecture.Tests.Build;
 
 /// <summary>
 /// The pipelines are part of the contract (issue #74, ADR-0047): a build changes only through a change of the

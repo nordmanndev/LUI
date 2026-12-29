@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 using Nordmann.LUI.Testing;
 using Shouldly;
 
-namespace Nordmann.LUI.Architecture.Tests;
+namespace Nordmann.LUI.Architecture.Tests.History;
 
 /// <summary>
 /// The members that 0.4.0 removed (the removal table of the epic #258, #268), and the two that 0.6.0 renamed (#380), stay out of the documentation. A removed

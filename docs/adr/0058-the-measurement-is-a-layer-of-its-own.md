@@ -11,7 +11,7 @@
   - `tests/Nordmann.LUI.Testing/PerformanceBudget.cs`, `BudgetMachine.cs` (moved from the integration layer),
     `BudgetTargetMissedException.cs`, `FullWordListFactAttribute.cs` (new)
   - `tests/Nordmann.LUI.Unit.Tests/Budgets/BudgetMachineTests.cs` (moved from the integration layer)
-  - `tests/Nordmann.LUI.Architecture.Tests/TestLandscapeTests.cs`, `TimingTraitTests.cs`
+  - `tests/Nordmann.LUI.Architecture.Tests/Documentation/TestLandscapeTests.cs`, `TimingTraitTests.cs`
   - `src/Nordmann.LUI/Nordmann.LUI.csproj` — the fifth `InternalsVisibleTo` (the measurement layer reads the internals
     of the library; no public member, no dependency and no file of `src/` changes)
   - `.github/workflows/performance.yml`, `.github/workflows/ci.yml`, `tools/fetch-wordlist.sh`

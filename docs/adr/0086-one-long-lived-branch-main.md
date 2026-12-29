@@ -7,7 +7,7 @@
 - **Affects:**
   - `.github/workflows/ci.yml` — the triggers: every pull request, and a push to `main`
   - `.github/workflows/performance.yml`, `docs/benchmarks.md`,
-    `tests/Nordmann.LUI.Architecture.Tests/PerformanceLaneTests.cs` — the branches they name
+    `tests/Nordmann.LUI.Architecture.Tests/Build/PerformanceLaneTests.cs` — the branches they name
   - `AGENTS.md` — the workflow; `docs/release.md` — the release
   - `docs/adr/0060-the-report-names-the-hits-and-the-place-of-the-measurement.md` — the status names the record that
     supersedes §6

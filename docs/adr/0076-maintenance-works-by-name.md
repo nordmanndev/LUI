@@ -24,7 +24,7 @@
   - `src/Nordmann.LUI/LuiTypoDictionaryState.cs` — the comment of `NotBuilt` says that a query never builds the dictionary
   - `src/Nordmann.LUI.Hosting/LuiServiceCollectionExtensions.cs`, `src/Nordmann.LUI.Hosting/LuiOutboxOptions.cs`, `src/Nordmann.LUI.Hosting/Hosting/LuiOutboxService.cs` (new, #266) — `AddLuiOutbox`
   - `docs/api.md`, `docs/testing.md`, `CHANGELOG.md`, `README.md`, `docs/adr/README.md`
-  - `tests/Nordmann.LUI.Integration.Tests/Maintenance/MaintenanceByNameTests.cs`, `tests/Nordmann.LUI.Architecture.Tests/PublicApiShapeTests.cs`, `tools/mutation-check.sh` — the rules and the guards
+  - `tests/Nordmann.LUI.Integration.Tests/Maintenance/MaintenanceByNameTests.cs`, `tests/Nordmann.LUI.Architecture.Tests/Code/PublicApiHandleTests.cs`, `tools/mutation-check.sh` — the rules and the guards
   - `tests/Nordmann.LUI.Integration.Tests/Catalog/InitializeTests.cs`, `tests/Nordmann.LUI.Integration.Tests/Concurrency/TwoCatalogsInitializeTests.cs`, `tests/Nordmann.LUI.Integration.Tests/Hosting/OutboxTests.cs`, `tests/Nordmann.LUI.Integration.Tests/Hosting/HostPatternTests.cs` (#266)
 - **Issues:** [#273](https://github.com/nordmanndev/LUI/issues/273) (maintenance by name) and [#266](https://github.com/nordmanndev/LUI/issues/266) (`Initialize()`, `AddLuiOutbox`, the host pattern — decisions 8–16), part of the epic of 0.4.0 ([#258](https://github.com/nordmanndev/LUI/issues/258))
 

@@ -6,7 +6,7 @@
   [0049](./0049-the-tests-are-sorted-by-subject-and-carry-one-suffix.md) (the names of the tests)
 - **Affects:**
   - the timing tests in `tests/Nordmann.LUI.Integration.Tests/` and `samples/Lui.Sample.Tests/`
-  - `tests/Nordmann.LUI.Architecture.Tests/TimingTraitTests.cs` (new)
+  - `tests/Nordmann.LUI.Architecture.Tests/Code/TimingTraitTests.cs` (new)
   - `samples/Lui.Sample/Api/RequestStats.cs`, `SuggestEndpoint.cs` (a count of the queries the route began)
   - `tools/mutation-check.sh`, `docs/testing.md`
 - **Issues:** #78 (epic #72), #94 (found in the review of pull request 92)

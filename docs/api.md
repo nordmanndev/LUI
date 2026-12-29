@@ -1473,5 +1473,5 @@ Sixty-six public type names in `Nordmann.LUI` (seventy-six types: a generic type
 ---
 
 > The surface is checked against the code: the architecture test
-> [`PublicApiDocumentationTests`](../tests/Nordmann.LUI.Architecture.Tests/PublicApiDocumentationTests.cs) reads the
+> [`PublicApiDocumentationTests`](../tests/Nordmann.LUI.Architecture.Tests/Documentation/PublicApiDocumentationTests.cs) reads the
 > assemblies and fails when a public type is missing here — or when a name stands here that the code does not have.

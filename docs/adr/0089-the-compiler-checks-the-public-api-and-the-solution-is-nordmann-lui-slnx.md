@@ -12,9 +12,9 @@
     `src/Nordmann.LUI.Hosting/PublicAPI.Shipped.txt`, `src/Nordmann.LUI.Hosting/PublicAPI.Unshipped.txt` (new)
   - `src/Nordmann.LUI/Nordmann.LUI.csproj`, `src/Nordmann.LUI.Hosting/Nordmann.LUI.Hosting.csproj`,
     `Directory.Packages.props`, `.github/dependabot.yml` — the analyzer, at build time only
-  - `tests/Nordmann.LUI.Architecture.Tests/PublicApiShapeTests.cs` — the member lists the compiler now checks are
+  - `tests/Nordmann.LUI.Architecture.Tests/Code/PublicApiResultTests.cs` — the member lists the compiler now checks are
     gone; what the files do not record stays
-  - `tests/Nordmann.LUI.Architecture.Tests/RepositoryLayoutTests.cs`, `tests/Nordmann.LUI.Architecture.Tests/LtsLineTests.cs`
+  - `tests/Nordmann.LUI.Architecture.Tests/Build/RepositoryLayoutTests.cs`, `tests/Nordmann.LUI.Architecture.Tests/Build/LtsLineTests.cs`
     — the analyzer is a documented dependency, with versions of its own
   - `Nordmann.LUI.slnx` (new, replaces `Lui.sln`), `.github/actions/setup/action.yml`, `.github/workflows/ci.yml`,
     `.github/workflows/performance.yml`, `tools/load-run.sh`, `AGENTS.md`, `CONTRIBUTING.md`,
@@ -23,7 +23,7 @@
   - `tools/mutation-check.sh` — a mutation of the public surface records its change (`declare_public_api`), and an `RS`
     error counts as a refusal of the build
   - `src/Nordmann.LUI/packages.lock.json`, `src/Nordmann.LUI.Hosting/packages.lock.json`,
-    `tests/Nordmann.LUI.Architecture.Tests/AdrPathTests.cs` (`.slnx`), `docs/adr/README.md`,
+    `tests/Nordmann.LUI.Architecture.Tests/Documentation/AdrPathTests.cs` (`.slnx`), `docs/adr/README.md`,
     `docs/architecture/alignment.md`
   - a note in ADR-0004, and a sentence in ADR-0076
 - **Issues:** [#397](https://github.com/nordmanndev/LUI/issues/397) (Feature

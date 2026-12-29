@@ -16,8 +16,8 @@
   - every `*.csproj` — `Meziantou.Analyzer` is referenced once, in `Directory.Build.props`
   - every project's `packages.lock.json` (new), `.github/actions/setup/action.yml` — the restore in locked mode
   - `.github/workflows/publish.yml`, `tools/package-smoke-test.sh` (which also packs with the locked restore),
-    `tests/Nordmann.LUI.Architecture.Tests/ReadmeProseTests.cs`,
-    `tests/Nordmann.LUI.Architecture.Tests/RepositoryLayoutTests.cs`,
+    `tests/Nordmann.LUI.Architecture.Tests/Documentation/ReadmeProseTests.cs`,
+    `tests/Nordmann.LUI.Architecture.Tests/Build/RepositoryLayoutTests.cs`,
     `src/Nordmann.LUI.Hosting/Nordmann.LUI.Hosting.csproj` — the readers of the version and the metadata
   - `docs/release.md`, `docs/testing.md`, `CONTRIBUTING.md`, `AGENTS.md` — the texts; a note in ADR-0018 and ADR-0048
   - `tools/.editorconfig` (new) — the Python of the tools keeps its indent of four

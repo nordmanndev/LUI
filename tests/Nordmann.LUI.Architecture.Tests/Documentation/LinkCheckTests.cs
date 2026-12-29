@@ -3,7 +3,7 @@ using System.Diagnostics;
 using Nordmann.LUI.Testing;
 using Shouldly;
 
-namespace Nordmann.LUI.Architecture.Tests;
+namespace Nordmann.LUI.Architecture.Tests.Documentation;
 
 /// <summary>
 /// The documentation promises: every relative link of every markdown file of the repository points at something that

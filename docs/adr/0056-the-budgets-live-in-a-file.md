@@ -14,8 +14,8 @@
 - **Affects:**
   - `tests/Nordmann.LUI.Testing/Budgets/budgets.json` (new), `tests/Nordmann.LUI.Testing/LuiBudgets.cs` (new),
     `tests/Nordmann.LUI.Testing/Nordmann.LUI.Testing.csproj` (the embedded resource)
-  - `tests/Nordmann.LUI.Architecture.Tests/ReadmeBudgetsTests.cs`,
-    `tests/Nordmann.LUI.Architecture.Tests/LuiBudgetsTests.cs` (new)
+  - `tests/Nordmann.LUI.Architecture.Tests/Documentation/ReadmeBudgetsTests.cs`,
+    `tests/Nordmann.LUI.Architecture.Tests/Build/LuiBudgetsTests.cs` (new)
   - `tests/Nordmann.LUI.Testing/PerformanceBudget.cs`,
     `tests/Nordmann.LUI.Performance.Tests/BudgetPerformance.cs`,
     `tests/Nordmann.LUI.Unit.Tests/Budgets/BudgetMachineTests.cs`

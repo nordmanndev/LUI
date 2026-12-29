@@ -4,7 +4,7 @@ using NetArchTest.Rules;
 using Nordmann.LUI.Testing;
 using Shouldly;
 
-namespace Nordmann.LUI.Architecture.Tests;
+namespace Nordmann.LUI.Architecture.Tests.Code;
 
 /// <summary>
 /// The inside of the library has a direction (ADR-0014): it is read from the bottom up, and a namespace

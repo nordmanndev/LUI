@@ -119,3 +119,16 @@ it is the mutation `test-sdk-project-without-a-layer`, caught.
   need a second rule, and the filters would lose the subject.
 - **Keep the review files and add a pointer per subject.** Rejected: a reader opens the file of the subject and does not
   find the test. The comment above each moved test keeps the history without the detour.
+
+## Note (2026-12-29, issue #455)
+
+The architecture tests are no longer one folder. They grew to twenty files of four kinds, and a reader who looked for
+the guard of a page read past the rules of the code. The owner's decision of 2026-12-29 (#365) gives the project four
+folders — `Code` (the rules of the code), `Documentation` (the pages equal the code), `Build` (the wiring of the
+repository and the pipelines) and `History` (what is gone stays gone). The rule of this decision holds there too: a
+folder is a namespace. The third folder was to be called `Repository`; a namespace of that name hides the class
+`Repository` of the test helpers in every file of the project, so it is called `Build`.
+
+`PublicApiShapeTests` had grown to 1,500 lines and is four files by theme: `PublicApiBoundaryTests`,
+`PublicApiHandleTests`, `PublicApiResultTests`, `PublicApiVocabularyTests`; what they share is `PublicApiSurface`. No test
+changed its name or its body.

@@ -2,7 +2,7 @@ using System.Diagnostics;
 using Nordmann.LUI.Testing;
 using Shouldly;
 
-namespace Nordmann.LUI.Architecture.Tests;
+namespace Nordmann.LUI.Architecture.Tests.Build;
 
 /// <summary>
 /// The lane of the schedule writes down what it measured (issue #177). The step summary of a run is gone after the run;

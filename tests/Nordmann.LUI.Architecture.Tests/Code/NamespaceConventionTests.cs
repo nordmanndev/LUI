@@ -1,7 +1,7 @@
 using Nordmann.LUI.Testing;
 using Shouldly;
 
-namespace Nordmann.LUI.Architecture.Tests;
+namespace Nordmann.LUI.Architecture.Tests.Code;
 
 /// <summary>
 /// Folder = namespace. ADR-0014 fixes the namespace layout (

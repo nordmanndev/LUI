@@ -11,11 +11,11 @@
   - `docs/README.md`, `AGENTS.md`, `README.md`, `CHANGELOG.md`, `docs/api.md`, `docs/benchmarks.md`,
     `docs/typo-dictionary.md`, `docs/tutorial/03-the-payload.md`, `docs/architecture/alignment.md`,
     `.github/ISSUE_TEMPLATE/adr.md` (**deleted** with #398: an ADR has no template), `.github/ISSUE_TEMPLATE/bug.md`, `.github/workflows/publish.yml` — the new paths
-  - `tests/Nordmann.LUI.Testing/Repository.cs`, `tests/Nordmann.LUI.Architecture.Tests/AdrIndexTests.cs`,
-    `tests/Nordmann.LUI.Architecture.Tests/AdrPathTests.cs`, `tests/Nordmann.LUI.Architecture.Tests/ReleaseThreeTests.cs` (**deleted** with #453),
+  - `tests/Nordmann.LUI.Testing/Repository.cs`, `tests/Nordmann.LUI.Architecture.Tests/Documentation/AdrIndexTests.cs`,
+    `tests/Nordmann.LUI.Architecture.Tests/Documentation/AdrPathTests.cs`, `tests/Nordmann.LUI.Architecture.Tests/ReleaseThreeTests.cs` (**deleted** with #453),
     `tests/Nordmann.LUI.Architecture.Tests/SpecificationIsGoneTests.cs` (**deleted** with #453),
-    `tests/Nordmann.LUI.Architecture.Tests/RemovedMembersTests.cs`,
-    `tests/Nordmann.LUI.Architecture.Tests/ReadmeBenchmarksTests.cs`, `tests/Nordmann.LUI.Architecture.Tests/LtsLineTests.cs`,
+    `tests/Nordmann.LUI.Architecture.Tests/History/RemovedMembersTests.cs`,
+    `tests/Nordmann.LUI.Architecture.Tests/Documentation/ReadmeBenchmarksTests.cs`, `tests/Nordmann.LUI.Architecture.Tests/Build/LtsLineTests.cs`,
     `tools/link-check.py`, `tools/mutation-check.sh`, `tools/perf-record.sh` — the records in their new place, and the
     local folder left out
 - **Issues:** [#393](https://github.com/nordmanndev/LUI/issues/393) (Feature

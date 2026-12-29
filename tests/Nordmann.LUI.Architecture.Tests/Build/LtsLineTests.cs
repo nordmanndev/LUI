@@ -4,7 +4,7 @@ using System.Xml.Linq;
 using Nordmann.LUI.Testing;
 using Shouldly;
 
-namespace Nordmann.LUI.Architecture.Tests;
+namespace Nordmann.LUI.Architecture.Tests.Build;
 
 /// <summary>
 /// The repository stays on the long-term-support line of .NET 10 (issue #223, the owner's decision of 2026-11-17): the

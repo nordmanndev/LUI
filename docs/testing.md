@@ -134,25 +134,31 @@ rule that holds only most of the time does not hold.
 
 ## Architecture tests
 
-They are three kinds of guard in one project. Most read text from disk, not the compiled library.
+They are four kinds of guard in one project, a folder each. Most read text from disk, not the compiled library.
 
-**Rules of the code.** `InternalLayeringTests` (the direction of the namespaces), `NamespaceConventionTests` (a folder is
-a namespace), `PublicApiShapeTests` (the design rules of the public API: synchronous, sealed, one way to a handle, no
-write through a linked handle), `PoolIsolationGuardTests`, `TimingTraitTests`.
+**`Code` — rules of the code.** `InternalLayeringTests` (the direction of the namespaces), `NamespaceConventionTests` (a
+folder is a namespace), the design rules of the public API in four files — `PublicApiBoundaryTests` (synchronous, no web
+stack, one namespace), `PublicApiHandleTests` (one way to a handle, no write through a linked handle),
+`PublicApiResultTests` (results, options and exceptions are sealed and have named members), `PublicApiVocabularyTests`
+(the words of the surface) —, `PoolIsolationGuardTests`, `TimingTraitTests`, `SampleClientTests` (the client of the
+sample: one fetch boundary, no `innerHTML`).
 *Red means:* the change broke a rule of the design. Read the decision the test names before you change the test.
 
-**Guards of the pages.** `PublicApiDocumentationTests` (`docs/api.md` names every public type and nothing that does not
-exist), `ReadmeBenchmarksTests` and `ReadmeBudgetsTests` (the tables equal the reports and the budget file),
-`ReadmeProseTests`, `LinkCheckTests`, `AdrIndexTests`, `AdrPathTests`, `TestLandscapeTests` (the map below),
-`RemovedMembersTests` (no page teaches a member that was removed; it stays until 1.0.0).
+**`Documentation` — guards of the pages.** `PublicApiDocumentationTests` (`docs/api.md` names every public type and
+nothing that does not exist), `ReadmeBenchmarksTests` and `ReadmeBudgetsTests` (the tables equal the reports and the
+budget file), `ReadmeProseTests`, `LinkCheckTests`, `AdrIndexTests`, `AdrPathTests`, `TestLandscapeTests` (the map
+below).
 *Red means:* a page and the code disagree. The usual fix is the page: a new public type gets its row in `docs/api.md`, a
 new folder of tests its row in the map, a new decision its row in the index.
 
-**Guards of the repository and the pipelines.** `RepositoryLayoutTests` (central package versions, two packages with one
-version, the allowed dependencies), `LtsLineTests` (the LTS line of .NET), `WorkflowRulesTests` (actions pinned, images
-named, timeouts), `PerformanceLaneTests`, `LuiBudgetsTests`, `SampleClientTests` (the client of the sample: one fetch
-boundary, no `innerHTML`).
+**`Build` — guards of the repository and the pipelines.** `RepositoryLayoutTests` (central package versions, two
+packages with one version, the allowed dependencies), `LtsLineTests` (the LTS line of .NET), `WorkflowRulesTests`
+(actions pinned, images named, timeouts), `PerformanceLaneTests`, `LuiBudgetsTests`.
 *Red means:* a project file, a workflow or the budget file left a rule. The message names the file and the rule.
+
+**`History` — guards of what is gone.** `RemovedMembersTests` (no page teaches a member that was removed; it stays
+until 1.0.0).
+*Red means:* a page names a member that no longer exists. Write the page with the member that replaced it.
 
 ## What the compiler already checks
 
@@ -294,7 +300,7 @@ weekly, each as a pull request through every lane.
 ## The map of the tests
 
 One row per folder that holds a test. **The map is a guard:**
-[`TestLandscapeTests`](../tests/Nordmann.LUI.Architecture.Tests/TestLandscapeTests.cs) fails when a folder with a test
+[`TestLandscapeTests`](../tests/Nordmann.LUI.Architecture.Tests/Documentation/TestLandscapeTests.cs) fails when a folder with a test
 is not listed, when a row names a folder that holds none, or when the kind of a row is not the kind of its project. What
 a single file proves is the comment of its class — the guard holds that every test file has one.
 
@@ -320,7 +326,10 @@ a single file proves is the comment of its class — the guard holds that every 
 | [`Hosting`](../tests/Nordmann.LUI.Integration.Tests/Hosting) | Integration | the package `Nordmann.LUI.Hosting`: the registration, the initializer of a host, the outbox service |
 | [`Normalization`](../tests/Nordmann.LUI.Integration.Tests/Normalization) | Integration | the normalisation as SQL equals the normalisation as C# — over the sample and over the whole word list — and the noncharacters |
 | [`Statements`](../tests/Nordmann.LUI.Integration.Tests/Statements) | Integration | every statement LUI runs, with its plan, equals the record |
-| [`Nordmann.LUI.Architecture.Tests`](../tests/Nordmann.LUI.Architecture.Tests) | Architecture | the rules of the code, the guards of the pages, of the repository and the pipelines — see [above](#architecture-tests) |
+| [`Code`](../tests/Nordmann.LUI.Architecture.Tests/Code) | Architecture | the rules of the code: the direction of the namespaces, a folder is a namespace, the design of the public API, the trait of the clock, the client of the sample |
+| [`Documentation`](../tests/Nordmann.LUI.Architecture.Tests/Documentation) | Architecture | the pages equal the code: the API page, the tables of the README, the links, the index and the paths of the decisions, this map |
+| [`Build`](../tests/Nordmann.LUI.Architecture.Tests/Build) | Architecture | the wiring of the repository: one place for versions, the line of .NET, the pipelines, the lane of the measurements, the file of the budgets |
+| [`History`](../tests/Nordmann.LUI.Architecture.Tests/History) | Architecture | no page teaches a member that was removed |
 | [`Lui.Sample.Tests`](../samples/Lui.Sample.Tests) | Sample | the sample application against its API |
 | [`Nordmann.LUI.Performance.Tests`](../tests/Nordmann.LUI.Performance.Tests) | Performance | the measurements: the budgets, a query, a sync, the typo dictionary, a linked index, a batch — and the reader of the scenario |
 

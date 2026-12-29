@@ -10,7 +10,7 @@
   - `.github/workflows/publish.yml` — the comments; the jobs do not change
   - `docs/release.md` — no required reviewer, no approval in the run
   - `docs/testing.md` — the row of the release
-  - `tests/Nordmann.LUI.Architecture.Tests/WorkflowRulesTests.cs` — the message of the guard of the release
+  - `tests/Nordmann.LUI.Architecture.Tests/Build/WorkflowRulesTests.cs` — the message of the guard of the release
   - `docs/adr/0048-the-release-is-the-pull-request-gate-the-owner-and-a-key-of-one-hour.md` — the status names this
     record, and a note in its decision
   - `docs/adr/README.md` — the index

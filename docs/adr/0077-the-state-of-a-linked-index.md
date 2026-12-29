@@ -19,7 +19,7 @@
   - `src/Nordmann.LUI/LuiLinkedIndexOfKey.cs`, `src/Nordmann.LUI/LuiLinkedIndexOfKeyAndPayload.cs`, `src/Nordmann.LUI/LuiCatalog.cs` — the property and the words of the documentation
   - `tests/TestData/golden/embedded-schema.txt` — the golden DDL of `lui_meta`
   - `docs/api.md`, `docs/testing.md`, `CHANGELOG.md`, `docs/adr/README.md`
-  - `tests/Nordmann.LUI.Integration.Tests/Linked/LinkedStateTests.cs`, `tests/Nordmann.LUI.Integration.Tests/Linked/LinkedTriggerTests.cs`, `tests/Nordmann.LUI.Architecture.Tests/PublicApiShapeTests.cs`, `tools/mutation-check.sh` — the rules and the guards
+  - `tests/Nordmann.LUI.Integration.Tests/Linked/LinkedStateTests.cs`, `tests/Nordmann.LUI.Integration.Tests/Linked/LinkedTriggerTests.cs`, `tests/Nordmann.LUI.Architecture.Tests/Code/PublicApiResultTests.cs`, `tools/mutation-check.sh` — the rules and the guards
 - **Issues:** [#272](https://github.com/nordmanndev/LUI/issues/272) (the state), [#271](https://github.com/nordmanndev/LUI/issues/271) (the sync in batches, generation, merge, lease), part of the epic of 0.4.0 ([#258](https://github.com/nordmanndev/LUI/issues/258))
 
 ## Context
