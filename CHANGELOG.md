@@ -12,9 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Guards of the past and lists the compiler holds** (#453), from the tests only — the library is unchanged.
   `ReleaseThreeTests` (the shape of 0.3.0 and the version of the round), `SpecificationIsGoneTests`,
   `CatalogueIsOneFileDocumentationTests` and `QueryPlanTests` (its four plans are in the recorded statements) are gone;
-  `RemovedMembersTests` no longer reads the CHANGELOG of 0.4.0; `PublicApiShapeTests` no longer lists the properties of
-  `LuiIndexInfo` and the members of a hit and a result, nor the names retired before 0.1.0 — `PublicAPI.Shipped.txt` holds
-  them (ADR-0089). Two helpers of the tests that nothing used are gone. A release edits no test for its version: the test
+  `RemovedMembersTests` no longer reads the CHANGELOG of 0.4.0; `PublicApiShapeTests` no longer lists the names retired
+  before 0.1.0 and with 0.4.0 — a member that comes back is a line of the API file (ADR-0089). The rules of the design that
+  ADR-0089 leaves to the tests stay, all of them. Two helpers of the tests that nothing used are gone. A release edits no test for its version: the test
   of the package version reads `Directory.Build.props`.
 
 ### Changed

@@ -502,6 +502,13 @@ expect_caught "a-report-without-the-first-group-of-its-cases" "${ARCHITECTURE_PR
   "FullyQualifiedName~Every_case_of_a_benchmark_class_is_a_row_of_its_report" \
   "sed -i '/| titles | 200000 | haus |/d' benchmarks/results/Nordmann.LUI.Benchmarks.PayloadQueryBenchmarks-report-github.md"
 
+# 19. The retired word returns to the public surface (ADR-0023, issue #41): a
+#     public member is named "Owned…" again — renamed everywhere, so the tree
+#     still builds and only the guard of the vocabulary can react.
+expect_caught "the-old-word-returns-to-the-public-surface" "${ARCHITECTURE_PROJECT}" \
+  "FullyQualifiedName~Embedded_and_Linked" \
+  "grep -rl --include=*.cs --include=PublicAPI.Shipped.txt TypoDictionaryNotReady src tests | xargs sed -i 's/TypoDictionaryNotReady/OwnedSkipped/g'"
+
 # 20. A setting of the query exists only on one side (review of 2026-11-04, B.2):
 #     LuiQueryOptions gets a property that LuiQuery has no method for.
 expect_caught "an-option-without-a-method-on-the-query" "${ARCHITECTURE_PROJECT}" \
