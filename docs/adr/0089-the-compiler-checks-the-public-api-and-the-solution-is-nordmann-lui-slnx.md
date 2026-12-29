@@ -93,3 +93,25 @@ The solution file `Lui.sln` was in the old format, and its name was not the name
 - A public member cannot reach a release without a line in a file that the pull request shows.
 - Two files per package grow with the API, and the release pull request touches them.
 - The design rules of the surface stay in one test class, and the exact member list lives where the compiler reads it.
+
+## Note (2026-12-29, issue #406) — proposed, until the owner accepts it
+
+The rules of the design that the tests keep (decision "The tests keep what the files do not record") have seven more.
+Each of them was a gap: a new public member with its line in `PublicAPI.Unshipped.txt` built and passed.
+
+- **The catalog has its named members.** A `Write(name, key, text)` under a new name is no maintenance call; a
+  member that joins the catalog is named in the test, with the reason that it writes no entry.
+- **A call by name takes no piece of a definition**: no type of the library that a property of `LuiIndexInfo` has
+  (a key type, a kind, a source, a typo setting). An index is used as it is stored (ADR-0076, decision 3).
+- **A builder only describes**: no public constructor, nothing to read, and every method hands back a builder.
+- **The hosting package extends the service collection with `AddLui` and `AddLuiOutbox`**, and nothing else.
+- **`LuiIntegrityReport` has no keys**: it is no generic type, and its properties are numbers, a switch and the
+  problems as sentences.
+- **What a report computes cannot be set**: `IsHealthy`, `Ready` and `Failed` have no setter, not even `init`.
+- **A text is a string or characters under another shape** (a span or a memory of `char`) in the two rules about
+  texts on a handle.
+
+One gap is closed by the build and needs no test: a second equality through `IEquatable<T>` on a type with reference
+equality is refused by the analyzer (CA1067), and the `Equals(object)` it asks for is what the test reads. Every rule
+has its control in the mutation check. The test class of the decision is four files since issue #455:
+`PublicApiBoundaryTests`, `PublicApiHandleTests`, `PublicApiResultTests` and `PublicApiVocabularyTests`.

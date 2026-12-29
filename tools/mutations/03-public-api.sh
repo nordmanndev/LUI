@@ -88,3 +88,51 @@ expect_caught "a-removed-member-in-a-page-of-the-documentation" "${ARCHITECTURE_
 expect_caught "a-check-of-the-keys-comes-to-the-catalog" "${ARCHITECTURE_PROJECT}" \
   "FullyQualifiedName~Only_an_embedded_index_with_a_payload_can_check_its_payloads" \
   "sed -i 's|    /// <summary>The path of the file the catalog was opened with (ADR-0066).</summary>|    /// <summary>x</summary>\n    public int CheckKeys() => Path.Length;\n\n    /// <summary>The path of the file the catalog was opened with (ADR-0066).</summary>|' src/Nordmann.LUI/LuiCatalog.cs && declare_public_api 'Nordmann.LUI.LuiCatalog.CheckKeys() -> int'"
+
+# The rules of the public API that the API file does not hold (issue #406). In each of them the forbidden member is
+# declared in PublicAPI.Unshipped.txt, so the build lets it through and only the guard of the design can react.
+
+# A builder gets a member that hands out something else than a builder: a builder describes, it has nothing to read.
+expect_caught "a-builder-hands-out-something-else-than-a-builder" "${ARCHITECTURE_PROJECT}" \
+  "FullyQualifiedName~A_builder_only_describes" \
+  "sed -i 's|^    internal IndexOptions Options => _options;\$|    internal IndexOptions Options => _options;\n\n    /// <summary>x</summary>\n    public string Told() => _kind.ToString();|' src/Nordmann.LUI/LuiEmbeddedIndexBuilder.cs && declare_public_api 'Nordmann.LUI.LuiEmbeddedIndexBuilder.Told() -> string!'"
+
+# The catalog gets a write under a new name: Write(name, key, text) is none of the calls by name the guard of the
+# maintenance reads, and a typed handle is the only way to write an entry (ADR-0076, decision 1).
+expect_caught "the-catalog-writes-an-entry-under-a-new-name" "${ARCHITECTURE_PROJECT}" \
+  "FullyQualifiedName~The_catalog_has_its_named_members" \
+  "sed -i 's|^\(    public long Count(string name) => .*;\)\$|\1\n\n    /// <summary>x</summary>\n    public void Write(string name, long key, string text) => Count(name + key + text);|' src/Nordmann.LUI/LuiCatalog.cs && declare_public_api 'Nordmann.LUI.LuiCatalog.Write(string! name, long key, string! text) -> void'"
+
+# A call by name takes a piece of a definition: Check(name, LuiKeyType) declares the key type of an index that is
+# used as it is stored (ADR-0076, decision 3). An enum passes the guard of the content, so this one has its own.
+expect_caught "a-call-by-name-takes-the-key-type" "${ARCHITECTURE_PROJECT}" \
+  "FullyQualifiedName~A_call_by_name_takes_no_piece_of_a_definition" \
+  "sed -i 's|^\(    public long Count(string name) => .*;\)\$|\1\n\n    /// <summary>x</summary>\n    public long Count(string name, LuiKeyType keyType) => Count(name + keyType);|' src/Nordmann.LUI/LuiCatalog.cs && declare_public_api 'Nordmann.LUI.LuiCatalog.Count(string! name, Nordmann.LUI.LuiKeyType keyType) -> long'"
+
+# The hosting package extends something else than the service collection: a GetLui on the provider is no Add, and
+# the count of the registrations does not see it.
+expect_caught "the-hosting-package-extends-the-provider" "${ARCHITECTURE_PROJECT}" \
+  "FullyQualifiedName~The_container_holds_the_catalog_and_the_warm_up_but_no_index" \
+  "perl -0pi -e 's|(public static class LuiServiceCollectionExtensions\n\{\n)|\$1    /// <summary>x</summary>\n    public static IServiceProvider GetLui(this IServiceProvider services) => services;\n\n|' src/Nordmann.LUI.Hosting/LuiServiceCollectionExtensions.cs && declare_public_api_of_hosting 'static Nordmann.LUI.LuiServiceCollectionExtensions.GetLui(this System.IServiceProvider! services) -> System.IServiceProvider!'"
+
+# The integrity report gets the keys that differ: the report has no keys (docs/api.md).
+expect_caught "the-integrity-report-gets-keys" "${ARCHITECTURE_PROJECT}" \
+  "FullyQualifiedName~The_integrity_report_counts_and_names_no_key" \
+  "sed -i 's|^    public bool IsHealthy => Problems.Count == 0;\$|    public bool IsHealthy => Problems.Count == 0;\n\n    /// <summary>x</summary>\n    public IReadOnlyList<long> Keys { get; init; } = [];|' src/Nordmann.LUI/LuiIntegrityReport.cs && declare_public_api 'Nordmann.LUI.LuiIntegrityReport.Keys.get -> System.Collections.Generic.IReadOnlyList<long>!' 'Nordmann.LUI.LuiIntegrityReport.Keys.init -> void'"
+
+# What a report computes can be set: IsHealthy with init is a healthy report with problems.
+expect_caught "a-computed-property-of-a-report-can-be-set" "${ARCHITECTURE_PROJECT}" \
+  "FullyQualifiedName~What_a_report_computes_cannot_be_set" \
+  "sed -i 's|^    public bool IsHealthy => Problems.Count == 0;\$|    public bool IsHealthy { get; init; }|' src/Nordmann.LUI/LuiIntegrityReport.cs && declare_public_api 'Nordmann.LUI.LuiIntegrityReport.IsHealthy.init -> void'"
+
+# A text reaches an index with a payload as characters, not as a string: a memory of char is a text too.
+expect_caught "a-text-reaches-a-payload-index-as-a-memory-of-char" "${ARCHITECTURE_PROJECT}" \
+  "FullyQualifiedName~A_handle_with_a_payload_has_no_write_without_a_payload" \
+  "sed -i 's|^    private readonly EmbeddedIndex _index;\$|    private readonly EmbeddedIndex _index;\n\n    /// <summary>x</summary>\n    public void Feed(TKey key, ReadOnlyMemory<char> text) => _ = (key, text, _index);|' src/Nordmann.LUI/LuiEmbeddedIndexOfKeyAndPayload.cs && declare_public_api 'Nordmann.LUI.LuiEmbeddedIndex<TKey, TPayload>.Feed(TKey key, System.ReadOnlyMemory<char> text) -> void'"
+
+# A query gets a second equality: IEquatable beside the Equals of object, which the guard of the reference equality
+# reads. The build refuses it (CA1067: a type that implements IEquatable overrides Equals), so the toolchain is the
+# guard here, and an Equals(object) is what the test catches.
+expect_refused "a-query-gets-an-equality-of-its-own" "${ARCHITECTURE_PROJECT}" CA1067 \
+  "IEquatable without Equals(object) is refused by the analyzer" \
+  "perl -0pi -e 's|public sealed class LuiQuery<TKey>\n    where TKey : notnull\n\{\n|public sealed class LuiQuery<TKey> : IEquatable<LuiQuery<TKey>>\n    where TKey : notnull\n{\n    /// <summary>x</summary>\n    public bool Equals(LuiQuery<TKey>? other) => other is not null \&\& string.Equals(_text, other._text, StringComparison.Ordinal);\n\n|' src/Nordmann.LUI/LuiQueryOfKey.cs && declare_public_api 'Nordmann.LUI.LuiQuery<TKey>.Equals(Nordmann.LUI.LuiQuery<TKey>? other) -> bool'"

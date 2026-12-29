@@ -171,5 +171,13 @@ public sealed class PublicApiBoundaryTests
         registrations.ShouldAllBe(method => method.Name == "AddLui" || method.Name == "AddLuiOutbox");
         registrations.Count(method => string.Equals(method.Name, "AddLuiOutbox", StringComparison.Ordinal)).ShouldBe(2, "the interval, or the options (ADR-0076)");
         registrations.ShouldAllBe(method => method.ReturnType == typeof(IServiceCollection));
+        // and the package extends nothing else: an extension under another name — a GetLuiIndex on the provider, a MapLui on the
+        // endpoints — is not an Add, and the count above does not see it (issue #406)
+        hosting
+            .SelectMany(type => type.GetMethods(declared))
+            .Where(method => method.IsDefined(typeof(System.Runtime.CompilerServices.ExtensionAttribute), inherit: false))
+            .Where(method => !(method.Name is "AddLui" or "AddLuiOutbox" && method.GetParameters()[0].ParameterType == typeof(IServiceCollection)))
+            .Select(method => method.Name)
+            .ShouldBeEmpty("the hosting package extends the service collection with AddLui and AddLuiOutbox, and nothing else");
     }
 }

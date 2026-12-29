@@ -33,6 +33,12 @@ internal static class PublicApiSurface
         || (type.HasElementType && Carries(type.GetElementType()!, carried))
         || (type.IsGenericType && type.GetGenericArguments().Any(argument => Carries(argument, carried)));
 
+    /// <summary>
+    /// Whether a type is a text, or carries one at any depth: a <see cref="string"/>, or characters under another shape — a
+    /// <c>ReadOnlySpan&lt;char&gt;</c>, a <c>ReadOnlyMemory&lt;char&gt;</c>, a <c>char[]</c>.
+    /// </summary>
+    internal static bool CarriesText(Type type) => Carries(type, typeof(string)) || Carries(type, typeof(char));
+
     /// <summary>The names of the <c>required</c> properties a type declares, sorted — PublicAPI.Shipped.txt does not record the modifier.</summary>
     internal static string[] Required(Type type) =>
     [
@@ -82,7 +88,11 @@ internal static class PublicApiSurface
     internal static bool Mentions(Type type, Type generic) =>
         type.IsGenericType && (type.GetGenericTypeDefinition() == generic || type.GetGenericArguments().Any(argument => Mentions(argument, generic)));
 
-    /// <summary>Whether a type is no record and keeps the equality of <see cref="object"/> — two handles are the same only when they are one.</summary>
+    /// <summary>
+    /// Whether a type is no record and keeps the equality of <see cref="object"/> — two handles are the same only when they are one.
+    /// An <see cref="IEquatable{T}"/> beside it is not asked for here: the build refuses one without an Equals(object) (CA1067),
+    /// and an Equals(object) is what this reads (issue #406; the mutation check has the control).
+    /// </summary>
     internal static bool IsReferenceEqual(Type type)
     {
         var equals = type.GetMethod("Equals", [typeof(object)]);
