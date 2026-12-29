@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **One place asserts a budget** (#456). `QueryPerformance` is gone: it measured what `BudgetPerformance` measures
+  and asserted against limits that stood in its code. The allocation of a query is now asserted at every number of
+  entries against the limits of `budgets.json` (p50 ≤ 60 KB, p95 ≤ 100 KB; it was 250 KB in the code), because the
+  scenario of three million entries is not reached and the lane asserted nothing about it. The members `optimize`
+  and `database` of `performance.scenario.json`, which only that measurement read, are gone.
 - **`docs/benchmarks.md` is the picture of today, and the records by issue are `docs/benchmarks-history.md`** (#456).
   The record had grown to 1,750 lines in which the targets of today stood above runs of every round. The page keeps
   the status, the targets, the rules, the corpora, the machine, the lane and the tables of the last benchmark run;

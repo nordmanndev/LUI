@@ -50,3 +50,16 @@ expect_caught "a-download-that-does-not-say-who-answered" "${ARCHITECTURE_PROJEC
 expect_caught "an-action-yaml-pinned-by-its-tag" "${ARCHITECTURE_PROJECT}" \
   "FullyQualifiedName~Every_action_is_pinned_by_its_commit_and_names_its_version" \
   "mkdir -p .github/actions/probe && printf 'name: Probe\ndescription: x\nruns:\n  using: composite\n  steps:\n    - uses: actions/checkout@v4\n' > .github/actions/probe/action.yaml"
+
+# The allocation of a query is no longer asserted below the scenario (issue #456): the scenario of three million
+# entries is not reached by the corpus, so the lane would report the allocation and assert nothing — a measurement
+# that cannot fail. The rule lives in PerformanceBudget, and the unit layer notices.
+expect_caught "the-allocation-is-asserted-in-the-scenario-only" "${UNIT_PROJECT}" \
+  "FullyQualifiedName~BudgetMachineTests.A_size_that_holds_at_every_number_of_entries_is_asserted_below_the_scenario_and_fails" \
+  "sed -i 's/var asserted = scenario || everySize;/var asserted = scenario;/' tests/Nordmann.LUI.Testing/PerformanceBudget.cs"
+
+# The measurement asks for the allocation in the scenario only (review of pull request 468): the rule of
+# PerformanceBudget stands, and the measurement does not use it — the lane would report the allocation again.
+expect_caught "the-measurement-asserts-the-allocation-in-the-scenario-only" "${ARCHITECTURE_PROJECT}" \
+  "FullyQualifiedName~LuiBudgetsTests.The_allocation_of_a_query_is_asserted_at_every_number_of_entries" \
+  "sed -i 's/budget.AtMostAtEverySize(\"allocation-p95\"/budget.AtMost(\"allocation-p95\"/' tests/Nordmann.LUI.Performance.Tests/BudgetPerformance.cs"

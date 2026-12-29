@@ -42,7 +42,8 @@ older records in [the history](./benchmarks-history.md).
 
 **The older records of [the history](./benchmarks-history.md) were measured on the corpus that was generated.** Since ADR-0059 the corpus is a file in the
 repository, and the corpora have their own sizes: the words corpus has 1,908,798 entries, so the **scenario of three
-million entries does not exist** in it. A budget below its scenario is **reported, not asserted** — the numbers of the
+million entries does not exist** in it. A budget below its scenario is **reported, not asserted** (but the allocation of a query, which is asserted at every
+number of entries since #456) — the numbers of the
 table are the ones of the runs of 2026-11-04 to 2026-11-12, and **the counts of the budgets of ADR-0020 are re-decided
 against the measured corpora in the next round**. Nothing here is quietly lowered: the file of the budgets still names
 3,000,000 entries, and the run says that it did not reach them.
@@ -125,7 +126,7 @@ The **budgets** name the corpus of each target
 ([`tests/Nordmann.LUI.Testing/Budgets/budgets.json`](../tests/Nordmann.LUI.Testing/Budgets/budgets.json),
 ADR-0056), and a measurement takes the corpus of the budget whose target it measures. The scenario of the run
 (`tests/Nordmann.LUI.Performance.Tests/performance.scenario.json`) carries the prefix length, the batch, the minimum
-weight, the optimization, the machine and the database — and no corpus: the corpus is not named twice.
+weight and the machine — and no corpus: the corpus is not named twice.
 
 **What is not in the repository, and why.** The books of the Amazon scrape (1,601 titles), the German names (27,273)
 and the Cologne first names (9,620): below the floor of 100,000 entries. The street addresses (5,858,056 measured): a

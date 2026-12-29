@@ -110,7 +110,7 @@ decided about the query path" without opening 36 files.
 | [0038](./0038-the-public-api-has-a-page-of-its-own.md) | The public API has a page of its own, and a test holds it up | Documentation | Accepted |
 | [0039](./0039-the-entrance-shows-the-measurement.md) | The entrance shows the measurement, the bulk path, the kinds and the sources | Documentation | Accepted (decision 1 taken back 2026-12-29, issue #456) |
 | [0040](./0040-the-budget-table-of-the-entrance-is-a-promise.md) | The budget table of the entrance is the promise of ADR-0020, and a test holds it up | Measurement | Accepted |
-| [0041](./0041-the-budgets-of-16-run-on-a-schedule.md) | The budgets of ADR-0020 run on a schedule: the bytes are asserted, the times are reported | Measurement | Accepted (restated 2026-11-12, issue #122, ADR-0058) |
+| [0041](./0041-the-budgets-of-16-run-on-a-schedule.md) | The budgets of ADR-0020 run on a schedule: the bytes are asserted, the times are reported | Measurement | Accepted (restated 2026-11-12, issue #122, ADR-0058; note 2026-12-29, issue #456) |
 | [0042](./0042-the-query-does-not-build-the-typo-dictionary.md) | The query does not build the typo dictionary: the application asks for it | Typo tolerance | Accepted |
 | [0043](./0043-the-warm-up-is-a-service-of-the-host.md) | The warm-up is a service of the host: the host asks for it, the library starts nothing | Runtime | Accepted |
 | [0044](./0044-the-typed-view-over-the-untyped-index.md) | The typed view over the untyped index: `index.As<T>()` gives the payload in the type of the application | API | Accepted (superseded in part by 0074) |
@@ -127,7 +127,7 @@ decided about the query path" without opening 36 files.
 | [0055](./0055-the-uniqueness-of-a-text-belongs-to-the-data.md) | The uniqueness of a text belongs to the data: `DistinctText` is removed | Query path | Accepted |
 | [0056](./0056-the-budgets-live-in-a-file.md) | The budgets live in a file: one source, two readers | Measurement | Accepted |
 | [0057](./0057-the-repository-of-a-public-library-is-english.md) | The repository of a public library is English | Documentation | Accepted |
-| [0058](./0058-the-measurement-is-a-layer-of-its-own.md) | The measurement is a layer of its own: the measurements live in `tests/Nordmann.LUI.Performance.Tests`, and the scenario of a run is a file | Measurement | Accepted (restated 2026-11-12, issue #123, ADR-0059) |
+| [0058](./0058-the-measurement-is-a-layer-of-its-own.md) | The measurement is a layer of its own: the measurements live in `tests/Nordmann.LUI.Performance.Tests`, and the scenario of a run is a file | Measurement | Accepted (restated 2026-11-12, issue #123, ADR-0059; note 2026-12-29, issue #456) |
 | [0059](./0059-the-corpora-are-four-fixed-files-in-the-repository.md) | The corpora are four fixed files in the repository, not generators: `tests/TestData/corpora/`, the file name is the identity, the budget names the corpus | Measurement | Accepted |
 | [0060](./0060-the-report-names-the-hits-and-the-place-of-the-measurement.md) | The report of a measurement names the hits of every line and the record of the run: the date, the measurements per case, the machine and the journal mode; the settings of a query are axes; the lane runs weekly | Measurement | Accepted; §6 superseded by 0086 |
 | [0061](./0061-the-specification-is-deleted-and-every-section-of-it-has-a-home.md) | The specification is deleted, and every one of its sections has a home: the section becomes the ADR or the page that carries the same rule | Documentation | Accepted |

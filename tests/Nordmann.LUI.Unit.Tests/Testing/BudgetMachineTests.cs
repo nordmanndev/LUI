@@ -90,4 +90,36 @@ public sealed class BudgetMachineTests
 
         Should.NotThrow(() => budget.Verify());
     }
+
+    [Fact]
+    public void A_size_that_holds_at_every_number_of_entries_is_asserted_below_the_scenario_and_fails()
+    {
+        var budget = new PerformanceBudget(_ => { }, scenario: false, BudgetMachine.Other);
+        var target = LuiBudgets.By("allocation-p95");
+
+        budget.AtMostAtEverySize("allocation-p95", target.Limit + 1, target.Unit);
+
+        Should.Throw<BudgetTargetMissedException>(() => budget.Verify());
+    }
+
+    [Fact]
+    public void A_size_that_holds_at_every_number_of_entries_and_is_met_below_the_scenario_fails_nothing()
+    {
+        var lines = new List<string>();
+        var budget = new PerformanceBudget(lines.Add, scenario: false, BudgetMachine.Other);
+        var target = LuiBudgets.By("allocation-p95");
+
+        budget.AtMostAtEverySize("allocation-p95", target.Limit, target.Unit);
+
+        Should.NotThrow(() => budget.Verify());
+        lines.ShouldHaveSingleItem().ShouldContain("met");
+    }
+
+    [Fact]
+    public void A_time_is_never_asserted_below_its_scenario()
+    {
+        var budget = new PerformanceBudget(_ => { }, scenario: false, BudgetMachine.Measurement);
+
+        Should.Throw<ArgumentException>(() => budget.AtMostAtEverySize("query-p50", 1, "ms"));
+    }
 }

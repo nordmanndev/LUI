@@ -21,16 +21,12 @@ namespace Nordmann.LUI.Performance.Tests;
 /// <param name="Batch">How many entries a sync writes in one batch.</param>
 /// <param name="MinimumWeight">The smallest weight an entry of the corpus may have; the entries below it are not
 /// measured.</param>
-/// <param name="Optimize">Whether the index is optimized after the build.</param>
 /// <param name="Machine">The machine of the run: the one of the record, or another one.</param>
-/// <param name="Database">The file of a database to keep between the runs, or empty for a new one.</param>
 public sealed record PerformanceScenario(
     int? PrefixLength,
     int Batch,
     int MinimumWeight,
-    bool Optimize,
-    BudgetMachine Machine,
-    string Database)
+    BudgetMachine Machine)
 {
     /// <summary>The file of the scenario, in the repository — the lane of the schedule writes it there.</summary>
     public static string FilePath { get; } = Path.Combine(
@@ -100,15 +96,13 @@ public sealed record PerformanceScenario(
             throw new InvalidOperationException("The scenario file needs an object under 'scenario'.");
         }
 
-        Only(scenario, "prefixLength", "batch", "minimumWeight", "optimize", "machine", "database");
+        Only(scenario, "prefixLength", "batch", "minimumWeight", "machine");
 
         return new PerformanceScenario(
             ReadEntries(scenario),
             Integer(scenario, "batch"),
             Integer(scenario, "minimumWeight"),
-            Flag(scenario, "optimize"),
-            ReadMachine(Text(scenario, "machine")),
-            Text(scenario, "database"));
+            ReadMachine(Text(scenario, "machine")));
     }
 
     /// <summary>The machine of the run: the one of the record, or another one (ADR-0041).</summary>
@@ -160,15 +154,6 @@ public sealed record PerformanceScenario(
         element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number)
             ? number
             : throw new InvalidOperationException($"The scenario file needs the member '{name}' as a whole number.");
-
-    /// <summary>A member of the file is a flag.</summary>
-    /// <param name="element">The object that holds the member.</param>
-    /// <param name="name">The name of the member.</param>
-    /// <returns>Whether the flag is set.</returns>
-    private static bool Flag(JsonElement element, string name) =>
-        element.TryGetProperty(name, out var value) && value.ValueKind is JsonValueKind.True or JsonValueKind.False
-            ? value.GetBoolean()
-            : throw new InvalidOperationException($"The scenario file needs the member '{name}' as true or false.");
 
     /// <summary>
     /// The members of an object of the file: a member that is not known is an error, not a

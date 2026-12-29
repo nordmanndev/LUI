@@ -65,9 +65,7 @@ jobs:
               "prefixLength": ${{ inputs.prefixLength || '3000000' }},
               "batch": 1000000,
               "minimumWeight": 0,
-              "optimize": false,
-              "machine": "${{ inputs.machine || 'other' }}",
-              "database": ""
+              "machine": "${{ inputs.machine || 'other' }}"
             }
           }
           JSON
