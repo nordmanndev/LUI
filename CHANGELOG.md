@@ -23,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The tutorial check runs the steps on one file** (#328), in the tools only. The tutorial says that every step
+  uses the same `app.db` and builds on the step before; the check ran every page in a folder of its own and could
+  not see one step breaking a later one. It runs the pages in their order in one folder now, and a control of the
+  mutation check proves it: an index of step 2 with the name of an index of step 4 fails the check at step 4.
 - **The mutation check builds what a mutation changed, and no more** (#458), in the tools only — the library is
   unchanged. A run has one copy of the repository under git instead of a copy per control: git puts it back before
   the next control, and the output of the build stays. Measured on four cores, the four shards one after the other:

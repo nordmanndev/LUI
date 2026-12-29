@@ -14,7 +14,8 @@ the [sample application](../../samples/Lui.Sample/), reduced to what a first
 hour needs — and they are built against the library before they are published
 here: the guard [`tools/tutorial-check.py`](../../tools/tutorial-check.py)
 compiles every block of every page, runs it and compares what it prints with
-the text block of the page.
+the text block of the page. It runs the steps in their order on one file, as
+you do.
 
 ## What you need
 
