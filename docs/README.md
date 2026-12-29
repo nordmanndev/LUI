@@ -9,7 +9,8 @@ is, and a **record** that says what it costs. The [README](../README.md) is the 
 |---|---|---|
 | [The tutorial](./tutorial/README.md) | the **way**: five steps from an empty database to a working autocomplete | you want to build something |
 | [The API](./api.md) | every public type of the package, with a sentence for each | you want to know what you can call |
-| [The benchmarks](./benchmarks.md) | every measured number, with the machine, the corpus and the method | you need a number you can cite |
+| [The benchmarks](./benchmarks.md) | the targets and what was last measured against them, with the machine, the corpus and the method | you need a number you can cite |
+| [The history of the benchmarks](./benchmarks-history.md) | every earlier run, by issue, with the numbers of its day | you want to know what a change cost or brought |
 | [The normalisation](./normalization.md) | the rule that turns a text into a searchable form — and what was measured about it | you touch the fold rule or the parity |
 | [The typo dictionary](./typo-dictionary.md) | how the memory of the correction is built — the word beginnings, the delete variants — and what every distance costs | you turn the typo tolerance on, or you wonder what it costs |
 | [The tests](./testing.md) | the kinds of test, why each exists, how to run it, how to read a failure — and the map of the folders, which is a guard | a test is red, or you want to write one that belongs here |

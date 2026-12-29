@@ -82,7 +82,7 @@ compatibility with 0.4.0 is welcome but not required; the lookup of the mapping 
 - **A candidate costs two seeks instead of one** (the mapping, then the row by a text key; three in a table with a rowid, whose
   text key has an index of its own before the row), and the mapping stores every key once more. Measured in step 4 of #267
   against the integer path on the same rows, written in an order unrelated to the weights
-  ([benchmarks](../../docs/benchmarks.md#text-keys-of-a-linked-index)), the medians at a million rows: a query costs 2.1–2.9
+  ([benchmarks](../../docs/benchmarks-history.md#text-keys-of-a-linked-index)), the medians at a million rows: a query costs 2.1–2.9
   times as much on the prefix path and 1.7–2.2 times on the FTS path; a UUID at most 7 % more than a ULID, because the
   candidates come in the order of the rank and not of the keys; a table without a rowid 19–25 % less than one with a rowid. The
   sync costs the same as with a number (one run each); the index is 25 % (ULID) to 35 % (UUID) larger; a refresh costs 14–34 %

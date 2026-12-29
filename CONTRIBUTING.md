@@ -39,7 +39,8 @@ and the same suites on Windows.
 
 The measurement layer (`tests/Nordmann.LUI.Performance.Tests`, ADR-0058) runs
 when somebody asks for it, not before every pull request; how is in
-[`docs/benchmarks.md`](./docs/benchmarks.md).
+[`docs/testing.md`](./docs/testing.md), and the lane that runs it on a schedule is in
+[`docs/benchmarks.md`](./docs/benchmarks.md#the-lane).
 
 ## Read these first, in order
 
