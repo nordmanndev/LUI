@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`docs/benchmarks.md` is the picture of today, and the records by issue are `docs/benchmarks-history.md`** (#456).
   The record had grown to 1,750 lines in which the targets of today stood above runs of every round. The page keeps
   the status, the targets, the rules, the corpora, the machine, the lane and the tables of the last benchmark run;
-  every record of a run moved, unchanged, to the history. The links to a record point there, and the guard of the
+  every record of a run moved to the history, unchanged but for the words that pointed at the other part of the page. The links to a record point there, and the guard of the
   budget tables reads both pages.
 - **The tables of the benchmarks stand in `docs/benchmarks.md`** (#456), not in the README: the README keeps the table
   of the limits and links to them. The guard of the tables is called `BenchmarkTablesTests` (it was
@@ -403,7 +403,7 @@ minor version, a migration note and its own record, and no member is marked `[Ob
 The round of **0.4.0**: the index definition and the typed handles (ADR-0073), the payload registry (ADR-0072), the hit that carries its payload (ADR-0074),
 definitions in the catalog (ADR-0075), the host pattern and maintenance by name (ADR-0076), the linked sync in batches (ADR-0077), and the removal of every replaced
 member. **Format 1 files are not read — read the migration note first.** The performance budget against 0.3.0 was read once at the end (#275,
-[`docs/benchmarks.md`](docs/benchmarks.md), "The budget of 0.4.0"): two of four budgets were missed and the values ship as measured; the optimization is
+[`docs/benchmarks-history.md`](docs/benchmarks-history.md#the-budget-of-040-issue-275)): two of four budgets were missed and the values ship as measured; the optimization is
 [#298](https://github.com/nordmanndev/LUI/issues/298). The sample application is adapted only as far as the new API needs; its showcase, the tutorial of the payload
 and the rest of the documentation follow the new API in 0.5.0 (#263).
 
@@ -479,7 +479,7 @@ and the rest of the documentation follow the new API in 0.5.0 (#263).
   check and reads **no payload** and calls **no map**. A linked index has no `CheckPayloads()`: its payload is not stored. **Changing a payload
   type** (with `LuiPayloadSerializer.Json`): removing or renaming a field makes the old payloads unreadable, and every query whose result holds one
   fails — **the search of that index is down until the entries are rewritten**, about 40 seconds per million entries at the rate of `UpsertMany`
-  (26,052/s, `docs/benchmarks.md`), and longer for a whole large index (87 s per million in "The build"); adding a field with a default keeps the
+  (26,052/s, `docs/benchmarks-history.md`), and longer for a whole large index (87 s per million in "The build"); adding a field with a default keeps the
   old payloads readable. The ways: a new index (`recipes_v2`) filled from the source and switched to — no window —, or deploy the new type and
   rewrite every entry with `Upsert`, `UpsertMany` or `Sync`, `CheckPayloads()` listing the ones still missing. Upgrading payloads belongs to the
   migration topic of a later release (`docs/api.md`, "Changing a payload type").

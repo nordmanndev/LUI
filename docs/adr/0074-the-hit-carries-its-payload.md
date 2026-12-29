@@ -70,7 +70,7 @@ untyped payload.
    (a) **a new index** (`recipes_v2`, a new definition) filled from the source, the application switched over, the old index dropped —
    without a window, the recipe of 0073 for a changed definition; and (b) **in place**: deploy the new type and rewrite every entry with
    `Upsert`, `UpsertMany` or `Sync`, with `CheckPayloads()` listing the ones still missing. The window of (b) is
-   *entries ÷ the rate of `UpsertMany`*: 26,052 entries per second on the reference machine (`docs/benchmarks.md`, "The batch"), about 40
+   *entries ÷ the rate of `UpsertMany`*: 26,052 entries per second on the reference machine (`docs/benchmarks-history.md`, "The batch"), about 40
    seconds per million entries, about one and a half minutes when a whole large index is loaded (87 s per million in "The build"). The
    page says so, with the rule.
 8. **Upgrading payloads belongs to the migration topic** of a later milestone (#258): tolerant reading by LUI, skipping unreadable payloads,

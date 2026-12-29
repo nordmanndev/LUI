@@ -77,10 +77,15 @@ public sealed class ReadmeBudgetsTests
         // one number, two verdicts)
         var expected = LimitsOfTheFile();
 
-        foreach (var path in new[] { ReadmePath, HistoryPath })
+        foreach (var path in new[] { ReadmePath, RecordPath, HistoryPath })
         {
             var tables = TablesOf(path).Where(table => table[0].SequenceEqual(new[] { "Target", "Measured", "Limit" })).ToList();
-            tables.ShouldNotBeEmpty(Path.GetFileName(path));
+
+            // the record has no table of this head today — one that is added to it is held like the others
+            if (!string.Equals(path, RecordPath, StringComparison.Ordinal))
+            {
+                tables.ShouldNotBeEmpty(Path.GetFileName(path));
+            }
 
             foreach (var table in tables)
             {

@@ -2,7 +2,8 @@
 
 > The history of the measurements: every run with its day, its machine, its corpus and its numbers, in the order the
 > runs were made. A record keeps the numbers and the targets of its day — it is not changed when a later run
-> measures something else.
+> measures something else. Only a word that pointed at another part of the page (“above”, “this file”) points at
+> the other page now.
 >
 > **The picture of today** — the targets and what was last measured against them, the rules for a number, the
 > corpora, the machine, the lane and the tables of the last benchmark run — is in
@@ -13,8 +14,8 @@
 Run on **2026-11-02**. Machine: Intel Xeon @ 2.80 GHz, **4 cores**, 15 GB RAM,
 Ubuntu 24.04, .NET 10.0.14 (SDK 10.0.114), SQLite 3.53.3
 (`Microsoft.Data.Sqlite` 10.0.14), the database on a local disk and in the
-page cache. This is a cloud VM; the reference machine of the measurements
-above is a 2.1 GHz Xeon with the same core count, so the two are comparable.
+page cache. This is a cloud VM; the reference machine of
+[the record](./benchmarks.md#the-measurement-machine) is a 2.1 GHz Xeon with the same core count, so the two are comparable.
 
 **Corpus.** The 685,829 words of the German word list (CC0,
 `tools/fetch-wordlist.sh`), then compounds of two random words — the first
@@ -564,7 +565,7 @@ addition to the dictionary and with it switched off (the first measurement; the 
 
 ## Results: the budgets of ADR-0020 (PR-009)
 
-ADR-0020. The measurement machine above; the whole German word list;
+ADR-0020. [The measurement machine](./benchmarks.md#the-measurement-machine) of the record; the whole German word list;
 the corpus of `Corpus` (`Nordmann.LUI.Testing`, seed 42): the 685,829 words, then compounds of two of them up to three
 million, weights with a long tail; 2,000 inputs of 1–8 characters, 1,000 beginnings of 5–9 letters with one typo. No
 other load; two runs, a third for the batch size of the build.
@@ -925,7 +926,7 @@ the sync writes through.
 
 The lever brings **no gain** — two seconds on the machine of the record, eight on the machine of the report, against a
 machine that is noisy by five seconds — and it **doubles the log**. It is **rejected**: the pragma stays where SQLite puts
-it. The baseline stands at both ends of the run, because old and new are measured alternately (rule 3 of this file): the
+it. The baseline stands at both ends of the run, because old and new are measured alternately (rule 3 of [the record](./benchmarks.md#the-rules-for-a-number-in-this-file-and-in-the-history)): the
 second baseline says how much of the difference is the machine and how much is the lever.
 
 **The two levers that were not measured** — the content table in key order, and `PRAGMA synchronous` during the first load
@@ -949,7 +950,7 @@ of the first load does not move**: `Sync` with the batch of 1,000,000, the pragm
 the library.
 
 **What is still open:** the scenario of the budget names **three million** entries, and the words corpus has 1,908,798 —
-the run is **reported, not asserted** (the rule of the status table of this file), and the number at three million entries
+the run is **reported, not asserted** (the rule of the status table of [the record](./benchmarks.md#status)), and the number at three million entries
 is the one of 2026-11-04: 172.5 / 174.2 s on one container, 194.9 / 205.9 s on the next. The corpus that has three million
 entries, and the limits measured against it, are the task of issue #176.
 

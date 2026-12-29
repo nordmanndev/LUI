@@ -33,7 +33,7 @@ The issue asked for two things: the merge in steps, and a merge "only when it pa
 
 Cloud container, 4 cores, .NET 10, `Microsoft.Data.Sqlite` 10.0.16 (SQLite 3.54.0), the corpus of budget `build-3m`, single-word
 index, batches of 10,000, warm data. All numbers of a table are of one session; the two sides of a comparison ran alternating, two
-runs each (the A/B rule of [`docs/benchmarks.md`](../benchmarks.md)). The ratios hold, the absolute numbers are this container's.
+runs each (the A/B rule of [`docs/benchmarks-history.md`](../benchmarks-history.md#the-ab-rule-for-the-rest-of-the-release)). The ratios hold, the absolute numbers are this container's.
 
 ### What a segment costs a query
 
