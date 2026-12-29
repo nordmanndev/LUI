@@ -837,8 +837,8 @@ dotnet run -c Release --project benchmarks/Nordmann.LUI.Benchmarks -- --filter '
 Run on **2026-11-04**, on `main` after #19 (`20bbbde`), with `tools/benchmarks.sh`'s command: BenchmarkDotNet 0.15.8,
 the **default job** (not `ShortRun`), every benchmark, 34 min 40 s. Intel Xeon 2.10 GHz, 4 cores, 15 GB, Ubuntu
 24.04.5, .NET 10.0.14 (SDK 10.0.114), the full German word list, nothing else running. The reports are committed in
-[`benchmarks/results/`](../benchmarks/results/) and the tables below are rendered from them by `BenchmarkTablesTests`
-(ADR-0022).
+[`benchmarks/results/`](../benchmarks/results/) and [the tables of the run](#the-tables-of-the-run) are rendered from them by `BenchmarkTablesTests`
+(ADR-0022); the tables there are those of the latest run.
 
 Against the `ShortRun` above (mean, µs; the confidence interval of the default job is 2–8 % of the mean, that of `ShortRun` was up to
 260 % of it):
@@ -1489,7 +1489,7 @@ The runs of the linked sync are in the tables of section 4 (the three totals of 
 ### The reports of the run (`benchmarks/results/`)
 
 `tools/benchmarks.sh`, all seven benchmark classes in one run (BenchmarkDotNet's default job, 59 cases, 58 min 3 s), from 2026-12-03 23:03 to 2026-12-04 00:02 UTC, in the same container as the session above: `benchmarks/results/` now holds
-`QueryBenchmarks`, `SettingsBenchmarks`, `CorrectionBenchmarks`, `WriteBenchmarks`, `TextBenchmarks` and the two new ones, `PayloadQueryBenchmarks` and `OpenBenchmarks`, and the tables of the README are rendered from them by `BenchmarkTablesTests`
+`QueryBenchmarks`, `SettingsBenchmarks`, `CorrectionBenchmarks`, `WriteBenchmarks`, `TextBenchmarks` and the two new ones, `PayloadQueryBenchmarks` and `OpenBenchmarks`, and the tables — in the README then, in [this record](#the-tables-of-the-run) since #456 — are rendered from them by `BenchmarkTablesTests`
 (which `tools/benchmarks.sh` runs at its end: 16 tests, all green). Their numbers are **not** mixed with the A/B session: they are one run each, on a container that had run the session for hours, and the comparison with v0.3.0 is the one above.
 A first attempt of this run (21:03–22:22 UTC, 1 h 18 min) was thrown away: its report of `PayloadQueryBenchmarks` had lost two of its eight rows to a bug of `ReportWriter` (an empty row between two groups was taken for the second separator of the table),
 which the fix of the same issue removes; nothing of it is committed.
