@@ -1,0 +1,129 @@
+# Readers beside a writer, the lock of the writers, the busy timeout.
+#
+# Read by tools/mutation-check.sh, in the order of the file names. A control is a call of expect_caught,
+# expect_refused, expect_command_caught or expect_pass; docs/testing.md says how to write one.
+
+# The concurrency of the round of issue #67: the write-ahead log is switched off. Without it a reader beside a
+# writer waits for the lock and gives up with an error — the promise of ADR-0015, ADR-0046 (many readers beside one writer)
+# is gone, and the test with the second catalog has to notice.
+expect_caught "a-database-without-the-write-ahead-log" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~Two_catalogs_on_one_file_see_a_consistent_picture" \
+  "sed -i 's|PRAGMA journal_mode = WAL;|PRAGMA journal_mode = DELETE;|' src/Nordmann.LUI/Storage/Database.cs"
+
+# The dispose waits for the running operations, but nobody wakes it (issue #67): the catalog waits for a warm-up
+# that is still running — and the warm-up and the dispose never come back. The test has to end the wait.
+expect_caught "a-dispose-that-never-wakes-the-waiter" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~A_dispose_during_a_warm_up_ends_and_does_not_hang" \
+  "sed -i '/Monitor.PulseAll(_lifetime);/d' src/Nordmann.LUI/Storage/Database.cs"
+
+# The check of a guard begins an operation of its own again (#268): a dispose that waits for the operation makes the check at the end of a
+# warm-up fail with ObjectDisposedException. The test of the dispose during a warm-up has to notice.
+expect_caught "a-guard-check-that-begins-its-own-operation" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~A_dispose_during_a_warm_up_ends_and_does_not_hang" \
+  "sed -i 's|^        using var connection = _stored.Database.OpenReadConnection();|        using var scope = _stored.Database.Begin();\n        using var connection = _stored.Database.OpenReadConnection();|' src/Nordmann.LUI/Indexes/IndexGuard.cs"
+
+# The provider retries a busy command for thirty seconds again (issue #70, ADR-0046): without the timeout of
+# the commands, a write waits 31 s whatever BusyTimeout says. The test of the wait has to notice.
+expect_caught "the-provider-retries-for-thirty-seconds" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~A_write_that_waits_for_a_lock_waits_the_busy_timeout_of_the_catalog" \
+  "sed -i '/connection.DefaultTimeout = ProviderRetrySeconds;/d' src/Nordmann.LUI/Storage/Database.cs"
+
+# 26c-2. The write lock of a process has no limit again, or its wait ends with another result code than a busy file's
+# (issue #340, ADR-0092): a single write waits as long as a batch of its process runs. And a sync that gave up
+# and could not give its lease back keeps the next sync out until the lease expires. The lock is handed on in the order
+# the writes asked: otherwise a write gives up behind writes that each took a moment.
+expect_caught "the-write-lock-of-a-process-waits-without-a-limit" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~WriterLockTests.A_single_write_gives_up_while_a_batch_of_its_process_holds_the_lock" \
+  "sed -i 's/_writerGate.TryEnter(_options.Pragmas.BusyTimeout)/_writerGate.TryEnter(Timeout.InfiniteTimeSpan)/' src/Nordmann.LUI/Storage/Database.cs"
+expect_caught "a-write-that-gives-up-is-not-a-busy-file" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~WriterLockTests.A_single_write_gives_up_while_a_batch_of_its_process_holds_the_lock" \
+  "sed -i 's/internal const int SqliteBusy = 5;/internal const int SqliteBusy = 6;/' src/Nordmann.LUI/Storage/Database.cs"
+expect_caught "the-write-lock-goes-to-the-thread-that-asked-last" "${UNIT_PROJECT}" \
+  "FullyQualifiedName~WriterGateTests.The_lock_goes_to_the_threads_in_the_order_they_asked" \
+  "sed -i 's/place = _waiting.AddLast(waiter);/place = _waiting.AddFirst(waiter);/' src/Nordmann.LUI/Storage/WriterGate.cs"
+expect_caught "a-thread-that-left-the-queue-with-an-exception-is-handed-the-lock" "${UNIT_PROJECT}" \
+  "FullyQualifiedName~WriterGateTests.A_thread_that_is_interrupted_while_it_waits_leaves_the_queue" \
+  "sed -i '/^                if (LeaveTheQueue(waiter, place))\$/,/^                }\$/d' src/Nordmann.LUI/Storage/WriterGate.cs"
+expect_caught "a-sync-that-gave-up-keeps-the-next-one-out-with-its-lease" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~WriterLockTests.A_sync_that_gives_up_half_way_does_not_keep_the_next_one_out" \
+  "sed -i '/            _database.AbandonLease(_name, _owner);/d' src/Nordmann.LUI/Indexes/LinkedSync.cs"
+expect_caught "initialize-takes-a-lease-that-was-left-for-a-sync-that-runs" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~WriterLockTests.A_first_sync_that_gives_up_half_way_is_run_by_the_next_initialize" \
+  "sed -i 's/&& !_database.AbandonedLeases(Name).Contains(/\&\& !Array.Empty<string>().Contains(/' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
+
+# A handle that never looks at the SQLite schema counter (issue #265, ADR-0075): the index that another process dropped
+# and created again with another definition is read and written through the stale definition. The test with the two
+# catalogs has to see the old handle go on.
+expect_caught "a-handle-that-never-looks-at-the-schema-counter" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~TwoCatalogsTests.After_a_drop_and_a_recreate_by_one_catalog_the_old_handle_of_the_other_throws" \
+  "sed -i 's#        if (counter == Volatile.Read(ref _validatedAt)#        if (true || counter == Volatile.Read(ref _validatedAt)#' src/Nordmann.LUI/Indexes/IndexGuard.cs"
+
+# A query that does not ask the guard (issue #265, ADR-0075): the search of a handle reads through the definition it was
+# built from, whatever the file says now.
+expect_caught "a-query-that-does-not-ask-the-guard" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~TwoCatalogsTests.After_a_drop_and_a_recreate_by_one_catalog_the_old_handle_of_the_other_throws" \
+  "sed -i 's|        _guard?.Check(connection, snapshot);|        _ = _guard;|' src/Nordmann.LUI/Querying/QueryRunner.cs"
+
+# A write whose transaction does not hold the write lock (issue #265, review of pull request 286): the check of the schema
+# counter and the statement are two steps again, and another process can drop the index and create it again in between —
+# the write lands in the new index, or fails with a bare SQLite error. The test that swaps the index between the two has
+# to see it.
+expect_caught "a-write-that-does-not-hold-the-lock-between-check-and-statement" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~AtomicCheckTests.Upsert_never_lands_in_an_index_that_was_created_again_between_the_check_and_the_write" \
+  "sed -i 's|^            var transaction = connection.BeginTransaction(deferred: false);|            var transaction = connection.BeginTransaction(deferred: true);|' src/Nordmann.LUI/Indexes/EmbeddedIndex.cs"
+
+# A count that checks outside its snapshot (issue #265, review of pull request 286): the check and the read are two
+# snapshots, and the count can be the one of the index that was created again.
+expect_caught "a-count-that-checks-outside-its-snapshot" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~AtomicCheckTests.Count_answers_for_the_index_it_checked_or_throws_and_never_reads_the_new_one" \
+  "sed -i 's|        _guard?.Check(connection, snapshot);|        _guard?.Check(connection);|' src/Nordmann.LUI/Indexes/EmbeddedIndex.cs"
+
+# A decision that is made on a snapshot another thread has replaced (issue #265, review of pull request 286): the open
+# call throws a mismatch from the stale entry — and the message advises a drop. The test in which another thread
+# reloads first has to see the false exception.
+expect_caught "an-open-call-that-throws-from-a-replaced-snapshot" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~OpenCallTests.A_mismatch_that_was_judged_on_a_snapshot_another_thread_has_replaced_is_decided_again" \
+  "sed -i 's#        return ReloadIfChanged() || Current.Counter != judged.Counter;#        return ReloadIfChanged();#' src/Nordmann.LUI/Indexes/StoredIndexes.cs"
+
+# A dictionary that is not looked at after it was built (issue #265, review of pull request 286): the texts of an index that
+# was created again under the handle are the dictionary of the old one.
+expect_caught "a-dictionary-that-is-not-checked-after-its-build" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~AtomicCheckTests.The_typo_dictionary_of_a_handle_does_not_take_in_the_texts_of_an_index_that_was_created_again_under_it" \
+  "sed -i 's|            CheckAfterTheWork();|            _ = _guard;|' src/Nordmann.LUI/Indexes/EmbeddedIndex.cs"
+
+# A call that builds its handle on a snapshot that DropIndex has replaced (issue #265, ADR-0075, review of pull request 286):
+# the handle escapes the drop and works on the index that is created again.
+expect_caught "a-handle-built-on-a-snapshot-that-a-drop-replaced" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~OpenCallTests.A_handle_that_was_judged_before_a_drop_and_made_after_it_is_not_returned_on_the_old_snapshot" \
+  "sed -i 's|                if (StoredIndexes.Current.Counter != snapshot.Counter)|                if (snapshot is null)|' src/Nordmann.LUI/LuiCatalog.cs"
+
+# 35l'. A drop that moves no schema counter when the tables of the index were gone already (issue #287, ADR-0075): an open call of
+# the same catalog builds a handle on the old snapshot, a reload that read the file before the drop brings the index back, and
+# another catalog never sees the drop — each handle answers on the index that is created again.
+expect_caught "a-drop-that-moves-no-counter-when-the-tables-are-gone" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~OpenCallTests&FullyQualifiedName~a_drop_whose_tables_were_gone" \
+  "sed -i 's|^        if (existed)\$|        if (existed \\&\\& name is null)|' src/Nordmann.LUI/Indexes/IndexStore.cs"
+
+# A DropIndex that does not hold the lock of the handles (issue #265, ADR-0075, review of pull request 286): a call that has
+# judged the stored definition comes to the lock while the handles are marked, and builds an unmarked handle that works on
+# the index that is created again.
+expect_caught "a-drop-without-the-lock-of-the-handles" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~OpenCallTests.A_call_that_waits_for_the_lock_while_DropIndex_marks_and_reads_the_definitions_does_not_escape_it" \
+  "perl -0pi -e 's|lock \(_handleGate\)\n        \{\n            // the words of the dropped|if (name is not null)\n        {\n            // the words of the dropped|' src/Nordmann.LUI/LuiCatalog.cs"
+
+# A DropIndex that reads the definitions again after it let go of the lock (issue #265, ADR-0075, review of pull request 286):
+# a call that waits for the lock sees the old snapshot and builds on it.
+expect_caught "a-drop-that-reads-the-definitions-after-the-lock" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~OpenCallTests.A_call_that_waits_for_the_lock_while_DropIndex_marks_and_reads_the_definitions_does_not_escape_it" \
+  "perl -0pi -e 's|            _ = StoredIndexes.Reload\(\);\n        \}\n\n        return existed;|        }\n\n        _ = StoredIndexes.Reload();\n        return existed;|' src/Nordmann.LUI/LuiCatalog.cs"
+
+# An entry that cannot be read is thrown without a look at the file (issue #265, review of pull request 286): the host that
+# opened a file with an index of an older fold keeps throwing the mismatch after a migrator dropped and created the index.
+expect_caught "an-unreadable-row-thrown-without-a-look-at-the-file" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~OpenCallTests.A_stale_snapshot_whose_row_is_of_another_fold_is_looked_at_against_the_file_and_does_not_fail_for_ever" \
+  "sed -i 's|            if (!StoredIndexes.Refresh(snapshot))|            if (unreadable is not null \|\| !StoredIndexes.Refresh(snapshot))|' src/Nordmann.LUI/LuiCatalog.cs"
+
+# The first sync does not look at the flag in the transaction that takes the lease (issue #266, ADR-0077): two catalogs that both read 'due' run the sync one after the other.
+expect_caught "the-first-sync-does-not-look-at-the-flag-under-the-lease" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~TwoCatalogsInitializeTests.A_sync_that_the_other_catalog_completed_after_the_state_was_read_is_not_run_again" \
+  "sed -i 's|if (onlyWhenNeeded \&\& !(IndexStore.ReadNeedsInitialSync(|if (false \&\& !(IndexStore.ReadNeedsInitialSync(|' src/Nordmann.LUI/Indexes/LinkedSync.cs"

@@ -202,7 +202,9 @@ and no rows of the map.
 ## The mutation check
 
 **Why.** A test that never fails proves nothing: it may assert the wrong thing, or nothing at all.
-[`tools/mutation-check.sh`](../tools/mutation-check.sh) holds about 320 **controls**. Each takes a copy of the
+[`tools/mutation-check.sh`](../tools/mutation-check.sh) runs about 320 **controls**; they are in
+[`tools/mutations`](../tools/mutations), one file per theme — the repository, the public API, a linked index, the typo
+tolerance and so on. Each takes a copy of the
 repository, breaks one rule on purpose — one `sed` over one line, mostly — and expects a named guard to react.
 
 **How a control is caught.** It says so itself:
@@ -241,8 +243,8 @@ long run stays the proof.
 | `FAIL  <name>: the filter matches no test — the script is broken` | the test was renamed or removed | repair the filter |
 
 **How to write a control.** Write the test, see it green. Break the rule in the source by hand, see the test red, and
-note the smallest change that did it. Put that change into a control beside the ones of its subject, with a comment that
-says which rule it breaks, and run it with `--only`. A change to a line that a control rewrites takes the control with
+note the smallest change that did it. Put that change into a control in the file of its theme under `tools/mutations`, with a
+comment that says which rule it breaks, and run it with `--only`. A change to a line that a control rewrites takes the control with
 it: `--check` names it, and its pattern is repaired in the same pull request.
 
 ## A new test
