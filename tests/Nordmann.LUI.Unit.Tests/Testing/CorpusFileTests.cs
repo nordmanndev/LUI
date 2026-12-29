@@ -6,7 +6,7 @@ using System.Text;
 using Nordmann.LUI.Testing;
 using Shouldly;
 
-namespace Nordmann.LUI.Unit.Tests.Corpora;
+namespace Nordmann.LUI.Unit.Tests.Testing;
 
 /// <summary>
 /// The corpora of the repository (ADR-0059): the fixed files the measurements run on. The rules of the loader are the

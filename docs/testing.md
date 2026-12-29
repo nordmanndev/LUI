@@ -314,8 +314,7 @@ a single file proves is the comment of its class — the guard holds that every 
 | [`Typos`](../tests/Nordmann.LUI.Unit.Tests/Typos) | Unit | the state of a typo dictionary |
 | [`Storage`](../tests/Nordmann.LUI.Unit.Tests/Storage) | Unit | the gate of the writers: one at a time, in the order they asked |
 | [`Package`](../tests/Nordmann.LUI.Unit.Tests/Package) | Unit | the identity of the package: its name and its version |
-| [`Budgets`](../tests/Nordmann.LUI.Unit.Tests/Budgets) | Unit | a helper of the tests: when a budget is asserted and when it is only reported |
-| [`Corpora`](../tests/Nordmann.LUI.Unit.Tests/Corpora) | Unit | a helper of the tests: the reader of a corpus file |
+| [`Testing`](../tests/Nordmann.LUI.Unit.Tests/Testing) | Unit | the helpers of the tests: when a budget is asserted and when it is only reported, and the reader of a corpus file |
 | [`Catalog`](../tests/Nordmann.LUI.Integration.Tests/Catalog) | Integration | the catalog: the ways to open a file, the pragmas, read-only, the definition of an index and its mismatch, the handles and their lifetime, `Initialize`, the format of the file |
 | [`Embedded`](../tests/Nordmann.LUI.Integration.Tests/Embedded) | Integration | an embedded index: single writes and batches, the payload and its fingerprint, the weights, the merge of the search index, the schema |
 | [`Linked`](../tests/Nordmann.LUI.Integration.Tests/Linked) | Integration | a linked index over a table of the application: the sync in batches, the triggers and the outbox, text keys, the rows that did not change, the state of the index |

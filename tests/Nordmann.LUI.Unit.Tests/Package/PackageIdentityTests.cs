@@ -30,7 +30,7 @@ public class PackageIdentityTests
         var open = properties.IndexOf("<Version>", StringComparison.Ordinal);
         open.ShouldBeGreaterThanOrEqualTo(0, "Directory.Build.props carries the version");
         var version = properties[(open + "<Version>".Length)..properties.IndexOf("</Version>", open, StringComparison.Ordinal)];
-        version.ShouldMatch(@"^\d+\.\d+\.\d+$", "a version of three numbers");
+        version.ShouldMatch(@"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$", "a version of three numbers, with or without a prerelease label");
 
         informational.ShouldNotBeNull();
         informational!.InformationalVersion.ShouldStartWith(version);

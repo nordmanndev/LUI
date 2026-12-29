@@ -30,6 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   changed its name or its body.
 - **The architecture tests have four folders** (#455): `Code`, `Documentation`, `Build` and `History`.
   `PublicApiShapeTests` (1,500 lines) is four files by theme. No test changed its name or its body.
+- **The tests of the test helpers have a folder of their own in the unit tests** (#455): `Testing` holds
+  `BudgetMachineTests` and `CorpusFileTests`. The test of the package version takes a prerelease label
+  (`0.9.0-alpha`).
 - **The controls of the mutation check live in one file per theme** (#454): `tools/mutations` holds twenty files — the
   repository, the public API, a linked index, the typo tolerance and so on — and `tools/mutation-check.sh` is the runner
   that reads them. No control changed what it mutates or what catches it. One control is new (the

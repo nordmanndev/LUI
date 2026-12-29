@@ -18,7 +18,7 @@
     `tests/Nordmann.LUI.Architecture.Tests/Build/LuiBudgetsTests.cs` (new)
   - `tests/Nordmann.LUI.Testing/PerformanceBudget.cs`,
     `tests/Nordmann.LUI.Performance.Tests/BudgetPerformance.cs`,
-    `tests/Nordmann.LUI.Unit.Tests/Budgets/BudgetMachineTests.cs`
+    `tests/Nordmann.LUI.Unit.Tests/Testing/BudgetMachineTests.cs`
   - `README.md`, `docs/benchmarks.md`, `docs/testing.md`, `AGENTS.md`,
     (ADR-0020 points at the file)
   - `tools/mutation-check.sh` (the two budget mutations edit the file now)

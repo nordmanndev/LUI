@@ -1,6 +1,6 @@
 using Shouldly;
 
-namespace Nordmann.LUI.Unit.Tests.Budgets;
+namespace Nordmann.LUI.Unit.Tests.Testing;
 
 /// <summary>
 /// The targets of ADR-0020 come in two kinds: the ones that are **bytes** — the same on every machine — and the ones that
