@@ -12,8 +12,7 @@ is, and a **record** that says what it costs. The [README](../README.md) is the 
 | [The benchmarks](./benchmarks.md) | every measured number, with the machine, the corpus and the method | you need a number you can cite |
 | [The normalisation](./normalization.md) | the rule that turns a text into a searchable form — and what was measured about it | you touch the fold rule or the parity |
 | [The typo dictionary](./typo-dictionary.md) | how the memory of the correction is built — the word beginnings, the delete variants — and what every distance costs | you turn the typo tolerance on, or you wonder what it costs |
-| [The test map](./testing.md) | which test proves which rule — a guard, not a document | you change a rule and need its test |
-| [The testing strategy](./testing-strategy.md) | why the tests are built the way they are — the layers, the techniques and their reason, what is deliberately not done | you want to write a test that belongs here |
+| [The tests](./testing.md) | the kinds of test, why each exists, how to run it, how to read a failure — and the map of the folders, which is a guard | a test is red, or you want to write one that belongs here |
 | [What applies to a library](./architecture/alignment.md) | the engineering hygiene of a library: the rules that apply here, and the ones that describe an application and do not | you wonder why the library is built the way it is |
 | [The domain](./domain/lui.md) | the language, the invariants, the data model — the context behind the contract | you want the vocabulary |
 | [The decisions](./adr/README.md) | one record per decision, with its reason — the contract of the library (ADR-0061); the index finds them by topic | you want to know why something is the way it is |
@@ -24,7 +23,7 @@ is, and a **record** that says what it costs. The [README](../README.md) is the 
 | Reader | Reads |
 |---|---|
 | **a user of the package** | the [tutorial](./tutorial/README.md), then the [API](./api.md) for the details |
-| **a contributor** | [`CONTRIBUTING.md`](../CONTRIBUTING.md) — the rules of the repository — then the [test map](./testing.md), the [testing strategy](./testing-strategy.md) and [what applies to a library](./architecture/alignment.md) |
+| **a contributor** | [`CONTRIBUTING.md`](../CONTRIBUTING.md) — the rules of the repository — then [the tests](./testing.md) and [what applies to a library](./architecture/alignment.md) |
 | **someone with a number** | the [benchmarks](./benchmarks.md) — a number without a machine is a rumour |
 | **a reviewer** | the [diff of the pull request](https://github.com/nordmanndev/LUI/pulls), and the [decisions](./adr/README.md) it changes or relies on |
 

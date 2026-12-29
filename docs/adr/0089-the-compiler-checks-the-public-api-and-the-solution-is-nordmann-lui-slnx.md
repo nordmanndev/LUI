@@ -18,7 +18,7 @@
     — the analyzer is a documented dependency, with versions of its own
   - `Nordmann.LUI.slnx` (new, replaces `Lui.sln`), `.github/actions/setup/action.yml`, `.github/workflows/ci.yml`,
     `.github/workflows/performance.yml`, `tools/load-run.sh`, `AGENTS.md`, `CONTRIBUTING.md`,
-    `.github/pull_request_template.md`, `docs/testing.md`, `docs/testing-strategy.md` — the new name
+    `.github/pull_request_template.md`, `docs/testing.md` — the new name
   - `docs/release.md` — the release ships the public API
   - `tools/mutation-check.sh` — a mutation of the public surface records its change (`declare_public_api`), and an `RS`
     error counts as a refusal of the build

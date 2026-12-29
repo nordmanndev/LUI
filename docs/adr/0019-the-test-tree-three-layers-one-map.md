@@ -180,3 +180,18 @@ of the measurements.
   and the guard reads the project file and the source.
 - **The guard of the whole word list is the fetch.** `tools/fetch-wordlist.sh` checks the 685,829 lines and fails loudly;
   the lane of the parity fetches the list before it runs the test.
+
+## Note (2026-12-29, issue #452) — proposed, not yet accepted by the owner
+
+The unit of the map is the **folder**, not the file. The map had a row per test file — 136 of them — and was a page
+nobody read; a folder is a subject (ADR-0049), and a row per folder says what its tests prove. The decision stands: the
+map is a guard, not a document. What changed is what it holds:
+
+- a folder that holds a test file and is not listed fails the guard, as does a row that names a folder without a test,
+  a row whose layer is not the layer of its project, a folder listed twice, a layer without rows;
+- the sentence on a single file is the comment of its class, and the guard holds that every test file has one, above
+  the class that carries the name of the file;
+- the question "which test proves ADR-0012?" is answered by a search for the number in the comments of the test
+  classes, which name the decision or the issue they hold up, where there is one.
+
+The sentences above that speak of a row per file stay as written.

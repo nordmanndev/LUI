@@ -25,7 +25,7 @@ which describe *application shape* — and therefore do not".
 | The public API is declared | ADR-0089 | `Microsoft.CodeAnalysis.PublicApiAnalyzers`; `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt` in both packages | the build itself (RS0016, RS0017) |
 | NetArchTest for architectural rules | `Nordmann.LUI.Architecture.Tests` | the rules of the shape of the library | `PublicApiShapeTests` |
 | ADR discipline | `docs/adr/` | one ADR per decision, in the pull request that makes it | — (review) |
-| The test map is a guard | `CONTRIBUTING.md`, ADR-0019 | `docs/testing.md` says which test holds which rule up | `TestLandscapeTests` |
+| The test map is a guard | `CONTRIBUTING.md`, ADR-0019 | `docs/testing.md` says for every folder of tests what its tests prove | `TestLandscapeTests` |
 | `CHANGELOG.md` on public API change | `CONTRIBUTING.md` | `CHANGELOG.md` | — (review) |
 | A closed dependency list | ADR-0004 | every dependency outside the documented ones gets an ADR | `The_library_references_only_the_documented_dependencies` |
 | The shape of the README | the package smoke test | "what this is / what this is not / install / quick start / layout" | the package smoke test |

@@ -5,25 +5,23 @@ using Shouldly;
 namespace Nordmann.LUI.Architecture.Tests;
 
 /// <summary>
-/// The test landscape (<c>docs/testing.md</c>) is a map of the test suite: which
-/// test holds which rule of the decisions up. A map that rots is worse
-/// than no map — it sends the reader to a test that no longer proves the
-/// rule.
+/// The map of the tests (<c>docs/testing.md</c>) says for every folder of tests what its tests prove. A map that rots
+/// is worse than no map — it sends the reader to a folder that no longer holds the rule.
 /// <para>
-/// So the map is a guard, not a document. This test reads the map and the tree
-/// and fails when they disagree:
+/// So the map is a guard, not a document. This test reads the map and the tree and fails when they disagree:
 /// </para>
 /// <list type="bullet">
-/// <item>a test file that is not listed in the map</item>
-/// <item>a row in the map that points at a file that does not exist</item>
-/// <item>a row whose layer does not match the project the file lives in</item>
+/// <item>a folder that holds a test file and is not listed in the map</item>
+/// <item>a row of the map that names a folder that holds no test file</item>
+/// <item>a row whose layer does not match the project the folder lives in</item>
 /// <item>a test project the map has no layer for</item>
+/// <item>a test file whose class has no comment that says what it proves</item>
 /// <item>a unit test that opens a database</item>
 /// </list>
 /// <para>
-/// The unit of the map is the <b>file</b>, not the class: a file holds one test
-/// class, and a file is what a reader opens. The classes are not parsed out of
-/// the source — a rule that reads the prose of a file finds the prose.
+/// The unit of the map is the <b>folder</b> (issue #452): a folder is a subject (ADR-0049), and a row per file made the
+/// map a page nobody read. What a single file proves is the comment of its class — a file holds one test class, and the
+/// comment is where a reader of the file looks. The guard holds that it is there.
 /// </para>
 /// </summary>
 public sealed class TestLandscapeTests
@@ -56,6 +54,17 @@ public sealed class TestLandscapeTests
         RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
         TimeSpan.FromSeconds(1));
 
+    /// <summary>
+    /// The comment of a test class: a summary that ends right above the class — more lines of <c>///</c> and attributes
+    /// may stand between them. A summary above a method or a field is not the one of the class, and the class is the
+    /// one that carries the name of the file: a commented helper beside it — a JSON context, a probe — says nothing
+    /// about the tests (review of pull request 460).
+    /// </summary>
+    private static readonly Regex ClassComment = new(
+        @"</summary>\s*(?:///[^\n]*\s*)*(?:\[[^\n]*\]\s*)*public\s+(?:sealed\s+|static\s+|abstract\s+|partial\s+)*class\s+(?<name>\w+)",
+        RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
+        TimeSpan.FromSeconds(1));
+
     /// <summary>A string literal: a unit test may name a package (the identity of the package does), not use it.</summary>
     private static readonly Regex StringLiteral = new(
         @"""(?:[^""\\]|\\.)*""",
@@ -73,57 +82,62 @@ public sealed class TestLandscapeTests
         TimeSpan.FromSeconds(1));
 
     [Fact]
-    public void Every_test_file_is_listed_in_the_map()
+    public void Every_folder_that_holds_a_test_is_listed_in_the_map()
     {
-        var listed = ListedRows();
+        var listed = ListedRows().Select(row => row.Folder).ToHashSet(StringComparer.Ordinal);
 
         var missing = TestFiles()
-            .Where(file => !listed.Any(row => string.Equals(row.File, file.File, StringComparison.Ordinal)
-                                              && string.Equals(row.Project, file.Project, StringComparison.Ordinal)))
-            .Select(file => $"{file.File} ({file.Project})")
-            .OrderBy(name => name, StringComparer.Ordinal)
+            .Select(file => file.Folder)
+            .Distinct(StringComparer.Ordinal)
+            .Where(folder => !listed.Contains(folder))
+            .OrderBy(folder => folder, StringComparer.Ordinal)
             .ToArray();
 
         missing.ShouldBeEmpty(
-            $"Every test file belongs in the map ({Map}). A test that is not listed is a test nobody can find.");
+            $"Every folder that holds a test belongs in the map ({Map}). A folder that is not listed is a subject nobody can find.");
     }
 
     [Fact]
-    public void Every_file_the_map_lists_exists()
+    public void Every_folder_the_map_lists_holds_a_test()
     {
-        var listed = ListedRows();
+        var known = TestFiles().Select(file => file.Folder).ToHashSet(StringComparer.Ordinal);
 
-        var known = TestFiles().Select(file => file.File).ToHashSet(StringComparer.Ordinal);
-
-        var unknown = listed
-            .Where(row => !known.Contains(row.File))
-            .Select(row => $"{row.File} ({row.Project})")
-            .OrderBy(name => name, StringComparer.Ordinal)
+        var unknown = ListedRows()
+            .Select(row => row.Folder)
+            .Where(folder => !known.Contains(folder))
+            .OrderBy(folder => folder, StringComparer.Ordinal)
             .ToArray();
 
-        unknown.ShouldBeEmpty($"Every file the map names ({Map}) exists in the tree.");
+        unknown.ShouldBeEmpty($"Every folder the map names ({Map}) is in the tree and holds a test file.");
     }
 
     [Fact]
-    public void Every_file_the_map_lists_sits_in_the_layer_the_map_names()
+    public void Every_folder_the_map_lists_sits_in_the_layer_the_map_names()
     {
-        var listed = ListedRows();
-
-        // a file name may live in two projects: the map row has to name one of them (review of PR #25, finding 4)
-        var actual = TestFiles().ToLookup(file => file.File, file => file.Project, StringComparer.Ordinal);
-
         // the project of the link, and the layer of the row: the link alone let a row of the sample say "Integration" (issue #89)
-        var wrong = listed
-            .Where(row => actual.Contains(row.File)
-                          && !actual[row.File].Contains(row.Project, StringComparer.Ordinal))
-            .Select(row => $"{row.File}: the map says {row.Layer} ({row.Project}), the tree says {string.Join(", ", actual[row.File])}")
-            .Concat(listed
-                .Where(row => !string.Equals(row.Layer, LayerOf(row.Project), StringComparison.Ordinal))
-                .Select(row => $"{row.File}: the map says {row.Layer}, the project {row.Project} is the layer {LayerOf(row.Project)}"))
+        var wrong = ListedRows()
+            .Where(row => !string.Equals(row.Layer, LayerOf(row.Project), StringComparison.Ordinal))
+            .Select(row => $"{row.Folder}: the map says {row.Layer}, the project {row.Project} is the layer {LayerOf(row.Project)}")
             .OrderBy(text => text, StringComparer.Ordinal)
             .ToArray();
 
-        wrong.ShouldBeEmpty($"Every file sits in the layer the map names ({Map}).");
+        wrong.ShouldBeEmpty($"Every folder sits in the layer the map names ({Map}).");
+    }
+
+    [Fact]
+    public void Every_test_file_says_in_the_comment_of_its_class_what_it_proves()
+    {
+        // issue #452: the map has a row per folder, so the sentence on a file lives in the file — above its class
+        var silent = TestFiles()
+            .Where(file => !ClassComment
+                .Matches(File.ReadAllText(Path.Combine(Repository.RootPath, file.Folder, file.File)))
+                .Any(match => string.Equals(match.Groups["name"].Value, Path.GetFileNameWithoutExtension(file.File), StringComparison.Ordinal)))
+            .Select(file => $"{file.Folder}/{file.File}")
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToArray();
+
+        silent.ShouldBeEmpty(
+            "Every test file says what it proves in a comment (/// <summary>) above the class that carries its name: the map lists folders, not files.");
     }
 
     [Fact]
@@ -156,18 +170,18 @@ public sealed class TestLandscapeTests
     }
 
     [Fact]
-    public void The_map_lists_no_test_file_twice()
+    public void The_map_lists_no_folder_twice()
     {
         var listed = ListedRows();
 
         var doubled = listed
-            .GroupBy(row => $"{row.Project}/{row.File}", StringComparer.Ordinal)
+            .GroupBy(row => row.Folder, StringComparer.Ordinal)
             .Where(group => group.Count() > 1)
             .Select(group => group.Key)
             .OrderBy(name => name, StringComparer.Ordinal)
             .ToArray();
 
-        doubled.ShouldBeEmpty($"Every test file is listed once in the map ({Map}).");
+        doubled.ShouldBeEmpty($"Every folder is listed once in the map ({Map}).");
     }
 
     [Fact]
@@ -214,14 +228,13 @@ public sealed class TestLandscapeTests
             .OrderBy(project => project, StringComparer.Ordinal)
             .ToArray();
 
-    /// <summary>A row of the map: the file it names, the project it lives in and the layer.</summary>
-    private sealed record Row(string Class, string Project, string File, string Layer);
+    /// <summary>A row of the map: the folder it names, relative to the root, the project it lives in and the layer.</summary>
+    private sealed record Row(string Project, string Folder, string Layer);
 
     /// <summary>
-    /// The rows of the map: the lines that name a test file and the layer it
-    /// sits in. The rows of the other tables of the map — the projects, the
-    /// shared infrastructure, the corpora — carry a layer this guard does not
-    /// know, and are not rows of the map of the tests.
+    /// The rows of the map: the lines whose first cell links a folder of a test project and whose second cell names a
+    /// layer. The rows of the other tables of the page — the kinds, the lanes, the helpers — link no such folder beside a
+    /// layer, and are not rows of the map.
     /// </summary>
     private static List<Row> ListedRows()
     {
@@ -258,36 +271,33 @@ public sealed class TestLandscapeTests
                 continue;
             }
 
-            // the path of the link, relative to the root: <project directory>/<file>
-            var relative = link[(open + "](../".Length)..link.IndexOf(')', open)];
+            // the path of the link, relative to the root: <project directory>, or <project directory>/<folder>
+            var folder = link[(open + "](../".Length)..link.IndexOf(')', open)].TrimEnd('/');
             var project = Layers
                 .Select(entry => entry.Project)
-                .FirstOrDefault(directory => relative.StartsWith(directory + "/", StringComparison.Ordinal));
+                .FirstOrDefault(directory => string.Equals(folder, directory, StringComparison.Ordinal)
+                                             || folder.StartsWith(directory + "/", StringComparison.Ordinal));
             if (project is null)
             {
                 continue;
             }
 
-            var nameStart = link.IndexOf('`', StringComparison.Ordinal) + 1;
-            var name = link[nameStart..link.IndexOf('`', nameStart)];
-
-            rows.Add(new Row(name, project, relative[(project.Length + 1)..], layer));
+            rows.Add(new Row(project, folder, layer));
         }
 
-        rows.ShouldNotBeEmpty($"the map ({Map}) lists no test file at all — the row reader is broken.");
+        rows.ShouldNotBeEmpty($"the map ({Map}) lists no folder at all — the row reader is broken.");
         return rows;
     }
 
     /// <summary>
-    /// The test files of the tree: their project and their file name. The
-    /// files are read from the source — a rule that reads a hand-written list
-    /// proves nothing about the tree.
+    /// The test files of the tree: their project, their folder relative to the root and their file name. The files are
+    /// read from the source — a rule that reads a hand-written list proves nothing about the tree.
     /// </summary>
-    private static List<(string Project, string Layer, string File)> TestFiles()
+    private static List<(string Project, string Folder, string File)> TestFiles()
     {
         var files = new List<(string, string, string)>();
 
-        foreach (var (project, layer) in Layers)
+        foreach (var (project, _) in Layers)
         {
             var directory = Path.Combine(Repository.RootPath, project);
             Directory.Exists(directory).ShouldBeTrue($"the test project {project} is missing");
@@ -302,7 +312,8 @@ public sealed class TestLandscapeTests
                     continue;
                 }
 
-                files.Add((project, layer, Path.GetRelativePath(directory, path).Replace('\\', '/')));
+                var folder = Path.GetRelativePath(Repository.RootPath, Path.GetDirectoryName(path)!).Replace('\\', '/');
+                files.Add((project, folder, Path.GetFileName(path)));
             }
         }
 

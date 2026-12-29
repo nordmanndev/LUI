@@ -396,37 +396,44 @@ expect_caught "unused-central-package-version" "${ARCHITECTURE_PROJECT}" \
   "Every_Central_PackageVersion_is_referenced_somewhere" \
   "sed -i 's|<PackageVersion Include=\"symspell\" Version=\"6.7.3\" />|<PackageVersion Include=\"symspell\" Version=\"6.7.3\" /><PackageVersion Include=\"Alba\" Version=\"8.5.3\" />|' Directory.Packages.props"
 
-# 12. A test file that the map of the tests does not list (ADR-0019).
+# 12. A test file in a folder that the map of the tests does not list (ADR-0019; the map has a row per folder, issue #452).
 expect_caught "test-file-missing-from-the-map" "${ARCHITECTURE_PROJECT}" \
-  "Every_test_file_is_listed_in_the_map" \
+  "Every_folder_that_holds_a_test_is_listed_in_the_map" \
   "printf 'namespace Nordmann.LUI.Unit.Tests;\n\npublic sealed class UnlistedTests\n{\n    [Fact]\n    public void A_test()\n    {\n    }\n}\n' > tests/Nordmann.LUI.Unit.Tests/UnlistedTests.cs"
 
-# 13. A row of the map that points at a file which does not exist (ADR-0019).
+# 13. A row of the map that points at a folder which holds no test (ADR-0019).
 expect_caught "map-row-without-a-file" "${ARCHITECTURE_PROJECT}" \
-  "Every_file_the_map_lists_exists" \
-  "sed -i 's|SimilarityTests\.cs)|SimilarityTestsGone.cs)|' docs/testing.md"
+  "Every_folder_the_map_lists_holds_a_test" \
+  "sed -i 's|Unit\.Tests/Similarity)|Unit.Tests/SimilarityGone)|' docs/testing.md"
 
 # 13b. A unit test that opens a database (ADR-0019) — the unit layer is the rules on their own.
 expect_caught "unit-test-opens-a-database" "${ARCHITECTURE_PROJECT}" \
   "The_unit_layer_opens_no_database" \
   "printf 'namespace Nordmann.LUI.Unit.Tests;\n\ninternal static class Probe\n{\n    internal static object Open() => LuiCatalog.Open(\"probe.db\");\n}\n' > tests/Nordmann.LUI.Unit.Tests/Probe.cs"
 
-# 13c. A test file whose only test is skipped is still a test file the map has to list (review of PR #25).
+# 13c. A test file whose only test is skipped is still a test file, and its folder one the map has to list (review of PR #25).
 expect_caught "skipped-test-file-missing-from-the-map" "${ARCHITECTURE_PROJECT}" \
-  "Every_test_file_is_listed_in_the_map" \
+  "Every_folder_that_holds_a_test_is_listed_in_the_map" \
   "printf 'namespace Nordmann.LUI.Unit.Tests;\n\npublic sealed class SkippedTests\n{\n    [Fact(Skip = \"later\")]\n    public void A_test()\n    {\n    }\n}\n' > tests/Nordmann.LUI.Unit.Tests/SkippedTests.cs"
 
-# 13d. A test file of the sample is not listed (issue #76): the tests of the sample sit beside it, outside tests/ — the
+# 13d. A folder of tests of the sample is not listed (issue #76): the tests of the sample sit beside it, outside tests/ — the
 #      guard of the map has to see them there too.
 expect_caught "sample-test-file-missing-from-the-map" "${ARCHITECTURE_PROJECT}" \
-  "Every_test_file_is_listed_in_the_map" \
-  "printf 'namespace Nordmann.LUI.Sample.Tests;\n\npublic sealed class UnlistedSampleTests\n{\n    [Fact]\n    public void A_test()\n    {\n    }\n}\n' > samples/Lui.Sample.Tests/UnlistedSampleTests.cs"
+  "Every_folder_that_holds_a_test_is_listed_in_the_map" \
+  "mkdir -p samples/Lui.Sample.Tests/Unlisted && printf 'namespace Nordmann.LUI.Sample.Tests.Unlisted;\n\npublic sealed class UnlistedSampleTests\n{\n    [Fact]\n    public void A_test()\n    {\n    }\n}\n' > samples/Lui.Sample.Tests/Unlisted/UnlistedSampleTests.cs"
 
 # 13e. A row of the map names a layer its file does not sit in (issue #89): the link points at the sample, the row says
 #      "Integration" — the guard compared the project of the link and never the layer of the row.
 expect_caught "map-row-names-another-layer" "${ARCHITECTURE_PROJECT}" \
-  "Every_file_the_map_lists_sits_in_the_layer_the_map_names" \
-  "sed -i 's#^\(| \[\`SampleBulkTests\`\]([^)]*) | \)Sample |#\1Integration |#' docs/testing.md"
+  "Every_folder_the_map_lists_sits_in_the_layer_the_map_names" \
+  "sed -i 's#^\(| \[\`Lui.Sample.Tests\`\]([^)]*) | \)Sample |#\1Integration |#' docs/testing.md"
+
+# 13e2. A test file whose class has no comment (issue #452): the map lists folders, so the sentence on what a file proves is
+#       the comment of its class — a file without one is a test nobody can place. A commented helper beside the class
+#       does not speak for it (review of pull request 460).
+expect_caught "test-file-without-a-comment" "${ARCHITECTURE_PROJECT}" \
+  "Every_test_file_says_in_the_comment_of_its_class_what_it_proves" \
+  "printf 'namespace Nordmann.LUI.Unit.Tests.Text;\n\n/// <summary>A helper of the tests.</summary>\npublic sealed class SilentHelper\n{\n}\n\npublic sealed class SilentTests\n{\n    [Fact]\n    public void A_test()\n    {\n    }\n}\n' > tests/Nordmann.LUI.Unit.Tests/Text/SilentTests.cs"
 
 # 13f. A test project the map has no layer for (issue #89): a fixed list of projects did not see a new one at all.
 expect_caught "test-project-without-a-layer" "${ARCHITECTURE_PROJECT}" \
