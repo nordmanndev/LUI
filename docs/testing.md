@@ -211,8 +211,9 @@ and no rows of the map.
 **Why.** A test that never fails proves nothing: it may assert the wrong thing, or nothing at all.
 [`tools/mutation-check.sh`](../tools/mutation-check.sh) runs about 320 **controls**; they are in
 [`tools/mutations`](../tools/mutations), one file per theme — the repository, the public API, a linked index, the typo
-tolerance and so on. Each takes a copy of the
-repository, breaks one rule on purpose — one `sed` over one line, mostly — and expects a named guard to react.
+tolerance and so on. Each breaks one rule on purpose in a copy of the
+repository — one `sed` over one line, mostly — and expects a named guard to react. A run has one copy: git puts it back
+before the next control, and what the build wrote stays, so a control builds only what its mutation changed (#458).
 
 **How a control is caught.** It says so itself:
 
