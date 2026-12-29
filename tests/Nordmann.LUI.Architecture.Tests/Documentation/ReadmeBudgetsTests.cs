@@ -8,7 +8,8 @@ namespace Nordmann.LUI.Architecture.Tests.Documentation;
 /// <summary>
 /// The budget table of the README is the promise a reader checks — and a promise that is copied by hand drifts
 /// (issue #38). This test holds it up: the limits are read out of the **file** (ADR-0056) and compared with the
-/// tables that show them — the one of the entrance and the two of the record.
+/// tables that show them — the one of the entrance, the two of the record, and the one that moved with its record into
+/// the history (<c>docs/benchmarks-history.md</c>, issue #456).
 /// <para>
 /// A limit that changes in the file, or a limit that is changed by hand in one of the tables, fails the build. The
 /// measured values are not checked here: they belong to a run, and a run is not a promise — they stand in the record
@@ -22,6 +23,9 @@ public sealed class ReadmeBudgetsTests
 
     /// <summary>The record: the limits of the file in English, beside the measured numbers.</summary>
     private static string RecordPath => Path.Combine(Repository.RootPath, "docs", "benchmarks.md");
+
+    /// <summary>The history: the records by issue, which moved out of the record and took their tables with them (issue #456).</summary>
+    private static string HistoryPath => Path.Combine(Repository.RootPath, "docs", "benchmarks-history.md");
 
     [Fact]
     public void The_limits_of_the_readme_are_the_limits_of_the_file()
@@ -68,11 +72,12 @@ public sealed class ReadmeBudgetsTests
     [Fact]
     public void Every_table_with_the_head_target_measured_limit_shows_limits_of_the_file_in_the_order_of_the_file()
     {
-        // the README has one table of this head and the record has one of its own (the two scenarios of their own): a test that
-        // rests on the first of them lets the second drift (issue #181: one number, two verdicts)
+        // the README has one table of this head and the history has one of its own (the two scenarios of their own, which
+        // stood in the record until issue #456): a test that rests on the first of them lets the second drift (issue #181:
+        // one number, two verdicts)
         var expected = LimitsOfTheFile();
 
-        foreach (var path in new[] { ReadmePath, RecordPath })
+        foreach (var path in new[] { ReadmePath, HistoryPath })
         {
             var tables = TablesOf(path).Where(table => table[0].SequenceEqual(new[] { "Target", "Measured", "Limit" })).ToList();
             tables.ShouldNotBeEmpty(Path.GetFileName(path));
@@ -114,7 +119,7 @@ public sealed class ReadmeBudgetsTests
             ["Target", "Run 1", "Run 2", "Run 3 (batches of 1,000,000)", "Run 4 (as committed)", "Limit"],
         ];
 
-        foreach (var path in new[] { ReadmePath, RecordPath })
+        foreach (var path in new[] { ReadmePath, RecordPath, HistoryPath })
         {
             foreach (var table in TablesOf(path))
             {

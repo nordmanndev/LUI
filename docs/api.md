@@ -301,7 +301,7 @@ else, so the overloads of `Create` and `Index` are unambiguous. A variable typed
   the empty text or a blob is left out by `Sync`, `ApplyPending` and the triggers and counted in `KeyOutOfRange`; `Refresh` with an empty
   key is an `ArgumentOutOfRangeException`, with `null` an `ArgumentNullException`. The index
   gives every key a number of its own and keeps it as long as the row stays indexed; an index has 4,294,967,295 of them over its
-  life (updates use none; only `DropIndex` and `Create` start again). What it costs against a whole-number key is [measured](./benchmarks.md#text-keys-of-a-linked-index): at a million rows a query 1.7 to 3 times as much (median), the sync as much as with a number, the index 25–35 % larger; a table without a rowid is the cheaper text table, the kind of key (ULID or UUID) hardly matters.
+  life (updates use none; only `DropIndex` and `Create` start again). What it costs against a whole-number key is [measured](./benchmarks-history.md#text-keys-of-a-linked-index): at a million rows a query 1.7 to 3 times as much (median), the sync as much as with a number, the index 25–35 % larger; a table without a rowid is the cheaper text table, the kind of key (ULID or UUID) hardly matters.
 - There is **no `CheckKeys()`**: a stored key always converts. A key that does not — a damaged file — fails the read with a
   `LuiKeyException` that names the index and the stored key.
 
@@ -749,7 +749,7 @@ of short words pays and gains nothing. The budget of the dictionary (ADR-0020) i
   holds it for 16 to 47 ms (55 ms on a busy machine). What is learned stays in memory: at 1,000 single writes of random strings a second — every beginning new, the worst case —
   the collections of the runtime stopped the process for about twice as long. `UpsertMany` adds the words of the whole call under one hold — 8 to 19 ms
   for 1,000 words, 48 to 186 ms for 10,000 —, so pass very many entries a few thousand words at a time
-  ([the measurement](./benchmarks.md#single-writes-beside-corrected-queries-issues-341-436)).
+  ([the measurement](./benchmarks-history.md#single-writes-beside-corrected-queries-issues-341-436)).
 - **It only grows.** A word written after the build is learned at once by this process; a word that is removed stays until `RebuildTypoDictionary()`, and the writes of another process reach
   this process only through `RebuildTypoDictionary()`.
 
@@ -1185,8 +1185,8 @@ functions, versioned payloads) belongs to the migration topic of a later release
   field without a default is a required constructor parameter, and the old payloads do not read.
 
 **How long the window is** — the rewrite runs at the rate of `UpsertMany`, 26,052 entries per second on the reference machine
-([the batch](benchmarks.md#the-batch)), so **duration ≈ entries ÷ 26,052/s: about 40 seconds per million entries**. Loading a whole large
-index is slower (1,000,000 entries took 87 s in [the build](benchmarks.md#the-build)), and a payload adds to every write; plan with
+([the batch](benchmarks-history.md#the-batch)), so **duration ≈ entries ÷ 26,052/s: about 40 seconds per million entries**. Loading a whole large
+index is slower (1,000,000 entries took 87 s in [the build](benchmarks-history.md#the-build)), and a payload adds to every write; plan with
 the slower figure — **about 1½ minutes per million entries** — and measure on your own file.
 
 The two ways:

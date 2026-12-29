@@ -262,7 +262,7 @@ triggers and `ApplyPending()`. Three things are worth knowing:
   and then your row by its text key. At a million rows a query takes about
   1.7 to 3 times as long and the index is 25–35 % larger; a table without a
   rowid is the cheaper text table —
-  [the measurement](../benchmarks.md#text-keys-of-a-linked-index) has the
+  [the measurement](../benchmarks-history.md#text-keys-of-a-linked-index) has the
   numbers.
 
 > **Why so?**

@@ -36,7 +36,7 @@ Console.WriteLine($"{written} entries written");
 
 The difference is measured: 100,000 single-word entries took **16.9 s** as
 100,000 single `Upsert`s and **3.8 s** as one `UpsertMany` — 4.4× faster. The
-numbers are from [`docs/benchmarks.md`](../../docs/benchmarks.md) (the run
+numbers are from [`docs/benchmarks-history.md`](../../docs/benchmarks-history.md#the-batch) (the run
 `BatchPerformance`); the machine is named there.
 
 > **Why so?**
@@ -183,9 +183,9 @@ ranking ever sees.
 
 Every number below is measured. The budget table was measured on Intel Xeon
 2.1 GHz, 4 cores, 15 GB, Ubuntu 24.04, .NET 10.0.14; the machine of every
-other run is named in the file itself. The full record, the method and every
-earlier run are in
-[`docs/benchmarks.md`](../../docs/benchmarks.md).
+other run is named in the file itself. The method and the picture of today are in
+[`docs/benchmarks.md`](../../docs/benchmarks.md), every earlier run in
+[`docs/benchmarks-history.md`](../../docs/benchmarks-history.md).
 
 **A query**, three million single words of the German word list:
 

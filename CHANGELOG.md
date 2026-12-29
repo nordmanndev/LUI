@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`docs/benchmarks.md` is the picture of today, and the records by issue are `docs/benchmarks-history.md`** (#456).
+  The record had grown to 1,750 lines in which the targets of today stood above runs of every round. The page keeps
+  the status, the targets, the rules, the corpora, the machine, the lane and the tables of the last benchmark run;
+  every record of a run moved, unchanged, to the history. The links to a record point there, and the guard of the
+  budget tables reads both pages.
 - **The tables of the benchmarks stand in `docs/benchmarks.md`** (#456), not in the README: the README keeps the table
   of the limits and links to them. The guard of the tables is called `BenchmarkTablesTests` (it was
   `ReadmeBenchmarksTests`) and reads the record; `tools/benchmarks.sh` writes the tables there.
@@ -267,7 +272,7 @@ removes nothing no longer rebuilds a built typo dictionary (#335, ADR-0083).
   measured against a whole-number key on the same rows: at a million rows a query 1.7 to 2.9 times as much (median), ULID and UUID
   within 7 % of each other, a table without a rowid 19–25 % less than one with a rowid; the sync as long as with a number; an
   index 25 % (ULID) to 35 % (UUID) larger
-  ([`docs/benchmarks.md`](docs/benchmarks.md#text-keys-of-a-linked-index), `LinkedTextKeyPerformance`;
+  ([`docs/benchmarks-history.md`](docs/benchmarks-history.md#text-keys-of-a-linked-index), `LinkedTextKeyPerformance`;
   [ADR-0080](docs/adr/0080-a-linked-index-reads-a-table-with-a-text-key-by-its-key.md)).
 
 ### Changed

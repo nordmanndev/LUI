@@ -93,7 +93,8 @@ opinions.
 - **[The README](../../README.md)** — what LUI is, in a page.
 - **[The API](../../docs/api.md)** — every public type of the package, with a
   sentence for each.
-- **[The benchmarks](../../docs/benchmarks.md)** — every measured number, with
-  the machine, the corpus and the method.
+- **[The benchmarks](../../docs/benchmarks.md)** — the targets and what was last
+  measured against them, with the machine, the corpus and the method; every
+  earlier run is in [the history](../../docs/benchmarks-history.md).
 - **[The sample](../../samples/Lui.Sample/)** — the whole application behind
   this tutorial, with a page you can click through.

@@ -153,7 +153,7 @@ measured on a network drive: on the local disk (ext4) of the run of 2026-12-03 a
 one transaction each — takes **0.19–0.49 ms** on average (the container of the round of 0.4.0, not the machine of the budgets;
 issue #178). The run of 2026-11-19, on another container and with the code of the round of 0.3.0, gave 0.13–0.33 ms; the two are
 no comparison (the machine differs), and a comparison of the write of 0.4.0 with that of 0.3.0 was not part of the performance
-analysis ([`docs/benchmarks.md`](./docs/benchmarks.md), "The budget of 0.4.0").
+analysis ([`docs/benchmarks-history.md`](./docs/benchmarks-history.md#the-budget-of-040-issue-275)).
 
 **The tables of the benchmarks** — the output of [BenchmarkDotNet](https://benchmarkdotnet.org/) for the code on the
 corpus of the measurement, with the machine of the run above them — are in
@@ -535,7 +535,7 @@ How an application tests its search — a real catalog on a temporary file, no m
 | **[The map of the documentation](./docs/README.md)** | what lies where: the entrance, the way, the API, the numbers — and who reads what |
 | **[The tutorial](./docs/tutorial/README.md)** | the way: from an empty database to a working autocomplete, in five steps |
 | **[The API](./docs/api.md)** | every public type of the package, with a sentence for each |
-| **[The benchmarks](./docs/benchmarks.md)** | every measured number, with the machine, the corpus and the method |
+| **[The benchmarks](./docs/benchmarks.md)** | the targets and what was last measured against them, with the machine, the corpus and the method; every earlier run is in [the history](./docs/benchmarks-history.md) |
 | **[The normalisation](./docs/normalization.md)** | the rule that turns a text into a searchable form — and what was measured about it |
 | **[The tests](./docs/testing.md)** | the kinds of test, why each exists, how to run it and how to read a failure |
 | **[What applies to a library](./docs/architecture/alignment.md)** and **[the domain](./docs/domain/lui.md)** | the engineering hygiene of a library — and the terms the library speaks |

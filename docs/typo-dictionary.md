@@ -70,7 +70,7 @@ issue #44): `TypoContractTests` pins the rules above — the beginnings of three
 weight plus one), the count threshold of one, the order of the corrections and the head of ten letters — and measures the
 dictionary over the whole word list of `tools/fetch-wordlist.sh`: 685,739 words, **138 MB**, and a fingerprint of the corrections that an own
 implementation of the dictionary would have to reproduce. The numbers are in
-[`docs/benchmarks.md`](./benchmarks.md#the-contract-with-symspell-issue-44).
+[`docs/benchmarks-history.md`](./benchmarks-history.md#the-contract-with-symspell-issue-44).
 
 ## 2. What every distance costs
 
@@ -193,7 +193,7 @@ with `WarmUpTypoDictionary()`, or with `catalog.Initialize()` at the start of th
   collector a pause was about a fifth as long and there were twice as many (one run). `UpsertMany` saves the transactions and
   adds its words under one hold of the lock — 8 to 19 ms for 1,000 words, 48 to 186 ms for 10,000 —, so very many entries are
   best passed a few thousand words at a time; a batch of a `Sync` of an embedded index holds it the same way. The measurement:
-  [`benchmarks.md`](./benchmarks.md#single-writes-beside-corrected-queries-issues-341-436).
+  [`benchmarks-history.md`](./benchmarks-history.md#single-writes-beside-corrected-queries-issues-341-436).
 - **A linked sync rebuilds it only when it changed something** (ADR-0083): after a `Sync()` that wrote or removed at least one row
   (`LuiLinkedSyncReport.Written`, `Removed`), or after one that follows a sync that ended half way or ended while the dictionary was being built, a built dictionary is built anew from the table; after a sync that changed nothing it is left as it is,
   and a word of a row that `Refresh` removed lingers until the next sync that changes something, `RebuildTypoDictionary()` or a restart. Rows that another catalog or process wrote are not seen by a sync
