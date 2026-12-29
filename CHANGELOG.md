@@ -23,6 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The mutation check builds what a mutation changed, and no more** (#458), in the tools only — the library is
+  unchanged. A run has one copy of the repository under git instead of a copy per control: git puts it back before
+  the next control, and the output of the build stays. Measured on four cores, the four shards one after the other:
+  2802 s instead of 3850 s (27 % less), and each of the 326 controls ends with the same result as before. A copy
+  that cannot be put back stops the run.
 - **One place asserts a budget** (#456). `QueryPerformance` is gone: it measured what `BudgetPerformance` measures
   and asserted against limits that stood in its code. The allocation of a query is now asserted at every number of
   entries against the limits of `budgets.json` (p50 ≤ 60 KB, p95 ≤ 100 KB; it was 250 KB in the code), because the

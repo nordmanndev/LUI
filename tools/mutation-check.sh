@@ -3,8 +3,8 @@
 # mutation-check.sh — prove that the guards actually bite.
 #
 # A green test proves nothing until it has been seen red. Every rule that the
-# test suite holds up is mutated here in an isolated copy of the repository,
-# and the guard must react.
+# test suite holds up is mutated here in a copy of the repository, and the
+# guard must react.
 #
 # Two mechanisms can catch a mutation, and every mutation says which one it
 # expects (issue #73):
@@ -17,8 +17,13 @@
 #                    enforced by the toolchain on purpose (central package
 #                    management). A test that runs, or another error, is a FAIL.
 #
-# Each mutation runs on its own copy: two runs against the same files destroy
-# each other's evidence.
+# A run has one copy of the repository, under git, and every mutation starts
+# on the tree as it was: git puts the copy back before the next one, or the run
+# stops. What the build wrote (bin, obj) stays, so a control builds what its
+# mutation changed and no more — a copy per mutation built everything again,
+# 326 times, and caught nothing more (issue #458). Two runs of the script
+# have two copies: against the same files they would destroy each other's
+# evidence.
 #
 # The controls are not in this file: tools/mutations holds one file per theme —
 # the repository, the public API, a linked index, the typo tolerance … — and this
@@ -117,15 +122,40 @@ declare_public_api() {
   printf '%s\n' "$@" >> src/Nordmann.LUI/PublicAPI.Unshipped.txt
 }
 
+# under_git <copy> — the copy becomes a repository of its own with one commit: git says whether a mutation changed
+# a file, and puts the copy back. The copy has to be clean before the first control: a commit that failed (a signing
+# key, a hook) leaves every file staged, and no mutation could be told from the tree before it.
+# (and the settings of the machine must not decide what counts as a change: no conversion of line ends)
+under_git() {
+  git -C "$1" init -q \
+    && git -C "$1" config core.autocrlf false \
+    && git -C "$1" add -A -f \
+    && git -C "$1" -c user.name=check -c user.email=check@localhost -c commit.gpgsign=false \
+         commit -q --no-verify -m "the tree before a mutation" \
+    && [ -z "$(git -C "$1" status --porcelain --ignored --untracked-files=all)" ]
+}
+
+# prepare_copy <name> — prints the path of the copy of the run, with the tree as the repository has it. The first
+# call makes the copy; every later one puts it back: the files of the tree as they were, and no file beside them
+# except what the build wrote (bin, obj). A copy that kept the mutation of the control before would decide the
+# result of this one, so the run stops when git cannot put it back — the callers stop with it, because the function
+# runs in a subshell and its exit ends only that.
 prepare_copy() {
   local name="$1"
-  local target="${WORK}/${name}"
+  local target="${WORK}/tree"
 
-  rm -rf "${target}"
-  mkdir -p "${target}"
-  tar -C "${ROOT}" \
-    --exclude=bin --exclude=obj --exclude=artifacts --exclude=.git \
-    -cf - . | tar -C "${target}" -xf -
+  if [ -d "${target}/.git" ]; then
+    git -C "${target}" reset -q --hard && git -C "${target}" clean -fdxq -e bin -e obj \
+      && [ -z "$(git -C "${target}" status --porcelain --untracked-files=all)" ] \
+      || { echo "ABORT the copy of the run could not be put back before ${name}" >&2; exit 2; }
+  else
+    mkdir -p "${target}"
+    tar -C "${ROOT}" \
+      --exclude=bin --exclude=obj --exclude=artifacts --exclude=.git \
+      -cf - . | tar -C "${target}" -xf -
+    under_git "${target}" \
+      || { echo "ABORT the copy of the run could not be put under git" >&2; exit 2; }
+  fi
 
   echo "${target}"
 }
@@ -175,7 +205,7 @@ expect_caught() {
   local filter="$3"
   local mutation="$4"
   local copy
-  copy="$(prepare_copy "${name}")"
+  copy="$(prepare_copy "${name}")" || exit 2
 
   ( cd "${copy}" && eval "${mutation}" ) >/dev/null 2>&1
 
@@ -219,7 +249,7 @@ expect_refused() {
   local code="$3"
   local mutation="$5"
   local copy
-  copy="$(prepare_copy "${name}")"
+  copy="$(prepare_copy "${name}")" || exit 2
 
   ( cd "${copy}" && eval "${mutation}" ) >/dev/null 2>&1
 
@@ -256,7 +286,7 @@ expect_command_caught() {
   local mutation="$3"
   local expected="$4"
   local copy
-  copy="$(prepare_copy "${name}")"
+  copy="$(prepare_copy "${name}")" || exit 2
 
   ( cd "${copy}" && eval "${mutation}" ) >/dev/null 2>&1
 
@@ -293,7 +323,7 @@ expect_pass() {
   local project="$2"
   local filter="$3"
   local copy
-  copy="$(prepare_copy "${name}")"
+  copy="$(prepare_copy "${name}")" || exit 2
 
   local output
   output="$( cd "${copy}" && dotnet test "${project}" \
@@ -320,15 +350,7 @@ if [ "${mode}" = "check" ]; then
   tar -C "${ROOT}" \
     --exclude=bin --exclude=obj --exclude=artifacts --exclude=.git --exclude=tests/TestData/corpora \
     -cf - . | tar -C "${CHECK_COPY}" -xf -
-  # The copy has to be clean under git before the first control: a commit that failed (a signing key, a hook) leaves
-  # every file staged, and the check would call every control changed — a green that proves nothing.
-  # (and the settings of the machine must not decide what counts as a change: no conversion of line ends)
-  git -C "${CHECK_COPY}" init -q \
-    && git -C "${CHECK_COPY}" config core.autocrlf false \
-    && git -C "${CHECK_COPY}" add -A -f \
-    && git -C "${CHECK_COPY}" -c user.name=check -c user.email=check@localhost -c commit.gpgsign=false \
-         commit -q --no-verify -m "the tree before a mutation" \
-    && [ -z "$(git -C "${CHECK_COPY}" status --porcelain --ignored --untracked-files=all)" ] \
+  under_git "${CHECK_COPY}" \
     || { echo "ABORT the copy of the check could not be put under git — the check would call every control changed" >&2; exit 2; }
   echo "=== mutation check: do the controls still change a file? ==="
 elif [ "${mode}" = "run" ]; then
@@ -336,7 +358,7 @@ echo "=== mutation check (shard ${SHARD_INDEX}/${SHARD_COUNT}) ==="
 
 # 0. Pre-flight: the guards are green on the clean tree. When they are not, every mutation below would "fail" for
 #    the same reason — an environment that cannot run dotnet test — and the report would be ten false alarms.
-preflight="$(prepare_copy "preflight")"
+preflight="$(prepare_copy "preflight")" || exit 2
 if ! ( cd "${preflight}" && dotnet test "${ARCHITECTURE_PROJECT}" \
     --filter "FullyQualifiedName~RepositoryLayoutTests" --nologo 2>&1 ) | grep -q "Passed!"; then
   echo "ABORT the architecture tests do not pass on the clean tree — fix the environment first"
