@@ -81,6 +81,83 @@ public sealed class PublicApiHandleTests
     }
 
     [Fact]
+    public void A_call_by_name_takes_no_piece_of_a_definition()
+    {
+        // ADR-0076, decision 3: an index is "used as it is stored" — a call by name declares no definition. A Check(name, LuiKeyType)
+        // would declare a piece of one: the guard above lets an enum through, because a switch of the call is an enum too. What
+        // describes an index is what LuiIndexInfo has, so no call by name takes a type of the library that one of its properties has
+        // (issue #406).
+        string[] maintenance = ["Indexes", "Count", "Check", "Optimize", "Rebuild"];
+        var describing = typeof(LuiIndexInfo).GetProperties()
+            .Select(property => Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType)
+            .Where(type => type.Assembly == LibraryAssembly)
+            .ToHashSet();
+        describing.ShouldContain(typeof(LuiKeyType), "the guard reads the types that describe an index");
+
+        typeof(LuiCatalog).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
+            .Where(method => maintenance.Contains(method.Name, StringComparer.Ordinal))
+            .Where(method => method.GetParameters().Any(parameter =>
+                describing.Contains(Nullable.GetUnderlyingType(parameter.ParameterType) ?? parameter.ParameterType)))
+            .Select(method => method.Name)
+            .ShouldBeEmpty("by name: no key type, kind, source or typo setting — the index is used as it is stored");
+    }
+
+    [Fact]
+    public void The_catalog_has_its_named_members_and_none_of_them_writes_an_entry()
+    {
+        // ADR-0076, decision 1: "a typed handle is still the only way to write an entry". The guard of the maintenance above reads the
+        // five calls it names; a Write(name, key, text) under a new name is none of them. So the members of the catalog are named here,
+        // as the ones of a linked handle are: a member that joins them is named in its pull request, with the reason that it writes no
+        // entry (issue #406). The signatures are the compiler's to check (ADR-0089).
+        const BindingFlags declared = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        typeof(LuiCatalog).GetProperties(declared).Select(property => property.Name)
+            .Concat(typeof(LuiCatalog).GetMethods(declared).Where(method => !method.IsSpecialName).Select(method => method.Name))
+            .Concat(typeof(LuiCatalog).GetEvents(declared).Select(@event => @event.Name))
+            .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray()
+            .ShouldBe(
+            [
+                "ApplyPending", "Check", "Count", "Create", "Dispose", "DropIndex", "Index", "Indexes", "Initialize", "IsReadOnly", "Open",
+                "OpenOrCreate", "OpenReadOnly", "Optimize", "Path", "Rebuild", "WarmUpTypoDictionaries",
+            ],
+            "the members of LuiCatalog: it opens, creates, describes and maintains — an entry is written through a typed handle");
+        // and under one of these names: no member of the catalog takes an entry
+        typeof(LuiCatalog).GetMethods(declared)
+            .Where(method => method.GetParameters().Any(parameter => Mentions(parameter.ParameterType, typeof(LuiEntry<>)) || Mentions(parameter.ParameterType, typeof(LuiEntry<,>))))
+            .Select(method => method.Name)
+            .ShouldBeEmpty("no entry reaches the catalog");
+    }
+
+    [Fact]
+    public void A_builder_only_describes_it_is_made_by_the_library_and_every_method_hands_back_a_builder()
+    {
+        // ADR-0073, decision 11: a definition is its name and the builder of its kind, and a builder describes — the catalog creates.
+        // The members of the builders are the compiler's to check (ADR-0089); what a line of the API file does not stop is a builder
+        // that does or hands out something: so no builder has a public constructor (the lambda of a definition gets the first one),
+        // none has a property, an event or a field to read, and every method hands back a builder — the next step of the description
+        // (issue #406). Whether an option reaches the stored definition is the test of that option, not a rule of the shape.
+        const BindingFlags declared = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        Type[] builders = [typeof(LuiIndexKindBuilder), typeof(LuiEmbeddedIndexBuilder), typeof(LuiLinkedIndexBuilder), typeof(LuiLinkedIndexBuilder<>)];
+        LibraryAssembly.GetExportedTypes().Where(type => type.Name.Contains("Builder", StringComparison.Ordinal))
+            .ShouldBe(builders, ignoreOrder: true, "the guard names every builder");
+        static bool IsBuilder(Type type, Type[] builders) =>
+            builders.Contains(type.IsGenericType ? type.GetGenericTypeDefinition() : type);
+
+        foreach (var builder in builders)
+        {
+            builder.GetConstructors().ShouldBeEmpty($"{builder.Name} is made by the library");
+            builder.GetMethods(declared).Where(method => method.IsStatic).Select(method => method.Name)
+                .ShouldBeEmpty($"{builder.Name} is made by the library: a static factory is a constructor under another name");
+            builder.GetProperties(declared).Select(property => property.Name)
+                .Concat(builder.GetEvents(declared).Select(@event => @event.Name))
+                .Concat(builder.GetFields(declared).Select(field => field.Name))
+                .ShouldBeEmpty($"{builder.Name} describes: it has nothing to read");
+            builder.GetMethods(declared).Where(method => !method.IsSpecialName && !IsBuilder(method.ReturnType, builders))
+                .Select(method => method.Name)
+                .ShouldBeEmpty($"every method of {builder.Name} hands back a builder");
+        }
+    }
+
+    [Fact]
     public void The_read_side_of_a_handle_only_reads_and_carries_the_maintenance_and_the_writes_are_on_the_derived_handles()
     {
         // What keeps an index in order is on the base of the handles (review of 2026-11-04, B.3; ADR-0073): LuiIndex<TKey> reads and
@@ -347,10 +424,11 @@ public sealed class PublicApiHandleTests
         var upsert = embedded.GetMethods(declared).Single(method => string.Equals(method.Name, "Upsert", StringComparison.Ordinal) && method.GetParameters().Length == 6);
         upsert.GetParameters().Select(parameter => parameter.Name).Take(3).ShouldBe(["key", "text", "payload"], "the payload comes right after the text, in the order of the entry");
         // any name, not only Upsert: a method that takes a text takes the payload with it, or an entry that has one — a Sync of
-        // keys and texts would be the payload-less Sync of ADR-0073, decision 13. This is wider than the decision: a string that is no
-        // text (a prefix, a name) is refused too, so a member that takes one changes this guard in its pull request, with its ADR.
+        // keys and texts would be the payload-less Sync of ADR-0073, decision 13. A text is a string or characters under another
+        // shape (a span or a memory of char, issue #406). This is wider than the decision: a string that is no text (a prefix, a
+        // name) is refused too, so a member that takes one changes this guard in its pull request, with its ADR.
         embedded.GetMethods(declared)
-            .Where(method => method.GetParameters().Any(parameter => Carries(parameter.ParameterType, typeof(string))))
+            .Where(method => method.GetParameters().Any(parameter => CarriesText(parameter.ParameterType)))
             .Where(method => !method.GetParameters().Any(parameter => Carries(parameter.ParameterType, payload) || Mentions(parameter.ParameterType, typeof(LuiEntry<,>))))
             .Select(method => method.Name)
             .ShouldBeEmpty("no text reaches an index with a payload without its payload");
@@ -406,7 +484,7 @@ public sealed class PublicApiHandleTests
                 $"no entry reaches {linked.Name}");
             // under any name: a text that a caller hands in would be content that is not the application's table
             linked.GetMethods(declared)
-                .Where(method => method.GetParameters().Any(parameter => Carries(parameter.ParameterType, typeof(string))))
+                .Where(method => method.GetParameters().Any(parameter => CarriesText(parameter.ParameterType)))
                 .Select(method => method.Name)
                 .ShouldBeEmpty($"no text reaches {linked.Name}: it reads the texts from the application's table");
             linked.GetMethods(declared)

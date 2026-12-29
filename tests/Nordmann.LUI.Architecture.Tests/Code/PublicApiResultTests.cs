@@ -121,6 +121,46 @@ public sealed class PublicApiResultTests
     }
 
     [Fact]
+    public void The_integrity_report_counts_and_names_no_key()
+    {
+        // docs/api.md: "the report has no keys". A check compares the whole index; a list of the keys that differ would be as long as
+        // the index is wrong, and the report would need the key type that a check by name does not have (ADR-0076). So the report is
+        // no generic type, and its properties are numbers, a switch and the problems as sentences (issue #406).
+        typeof(LuiIntegrityReport).IsGenericType.ShouldBeFalse("the report has no key type");
+        typeof(LuiIntegrityReport).GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
+            .Where(property => !(property.PropertyType == typeof(long) || property.PropertyType == typeof(bool)
+                || (property.Name is "Problems" && property.PropertyType == typeof(IReadOnlyList<string>))))
+            .Select(property => property.Name)
+            .ShouldBeEmpty("the report counts and says what is wrong: no keys, under no type");
+        // nor through a method: the record has the methods the compiler writes for it, and no other — a DifferentKeys() would
+        // hand out what the properties may not
+        typeof(LuiIntegrityReport).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
+            .Where(method => !method.IsSpecialName)
+            .Select(method => method.Name).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray()
+            .ShouldBe(["<Clone>$", "Equals", "GetHashCode", "ToString"], "the report has no method of its own");
+    }
+
+    [Fact]
+    public void What_a_report_computes_cannot_be_set()
+    {
+        // A report says whether it is healthy, ready or failed from what it holds: IsHealthy is "no problem", Ready is "no index
+        // failed". With init such a property could be set against its own content — a healthy report with problems. So what a report
+        // computes has no setter at all (issue #406); the API file would record an init as one more line.
+        (Type Type, string Property)[] computed =
+        [
+            (typeof(LuiIntegrityReport), "IsHealthy"),
+            (typeof(LuiPayloadCheck<>), "IsHealthy"),
+            (typeof(LuiInitializeReport), "Ready"),
+            (typeof(LuiInitializeReport), "Failed"),
+        ];
+        foreach (var (type, name) in computed)
+        {
+            var property = type.GetProperty(name).ShouldNotBeNull($"{type.Name}.{name}");
+            property.SetMethod.ShouldBeNull($"{type.Name}.{name} is computed from the report, never set");
+        }
+    }
+
+    [Fact]
     public void Every_exception_the_library_exposes_is_a_LuiException()
     {
         // One type for "something LUI says about an index or its environment", still an InvalidOperationException

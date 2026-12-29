@@ -116,10 +116,14 @@ failures=0
 # declare_public_api <line>… — inside a copy: the developer who changes the public surface also records it in
 # src/Nordmann.LUI/PublicAPI.Unshipped.txt (ADR-0089), so the compiler lets the change through and the test behind it has to
 # catch it. A removed member is written *REMOVED*<line>. Without it the analyzer refuses the build (RS0016, RS0017) and the test
-# never runs: that would prove the compiler, not the rule of the test. It writes the file of Nordmann.LUI only: no mutation
-# touches the surface of Nordmann.LUI.Hosting yet; one that does needs the file of that package.
+# never runs: that would prove the compiler, not the rule of the test. It writes the file of Nordmann.LUI;
+# declare_public_api_of_hosting writes the one of Nordmann.LUI.Hosting.
 declare_public_api() {
   printf '%s\n' "$@" >> src/Nordmann.LUI/PublicAPI.Unshipped.txt
+}
+
+declare_public_api_of_hosting() {
+  printf '%s\n' "$@" >> src/Nordmann.LUI.Hosting/PublicAPI.Unshipped.txt
 }
 
 # under_git <copy> — the copy becomes a repository of its own with one commit: git says whether a mutation changed
@@ -176,7 +180,7 @@ looked_at() {
         ( cd "${CHECK_COPY}" && eval "$5" ) >/dev/null 2>&1
         # The declaration of a changed public API is left out: a control that writes it changes that file whatever
         # its pattern does (declare_public_api), and a stale pattern would hide behind it.
-        if [ -z "$(git -C "${CHECK_COPY}" status --porcelain --ignored --untracked-files=all -- . ':(exclude)src/Nordmann.LUI/PublicAPI.Unshipped.txt')" ]; then
+        if [ -z "$(git -C "${CHECK_COPY}" status --porcelain --ignored --untracked-files=all -- . ':(exclude)src/Nordmann.LUI/PublicAPI.Unshipped.txt' ':(exclude)src/Nordmann.LUI.Hosting/PublicAPI.Unshipped.txt')" ]; then
           echo "FAIL  $1: the mutation changes nothing — its pattern no longer matches the line it was written for"
           failures=$((failures + 1))
         fi
@@ -196,7 +200,7 @@ looked_at() {
 # for --check: what the build wrote is ignored by the repository (bin, obj, the results of the tests), and the
 # declaration of a changed public API is left out for the reason given there.
 changed_nothing() {
-  [ -z "$(git -C "$1" status --porcelain --untracked-files=all -- . ':(exclude)src/Nordmann.LUI/PublicAPI.Unshipped.txt')" ]
+  [ -z "$(git -C "$1" status --porcelain --untracked-files=all -- . ':(exclude)src/Nordmann.LUI/PublicAPI.Unshipped.txt' ':(exclude)src/Nordmann.LUI.Hosting/PublicAPI.Unshipped.txt')" ]
 }
 
 # expect_caught <name> <project-file> <test-filter> <mutation-command>
@@ -224,10 +228,11 @@ expect_caught() {
     failures=$((failures + 1))
   elif echo "${output}" | grep -q "Failed!"; then
     echo "PASS  ${name}: CAUGHT BY TEST"
-  elif echo "${output}" | grep -qE "error (NU|MSB|CS|RS)[0-9]+"; then
-    # The build refused the mutation, and the test of the filter never ran: it proves nothing about the test.
+  elif echo "${output}" | grep -qE "error [A-Z]+[0-9]+"; then
+    # The build refused the mutation — the compiler, the restore or an analyzer — and the test of the filter never
+    # ran: it proves nothing about the test.
     echo "FAIL  ${name}: REFUSED BY BUILD — the mutation was meant for a test; rewrite it so that it builds"
-    echo "${output}" | grep -E "error (NU|MSB|CS|RS)[0-9]+" | head -3
+    echo "${output}" | grep -E "error [A-Z]+[0-9]+" | head -3
     failures=$((failures + 1))
   elif changed_nothing "${copy}"; then
     # The test is green because nothing was mutated: the control is stale, the test is not accused.
@@ -261,9 +266,9 @@ expect_refused() {
 
   if echo "${output}" | grep -qE "error ${code}\b"; then
     echo "PASS  ${name}: REFUSED BY BUILD (${code})"
-  elif echo "${output}" | grep -qE "error (NU|MSB|CS|RS)[0-9]+"; then
+  elif echo "${output}" | grep -qE "error [A-Z]+[0-9]+"; then
     echo "FAIL  ${name}: refused by the build, but not with ${code} — the guard is not the one the script names"
-    echo "${output}" | grep -E "error (NU|MSB|CS|RS)[0-9]+" | head -3
+    echo "${output}" | grep -E "error [A-Z]+[0-9]+" | head -3
     failures=$((failures + 1))
   elif changed_nothing "${copy}"; then
     echo "FAIL  ${name}: the mutation changed nothing — its pattern no longer matches the line it was written for"

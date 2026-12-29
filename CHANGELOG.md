@@ -27,6 +27,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   uses the same `app.db` and builds on the step before; the check ran every page in a folder of its own and could
   not see one step breaking a later one. It runs the pages in their order in one folder now, and a control of the
   mutation check proves it: an index of step 2 with the name of an index of step 4 fails the check at step 4.
+- **Seven more rules of the public API are guarded** (#406), in the tests only — the library is unchanged. A new
+  public member with its line in `PublicAPI.Unshipped.txt` builds, so these rules need a test: the catalog has its
+  named members and none writes an entry; a call by name takes no piece of a definition; a builder only describes;
+  the hosting package extends only the service collection; `LuiIntegrityReport` has no keys; what a report computes
+  cannot be set; a text is also a span or a memory of `char`. Each has its control in the mutation check. A second
+  equality through `IEquatable<T>` is refused by the build (CA1067). ADR-0089 has the note.
 - **The mutation check builds what a mutation changed, and no more** (#458), in the tools only — the library is
   unchanged. A run has one copy of the repository under git instead of a copy per control: git puts it back before
   the next control, and the output of the build stays. Measured on four cores, the four shards one after the other:
