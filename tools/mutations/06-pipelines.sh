@@ -17,7 +17,7 @@ expect_caught "a-job-without-a-timeout" "${ARCHITECTURE_PROJECT}" \
 
 # The SDK of global.json becomes a channel (review of pull request 83): setup-dotnet turns "10.0.x" into the channel
 # 10.0 and installs the latest 10.0 of the image — the pin is gone. The guard of the SDK has to name it. The pattern
-# names no version, for the same reason as 26d.
+# names no version, for the same reason as the control an-action-pinned-by-its-tag.
 expect_caught "the-sdk-version-is-a-channel" "${ARCHITECTURE_PROJECT}" \
   "FullyQualifiedName~The_sdk_is_the_one_of_global_json" \
   "sed -i -E 's/\"version\": \"[0-9]+\\.[0-9]+\\.[0-9]+\"/\"version\": \"10.0.x\"/' global.json"

@@ -31,7 +31,7 @@ expect_caught "check-payloads-throws-for-every-unreadable-entry" "${INTEGRATION_
   "FullyQualifiedName~CheckPayloadsTests.CheckPayloads_throws_no_exception_of_its_own_for_an_entry_it_cannot_read" \
   "perl -0pi -e 's|if \(payloads\.Failure<TPayload>\(bytes, key\) is \{ \} failure\)|LuiPayloadException? failure = null; try { _ = payloads.Require<TPayload>(bytes, key); } catch (LuiPayloadException thrown) { failure = thrown; } if (failure is not null)|' src/Nordmann.LUI/LuiEmbeddedIndexOfKeyAndPayload.cs"
 
-# 26c-2b. The removal at the end of an embedded sync begins after the empty key instead of before every key (issue #338):
+# The removal at the end of an embedded sync begins after the empty key instead of before every key (issue #338):
 # the table of the run has no rowid, the removal goes through it by the key, and the empty key is a key. Or a
 # batch of the removal takes every key that is left out of the table, and the next batch finds none.
 expect_caught "the-removal-of-an-embedded-sync-begins-after-the-empty-key" "${INTEGRATION_PROJECT}" \

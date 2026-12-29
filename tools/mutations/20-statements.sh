@@ -3,14 +3,13 @@
 # Read by tools/mutation-check.sh, in the order of the file names. A control is a call of expect_caught,
 # expect_refused, expect_command_caught or expect_pass; docs/testing.md says how to write one.
 
-# 26c-2c. The table of an embedded sync has a rowid again (issue #338): every key is stored twice, in the table and in the
+# The table of an embedded sync has a rowid again (issue #338): every key is stored twice, in the table and in the
 # index of its primary key, and an unchanged sync of a million entries takes a second longer.
 expect_caught "the-table-of-an-embedded-sync-stores-every-key-twice" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~StatementRecordTests" \
   "sed -i 's/(key TEXT PRIMARY KEY) WITHOUT ROWID;\";/(key TEXT PRIMARY KEY);\";/' src/Nordmann.LUI/Schema/EmbeddedSource.cs"
 
-# 26c-2d. A query that the weight alone orders reads the text of every candidate again (issue #344), or the hits of such a
-# query do not get their text.
+# A query that the weight alone orders reads the text of every candidate again (issue #344).
 expect_caught "a-query-by-the-weight-alone-reads-the-text-of-every-candidate" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~StatementRecordTests.The_statements_of_an_embedded" \
   "sed -i 's/query.IsPrefixPath ? _prefixReadsText : wordStarts || _candidateRowsSql is null;/query.IsPrefixPath ? _prefixReadsText : true;/' src/Nordmann.LUI/Querying/CandidateReader.cs"

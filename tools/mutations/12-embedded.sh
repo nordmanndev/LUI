@@ -3,7 +3,7 @@
 # Read by tools/mutation-check.sh, in the order of the file names. A control is a call of expect_caught,
 # expect_refused, expect_command_caught or expect_pass; docs/testing.md says how to write one.
 
-# 26c-2e. UpdateWeightMany (issue #339, ADR-0094) counts every pair, whether its key is there or not; takes a weight
+# UpdateWeightMany (issue #339, ADR-0094) counts every pair, whether its key is there or not; takes a weight
 # out of its range; or commits what it wrote before it was cancelled.
 expect_caught "update-weight-many-counts-a-key-that-is-not-there" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~UpdateWeightManyTests.A_key_that_is_not_there_changes_nothing_and_is_not_counted" \
@@ -17,7 +17,7 @@ expect_caught "update-weight-many-is-not-cancelled" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~UpdateWeightManyTests.A_cancelled_call_changes_nothing" \
   "sed -i '/private static int UpdateWeights(/,/return updated;/ s/cancellationToken.ThrowIfCancellationRequested();//' src/Nordmann.LUI/Indexes/EmbeddedIndex.cs"
 
-# 26c-3. The merge of an embedded index is one transaction again, or its steps do not end where they should (issue #337,
+# The merge of an embedded index is one transaction again, or its steps do not end where they should (issue #337,
 # ADR-0093): one optimize holds the write lock for the whole search index and writes all of it to the log, whatever
 # the number of entries that changed. A merge in steps that ends early leaves segments, and every segment is one
 # more look-up for every query; one that ends only with a step that finds nothing left does not end while two

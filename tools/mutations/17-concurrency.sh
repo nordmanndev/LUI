@@ -28,7 +28,7 @@ expect_caught "the-provider-retries-for-thirty-seconds" "${INTEGRATION_PROJECT}"
   "FullyQualifiedName~A_write_that_waits_for_a_lock_waits_the_busy_timeout_of_the_catalog" \
   "sed -i '/connection.DefaultTimeout = ProviderRetrySeconds;/d' src/Nordmann.LUI/Storage/Database.cs"
 
-# 26c-2. The write lock of a process has no limit again, or its wait ends with another result code than a busy file's
+# The write lock of a process has no limit again, or its wait ends with another result code than a busy file's
 # (issue #340, ADR-0092): a single write waits as long as a batch of its process runs. And a sync that gave up
 # and could not give its lease back keeps the next sync out until the lease expires. The lock is handed on in the order
 # the writes asked: otherwise a write gives up behind writes that each took a moment.
@@ -97,7 +97,7 @@ expect_caught "a-handle-built-on-a-snapshot-that-a-drop-replaced" "${INTEGRATION
   "FullyQualifiedName~OpenCallTests.A_handle_that_was_judged_before_a_drop_and_made_after_it_is_not_returned_on_the_old_snapshot" \
   "sed -i 's|                if (StoredIndexes.Current.Counter != snapshot.Counter)|                if (snapshot is null)|' src/Nordmann.LUI/LuiCatalog.cs"
 
-# 35l'. A drop that moves no schema counter when the tables of the index were gone already (issue #287, ADR-0075): an open call of
+# A drop that moves no schema counter when the tables of the index were gone already (issue #287, ADR-0075): an open call of
 # the same catalog builds a handle on the old snapshot, a reload that read the file before the drop brings the index back, and
 # another catalog never sees the drop — each handle answers on the index that is created again.
 expect_caught "a-drop-that-moves-no-counter-when-the-tables-are-gone" "${INTEGRATION_PROJECT}" \

@@ -32,6 +32,8 @@ expect_caught "a-handle-without-a-payload-type-reads-the-payload-column" "${INTE
   "FullyQualifiedName~HitPayloadTests" \
   "sed -i 's|hitPayload: codec is null ? new NoPayload(name) : null),|hitPayload: null),|' src/Nordmann.LUI/Indexes/IndexRuntimes.cs"
 
+# The hits of a query that the weight alone orders do not get their text (issue #344): the candidates carry none, so
+# the hits have to read it.
 expect_caught "the-hits-of-a-query-by-the-weight-alone-get-no-text" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~WeightOnlyCandidateTests.A_query_by_the_weight_alone_answers_what_the_statement_with_the_texts_answers_field_by_field" \
   "sed -i 's/textFromHits: !_candidates.CarriesText(query, wordStarts),/textFromHits: !_candidates.CarriesText(query, wordStarts: true),/' src/Nordmann.LUI/Querying/QueryRunner.cs"

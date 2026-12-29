@@ -3,7 +3,7 @@
 # Read by tools/mutation-check.sh, in the order of the file names. A control is a call of expect_caught,
 # expect_refused, expect_command_caught or expect_pass; docs/testing.md says how to write one.
 
-# The same rule ends the merge of a linked sync (issue #428): two refreshes between any two steps are work for every step. The test
+# The merge of a linked sync ends only with a step that finds nothing left, as the one of an embedded index does (issue #428): two refreshes between any two steps are work for every step. The test
 # refreshes in the hook after a step, without threads: whether threads line their commits up that way is luck, and a mutation needs none.
 expect_caught "the-merge-of-a-linked-sync-ends-only-with-a-step-that-finds-nothing-left" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedBatchSyncTests.A_sync_ends_when_two_rows_are_refreshed_after_every_step_of_its_merge" \
@@ -27,7 +27,7 @@ expect_caught "a-linked-rebuild-that-builds-nothing" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~A_linked_index_rebuilds_its_typo_dictionary_from_the_table_as_it_is_now" \
   "sed -i 's|^            _typos.Rebuild(cancellationToken);|            _typos.EnsureBuilt(cancellationToken);|' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
-# 26r'. The sync of a linked index only ensures its dictionary after the batches (issue #105, #287): a built dictionary would not
+# The sync of a linked index only ensures its dictionary after the batches (issue #105, #287): a built dictionary would not
 # learn the words of the table as the sync left it.
 expect_caught "a-linked-sync-that-rebuilds-no-dictionary" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~The_typo_dictionary_is_rebuilt_once_after_the_batches_and_not_while_they_run" \
@@ -39,7 +39,7 @@ expect_caught "a-null-read-as-null-for-every-type-refused" "${INTEGRATION_PROJEC
   "FullyQualifiedName~A_null_column_is_null_for_a_type_that_can_hold_null_and_refused_for_one_that_cannot" \
   "sed -i 's|        return default(T) is null \&\& reader.IsDBNull(ordinal)|        return false \&\& reader.IsDBNull(ordinal)|' src/Nordmann.LUI/LuiPayloadRow.cs"
 
-# The distance of the stored definition does not reach the linked index that the typed way opens (the twin of 35k).
+# The distance of the stored definition does not reach the linked index that the typed way opens (the twin of the control the-typed-path-forgets-the-distance-of-the-index).
 expect_caught "the-typed-path-forgets-the-distance-of-the-linked-index" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~TypedLinkedPayloadTests.WithPayload_and_options_in_any_order" \
   "sed -i 's|^                typoDistance: entry.Definition.TypoDistance,|                typoDistance: LuiTypoDistance.None,|' src/Nordmann.LUI/Indexes/IndexRuntimes.cs"
@@ -135,40 +135,40 @@ expect_caught "a-batch-leaves-its-keys-in-the-outbox" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedTriggerTests.A_refresh_and_a_sync_take_their_rows_out_of_the_outbox" \
   "sed -i 's/, _source.BatchForgetPendingSql//' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
-# 35zu-2. The statement that takes the keys of a batch out of the outbox goes through the index on the generation again
+# The statement that takes the keys of a batch out of the outbox goes through the index on the generation again
 # (issue #321): with text keys that index holds no key, so every batch reads every entry the sync reached so far.
 expect_caught "the-outbox-step-of-text-keys-reads-every-entry-of-the-generation" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedUnchangedRowsTests.The_statement_that_takes_the_keys_of_a_batch_out_of_the_outbox_reads_only_the_entries_of_its_range" \
   "sed -i 's/AND EXISTS (SELECT 1 FROM {EntryTable} s WHERE s.key = {PendingTable}.key AND +s.sync_generation = \$gen);\";/AND key IN (SELECT key FROM {EntryTable} WHERE {EntriesOfTheBatch(\"key\")} AND sync_generation = \$gen);\";/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
 
-# 35zu-3. The statements with which a batch of text keys drops what very many refreshes wrote beside the sync go through the index on
+# The statements with which a batch of text keys drops what very many refreshes wrote beside the sync go through the index on
 # the generation (issue #430): every batch reads every entry written beside the sync.
 expect_caught "the-drop-of-a-batch-of-text-keys-by-the-key-goes-through-the-generation" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedUnchangedRowsTests.The_statements_that_drop_what_a_refresh_wrote_beside_the_sync_read_only_the_entries_of_the_range_of_their_batch" \
   "sed -i 's/AND +s.sync_generation = -\$gen \"/AND s.sync_generation = -\$gen \"/; s/AND +sync_generation = -\$gen \"/AND sync_generation = -\$gen \"/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
 
-# 35zu-4. A batch of text keys never takes the statements that read its range by the key (issue #430).
+# A batch of text keys never takes the statements that read its range by the key (issue #430).
 expect_caught "a-batch-of-text-keys-always-drops-by-the-generation" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedTextKeyBesideSyncTests.A_batch_drops_what_a_refresh_wrote_beside_the_sync_with_the_statements_that_read_fewer_entries" \
   "sed -i 's/        : writtenBeside < size ? \[BatchDropUnreachedFtsSql/        : writtenBeside < long.MaxValue ? [BatchDropUnreachedFtsSql/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
 
-# 35zu-5. A batch of text keys takes the statements that read its range by the key beside a single refresh (issue #430): some ten
+# A batch of text keys takes the statements that read its range by the key beside a single refresh (issue #430): some ten
 # thousand entries are read for one.
 expect_caught "a-batch-of-text-keys-always-drops-by-the-key" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedTextKeyBesideSyncTests.A_batch_drops_what_a_refresh_wrote_beside_the_sync_with_the_statements_that_read_fewer_entries" \
   "sed -i 's/        : writtenBeside < size ? \[BatchDropUnreachedFtsSql/        : writtenBeside < 0 ? [BatchDropUnreachedFtsSql/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
 
-# 35zu-6. A batch of text keys runs its two statements although no entry was written beside the sync (issue #430).
+# A batch of text keys runs its two statements although no entry was written beside the sync (issue #430).
 expect_caught "a-batch-of-text-keys-drops-although-nothing-was-written-beside-the-sync" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedTextKeyBesideSyncTests.A_batch_drops_what_a_refresh_wrote_beside_the_sync_with_the_statements_that_read_fewer_entries" \
   "sed -i 's/        writtenBeside == 0 ? \[\]/        writtenBeside < 0 ? []/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
 
-# 35zu-7. Beside very many refreshes a batch of text keys drops nothing (issue #430): the entry of a row that is gone stays.
+# Beside very many refreshes a batch of text keys drops nothing (issue #430): the entry of a row that is gone stays.
 expect_caught "a-batch-of-text-keys-drops-nothing-beside-many-refreshes" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedTextKeyBesideSyncTests.A_batch_drops_what_a_refresh_wrote_beside_the_sync_with_the_statements_that_read_fewer_entries" \
   "sed -i 's/        : \[BatchDropUnreachedFtsByKeySql, BatchDropUnreachedEntriesByKeySql\];/        : [];/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
 
-# 35zu-8. The count of the entries written beside the sync counts every entry (issue #430): a batch takes the statements by the key
+# The count of the entries written beside the sync counts every entry (issue #430): a batch takes the statements by the key
 # although nothing was refreshed.
 expect_caught "the-count-of-the-entries-written-beside-the-sync-counts-every-entry" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedTextKeyBesideSyncTests.A_batch_drops_what_a_refresh_wrote_beside_the_sync_with_the_statements_that_read_fewer_entries" \
@@ -218,12 +218,12 @@ expect_caught "the-checkpoint-waits-for-a-reader" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedBatchSyncTests.The_checkpoint_of_the_sync_does_not_wait_for_a_reader_that_holds_a_snapshot_of_the_log" \
   "sed -i '/Execute(writer, null, \"PRAGMA busy_timeout = 0;\");/d' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
-# 35zzd-2. The sync starts the log over and sets no limit for it (issue #342): the file keeps the size of the largest transaction of the sync for good.
+# The sync starts the log over and sets no limit for it (issue #342): the file keeps the size of the largest transaction of the sync for good.
 expect_caught "the-sync-sets-no-limit-for-the-log" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedBatchSyncTests.A_sync_leaves_no_more_of_the_write_ahead_log_than_its_limit_however_large_its_largest_transaction_was" \
   "sed -i '/^            SetTheLimitOfTheLog(writer, LogLimitBytes);/d' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
-# 35zzd-3. The sync leaves its limit of the log on the connection (issue #342): the connection goes back to the pool configured, and every later write of LUI on it
+# The sync leaves its limit of the log on the connection (issue #342): the connection goes back to the pool configured, and every later write of LUI on it
 # cuts the log of the application.
 expect_caught "the-sync-leaves-its-limit-of-the-log-on-the-connection" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedBatchSyncTests.The_connection_of_a_sync_goes_back_to_the_pool_with_the_limit_of_the_log_it_had" \
@@ -370,7 +370,7 @@ expect_caught "the-statements-of-the-changed-keys-start-from-the-whole-table" "$
   "FullyQualifiedName~LinkedUnchangedRowsTests.The_statements_of_the_changed_rows_start_from_the_changed_rows_and_not_from_the_whole_table" \
   "sed -i 's|c CROSS JOIN|c JOIN|g' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
 
-# The same for a linked index with whole-number keys: UNIQUE on fts_rowid.
+# The unique index on fts_rowid comes back in a linked index with whole-number keys (issue #331, ADR-0082).
 expect_caught "a-linked-index-keeps-a-unique-constraint-on-the-packed-rowid" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedIndexTests" \
   "sed -i 's|            fts_rowid       INTEGER NOT NULL,|            fts_rowid       INTEGER NOT NULL UNIQUE,|' src/Nordmann.LUI/Schema/LinkedSource.cs"

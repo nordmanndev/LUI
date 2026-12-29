@@ -21,7 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The controls of the mutation check live in one file per theme** (#454): `tools/mutations` holds twenty files — the
   repository, the public API, a linked index, the typo tolerance and so on — and `tools/mutation-check.sh` is the runner
-  that reads them. No control changed what it mutates or what catches it.
+  that reads them. No control changed what it mutates or what catches it. One control is new (the
+  catalog gets no `CheckKeys()`), and `--check` no longer depends on the git settings of the machine.
 - **One page on the tests** (#452): [`docs/testing.md`](docs/testing.md) says for every kind of test why it exists, how to
   run it and how to read a failure — the unit, integration, architecture and sample tests, the measurements, the mutation
   check and what the compiler already checks. The testing strategy (`docs/testing-strategy.md`) is a part of it and no page

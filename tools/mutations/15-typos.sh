@@ -63,7 +63,7 @@ expect_caught "a-count-threshold-that-drops-the-light-words" "${INTEGRATION_PROJ
   "sed -i 's|countThreshold: 1|countThreshold: 2|' src/Nordmann.LUI/Typos/TypoDictionary.cs"
 
 # The distance of the stored definition does not reach the embedded index that the typed way opens (issue #265, ADR-0054, review of
-# pull request 286): the old mutation 26x bites on the old path only.
+# pull request 286): the control the-distance-does-not-survive-a-restart bites on the old path only.
 expect_caught "the-typed-path-forgets-the-distance-of-the-index" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~An_index_opened_through_its_definition_keeps_its_distance_and_corrects_without_the_query_asking_for_it" \
   "sed -i 's|^                    typoDistance: entry.Definition.TypoDistance,|                    typoDistance: LuiTypoDistance.None,|' src/Nordmann.LUI/Indexes/IndexRuntimes.cs"

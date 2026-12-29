@@ -346,9 +346,13 @@ fi
 fi
 
 # The controls: one file per theme under tools/mutations, read in the order of the file names (issue #454).
-for theme in "${ROOT}"/tools/mutations/*.sh; do
+# A file that cannot be read stops the run: bash skips a file with a syntax error, and its controls would be gone
+# from a run that stays green.
+themes=("${ROOT}"/tools/mutations/*.sh)
+[ -f "${themes[0]}" ] || { echo "ABORT no file of controls under tools/mutations" >&2; exit 2; }
+for theme in "${themes[@]}"; do
   # shellcheck source=/dev/null
-  . "${theme}"
+  . "${theme}" || { echo "ABORT the controls of ${theme} could not be read" >&2; exit 2; }
 done
 
 if [ "${mutations_run}" -eq 0 ]; then
