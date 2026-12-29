@@ -377,50 +377,50 @@ expect_caught "a-linked-index-keeps-a-unique-constraint-on-the-packed-rowid" "${
 
 # A sync rebuilds a built typo dictionary after every run again (issue #335, ADR-0083): 5.4 s that change nothing after an unchanged sync.
 expect_caught "a-sync-that-changed-nothing-rebuilds-the-typo-dictionary" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~Linked.LinkedSync" \
+  "FullyQualifiedName~Linked.LinkedSync&FullyQualifiedName!~Linked.LinkedSyncTests" \
   "sed -i 's#(result.Written > 0 || result.Removed > 0 || _typos.Behind)#(true || _typos.Behind)#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
 # The rows a sync removed do not count for the rebuild: their words stay in the dictionary.
 expect_caught "a-sync-that-removed-a-row-leaves-its-words-in-the-typo-dictionary" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~Linked.LinkedSync" \
+  "FullyQualifiedName~Linked.LinkedSync&FullyQualifiedName!~Linked.LinkedSyncTests" \
   "sed -i 's# || result.Removed > 0##' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
 # A sync that ended half way is forgotten: the next one writes nothing and leaves the words of the first out of the dictionary.
 expect_caught "a-sync-after-one-that-ended-half-way-leaves-the-typo-dictionary-behind" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~Linked.LinkedSync" \
+  "FullyQualifiedName~Linked.LinkedSync&FullyQualifiedName!~Linked.LinkedSyncTests" \
   "sed -i 's# || _typos.Behind)# || (_typos.Behind \&\& false))#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
 # The batches count no written row: the report says 0 and no changed text reaches the dictionary.
 expect_caught "a-sync-reports-no-written-row" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~Linked.LinkedSync" \
+  "FullyQualifiedName~Linked.LinkedSync&FullyQualifiedName!~Linked.LinkedSyncTests" \
   "sed -i 's#written = Count(connection, transaction, _source.BatchChangedCountSql);#written = 0;#' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # The entries a batch dropped are not counted: the report says 0 for a refresh beside the sync whose row is gone.
 expect_caught "a-sync-does-not-count-the-entries-a-batch-dropped" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~Linked.LinkedSync" \
+  "FullyQualifiedName~Linked.LinkedSync&FullyQualifiedName!~Linked.LinkedSyncTests" \
   "sed -i 's#            _removed += batch.Dropped;#            _removed += 0;#' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # The mark of a half sync is never cleared: every later sync rebuilds the dictionary, changed or not.
 expect_caught "a-sync-never-clears-the-mark-of-a-sync-that-ended-half-way" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~Linked.LinkedSync" \
+  "FullyQualifiedName~Linked.LinkedSync&FullyQualifiedName!~Linked.LinkedSyncTests" \
   "sed -i 's#            _typos.Behind = false;#            _typos.Behind = _typos.Behind;#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
 # A sync that ends while the dictionary is being built forgets that the build may have missed its rows.
 expect_caught "a-sync-during-the-build-of-the-typo-dictionary-is-forgotten" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~Linked.LinkedSync" \
+  "FullyQualifiedName~Linked.LinkedSync&FullyQualifiedName!~Linked.LinkedSyncTests" \
   "sed -i 's#_typos.State == LuiTypoDictionaryState.Building#false#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
 # A refresh takes the fingerprint of other bytes than a sync does: the next sync writes the row again.
 expect_caught "a-refresh-takes-another-fingerprint-than-a-sync" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~Linked.LinkedSync" \
+  "FullyQualifiedName~Linked.LinkedSync&FullyQualifiedName!~Linked.LinkedSyncTests" \
   "sed -i 's#hash = TextHash.Compute(bytes)!;#hash = TextHash.Compute(Encoding.Unicode.GetBytes(Encoding.UTF8.GetString(bytes)))!;#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
 # A refresh decodes the bytes of the text as another encoding: the dictionary learns garbled words.
 expect_caught "a-refresh-decodes-the-text-wrongly-for-the-dictionary" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~Linked.LinkedSync" \
+  "FullyQualifiedName~Linked.LinkedSync&FullyQualifiedName!~Linked.LinkedSyncTests" \
   "sed -i 's#learned.Add((_encoding.GetString(bytes)#learned.Add((Encoding.Latin1.GetString(bytes)#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
 # A refresh decodes the bytes of the text as UTF-8 whatever the file stores (a UTF-16 file of the application): the dictionary learns garbage.
 expect_caught "a-refresh-decodes-a-utf-16-file-as-utf-8" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~Linked.LinkedSync" \
+  "FullyQualifiedName~Linked.LinkedSync&FullyQualifiedName!~Linked.LinkedSyncTests" \
   "sed -i 's#\"UTF-16LE\" => Encoding.Unicode,#\"UTF-16LE\" => Encoding.UTF8,#; s#\"UTF-16BE\" => Encoding.BigEndianUnicode,#\"UTF-16BE\" => Encoding.UTF8,#' src/Nordmann.LUI/Indexes/LinkedIndex.cs"

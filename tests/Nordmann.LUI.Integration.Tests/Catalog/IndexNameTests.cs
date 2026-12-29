@@ -3,7 +3,7 @@ using Shouldly;
 namespace Nordmann.LUI.Integration.Tests.Catalog;
 
 /// <summary>
-/// The name of an index (ADR-0033): it matches a pattern, and a name that could collide with the tables of another index
+/// The name of an index (ADR-0006): it matches a pattern, and a name that could collide with the tables of another index
 /// is refused.
 /// </summary>
 public sealed class IndexNameTests

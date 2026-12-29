@@ -3,7 +3,7 @@ using Shouldly;
 namespace Nordmann.LUI.Integration.Tests.Catalog;
 
 /// <summary>
-/// The end of a catalog (ADR-0046): an operation after <c>Dispose</c> says so, a second <c>Dispose</c> does nothing, and
+/// The end of a catalog (ADR-0009): an operation after <c>Dispose</c> says so, a second <c>Dispose</c> does nothing, and
 /// <c>Dispose</c> waits for a query that is running.
 /// </summary>
 public sealed class CatalogDisposeTests

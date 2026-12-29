@@ -3,7 +3,7 @@ using Shouldly;
 namespace Nordmann.LUI.Integration.Tests.Catalog;
 
 /// <summary>
-/// The SQLite the library runs on (ADR-0006): the one that is loaded is new enough, and one that is too old is named
+/// The SQLite the library runs on (ADR-0007): the one that is loaded is new enough, and one that is too old is named
 /// with the version it has and the version it needs.
 /// </summary>
 public sealed class SqliteVersionTests

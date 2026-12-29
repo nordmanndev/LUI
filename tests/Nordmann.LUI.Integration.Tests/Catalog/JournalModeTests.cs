@@ -6,9 +6,10 @@ using Shouldly;
 namespace Nordmann.LUI.Integration.Tests.Catalog;
 
 /// <summary>
-/// A catalogue is one file (issue #183): an <c>Embedded</c> and a <c>Linked</c> index live side by side in it, with the
-/// table of the application beside the tables of LUI — and the journal mode of the file is the one the rules of ADR-0066 and
-/// ADR-0068 give, in either order the application and LUI set the file up in.
+/// The journal mode of the file of a catalogue (issue #183, ADR-0066, ADR-0068): LUI sets a file it creates up in
+/// write-ahead logging, and a file that is there keeps the mode it has — in either order the application and LUI set
+/// the file up in. The first test is the ground the others stand on: the one file holds an <c>Embedded</c> and a
+/// <c>Linked</c> index and the table of the application side by side.
 /// </summary>
 public sealed class JournalModeTests
 {
