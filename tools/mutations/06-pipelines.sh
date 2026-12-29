@@ -57,3 +57,9 @@ expect_caught "an-action-yaml-pinned-by-its-tag" "${ARCHITECTURE_PROJECT}" \
 expect_caught "the-allocation-is-asserted-in-the-scenario-only" "${UNIT_PROJECT}" \
   "FullyQualifiedName~BudgetMachineTests.A_size_that_holds_at_every_number_of_entries_is_asserted_below_the_scenario_and_fails" \
   "sed -i 's/var asserted = scenario || everySize;/var asserted = scenario;/' tests/Nordmann.LUI.Testing/PerformanceBudget.cs"
+
+# The measurement asks for the allocation in the scenario only (review of pull request 468): the rule of
+# PerformanceBudget stands, and the measurement does not use it — the lane would report the allocation again.
+expect_caught "the-measurement-asserts-the-allocation-in-the-scenario-only" "${ARCHITECTURE_PROJECT}" \
+  "FullyQualifiedName~LuiBudgetsTests.The_allocation_of_a_query_is_asserted_at_every_number_of_entries" \
+  "sed -i 's/budget.AtMostAtEverySize(\"allocation-p95\"/budget.AtMost(\"allocation-p95\"/' tests/Nordmann.LUI.Performance.Tests/BudgetPerformance.cs"

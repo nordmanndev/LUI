@@ -103,5 +103,6 @@ number of entries against the limits of `budgets.json`, because a query reads at
 however many entries the index has. A time is still never asserted below its scenario, and `PerformanceBudget` refuses
 to be asked for it.
 
-**Verified by:** `BudgetMachineTests` (three more tests) and the control
-`the-allocation-is-asserted-in-the-scenario-only`.
+**Verified by:** `BudgetMachineTests` (three more tests), `LuiBudgetsTests` (the measurement uses the rule) and the
+controls `the-allocation-is-asserted-in-the-scenario-only` and
+`the-measurement-asserts-the-allocation-in-the-scenario-only`.

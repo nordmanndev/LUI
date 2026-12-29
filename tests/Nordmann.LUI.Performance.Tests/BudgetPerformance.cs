@@ -10,7 +10,7 @@ namespace Nordmann.LUI.Performance.Tests;
 /// <para>
 /// The scenario is three million entries (one million titles for the file size). With the <c>entries</c> of the
 /// scenario file smaller, the numbers are reported and the times are not asserted: a budget of three million entries
-/// is not a claim about 200,000. The allocation of a query is the exception — it does not grow with the entries, and it
+/// is not a claim about 200,000. The allocation of a query is the exception — it is bounded by the budget of candidates, and it
 /// is asserted at every size.
 /// </para>
 /// <code>dotnet test tests/Nordmann.LUI.Performance.Tests --filter BudgetPerformance --logger "console;verbosity=detailed"</code>

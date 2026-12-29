@@ -182,7 +182,8 @@ it.
 its scenario, its limit, its unit, its kind (ADR-0056). `BudgetPerformance` measures against it. A **size** (a file, the
 memory) is asserted on every machine. A **time** is asserted only on the machine of the record and reported elsewhere
 (ADR-0041). A budget whose scenario the run does not reach — the corpus of words has 1.9 million entries, the scenario
-of the query budgets names three million — is reported, not asserted (issue #176).
+of the query budgets names three million — is reported, not asserted (issue #176). One exception: the allocation of a
+query is asserted at every number of entries, because a query reads at most its budget of candidates (issue #456).
 
 **The scenario** of a run is
 [`performance.scenario.json`](../tests/Nordmann.LUI.Performance.Tests/performance.scenario.json): the prefix length of

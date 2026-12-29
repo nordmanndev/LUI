@@ -70,9 +70,10 @@ public sealed class PerformanceBudget(Action<string> report, bool scenario, Budg
     public void AtMost(string id, double measured, string unit) => AtMost(id, measured, unit, everySize: false);
 
     /// <summary>
-    /// One target whose size does not grow with the number of entries: it is asserted below the scenario too. The
+    /// One target whose size is bounded whatever the number of entries: it is asserted below the scenario too. The
     /// allocation of a query is such a size — a query reads at most its budget of candidates, however many entries the
-    /// index has — and a measurement that asserts nothing is a measurement that cannot fail (issue #456).
+    /// index has, so a smaller index allocates less and never more — and a measurement that asserts nothing is a
+    /// measurement that cannot fail (issue #456).
     /// <para>
     /// Only a size: a time belongs to the machine and to the scenario it was measured in.
     /// </para>
