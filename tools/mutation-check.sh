@@ -954,6 +954,12 @@ expect_command_caught "a-tutorial-page-that-says-something-else" \
   "sed -i 's|^1: vegan (120)\$|1: vegan (999)|' docs/tutorial/01-first-index.md" \
   "docs/tutorial/01-first-index.md"
 
+# 31b. An N-gram Dice that allocates (issue #325): the measure compares up to 500 candidates of a query on the stack. A buffer on the heap for
+#      every call is what the clean window refuses — 0 bytes, by the rule of the other three measures (ADR-0079).
+expect_caught "ngram-dice-allocates-its-buffer" "${UNIT_PROJECT}" \
+  "NgramDiceEquivalenceTests.A_comparison_allocates_nothing" \
+  "sed -i 's|var buffer = stack;|Span<uint> buffer = new uint[stack.Length];|' src/Nordmann.LUI/LuiSimilarity.cs"
+
 # 32. A probe that does not name the iteration that allocated (issue #134): the report of a dirty
 #      window has to name the iteration and the amount. A report that says only "something
 #      allocated" sends the next one after the wrong thing — and the run of 43228720565 said
