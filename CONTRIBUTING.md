@@ -153,7 +153,7 @@ state and priority by four labels:
 - `blocked`: it waits on something outside it, named in the issue;
 - `prio:high` and `prio:low`: the order within a milestone; an issue without
   either is in the middle;
-- a milestone is named like the version it ships in (`v0.8.0`).
+- a milestone is named like the version it ships in (`v0.9.0`).
 
 The templates are `feature.md`, `task.md` and `bug.md`; a blank issue stays
 possible and gets its type in triage. A decision is written as an ADR in the

@@ -177,7 +177,7 @@ away: this section is the lift.
 The paper of 2026-11-11 names this decision ADR 0059 (D7). The number was given to the decision of the corpora
 (issue #123) before it was built, and the numbers are given when the decision is built.
 
-## Note (2026-12-29, issue #457) — proposed, until the owner accepts it
+## Note (2026-12-29, issue #457)
 
 The repository carries two corpora, not four. The places (`places.tsv`, 5,779,011 entries, 82 MB compressed) and the
 films (`movies.tsv`, 652,001 entries, 8 MB) were read by one unit test each and by no budget, benchmark or measurement;

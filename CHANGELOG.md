@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] — 2026-12-29
+
+The round of **0.9.0**: the test set-up, put on a basis that can be read. **The library is unchanged** — no member of the
+public API, no behaviour and no number of the format differs from 0.8.0, and an application has nothing to do but take the
+version. What changed is around it: the tests are named and ordered by what they prove, one page says for every kind of test
+why it exists and how to read a failure, the mutation check is one file per theme and a third faster, one place asserts a
+budget, and a checkout carries 26 MB of corpora instead of 162 MB.
+
 ### Removed
 
 - **Two corpora that no measurement read** (#457), from the tests only — the library is unchanged. `places.tsv.gz`
@@ -1933,7 +1941,8 @@ The sections below are the changes made on the way to it.
   - The package no longer depends on `Microsoft.Extensions.DependencyInjection.Abstractions`,
     `Microsoft.Extensions.Hosting.Abstractions` and `Microsoft.Extensions.Logging.Abstractions`: no code used them.
 
-[Unreleased]: https://github.com/nordmanndev/LUI/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/nordmanndev/LUI/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/nordmanndev/LUI/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/nordmanndev/LUI/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/nordmanndev/LUI/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/nordmanndev/LUI/compare/v0.6.0...v0.7.0
