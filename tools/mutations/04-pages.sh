@@ -1,14 +1,15 @@
-# The pages: the tables of the README, the index and the paths of the records, the links.
+# The pages: the tables of the benchmarks and of the budgets, the index and the paths of the records, the links.
 #
 # Read by tools/mutation-check.sh, in the order of the file names. A control is a call of expect_caught,
 # expect_refused, expect_command_caught or expect_pass; docs/testing.md says how to write one.
 
-# A benchmark number in the entrance is edited by hand (ADR-0022, ADR-0039):
-# the tables of the README are rendered from benchmarks/results/, and the
-# guard notices.
-expect_caught "a-benchmark-number-in-the-entrance-edited-by-hand" "${ARCHITECTURE_PROJECT}" \
-  "FullyQualifiedName~ReadmeBenchmarksTests" \
-  "sed -i '0,/ μs |/s// ms |/' README.md"
+# A benchmark number in the record is edited by hand (ADR-0022, issue #456):
+# the tables of docs/benchmarks.md are rendered from benchmarks/results/, and
+# the guard notices. The mutation edits the rendered section only, between its
+# markers — the page has tables above it that are written by hand.
+expect_caught "a-benchmark-number-in-the-record-edited-by-hand" "${ARCHITECTURE_PROJECT}" \
+  "FullyQualifiedName~BenchmarkTablesTests" \
+  "sed -i '/<!-- benchmarks:begin -->/,/<!-- benchmarks:end -->/s/ μs |/ ms |/' docs/benchmarks.md"
 
 # A number in a committed BenchmarkDotNet report is edited by hand, and the
 # tables are not rendered anew (review of pull request 37, M2): the two no
@@ -16,13 +17,13 @@ expect_caught "a-benchmark-number-in-the-entrance-edited-by-hand" "${ARCHITECTUR
 # The report carries no bold — the writer of the reports drops it (ADR-0060)
 # — so the number is edited as it stands.
 expect_caught "a-benchmark-report-edited-by-hand" "${ARCHITECTURE_PROJECT}" \
-  "FullyQualifiedName~ReadmeBenchmarksTests" \
+  "FullyQualifiedName~BenchmarkTablesTests" \
   "sed -i '0,/ μs |/s// ms |/' benchmarks/results/Nordmann.LUI.Benchmarks.QueryBenchmarks-report-github.md"
 
 # A report loses the cases of a group (review of pull request 299, #275): the writer of
 # the reports took the empty row between two groups of a benchmark with a baseline for a
 # separator and dropped the first group — two of the eight rows of PayloadQueryBenchmarks.
-# The mutation cuts the same two rows out of the committed report; the README of that
+# The mutation cuts the same two rows out of the committed report; the section of that
 # report is not rendered anew, but the filter asks only for the guard of the cases.
 expect_caught "a-report-without-the-first-group-of-its-cases" "${ARCHITECTURE_PROJECT}" \
   "FullyQualifiedName~Every_case_of_a_benchmark_class_is_a_row_of_its_report" \

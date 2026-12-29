@@ -108,7 +108,7 @@ decided about the query path" without opening 36 files.
 | [0036](./0036-the-readme-the-specification-and-the-tutorial.md) | The README is the entrance, the specification the contract, the tutorial the way | Documentation | Accepted (decisions 1 and 4 superseded 2026-11-06, ADR-0039; decision 2 superseded 2026-11-13, ADR-0061; restated 2026-11-12, issue #121, ADR-0057) |
 | [0037](./0037-the-papers-of-the-work-live-under-agents.md) | The papers of the work live under `.agents/`, the documentation of the library under `docs/` | Documentation | Superseded by 0087 |
 | [0038](./0038-the-public-api-has-a-page-of-its-own.md) | The public API has a page of its own, and a test holds it up | Documentation | Accepted |
-| [0039](./0039-the-entrance-shows-the-measurement.md) | The entrance shows the measurement, the bulk path, the kinds and the sources | Documentation | Accepted |
+| [0039](./0039-the-entrance-shows-the-measurement.md) | The entrance shows the measurement, the bulk path, the kinds and the sources | Documentation | Accepted (decision 1 taken back 2026-12-29, issue #456) |
 | [0040](./0040-the-budget-table-of-the-entrance-is-a-promise.md) | The budget table of the entrance is the promise of ADR-0020, and a test holds it up | Measurement | Accepted |
 | [0041](./0041-the-budgets-of-16-run-on-a-schedule.md) | The budgets of ADR-0020 run on a schedule: the bytes are asserted, the times are reported | Measurement | Accepted (restated 2026-11-12, issue #122, ADR-0058) |
 | [0042](./0042-the-query-does-not-build-the-typo-dictionary.md) | The query does not build the typo dictionary: the application asks for it | Typo tolerance | Accepted |

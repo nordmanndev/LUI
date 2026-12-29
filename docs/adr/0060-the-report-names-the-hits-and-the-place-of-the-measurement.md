@@ -10,7 +10,7 @@
   - `benchmarks/Nordmann.LUI.Benchmarks/` — the settings of a query, the fixture with its two sources, the writer of the
     reports
   - `tests/Nordmann.LUI.Testing/BenchmarkHits.cs` (new) — the cell of a line that measures no query
-  - `tests/Nordmann.LUI.Architecture.Tests/Documentation/ReadmeBenchmarksTests.cs` — the renderer and its guards
+  - `tests/Nordmann.LUI.Architecture.Tests/Documentation/BenchmarkTablesTests.cs` — the renderer and its guards
   - `.github/workflows/performance.yml` — the schedule of the lane
   - `tools/benchmarks.sh`, `docs/benchmarks.md`, `docs/testing.md`, `README.md`
 - **Issues:** #124 (epic #117)

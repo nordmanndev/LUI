@@ -8,28 +8,29 @@ namespace Nordmann.LUI.Architecture.Tests.Documentation;
 /// <summary>
 /// The BenchmarkDotNet results of the documentation (ADR-0022, issue #36): a performance number is a claim, and a claim
 /// needs a run behind it. BenchmarkDotNet's own reports (<c>*-report-github.md</c>) are committed in
-/// <c>benchmarks/results/</c>; the README shows them, between two markers, in a form this test renders.
+/// <c>benchmarks/results/</c>; the record, <c>docs/benchmarks.md</c>, shows them, between two markers, in a form this
+/// test renders.
 /// When the two differ, the document was edited by hand or the reports were replaced without it — either way the test
 /// fails.
 /// <para>
-/// The raw tables live in the README since issue #61 (ADR-0039): the entrance of the release shows the measurement
-/// itself — the machine, the corpus and the tables of the run — and the record, <c>docs/benchmarks.md</c>, keeps the
-/// method and the budgets beside it. The rule of ADR-0022 stands: the tables are rendered from the committed reports,
-/// never written by hand.
+/// The raw tables live in the record (issue #456): they stood in the README from issue #61 on (ADR-0039), and the
+/// entrance links to them now — it keeps the table of the limits. The rule of ADR-0022 stands: the tables are rendered
+/// from the committed reports, never written by hand.
 /// </para>
 /// <para>
-/// <c>LUI_UPDATE_README=1</c> writes the rendered section into the README instead of failing:
+/// <c>LUI_UPDATE_README=1</c> writes the rendered section into the record instead of failing (the variable keeps its
+/// name, ADR-0022):
 /// <c>tools/benchmarks.sh</c> runs the benchmarks, copies the reports and does that. The rendering lives here, once —
 /// the guard and the generator cannot disagree.
 /// </para>
 /// </summary>
-public sealed class ReadmeBenchmarksTests
+public sealed class BenchmarkTablesTests
 {
     private const string Begin = "<!-- benchmarks:begin -->";
     private const string End = "<!-- benchmarks:end -->";
     private const string UpdateVariable = "LUI_UPDATE_README";
 
-    /// <summary>The benchmark classes in the order of the README, each with its heading and what it measures.</summary>
+    /// <summary>The benchmark classes in the order of the record, each with its heading and what it measures.</summary>
     private static readonly (string Class, string Heading, string Measures)[] Sections =
     [
         ("QueryBenchmarks", "A query", "one query through the whole pipeline: the prefix path for one and two characters, FTS5 from three"),
@@ -42,7 +43,7 @@ public sealed class ReadmeBenchmarksTests
     ];
 
     /// <summary>
-    /// The columns of BenchmarkDotNet's table that the README shows besides the parameters: the statistics and the
+    /// The columns of BenchmarkDotNet's table that the record shows besides the parameters: the statistics and the
     /// number of hits the query found (issue #124) — a line without it can measure nothing and look healthy.
     /// </summary>
     private static readonly string[] Measured = ["Mean", ConfidenceColumn, "Allocated", "Hits"];
@@ -68,8 +69,8 @@ public sealed class ReadmeBenchmarksTests
         RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture | RegexOptions.Singleline,
         TimeSpan.FromSeconds(1));
 
-    /// <summary>The document the rendered section lives in: the README of the release shows the tables of the run (ADR-0039).</summary>
-    private static string DocumentPath => Path.Combine(Repository.RootPath, "README.md");
+    /// <summary>The document the rendered section lives in: the record of the measurements (issue #456).</summary>
+    private static string DocumentPath => Path.Combine(Repository.RootPath, "docs", "benchmarks.md");
 
     private static string ResultsDirectory => Path.Combine(Repository.RootPath, "benchmarks", "results");
 
@@ -92,7 +93,7 @@ public sealed class ReadmeBenchmarksTests
 
         classes.ShouldNotBeEmpty();
         reports.ShouldBe(classes, "benchmarks/results/ holds BenchmarkDotNet's report of every benchmark class — run tools/benchmarks.sh");
-        Sections.Select(section => section.Class).Order(StringComparer.Ordinal).ToArray().ShouldBe(classes, "every benchmark class has a section in the README");
+        Sections.Select(section => section.Class).Order(StringComparer.Ordinal).ToArray().ShouldBe(classes, "every benchmark class has a section in docs/benchmarks.md");
     }
 
     [Theory]
@@ -136,7 +137,7 @@ public sealed class ReadmeBenchmarksTests
     {
         // review of pull request 299 (#275): ReportWriter took the empty row between the two groups of a benchmark with a
         // baseline for a separator and dropped the first group — two of the eight rows of PayloadQueryBenchmarks — and every
-        // other guard stayed green, because the README is rendered from the same truncated report. The rows of a report
+        // other guard stayed green, because the section is rendered from the same truncated report. The rows of a report
         // are the [Benchmark] methods times the product of the values of the [Params].
         foreach (var (name, _, _) in Sections)
         {
@@ -348,8 +349,8 @@ public sealed class ReadmeBenchmarksTests
         var document = File.ReadAllText(DocumentPath);
         var begin = document.IndexOf(Begin, StringComparison.Ordinal);
         var end = document.IndexOf(End, StringComparison.Ordinal);
-        begin.ShouldBeGreaterThanOrEqualTo(0, $"the README marks the generated section with '{Begin}'");
-        end.ShouldBeGreaterThan(begin, $"the README ends the generated section with '{End}'");
+        begin.ShouldBeGreaterThanOrEqualTo(0, $"docs/benchmarks.md marks the generated section with '{Begin}'");
+        end.ShouldBeGreaterThan(begin, $"docs/benchmarks.md ends the generated section with '{End}'");
 
         // the line endings of the checkout are not a difference of the content: a runner that
         // checks the tree out with CRLF (Windows) must not fail the guard of the tables
@@ -364,15 +365,15 @@ public sealed class ReadmeBenchmarksTests
 
         shown.ShouldBe(
             rendered,
-            $"the benchmark tables of the README are generated from benchmarks/results/ — run '{UpdateVariable}=1 dotnet test "
-            + "tests/Nordmann.LUI.Architecture.Tests --filter ReadmeBenchmarksTests', or tools/benchmarks.sh for a new run");
+            $"the benchmark tables of docs/benchmarks.md are generated from benchmarks/results/ — run '{UpdateVariable}=1 dotnet test "
+            + "tests/Nordmann.LUI.Architecture.Tests --filter BenchmarkTablesTests', or tools/benchmarks.sh for a new run");
     }
 
     /// <summary>The section between the markers: the machine once, then a table per benchmark class.</summary>
     private static string Render()
     {
         var text = new StringBuilder();
-        text.Append("\n<!-- generated by ReadmeBenchmarksTests from benchmarks/results/ — do not edit by hand -->\n\n");
+        text.Append("\n<!-- generated by BenchmarkTablesTests from benchmarks/results/ — do not edit by hand -->\n\n");
 
         var first = Report.Read(ReportPath(Sections[0].Class));
         text.Append("```text\n").Append(first.Environment).Append("\n```\n");

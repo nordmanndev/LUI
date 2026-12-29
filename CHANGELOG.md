@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The tables of the benchmarks stand in `docs/benchmarks.md`** (#456), not in the README: the README keeps the table
+  of the limits and links to them. The guard of the tables is called `BenchmarkTablesTests` (it was
+  `ReadmeBenchmarksTests`) and reads the record; `tools/benchmarks.sh` writes the tables there.
 - **The integration tests are named by what they prove** (#455). Renamed: `ThinHandleTests` → `HandleLookupTests`,
   `GuardTests` → `StaleHandleTests`, `OneFileTests` → `JournalModeTests`, `AtomicCheckTests` → `RecreatedIndexTests`,
   `PoolIsolationTests` → `ConnectionPoolPerFileTests`, `ConcurrencyTests` → `ReadersBesideAWriterTests`,

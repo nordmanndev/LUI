@@ -83,3 +83,13 @@ Two of the gaps are decisions about where a thing lives, and they touch two reco
 **Verified by:** `tools/benchmarks.sh` (the run, the reports, the rendering, the guard), the package smoke test (the
 blocks of the README), `Readme_Benchmarks` (the tables against the reports), and the matrix examples, run against the
 library.
+
+## Note (2026-12-29, issue #456)
+
+Decision 1 is taken back: the tables of the BenchmarkDotNet run stand in the record, `docs/benchmarks.md`, again, and the
+entrance links to them. The owner's decision of 2026-12-29 (#365): the measurements have one home. The entrance had
+grown by 120 lines of tables that a reader of the first page does not need, and the same run was described in two
+places. The entrance keeps the table of the limits and what was measured against them. The rule of
+[0022](./0022-the-benchmark-results-in-the-readme.md) stands unchanged — the tables are rendered from the committed
+reports and a guard fails when the two differ; the guard is called `BenchmarkTablesTests` now and reads the record.
+Decisions 2 to 6 stand.
