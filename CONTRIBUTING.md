@@ -124,8 +124,8 @@ when somebody asks for it, not before every pull request; how is in
   (`TestLandscapeTests`).
 - ❌ Never point at a document that is gone. The specification was deleted
   (ADR-0061): every reference to one of its sections points at the ADR or the
-  page that carries the same rule, and a reference to a deleted document fails
-  the build (`SpecificationIsGoneTests`).
+  page that carries the same rule. A link to a file that is gone fails the
+  build (`LinkCheckTests`).
 - ❌ Never commit anonymously: every commit carries the identity of its author —
   `Claude <noreply@anthropic.com>` for the work of the agent, the owner's own
   identity for the owner's commits.

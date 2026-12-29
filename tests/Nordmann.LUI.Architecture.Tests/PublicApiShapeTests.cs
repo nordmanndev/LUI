@@ -1158,6 +1158,13 @@ public sealed class PublicApiShapeTests
             .Where(method => method.DeclaringType != typeof(LuiEmbeddedIndex<,>) && Mentions(method.ReturnType, typeof(LuiPayloadCheck<>)))
             .Select(method => $"{method.DeclaringType!.Name}.{method.Name}")
             .ShouldBeEmpty("only an embedded index with a payload checks its payloads");
+        // and no check of the keys under any type (ADR-0073, decision 15: "There is no CheckKeys()") — a line in the API file
+        // would not stop one
+        PackageAssemblies.SelectMany(assembly => assembly.GetExportedTypes())
+            .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Where(method => string.Equals(method.Name, "CheckKeys", StringComparison.Ordinal))
+            .Select(method => $"{method.DeclaringType!.Name}.{method.Name}")
+            .ShouldBeEmpty("there is no CheckKeys()");
     }
 
     [Fact]
@@ -1347,67 +1354,6 @@ public sealed class PublicApiShapeTests
                 || (method.GetParameters().Any(parameter => IsTuple(parameter.ParameterType)) && method.ReturnType.Assembly == LibraryAssembly))
             .Select(method => $"{method.DeclaringType!.Name}.{method.Name}")
             .ShouldBeEmpty("named properties, not positions: no tuple in or out");
-    }
-
-    [Fact]
-    public void The_retired_names_are_gone_from_the_public_surface()
-    {
-        // ADR-0033 and ADR-0026: before 0.1.0 a name may change — `Ensure` became `Create`, `OpenIndex` became `Index`,
-        // and the untyped facade (`ILuiDocumentIndex`, `LuiDocumentHit`) is gone: one interface per capability.
-        const BindingFlags declared = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-
-        var retired = PackageAssemblies
-            .SelectMany(assembly => assembly.GetExportedTypes())
-            .SelectMany(type => type.GetMethods(declared))
-            .Where(method => method.Name is "Ensure" or "OpenIndex" or "AddIndex" or "AddLinkedIndex" or "AddOpenIndex")
-            .Select(method => $"{method.DeclaringType?.Name}.{method.Name}")
-            .OrderBy(name => name, StringComparer.Ordinal)
-            .ToArray();
-        retired.ShouldBeEmpty("the retired names are gone, not deprecated");
-
-        var facade = PackageAssemblies
-            .SelectMany(assembly => assembly.GetExportedTypes())
-            .Where(type => type.Name is "ILuiDocumentIndex" or "LuiDocumentHit")
-            .Select(type => type.Name)
-            .ToArray();
-        facade.ShouldBeEmpty("the untyped facade is gone");
-
-        // ADR-0035: the placeholder of "no payload" and the typed JSON serialiser are gone with the type parameters.
-        // `ILuiPayloadSerializer`1` is not in this list any more: ADR-0072 brings the generic serializer back on purpose — one per
-        // payload type, with a `Format`, in the registry of the catalog — and its own guard is
-        // PublicAPI.Shipped.txt (the members, ADR-0089) and `The_payload_registry_has_no_catch_all_and_binds_the_serializer_to_the_type`.
-        PackageAssemblies
-            .SelectMany(assembly => assembly.GetExportedTypes())
-            .Where(type => type.Name is "LuiNoPayload" or "LuiJsonPayloadSerializer`1" or "LuiEmbeddedIndexBuilderExtensions")
-            .Select(type => type.Name)
-            .ShouldBeEmpty("the placeholder and the typed JSON serialiser are gone");
-
-        // ADR-0073 (#268): the types the typed handles replaced are removed, not deprecated (the list is not filtered)
-        PackageAssemblies
-            .SelectMany(assembly => assembly.GetExportedTypes())
-            .Select(type => type.Name)
-            .Where(name => name is "ILuiIndex" or "ILuiEmbeddedIndex" or "ILuiLinkedIndex" or "LuiHit" or "LuiResult" or "LuiEntry" or "LuiQuery"
-                or "LuiTypedIndex`1" or "LuiTypedResult`1" or "LuiTypedHit`1" or "LuiIndexExtensions" or "LuiKey" or "LuiKeyKind" or "ILuiPayloadSerializer"
-                or "LuiWarmupOptions")
-            .ShouldBeEmpty("the interfaces, the untyped handles, the typed views, LuiKey and LuiKeyKind, the untyped serializer and the warm-up options are gone");
-
-        // ... and so are their members: the calls by name, the builder's Create() and WithKey, the untyped payload, the serializer option, the warm-up,
-        // and CheckKeys() under any type (ADR-0073, decision 15: "There is no CheckKeys()")
-        var members = PackageAssemblies
-            .SelectMany(assembly => assembly.GetExportedTypes())
-            .SelectMany(type => type.GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
-                .Select(member => (Type: TypeNames.Of(type), member.Name)))
-            .Where(member => (member.Type is "LuiCatalog" && member.Name is "CreateLinked" or "LinkedIndex")
-                || (member.Type is "LuiEmbeddedIndexBuilder" or "LuiLinkedIndexBuilder" && member.Name is "Create" or "WithKey")
-                || (member.Type is "LuiHit" && member.Name is "GetPayload" or "TryGetPayload" or "HasPayload")
-                || (member.Type is "LuiCatalogOptions" && member.Name is "PayloadSerializer")
-                || member.Name is "AddLuiWarmup" or "CheckKeys")
-            .Select(member => $"{member.Type}.{member.Name}")
-            .ToArray();
-        members.ShouldBeEmpty("the removed members are gone");
-        typeof(LuiCatalog).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-            .Where(method => (method.Name is "Create" or "Index") && method.GetParameters().Any(parameter => parameter.ParameterType == typeof(string)))
-            .ShouldBeEmpty("Create(name, …) and Index(name) are gone: an index is created and opened with its definition");
     }
 
     [Fact]

@@ -181,7 +181,7 @@ of the measurements.
 - **The guard of the whole word list is the fetch.** `tools/fetch-wordlist.sh` checks the 685,829 lines and fails loudly;
   the lane of the parity fetches the list before it runs the test.
 
-## Note (2026-12-29, issue #452) — proposed, not yet accepted by the owner
+## Note (2026-12-29, issue #452)
 
 The unit of the map is the **folder**, not the file. The map had a row per test file — 136 of them — and was a page
 nobody read; a folder is a subject (ADR-0049), and a row per folder says what its tests prove. The decision stands: the

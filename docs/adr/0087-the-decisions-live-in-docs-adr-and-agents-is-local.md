@@ -12,8 +12,8 @@
     `docs/typo-dictionary.md`, `docs/tutorial/03-the-payload.md`, `docs/architecture/alignment.md`,
     `.github/ISSUE_TEMPLATE/adr.md` (**deleted** with #398: an ADR has no template), `.github/ISSUE_TEMPLATE/bug.md`, `.github/workflows/publish.yml` — the new paths
   - `tests/Nordmann.LUI.Testing/Repository.cs`, `tests/Nordmann.LUI.Architecture.Tests/AdrIndexTests.cs`,
-    `tests/Nordmann.LUI.Architecture.Tests/AdrPathTests.cs`, `tests/Nordmann.LUI.Architecture.Tests/ReleaseThreeTests.cs`,
-    `tests/Nordmann.LUI.Architecture.Tests/SpecificationIsGoneTests.cs`,
+    `tests/Nordmann.LUI.Architecture.Tests/AdrPathTests.cs`, `tests/Nordmann.LUI.Architecture.Tests/ReleaseThreeTests.cs` (**deleted** with #453),
+    `tests/Nordmann.LUI.Architecture.Tests/SpecificationIsGoneTests.cs` (**deleted** with #453),
     `tests/Nordmann.LUI.Architecture.Tests/RemovedMembersTests.cs`,
     `tests/Nordmann.LUI.Architecture.Tests/ReadmeBenchmarksTests.cs`, `tests/Nordmann.LUI.Architecture.Tests/LtsLineTests.cs`,
     `tools/link-check.py`, `tools/mutation-check.sh`, `tools/perf-record.sh` — the records in their new place, and the
