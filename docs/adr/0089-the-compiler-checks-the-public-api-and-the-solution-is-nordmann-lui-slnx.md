@@ -94,7 +94,7 @@ The solution file `Lui.sln` was in the old format, and its name was not the name
 - Two files per package grow with the API, and the release pull request touches them.
 - The design rules of the surface stay in one test class, and the exact member list lives where the compiler reads it.
 
-## Note (2026-12-29, issue #406) — proposed, until the owner accepts it
+## Note (2026-12-29, issue #406)
 
 The rules of the design that the tests keep (decision "The tests keep what the files do not record") have seven more.
 Each of them was a gap: a new public member with its line in `PublicAPI.Unshipped.txt` built and passed.
