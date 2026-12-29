@@ -145,6 +145,8 @@ public sealed class PublicApiHandleTests
         foreach (var builder in builders)
         {
             builder.GetConstructors().ShouldBeEmpty($"{builder.Name} is made by the library");
+            builder.GetMethods(declared).Where(method => method.IsStatic).Select(method => method.Name)
+                .ShouldBeEmpty($"{builder.Name} is made by the library: a static factory is a constructor under another name");
             builder.GetProperties(declared).Select(property => property.Name)
                 .Concat(builder.GetEvents(declared).Select(@event => @event.Name))
                 .Concat(builder.GetFields(declared).Select(field => field.Name))
@@ -422,9 +424,9 @@ public sealed class PublicApiHandleTests
         var upsert = embedded.GetMethods(declared).Single(method => string.Equals(method.Name, "Upsert", StringComparison.Ordinal) && method.GetParameters().Length == 6);
         upsert.GetParameters().Select(parameter => parameter.Name).Take(3).ShouldBe(["key", "text", "payload"], "the payload comes right after the text, in the order of the entry");
         // any name, not only Upsert: a method that takes a text takes the payload with it, or an entry that has one — a Sync of
-        // keys and texts would be the payload-less Sync of ADR-0073, decision 13. A text is a string or characters under another shape (a
-        // span or a memory of char, issue #406). This is wider than the decision: a string that is no
-        // text (a prefix, a name) is refused too, so a member that takes one changes this guard in its pull request, with its ADR.
+        // keys and texts would be the payload-less Sync of ADR-0073, decision 13. A text is a string or characters under another
+        // shape (a span or a memory of char, issue #406). This is wider than the decision: a string that is no text (a prefix, a
+        // name) is refused too, so a member that takes one changes this guard in its pull request, with its ADR.
         embedded.GetMethods(declared)
             .Where(method => method.GetParameters().Any(parameter => CarriesText(parameter.ParameterType)))
             .Where(method => !method.GetParameters().Any(parameter => Carries(parameter.ParameterType, payload) || Mentions(parameter.ParameterType, typeof(LuiEntry<,>))))

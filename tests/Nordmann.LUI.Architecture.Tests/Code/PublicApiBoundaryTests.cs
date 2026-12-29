@@ -172,11 +172,13 @@ public sealed class PublicApiBoundaryTests
         registrations.Count(method => string.Equals(method.Name, "AddLuiOutbox", StringComparison.Ordinal)).ShouldBe(2, "the interval, or the options (ADR-0076)");
         registrations.ShouldAllBe(method => method.ReturnType == typeof(IServiceCollection));
         // and the package extends nothing else: an extension under another name — a GetLuiIndex on the provider, a MapLui on the
-        // endpoints — is not an Add, and the count above does not see it (issue #406)
+        // endpoints — is not an Add, and the count above does not see it (issue #406). Every public method of a static class of
+        // the package is read, so a property of an extension block and a helper that is called by its class are seen as well.
         hosting
+            .Where(type => type.IsAbstract && type.IsSealed)
             .SelectMany(type => type.GetMethods(declared))
-            .Where(method => method.IsDefined(typeof(System.Runtime.CompilerServices.ExtensionAttribute), inherit: false))
-            .Where(method => !(method.Name is "AddLui" or "AddLuiOutbox" && method.GetParameters()[0].ParameterType == typeof(IServiceCollection)))
+            .Where(method => !(method.Name is "AddLui" or "AddLuiOutbox"
+                && method.GetParameters() is [var first, ..] && first.ParameterType == typeof(IServiceCollection)))
             .Select(method => method.Name)
             .ShouldBeEmpty("the hosting package extends the service collection with AddLui and AddLuiOutbox, and nothing else");
     }

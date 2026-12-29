@@ -132,10 +132,12 @@ public sealed class PublicApiResultTests
                 || (property.Name is "Problems" && property.PropertyType == typeof(IReadOnlyList<string>))))
             .Select(property => property.Name)
             .ShouldBeEmpty("the report counts and says what is wrong: no keys, under no type");
+        // nor through a method: the record has the methods the compiler writes for it, and no other — a DifferentKeys() would
+        // hand out what the properties may not
         typeof(LuiIntegrityReport).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
-            .Where(method => method.IsGenericMethodDefinition)
-            .Select(method => method.Name)
-            .ShouldBeEmpty("nor through a method that asks for the key type");
+            .Where(method => !method.IsSpecialName)
+            .Select(method => method.Name).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray()
+            .ShouldBe(["<Clone>$", "Equals", "GetHashCode", "ToString"], "the report has no method of its own");
     }
 
     [Fact]

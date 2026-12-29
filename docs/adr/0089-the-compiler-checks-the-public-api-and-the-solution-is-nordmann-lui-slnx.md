@@ -102,11 +102,12 @@ Each of them was a gap: a new public member with its line in `PublicAPI.Unshippe
 - **The catalog has its named members.** A `Write(name, key, text)` under a new name is no maintenance call; a
   member that joins the catalog is named in the test, with the reason that it writes no entry.
 - **A call by name takes no piece of a definition**: no type of the library that a property of `LuiIndexInfo` has
-  (a key type, a kind, a source, a typo setting). An index is used as it is stored (ADR-0076, decision 3).
-- **A builder only describes**: no public constructor, nothing to read, and every method hands back a builder.
+  (a key type, a kind, a source, a typo setting or a state). An index is used as it is stored (ADR-0076, decision 3).
+- **A builder only describes**: no public constructor and no static factory, nothing to read, and every method hands
+  back a builder.
 - **The hosting package extends the service collection with `AddLui` and `AddLuiOutbox`**, and nothing else.
-- **`LuiIntegrityReport` has no keys**: it is no generic type, and its properties are numbers, a switch and the
-  problems as sentences.
+- **`LuiIntegrityReport` has no keys**: it is no generic type, its properties are numbers, a switch and the
+  problems as sentences, and it has no method of its own.
 - **What a report computes cannot be set**: `IsHealthy`, `Ready` and `Failed` have no setter, not even `init`.
 - **A text is a string or characters under another shape** (a span or a memory of `char`) in the two rules about
   texts on a handle.

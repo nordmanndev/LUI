@@ -228,10 +228,11 @@ expect_caught() {
     failures=$((failures + 1))
   elif echo "${output}" | grep -q "Failed!"; then
     echo "PASS  ${name}: CAUGHT BY TEST"
-  elif echo "${output}" | grep -qE "error (NU|MSB|CS|RS|CA|MA)[0-9]+"; then
-    # The build refused the mutation, and the test of the filter never ran: it proves nothing about the test.
+  elif echo "${output}" | grep -qE "error [A-Z]+[0-9]+"; then
+    # The build refused the mutation — the compiler, the restore or an analyzer — and the test of the filter never
+    # ran: it proves nothing about the test.
     echo "FAIL  ${name}: REFUSED BY BUILD — the mutation was meant for a test; rewrite it so that it builds"
-    echo "${output}" | grep -E "error (NU|MSB|CS|RS|CA|MA)[0-9]+" | head -3
+    echo "${output}" | grep -E "error [A-Z]+[0-9]+" | head -3
     failures=$((failures + 1))
   elif changed_nothing "${copy}"; then
     # The test is green because nothing was mutated: the control is stale, the test is not accused.
@@ -265,9 +266,9 @@ expect_refused() {
 
   if echo "${output}" | grep -qE "error ${code}\b"; then
     echo "PASS  ${name}: REFUSED BY BUILD (${code})"
-  elif echo "${output}" | grep -qE "error (NU|MSB|CS|RS|CA|MA)[0-9]+"; then
+  elif echo "${output}" | grep -qE "error [A-Z]+[0-9]+"; then
     echo "FAIL  ${name}: refused by the build, but not with ${code} — the guard is not the one the script names"
-    echo "${output}" | grep -E "error (NU|MSB|CS|RS|CA|MA)[0-9]+" | head -3
+    echo "${output}" | grep -E "error [A-Z]+[0-9]+" | head -3
     failures=$((failures + 1))
   elif changed_nothing "${copy}"; then
     echo "FAIL  ${name}: the mutation changed nothing — its pattern no longer matches the line it was written for"

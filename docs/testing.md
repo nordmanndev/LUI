@@ -141,8 +141,9 @@ folder is a namespace), the design rules of the public API in four files — `Pu
 stack, one namespace, the hosting package extends only the service collection), `PublicApiHandleTests` (one way to a
 handle, no write through a linked handle or through the catalog, a call by name takes no piece of a definition, a builder
 only describes), `PublicApiResultTests` (results, options and exceptions are sealed and have named members, a report
-has no keys and what it computes cannot be set), `PublicApiVocabularyTests` (the words of the surface) —, `PoolIsolationGuardTests`, `TimingTraitTests`, `SampleClientTests` (the client of the
-sample: one fetch boundary, no `innerHTML`).
+has no keys and what it computes cannot be set), `PublicApiVocabularyTests` (the words of the surface) —,
+`PoolIsolationGuardTests`, `TimingTraitTests`, `SampleClientTests` (the client of the sample: one fetch boundary, no
+`innerHTML`).
 *Red means:* the change broke a rule of the design. Read the decision the test names before you change the test.
 
 **`Documentation` — guards of the pages.** `PublicApiDocumentationTests` (`docs/api.md` names every public type and
