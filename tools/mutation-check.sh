@@ -145,11 +145,14 @@ looked_at() {
         ( cd "${CHECK_COPY}" && eval "$5" ) >/dev/null 2>&1
         # The declaration of a changed public API is left out: a control that writes it changes that file whatever
         # its pattern does (declare_public_api), and a stale pattern would hide behind it.
-        if [ -z "$(git -C "${CHECK_COPY}" status --porcelain --ignored -- . ':(exclude)src/Nordmann.LUI/PublicAPI.Unshipped.txt')" ]; then
+        if [ -z "$(git -C "${CHECK_COPY}" status --porcelain --ignored --untracked-files=all -- . ':(exclude)src/Nordmann.LUI/PublicAPI.Unshipped.txt')" ]; then
           echo "FAIL  $1: the mutation changes nothing — its pattern no longer matches the line it was written for"
           failures=$((failures + 1))
         fi
-        git -C "${CHECK_COPY}" checkout -q -- . && git -C "${CHECK_COPY}" clean -fdxq
+        # the copy goes back to the tree before the mutation, or the check stops: a copy that kept a change would
+        # call every later control changed
+        git -C "${CHECK_COPY}" checkout -q -- . && git -C "${CHECK_COPY}" clean -fdxq \
+          || { echo "ABORT the copy of the check could not be put back after $1" >&2; exit 2; }
         checked=$((checked + 1))
       fi
       return 0 ;;
@@ -319,11 +322,13 @@ if [ "${mode}" = "check" ]; then
     -cf - . | tar -C "${CHECK_COPY}" -xf -
   # The copy has to be clean under git before the first control: a commit that failed (a signing key, a hook) leaves
   # every file staged, and the check would call every control changed — a green that proves nothing.
+  # (and the settings of the machine must not decide what counts as a change: no conversion of line ends)
   git -C "${CHECK_COPY}" init -q \
+    && git -C "${CHECK_COPY}" config core.autocrlf false \
     && git -C "${CHECK_COPY}" add -A -f \
     && git -C "${CHECK_COPY}" -c user.name=check -c user.email=check@localhost -c commit.gpgsign=false \
          commit -q --no-verify -m "the tree before a mutation" \
-    && [ -z "$(git -C "${CHECK_COPY}" status --porcelain --ignored)" ] \
+    && [ -z "$(git -C "${CHECK_COPY}" status --porcelain --ignored --untracked-files=all)" ] \
     || { echo "ABORT the copy of the check could not be put under git — the check would call every control changed" >&2; exit 2; }
   echo "=== mutation check: do the controls still change a file? ==="
 elif [ "${mode}" = "run" ]; then

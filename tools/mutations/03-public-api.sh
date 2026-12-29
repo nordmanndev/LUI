@@ -82,3 +82,9 @@ expect_caught "the-registry-gets-a-catch-all" "${ARCHITECTURE_PROJECT}" \
 expect_caught "a-removed-member-in-a-page-of-the-documentation" "${ARCHITECTURE_PROJECT}" \
   "FullyQualifiedName~RemovedMembersTests.No_removed_member_is_named_in_the_documentation_outside_the_changelog_and_the_before_halves" \
   "sed -i '0,/^## Licence\$/s//Add the warm-up with AddLuiWarmup().\n\n## Licence/' README.md"
+
+# A check of the keys comes to the catalog (ADR-0073, decision 15: "There is no CheckKeys()"). It builds, and its line is
+# in the API file; only the guard of the design reacts (review of pull request 461).
+expect_caught "a-check-of-the-keys-comes-to-the-catalog" "${ARCHITECTURE_PROJECT}" \
+  "FullyQualifiedName~Only_an_embedded_index_with_a_payload_can_check_its_payloads" \
+  "sed -i 's|    /// <summary>The path of the file the catalog was opened with (ADR-0066).</summary>|    /// <summary>x</summary>\n    public int CheckKeys() => Path.Length;\n\n    /// <summary>The path of the file the catalog was opened with (ADR-0066).</summary>|' src/Nordmann.LUI/LuiCatalog.cs && declare_public_api 'Nordmann.LUI.LuiCatalog.CheckKeys() -> int'"
