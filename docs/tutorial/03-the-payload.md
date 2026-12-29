@@ -261,8 +261,8 @@ or a parameter of its constructor that the bytes do not have, is an error, not a
 - **A field is added with a default value** (`int Rating = 0`): the old payloads stay readable. A field without a default is a required constructor parameter, and the old payloads do not read.
 - **Another serializer decides for itself.** A tolerant serializer registered with `Use<T>(…)` may read the old bytes with default values, and then nothing fails — "cannot be read" is the serializer's verdict, not LUI's.
 
-The window is as long as the rewrite. `UpsertMany` writes about 26,000 entries per second on the reference machine ([the batch](../benchmarks.md#the-batch)), so **about 40 seconds per million entries**; loading a whole large
-index is slower (87 seconds per million in [the build](../benchmarks.md#the-build)), so plan with **about a minute and a half per million entries** and measure on your own file.
+The window is as long as the rewrite. `UpsertMany` writes about 26,000 entries per second on the reference machine ([the batch](../benchmarks-history.md#the-batch)), so **about 40 seconds per million entries**; loading a whole large
+index is slower (87 seconds per million in [the build](../benchmarks-history.md#the-build)), so plan with **about a minute and a half per million entries** and measure on your own file.
 Upgrading old payloads — a tolerant reading by LUI, upgrade functions, versioned payloads — belongs to a later release.
 
 The two ways, in the order of what they cost:

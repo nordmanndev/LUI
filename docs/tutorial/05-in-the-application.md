@@ -236,6 +236,6 @@ the catalog, and the application asks it for what it needs.
 
 That is the whole road: from an empty file to a search that answers. The
 [API](../../docs/api.md) says what every call does, the
-[benchmarks](../../docs/benchmarks.md) hold every number, and the
+[benchmarks](../../docs/benchmarks.md) and [their history](../../docs/benchmarks-history.md) hold every number, and the
 [sample](../../samples/Lui.Sample/) is the application behind this tutorial
 — with a page you can click through.
