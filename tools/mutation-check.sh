@@ -351,8 +351,10 @@ fi
 themes=("${ROOT}"/tools/mutations/*.sh)
 [ -f "${themes[0]}" ] || { echo "ABORT no file of controls under tools/mutations" >&2; exit 2; }
 for theme in "${themes[@]}"; do
+  # (asked of the syntax, not of the result of the file: that is the result of its last control)
+  bash -n "${theme}" || { echo "ABORT the controls of ${theme} could not be read" >&2; exit 2; }
   # shellcheck source=/dev/null
-  . "${theme}" || { echo "ABORT the controls of ${theme} could not be read" >&2; exit 2; }
+  . "${theme}"
 done
 
 if [ "${mutations_run}" -eq 0 ]; then
