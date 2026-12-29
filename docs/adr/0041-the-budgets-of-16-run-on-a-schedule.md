@@ -12,7 +12,7 @@
   [0040](./0040-the-budget-table-of-the-entrance-is-a-promise.md) (the table of the entrance and its guard)
 - **Affects:**
   - `.github/workflows/performance.yml` (new), `tests/Nordmann.LUI.Testing/PerformanceBudget.cs` (the rule of the
-    machine), `tests/Nordmann.LUI.Unit.Tests/Budgets/BudgetMachineTests.cs` (new)
+    machine), `tests/Nordmann.LUI.Unit.Tests/Testing/BudgetMachineTests.cs` (new)
   - `docs/testing.md` (the gates and the map), `docs/benchmarks.md` (the lane)
 - **Issue:** #65
 
