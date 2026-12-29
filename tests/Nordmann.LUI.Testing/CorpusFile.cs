@@ -122,7 +122,7 @@ public sealed class CorpusFile
 
     /// <summary>
     /// Reads a corpus file out of a stream of gzip-compressed bytes. The stream is read to the end of the prefix; the
-    /// rest of the file is left unread — a corpus of five million entries is read in slices, not in one piece.
+    /// rest of the file is left unread — a corpus of a million entries and more is read in slices, not in one piece.
     /// </summary>
     /// <param name="content">The compressed bytes of the file.</param>
     /// <param name="name">The name of the corpus — the file name is its identity.</param>

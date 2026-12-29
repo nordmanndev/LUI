@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Two corpora that no measurement read** (#457), from the tests only — the library is unchanged. `places.tsv.gz`
   (82 MB) and `movies.tsv.gz` (8 MB) were read by one unit test each; `wiki-titles.tsv.gz` holds its first million
   titles (11 MB, it was 57 MB), which is all a budget or a benchmark reads. A checkout carries 26 MB of corpora
-  instead of 155 MB. The entries a measurement reads are the same, so no number moves.
+  instead of 162 MB. The entries a measurement reads are the same, so no number moves.
 - **Guards of the past and lists the compiler holds** (#453), from the tests only — the library is unchanged.
   `ReleaseThreeTests` (the shape of 0.3.0 and the version of the round), `SpecificationIsGoneTests`,
   `CatalogueIsOneFileDocumentationTests` and `QueryPlanTests` (its four plans are in the recorded statements) are gone;

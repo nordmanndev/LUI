@@ -115,9 +115,10 @@ Three rules hold for every corpus:
 - **The order of the entries is the SHA-256 of their text.** A **prefix is therefore always a representative sample**,
   never the alphabetically first *n* — that was the bug of the old generator, whose prefix of 200,000 entries held
   nothing but the letters a to f.
-- **The weight belongs to the file.** A file with a weight column carries its own weight (and, in a third column, a
-  context that is not indexed); the words and the Wikipedia titles carry the derived weight of their text, `1 + floor(9999 · (1 − u)³)` with `u` the first four bytes
-  of the SHA-256, computed in exact integer arithmetic.
+- **The weight belongs to the file.** Both files carry the derived weight of their text,
+  `1 + floor(9999 · (1 − u)³)` with `u` the first four bytes of the SHA-256, computed in exact integer arithmetic. The
+  format also allows a weight of the file's own and, in a third column, a context that is not indexed — no file of the
+  repository uses it today.
 
 The **budgets** name the corpus of each target
 ([`tests/Nordmann.LUI.Testing/Budgets/budgets.json`](../tests/Nordmann.LUI.Testing/Budgets/budgets.json),
@@ -137,7 +138,7 @@ and is not.
 in the repository until 2026-12-29: one unit test read each of them and no budget, benchmark or measurement did, for
 90 MB of every checkout. The titles of the Wikipedia are cut to their first million in the order of the hash — the
 budget of the file size reads a million, the benchmarks 200,000, and a prefix of the whole file and the cut file are
-the same entries. The checkout carries 26 MB of corpora instead of 155 MB; the files of before are in the history of
+the same entries. The checkout carries 26 MB of corpora instead of 162 MB; the files of before are in the history of
 the repository.
 
 **Rebuild them.** [`tools/make-corpora.py`](../tools/make-corpora.py) writes the two files: it fetches the sources

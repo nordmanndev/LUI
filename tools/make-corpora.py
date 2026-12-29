@@ -73,7 +73,7 @@ def derived_weight(text: str) -> int:
 
 def sort_by_hash(tmp: Path) -> None:
     """Sortiert die Datei `hash<TAB>zeile` nach dem Hash und entfernt die
-    Hashspalte. GNU sort arbeitet mit externem Speicher — 5,7 M Zeilen passen
+    Hashspalte. GNU sort arbeitet mit externem Speicher — Millionen Zeilen passen
     nicht in den RAM."""
     env = dict(os.environ, LC_ALL="C")
     subprocess.run(["sort", "-S", "256M", "-t", "\t", "-k1,1", "-o", str(tmp), str(tmp)],
@@ -284,7 +284,7 @@ def main() -> int:
                 if not line.startswith("#"):
                     raise SystemExit(f"{path}: der Kopf ist kein Block von Kommentaren: {line!r}")
                 head.append(line[2:].rstrip("\n"))
-            # der Rumpf strömt — 5,8 M Zeilen passen nicht in den Speicher
+            # der Rumpf strömt — Millionen Zeilen passen nicht in den Speicher
             for line in fh:
                 out.write(line)
                 count += 1

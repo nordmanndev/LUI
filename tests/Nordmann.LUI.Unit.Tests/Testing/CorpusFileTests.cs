@@ -20,7 +20,8 @@ namespace Nordmann.LUI.Unit.Tests.Testing;
 /// <para>
 /// The corpora of the repository are read from the tree, not from a fixture: the files that the measurements run on are
 /// the files these tests check. A test with a corpus of its own would prove that the loader can read a file it wrote
-/// itself.
+/// itself. The exceptions are the rules no file of the repository exercises — a weight of the file's own, a context, an
+/// entry that begins with '#', a header that is wrong: they are proved on a file of the test.
 /// </para>
 /// </summary>
 public sealed class CorpusFileTests
@@ -102,7 +103,7 @@ public sealed class CorpusFileTests
     }
 
     [Fact]
-    public void The_corpus_of_the_titles_holds_its_first_million_and_says_so()
+    public void The_corpus_of_the_titles_holds_a_million_entries_and_its_header_names_them()
     {
         // issue #457: no measurement reads more than a million titles, so the file holds the first million of the
         // order of the hash — the same entries a prefix of the whole file gave
@@ -326,7 +327,6 @@ public sealed class CorpusFileTests
         error.Message.ShouldContain("there-is-no-such-corpus.txt");
     }
 
-    /// <summary>The first four bytes of the SHA-256 of a text — the sort key of the corpora.</summary>
     /// <summary>A corpus file of the test: its lines, gzip-compressed as the files of the repository are.</summary>
     private static MemoryStream Compressed(params string[] lines)
     {
@@ -343,6 +343,7 @@ public sealed class CorpusFileTests
         return content;
     }
 
+    /// <summary>The first four bytes of the SHA-256 of a text — the sort key of the corpora.</summary>
     private static uint Hash(string text) =>
         BinaryPrimitives.ReadUInt32BigEndian(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 }

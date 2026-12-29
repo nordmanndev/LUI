@@ -184,7 +184,8 @@ films (`movies.tsv`, 652,001 entries, 8 MB) were read by one unit test each and 
 they are gone from `tests/TestData/corpora/`, from `CorpusFile.Names` and from `tools/make-corpora.py`. The titles of
 the Wikipedia (`wiki-titles.tsv`) are cut to their first 1,000,000 of 5,167,623 in the order of the hash: the budget of
 the file size reads a million and the benchmarks 200,000, so a prefix of the whole file and the cut file are the same
-entries — the header of the file says that it is cut. A checkout carries 26 MB of corpora instead of 155 MB.
+entries (at the minimum weight 0, which the scenario and the lane use) — the header of the file says that it is cut. A
+checkout carries 26 MB of corpora instead of 162 MB.
 
 What stands: a corpus is a fixed file in the repository and not a generator, the file name is its identity, the header
 is read and checked, the order is the hash of the text, and a budget names its corpus. What a corpus with a weight of
