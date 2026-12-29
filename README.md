@@ -663,8 +663,7 @@ How an application tests its search — a real catalog on a temporary file, no m
 | **[The API](./docs/api.md)** | every public type of the package, with a sentence for each |
 | **[The benchmarks](./docs/benchmarks.md)** | every measured number, with the machine, the corpus and the method |
 | **[The normalisation](./docs/normalization.md)** | the rule that turns a text into a searchable form — and what was measured about it |
-| **[The test map](./docs/testing.md)** | which test proves which rule |
-| **[The testing strategy](./docs/testing-strategy.md)** | why the tests are built the way they are — the layers, the techniques and their reason |
+| **[The tests](./docs/testing.md)** | the kinds of test, why each exists, how to run it and how to read a failure |
 | **[What applies to a library](./docs/architecture/alignment.md)** and **[the domain](./docs/domain/lui.md)** | the engineering hygiene of a library — and the terms the library speaks |
 
 ## Status
@@ -691,7 +690,7 @@ with every decision that changes the public API, and a test with every rule.
 - **One issue, one pull request**, each with its tests, its measurement and — for a decision that changes the public
   API, the schema or the dependencies — its record.
 - **Before a pull request:** `dotnet test`, `dotnet format --verify-no-changes`, `tools/package-smoke-test.sh`,
-  `tools/mutation-check.sh` — the test map ([`docs/testing.md`](./docs/testing.md)) is a guard: an unlisted test file fails the build.
+  `tools/mutation-check.sh` — the map of the tests ([`docs/testing.md`](./docs/testing.md)) is a guard: a folder of tests it does not list fails the build.
 - **The code of this README runs.** Every C# block above is executed by the package smoke test, against the packed
   `.nupkg` — so the README cannot drift from the code.
 

@@ -52,8 +52,9 @@ when somebody asks for it, not before every pull request; how is in
    rule, and what was *measured* about the half of it that lives inside SQLite
 5. [`docs/architecture/alignment.md`](./docs/architecture/alignment.md) — what
    applies to a library, and what does not
-6. [`docs/testing.md`](./docs/testing.md) — the map of the tests: which test
-   holds which rule up. It is a guard, not a document (ADR-0019)
+6. [`docs/testing.md`](./docs/testing.md) — the tests: the kinds, why each
+   exists, how to run it, how to read a failure. Its map of the folders is a
+   guard (ADR-0019)
 
 ## Always / Never / Ask
 
@@ -116,9 +117,10 @@ when somebody asks for it, not before every pull request; how is in
 - ❌ Never lower a promise quietly. A budget that is missed is measured again and
   decided again, with an ADR and a record — it is not lowered in passing
   (ADR-0020, ADR-0040).
-- ❌ Never leave a test file out of the map of the tests
-  ([`docs/testing.md`](./docs/testing.md)): an unlisted test file fails the
-  build (`TestLandscapeTests`).
+- ❌ Never leave a folder of tests out of the map of the tests
+  ([`docs/testing.md`](./docs/testing.md)), or a test file without a comment on
+  its class that says what it proves: both fail the build
+  (`TestLandscapeTests`).
 - ❌ Never point at a document that is gone. The specification was deleted
   (ADR-0061): every reference to one of its sections points at the ADR or the
   page that carries the same rule, and a reference to a deleted document fails

@@ -81,7 +81,7 @@ chain ended in a `Create()` that the catalog called — the description and the 
 8. **The handles are concrete classes, not interfaces:** `LuiIndex<TKey>` (abstract, the read side of both sources),
    `LuiEmbeddedIndex<TKey>` and `LuiLinkedIndex<TKey>` (sealed), `LuiQuery<TKey>` and `LuiResult<TKey>` (sealed classes,
    reference equality — a result holds a list), `LuiEntry<TKey>` and `LuiHit<TKey>` (sealed records). An application tests its search
-   against a real catalog, not a mock — the rule LUI follows for itself ("real SQLite, no mocks", `docs/testing-strategy.md`).
+   against a real catalog, not a mock — the rule LUI follows for itself ("real SQLite, no mocks", `docs/testing.md`).
    A handle is a view, thread-safe like the catalog. An operation on a handle of a dropped index throws
    `LuiIndexNotFoundException`; on a disposed catalog `ObjectDisposedException`. `TKey` is `long` in this version (#270 opens
    `int`, `string` and `Guid`); the type is one internal check, `KeyTypes.Validate`.

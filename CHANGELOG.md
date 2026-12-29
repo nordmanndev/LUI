@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **One page on the tests** (#452): [`docs/testing.md`](docs/testing.md) says for every kind of test why it exists, how to
+  run it and how to read a failure — the unit, integration, architecture and sample tests, the measurements, the mutation
+  check and what the compiler already checks. The testing strategy (`docs/testing-strategy.md`) is a part of it and no page
+  of its own any more. The map of the tests has a row per folder instead of a row per file; what a file proves is the
+  comment of its class, and the guard of the map holds that every test file has one.
+
 ## [0.8.0] — 2026-12-27
 
 The round of **0.8.0**: two additions to the public API — **`UpdateWeightMany`**, which changes the weights of many entries in
@@ -1192,7 +1200,7 @@ between `0.1.0-alpha` and `0.1.0` — three of them break the API of the alpha, 
 ### Added
 
 - **The chapter that says why the tests are built the way they are**
-  ([the testing strategy](docs/testing-strategy.md), #81). The layers, the techniques and their reason — real SQLite and no
+  (the testing strategy, `docs/testing-strategy.md`, #81; since #452 a part of [`docs/testing.md`](docs/testing.md)). The layers, the techniques and their reason — real SQLite and no
   mocks, a file and not `:memory:`, the names as sentences, the three kinds of oracle, a measurement that is not a test,
   the guards that read the documentation, the mutation check — what is deliberately not done, and what a new test brings
   with it. The drift of the prose is gone: the durations of the map are orders of magnitude now, and the soak of the
