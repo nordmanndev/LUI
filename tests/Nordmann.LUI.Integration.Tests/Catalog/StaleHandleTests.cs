@@ -11,7 +11,7 @@ namespace Nordmann.LUI.Integration.Tests.Catalog;
 /// the other handles; and a row of <c>lui_meta</c> that changed with no change of the schema is the one thing the counter does
 /// not see.
 /// </summary>
-public sealed class GuardTests
+public sealed class StaleHandleTests
 {
     private static readonly LuiIndexDefinition<long> Tags = new("tags", index => index.SingleWord());
 

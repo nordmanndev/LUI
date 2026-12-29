@@ -19,6 +19,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The integration tests are named by what they prove** (#455). Renamed: `ThinHandleTests` → `HandleLookupTests`,
+  `GuardTests` → `StaleHandleTests`, `OneFileTests` → `JournalModeTests`, `AtomicCheckTests` → `RecreatedIndexTests`,
+  `PoolIsolationTests` → `ConnectionPoolPerFileTests`, `ConcurrencyTests` → `ReadersBesideAWriterTests`,
+  `EmbeddedIndexTests` → `EmbeddedSchemaTests`, `LinkedIndexTests` → `LinkedDefinitionTests`. `CatalogTests` is gone:
+  its tests are with their subject (`OpenWaysTests`, `JournalModeTests`, `PragmasTests`, `KeyTypeTests`, and the new
+  `CatalogDisposeTests`, `SqliteVersionTests`, `IndexNameTests`, `CatalogBasicsTests`). `LinkedBatchSyncTests` (1,815
+  lines) is seven files: `LinkedSyncBatchTests`, `…CancelTests`, `…LeaseTests`, `…RecreatedIndexTests`, `…MergeTests`,
+  `…LogAndLockTests`, `…TypoDictionaryTests`. The measurements of allocation have a folder, `Allocation`. No test
+  changed its name or its body.
 - **The architecture tests have four folders** (#455): `Code`, `Documentation`, `Build` and `History`.
   `PublicApiShapeTests` (1,500 lines) is four files by theme. No test changed its name or its body.
 - **The controls of the mutation check live in one file per theme** (#454): `tools/mutations` holds twenty files — the

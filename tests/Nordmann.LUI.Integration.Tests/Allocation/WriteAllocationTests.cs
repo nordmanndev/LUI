@@ -1,6 +1,6 @@
 using Shouldly;
 
-namespace Nordmann.LUI.Integration.Tests.Catalog;
+namespace Nordmann.LUI.Integration.Tests.Allocation;
 
 /// <summary>
 /// What one write costs in memory (issue #237). Since 0.3.0 the catalogue holds no connection (ADR-0070): every write takes

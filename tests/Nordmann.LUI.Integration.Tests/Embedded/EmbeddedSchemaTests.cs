@@ -6,7 +6,7 @@ namespace Nordmann.LUI.Integration.Tests.Embedded;
 /// The schema and the definition of an <c>Embedded</c> single-word index (ADR-0006, ADR-0011, docs/api.md): what
 /// <c>Ensure</c> creates, what the definition holds, and what refuses an index that is not the one asked for.
 /// </summary>
-public sealed class EmbeddedIndexTests
+public sealed class EmbeddedSchemaTests
 {
     [Fact]
     public void Ensure_creates_the_tables_the_indexes_the_search_index_and_the_triggers()

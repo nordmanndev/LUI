@@ -74,20 +74,20 @@ expect_caught "a-payload-error-is-made-a-configuration-error" "${INTEGRATION_PRO
 
 # The unique index on fts_rowid comes back in an embedded index (issue #331, ADR-0082): 3.7 MB of 46 that no statement reads.
 expect_caught "an-embedded-index-keeps-a-unique-index-on-the-packed-rowid" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~EmbeddedIndexTests" \
+  "FullyQualifiedName~EmbeddedSchemaTests" \
   "sed -i 's|            \$\"CREATE INDEX {content}_prefix_1 ON|            \$\"CREATE UNIQUE INDEX {content}_rowid ON {content}(fts_rowid);\",\n            \$\"CREATE INDEX {content}_prefix_1 ON|' src/Nordmann.LUI/Schema/EmbeddedSource.cs"
 
 # FTS5 keeps the length of every entry again in an embedded index (issue #332, ADR-0082): 3.1 MB of 46 that no statement reads.
 expect_caught "an-embedded-search-index-keeps-the-sizes-of-its-entries" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~EmbeddedIndexTests" \
+  "FullyQualifiedName~EmbeddedSchemaTests" \
   "sed -i \"s|content_rowid = 'fts_rowid', columnsize = 0,|content_rowid = 'fts_rowid',|\" src/Nordmann.LUI/Schema/EmbeddedSource.cs"
 
 # The normalised text is stored again beside the text (issue #333, ADR-0082): a copy of every title that the triggers can compute.
 expect_caught "an-embedded-index-stores-the-normalised-text-a-second-time" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~EmbeddedIndexTests" \
+  "FullyQualifiedName~EmbeddedSchemaTests" \
   "sed -i 's|) VIRTUAL{CompactColumn(Rules)},|) STORED{CompactColumn(Rules)},|' src/Nordmann.LUI/Schema/EmbeddedSource.cs"
 
 # The same for the compact text of a multi-word index.
 expect_caught "a-multi-word-index-stores-the-compact-text-a-second-time" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~EmbeddedIndexTests" \
+  "FullyQualifiedName~EmbeddedSchemaTests" \
   "sed -i 's|SqlNormalizer.Compact(\"search_text\")}) VIRTUAL\";|SqlNormalizer.Compact(\"search_text\")}) STORED\";|' src/Nordmann.LUI/Schema/MultiWordRules.cs"

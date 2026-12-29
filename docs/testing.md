@@ -326,6 +326,7 @@ a single file proves is the comment of its class — the guard holds that every 
 | [`Hosting`](../tests/Nordmann.LUI.Integration.Tests/Hosting) | Integration | the package `Nordmann.LUI.Hosting`: the registration, the initializer of a host, the outbox service |
 | [`Normalization`](../tests/Nordmann.LUI.Integration.Tests/Normalization) | Integration | the normalisation as SQL equals the normalisation as C# — over the sample and over the whole word list — and the noncharacters |
 | [`Statements`](../tests/Nordmann.LUI.Integration.Tests/Statements) | Integration | every statement LUI runs, with its plan, equals the record |
+| [`Allocation`](../tests/Nordmann.LUI.Integration.Tests/Allocation) | Integration | what a write and a query allocate: a write takes a connection of the pool and no more, a query lends its buffers again |
 | [`Code`](../tests/Nordmann.LUI.Architecture.Tests/Code) | Architecture | the rules of the code: the direction of the namespaces, a folder is a namespace, the design of the public API, the trait of the clock, the pools of the connections, the client of the sample |
 | [`Documentation`](../tests/Nordmann.LUI.Architecture.Tests/Documentation) | Architecture | the pages equal the code: the API page, the tables of the README, the links, the index and the paths of the decisions, this map |
 | [`Build`](../tests/Nordmann.LUI.Architecture.Tests/Build) | Architecture | the wiring of the repository: one place for versions, the line of .NET, the pipelines, the lane of the measurements, the file of the budgets |

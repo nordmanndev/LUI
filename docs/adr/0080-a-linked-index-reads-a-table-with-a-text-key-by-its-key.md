@@ -13,7 +13,7 @@
     `LinkedIndex.cs` (the batch that leaves the outbox), `IndexStore.cs` (the order of `Create`, §10), `IndexRuntimes.cs` and `src/Nordmann.LUI/LuiCatalog.cs` (`LinkedSource.For`)
   - `src/Nordmann.LUI/KeyConversion.cs`, the handles and the definitions of a linked index (documentation)
   - `tests/Nordmann.LUI.Integration.Tests/Linked/LinkedTextKeyTests.cs`, `tests/Nordmann.LUI.Integration.Tests/Linked/LinkedTextKeyBesideSyncTests.cs`,
-    `tests/Nordmann.LUI.Integration.Tests/Catalog/KeyTypeTests.cs`, `tests/Nordmann.LUI.Integration.Tests/Linked/LinkedIndexTests.cs`
+    `tests/Nordmann.LUI.Integration.Tests/Catalog/KeyTypeTests.cs`, `tests/Nordmann.LUI.Integration.Tests/Linked/LinkedDefinitionTests.cs`
   - `tests/Nordmann.LUI.Performance.Tests/LinkedTextKeyPerformance.cs` (the measurement of step 4)
   - `tools/mutation-check.sh`, `docs/api.md`, `docs/testing.md`, `docs/benchmarks.md`, `docs/domain/lui.md`, `docs/tutorial/01-first-index.md`, `docs/tutorial/02-your-own-data.md`, `CHANGELOG.md`, `docs/adr/README.md`
 - **Issues:** [#267](https://github.com/nordmanndev/LUI/issues/267) (step 2 of 4), [#307](https://github.com/nordmanndev/LUI/issues/307)

@@ -494,4 +494,14 @@ public sealed class KeyTypeTests
         things.Upsert(key, "vegan");
         return () => things.Search("veg");
     }
+
+    [Fact]
+    public void A_key_type_that_is_none_of_the_four_is_refused()
+    {
+        using var database = new TestDatabase();
+        using var catalog = database.Open();
+
+        Should.Throw<LuiConfigurationException>(
+            () => catalog.Create(new LuiIndexDefinition<decimal>("tags", index => index.SingleWord())));
+    }
 }

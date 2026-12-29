@@ -173,4 +173,58 @@ public sealed class PragmasTests
         command.CommandText = sql;
         return Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture);
     }
+
+    // ADR-0066: the values of the connections are checked when the catalog is opened
+    [Fact]
+    public void A_catalog_option_out_of_range_fails_when_the_catalog_is_opened()
+    {
+        using var database = new TestDatabase();
+
+        Should.Throw<ArgumentOutOfRangeException>(
+            () => database.Open(new LuiCatalogOptions { Pragmas = new LuiPragmas { CacheSizeMegabytes = 0 } }));
+        Should.Throw<ArgumentOutOfRangeException>(
+            () => database.Open(new LuiCatalogOptions { Pragmas = new LuiPragmas { CacheSizeMegabytes = 1025 } }));
+        Should.Throw<ArgumentOutOfRangeException>(
+            () => database.Open(new LuiCatalogOptions { Pragmas = new LuiPragmas { BusyTimeout = TimeSpan.FromSeconds(-1) } }));
+        Should.Throw<ArgumentNullException>(() => new LuiCatalogOptions { TimeProvider = null! });
+
+        File.Exists(database.FilePath).ShouldBeFalse("the values are refused before a connection is opened");
+    }
+
+    // the shape of the API before 0.1.0 (ADR-0013), the options
+    [Fact]
+    public void The_exception_of_a_wrong_value_names_the_property_as_its_parameter()
+    {
+        using var database = new TestDatabase();
+
+        Should.Throw<ArgumentOutOfRangeException>(() => new LuiQueryOptions { MaxResults = 0 }).ParamName.ShouldBe("MaxResults");
+        Should.Throw<ArgumentOutOfRangeException>(() => new LuiQueryOptions { Candidates = 0 }).ParamName.ShouldBe("Candidates");
+        Should.Throw<ArgumentOutOfRangeException>(() => new LuiQueryOptions { Rank = (LuiRankingOrder)42 }).ParamName.ShouldBe("Rank");
+        Should.Throw<ArgumentOutOfRangeException>(
+            () => database.Open(new LuiCatalogOptions { Pragmas = new LuiPragmas { CacheSizeMegabytes = 0 } })).ParamName.ShouldBe("CacheSizeMegabytes");
+        Should.Throw<ArgumentOutOfRangeException>(
+            () => database.Open(new LuiCatalogOptions { Pragmas = new LuiPragmas { BusyTimeout = TimeSpan.FromSeconds(-1) } })).ParamName.ShouldBe("BusyTimeout");
+        Should.Throw<ArgumentNullException>(() => new LuiCatalogOptions { TimeProvider = null! }).ParamName.ShouldBe("TimeProvider");
+        Should.Throw<ArgumentOutOfRangeException>(() => new LuiEntry<long>(1, "a") { Weight = -1 }).ParamName.ShouldBe("Weight");
+        Should.Throw<ArgumentOutOfRangeException>(() => new LuiEntry<long>(1, "a") { Priority = (LuiPriority)7 }).ParamName.ShouldBe("Priority");
+        Should.Throw<ArgumentException>(() => new LuiEntry<long>(1, string.Empty)).ParamName.ShouldBe("text");
+    }
+
+    // the shape of the API before 0.1.0 (ADR-0013), the options
+    [Fact]
+    public void The_catalog_options_reach_the_connections()
+    {
+        using var database = new TestDatabase();
+        using var catalog = database.Open(new LuiCatalogOptions
+        {
+            Pragmas = new LuiPragmas { CacheSizeMegabytes = 3, BusyTimeout = TimeSpan.FromMilliseconds(1234) },
+        });
+        using var connection = catalog.Database.OpenConnection();
+        using var command = connection.CreateCommand();
+
+        command.CommandText = "PRAGMA cache_size;";
+        ((long)command.ExecuteScalar()!).ShouldBe(-3 * 1024);
+        command.CommandText = "PRAGMA busy_timeout;";
+        ((long)command.ExecuteScalar()!).ShouldBe(1234);
+    }
 }

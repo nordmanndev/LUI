@@ -15,7 +15,7 @@ namespace Nordmann.LUI.Integration.Tests.Concurrency;
 /// <item>the <b>dispose during a warm-up</b>: it ends, it does not hang.</item>
 /// </list>
 /// </summary>
-public sealed class ConcurrencyTests
+public sealed class ReadersBesideAWriterTests
 {
     [Fact]
     public async Task Parallel_queries_and_a_writer_do_not_disturb_each_other()

@@ -15,7 +15,7 @@ namespace Nordmann.LUI.Integration.Tests.Catalog;
 /// tests (<c>docs/testing.md</c>); how long a call takes is the business of the performance analysis of the release (#275).
 /// </para>
 /// </summary>
-public sealed class ThinHandleTests
+public sealed class HandleLookupTests
 {
     private const int Warmup = 200;
     private const int Calls = 1_000;
