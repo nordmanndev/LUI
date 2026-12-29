@@ -34,6 +34,8 @@ candidates, `WordStartThenSimilarity`, Jaro-Winkler. One query is
 ```bash
 # the corpus is in the repository (ADR-0059): there is nothing to fetch
 # the scenario of the run is a file: set "prefixLength" to 3000000 in it, then
+# since issue #456 the measurement is BudgetPerformance — QueryPerformance, the name of this run, is gone,
+# and so is the member "database" of the scenario file
 dotnet test tests/Nordmann.LUI.Performance.Tests -c Release --filter QueryPerformance \
   --logger "console;verbosity=detailed"
 # the member "database" keeps the database, so that the next run skips the build

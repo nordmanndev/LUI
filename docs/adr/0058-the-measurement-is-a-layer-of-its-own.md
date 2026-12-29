@@ -137,3 +137,11 @@ corpus of the scenario moved out of the scenario file into the corpus file and i
 The paper of 2026-11-11 names this decision ADR 0057. The number was given to the decision of the English repository
 (PR #135) before this decision was built, so this one is **0058** — the numbers are given when the decision is built, and
 the paper keeps the number it was written with.
+
+## Note (2026-12-29, issue #456)
+
+The scenario file has four members: the prefix length, the batch, the minimum weight and the machine. `optimize` and
+`database` were read by `QueryPerformance` alone; that measurement went into `BudgetPerformance` (the owner's decision
+of 2026-12-29, #365), which builds its index anew on every run and measures the build. By the rule of this decision — a
+member that nobody reads is a second truth beside the scenario — the two members are gone from the file, from the lane
+that writes it and from `PerformanceScenario`, and a file that still names one of them is refused.

@@ -17,7 +17,8 @@ namespace Nordmann.LUI.Testing;
 /// </para>
 /// </summary>
 /// <param name="report">Where the run of the budget writes its lines — the test output of the measurement.</param>
-/// <param name="scenario">Whether the run is in the scenario of the target. Below the scenario nothing is asserted.</param>
+/// <param name="scenario">Whether the run is in the scenario of the target. Below the scenario nothing is asserted —
+/// but a size that holds at every number of entries (<see cref="AtMostAtEverySize"/>).</param>
 /// <param name="machine">The machine of this run: the one of the record, or another one.</param>
 public sealed class PerformanceBudget(Action<string> report, bool scenario, BudgetMachine machine)
 {
@@ -66,7 +67,31 @@ public sealed class PerformanceBudget(Action<string> report, bool scenario, Budg
     /// <param name="id">The id of the target, as the file of the budgets writes it.</param>
     /// <param name="measured">The measured value, in the unit of the measurement.</param>
     /// <param name="unit">The unit of the measurement.</param>
-    public void AtMost(string id, double measured, string unit)
+    public void AtMost(string id, double measured, string unit) => AtMost(id, measured, unit, everySize: false);
+
+    /// <summary>
+    /// One target whose size is bounded whatever the number of entries: it is asserted below the scenario too. The
+    /// allocation of a query is such a size — a query reads at most its budget of candidates, however many entries the
+    /// index has, so a smaller index allocates less and never more — and a measurement that asserts nothing is a
+    /// measurement that cannot fail (issue #456).
+    /// <para>
+    /// Only a size: a time belongs to the machine and to the scenario it was measured in.
+    /// </para>
+    /// </summary>
+    /// <param name="id">The id of the target, as the file of the budgets writes it.</param>
+    /// <param name="measured">The measured value, in the unit of the measurement.</param>
+    /// <param name="unit">The unit of the measurement.</param>
+    public void AtMostAtEverySize(string id, double measured, string unit)
+    {
+        if (BelongsToTheMachine(LuiBudgets.By(id).Kind))
+        {
+            throw new ArgumentException($"The target '{id}' is a time: only a size is asserted below its scenario.", nameof(id));
+        }
+
+        AtMost(id, measured, unit, everySize: true);
+    }
+
+    private void AtMost(string id, double measured, string unit, bool everySize)
     {
         var budget = LuiBudgets.By(id);
         var limit = budget.LimitIn(unit);
@@ -79,9 +104,12 @@ public sealed class PerformanceBudget(Action<string> report, bool scenario, Budg
         // (ADR-0041). A size — bytes — is the same everywhere and is asserted.
         var foreign = BelongsToTheMachine(budget.Kind) && machine != BudgetMachine.Measurement;
 
-        var verdict = (met, waiver, scenario, foreign) switch
+        var asserted = scenario || everySize;
+
+        var verdict = (met, waiver, asserted, foreign) switch
         {
             (_, _, false, _) => "reported (not the scenario)",
+            (true, null, _, _) when !scenario => "met (not the scenario — this size is asserted at every number of entries)",
             (true, null, _, _) => "met",
             (true, _, _, _) => "met — the waiver can go",
             (_, _, _, true) => "reported (belongs to the machine it was measured on)",
@@ -91,7 +119,7 @@ public sealed class PerformanceBudget(Action<string> report, bool scenario, Budg
 
         report(string.Create(CultureInfo.InvariantCulture, $"budget | {id,-28} | {condition,-58} | {measured,8:F2} {unit,-2} | ≤ {limit} {unit} | {verdict}"));
 
-        if (scenario && !met && waiver is null && !foreign)
+        if (asserted && !met && waiver is null && !foreign)
         {
             _missed.Add($"{id}: {measured:F2} {unit} > {limit} {unit} ({condition})");
         }

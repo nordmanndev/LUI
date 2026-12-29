@@ -4,8 +4,6 @@
     "prefixLength": 200000,
     "batch": 1000000,
     "minimumWeight": 0,
-    "optimize": false,
-    "machine": "measurement",
-    "database": ""
+    "machine": "measurement"
   }
 }

@@ -91,3 +91,18 @@ measurements with it, or because that file moved into the layer of the measureme
   the environment. The default does not weaken: without a machine the run is on the machine of the record.
 - **The gate of the whole word list is the fetch.** The lane fetches the list first, and the fetch fails loudly when the
   list is not the one of 685,829 lines.
+
+## Note (2026-12-29, issue #456)
+
+One target is asserted below its scenario: the allocation of a query (`allocation-p50`, `allocation-p95`). The decision
+said that a run that is not the scenario reports everything; the scenario of three million entries is not reached by
+the corpus (#176), so the lane asserted nothing about the allocation — and `QueryPerformance` asserted it at every
+size against a limit of 250 KB that stood in its code. The owner's decision of 2026-12-29 (#365): one place asserts a
+budget, with the limits of the file. `QueryPerformance` is gone; `BudgetPerformance` asserts the allocation at every
+number of entries against the limits of `budgets.json`, because a query reads at most its budget of candidates
+however many entries the index has. A time is still never asserted below its scenario, and `PerformanceBudget` refuses
+to be asked for it.
+
+**Verified by:** `BudgetMachineTests` (three more tests), `LuiBudgetsTests` (the measurement uses the rule) and the
+controls `the-allocation-is-asserted-in-the-scenario-only` and
+`the-measurement-asserts-the-allocation-in-the-scenario-only`.

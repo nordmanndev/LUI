@@ -119,9 +119,24 @@ public sealed class LuiBudgetsTests
 
         var unasserted = LuiBudgets.All
             .Select(budget => budget.Id)
-            .Where(id => !sources.Any(source => source.Contains($"AtMost(\"{id}\"", StringComparison.Ordinal)))
+            .Where(id => !sources.Any(source =>
+                source.Contains($"AtMost(\"{id}\"", StringComparison.Ordinal)
+                || source.Contains($"AtMostAtEverySize(\"{id}\"", StringComparison.Ordinal)))
             .ToList();
 
-        unasserted.ShouldBeEmpty("a budget of budgets.json that no measurement asserts (budget.AtMost(id, …)): " + string.Join(", ", unasserted));
+        unasserted.ShouldBeEmpty("a budget of budgets.json that no measurement asserts (budget.AtMost(id, …) or budget.AtMostAtEverySize(id, …)): " + string.Join(", ", unasserted));
+    }
+
+    [Theory]
+    [InlineData("allocation-p50")]
+    [InlineData("allocation-p95")]
+    public void The_allocation_of_a_query_is_asserted_at_every_number_of_entries(string id)
+    {
+        // issue #456: the scenario of three million entries is not reached by the corpus, so a plain AtMost reports the
+        // allocation and asserts nothing — the measurement that cannot fail, which QueryPerformance was there to prevent
+        var source = File.ReadAllText(Path.Combine(Repository.RootPath, "tests", "Nordmann.LUI.Performance.Tests", "BudgetPerformance.cs"));
+
+        source.ShouldContain($"AtMostAtEverySize(\"{id}\"", customMessage: $"BudgetPerformance asserts '{id}' below its scenario too (budget.AtMostAtEverySize)");
+        source.ShouldNotContain($"AtMost(\"{id}\"", customMessage: $"'{id}' is not asserted in the scenario only");
     }
 }

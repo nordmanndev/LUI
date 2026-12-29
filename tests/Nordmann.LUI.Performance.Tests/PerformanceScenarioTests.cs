@@ -18,9 +18,7 @@ public sealed class PerformanceScenarioTests
                 "prefixLength": 1000,
                 "batch": 100,
                 "minimumWeight": 0,
-                "optimize": false,
                 "machine": "measurement",
-                "database": "",
                 "corpus": "words.txt"
               }
             }
@@ -48,9 +46,7 @@ public sealed class PerformanceScenarioTests
                 "prefixLength": 1000,
                 "batch": 100,
                 "minimumWeight": 0,
-                "optimize": false,
-                "machine": "measurement",
-                "database": ""
+                "machine": "measurement"
               }
             }
             """);
@@ -62,9 +58,7 @@ public sealed class PerformanceScenarioTests
             scenario.PrefixLength.ShouldBe(1000);
             scenario.Batch.ShouldBe(100);
             scenario.MinimumWeight.ShouldBe(0);
-            scenario.Optimize.ShouldBeFalse();
             scenario.Machine.ShouldBe(BudgetMachine.Measurement);
-            scenario.Database.ShouldBe(string.Empty);
         }
         finally
         {

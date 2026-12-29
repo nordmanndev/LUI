@@ -36,8 +36,7 @@ public sealed class Corpus
 
     /// <summary>
     /// The corpus of a corpus file (ADR-0059): the entries of the file with their weights. The file carries them —
-    /// the weights of a place are its population, the weights of a film are its votes, and the words and the titles
-    /// carry the derived weight of their text.
+    /// the words and the titles carry the derived weight of their text; a file with a weight of its own carries that.
     /// </summary>
     /// <param name="file">The corpus file and the prefix of it that the run takes.</param>
     /// <returns>The corpus.</returns>
