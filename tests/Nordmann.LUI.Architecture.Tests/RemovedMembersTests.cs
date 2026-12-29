@@ -14,6 +14,11 @@ namespace Nordmann.LUI.Architecture.Tests;
 /// The records of the decisions in <c>docs/adr/</c> are records of what was true when they were written, and are not read
 /// here; the local working folder <c>.agents/</c> is not part of the repository (ADR-0087).
 /// </para>
+/// <para>
+/// The guard stays until 1.0.0, where the pages are written anew (issue #453). That the members are gone from the library
+/// is the compiler's to check (<c>PublicAPI.Shipped.txt</c>, ADR-0089), and the migration notes are in a released section of
+/// the CHANGELOG, which no test holds any more.
+/// </para>
 /// </summary>
 public sealed partial class RemovedMembersTests
 {
@@ -72,16 +77,6 @@ public sealed partial class RemovedMembersTests
         new("CorrectionSkipped", Compiled(@"\b[Cc]orrectionSkipped\b"), "if (result.CorrectionSkipped) { }"),
     ];
 
-    /// <summary>The names that the CHANGELOG has to carry a migration note for — one for every row of the removal table.</summary>
-    private static readonly string[] MigrationNotes =
-    [
-        "ILuiIndex", "ILuiEmbeddedIndex", "ILuiLinkedIndex", "LuiHit", "LuiResult", "LuiEntry", "LuiQuery",
-        "LuiTypedIndex", "LuiTypedResult", "LuiTypedHit", "As<T>()", "CreateLinked", "CreateLinked<TPayload>", "LinkedIndex<T>",
-        "WithKey", "LuiKey", "LuiKeyKind", "LuiCatalogOptions.PayloadSerializer", "ILuiPayloadSerializer",
-        "GetPayload<T>()", "TryGetPayload", "HasPayload", "AddLuiWarmup", "LuiWarmupOptions",
-        "WithPayload<TPayload>",
-    ];
-
     [Fact]
     public void No_removed_member_is_named_in_the_documentation_outside_the_changelog_and_the_before_halves()
     {
@@ -129,19 +124,6 @@ public sealed partial class RemovedMembersTests
         Offences("The hit is a `LuiHit` of the key, and `LuiQuery` configures it.").ShouldBeEmpty("a name in backticks and nothing else is the family of the generic type");
         Offences("The hit is a `LuiHit<TKey>`; `LuiHit hit` is gone.").ShouldNotBeEmpty("a span that holds more than the name is a use of the type");
         Offences("`LuiLinkedIndex<TKey>` and `LuiEmbeddedIndex<TKey>` and `LuiPayloadSerializer.Json<T>(context)` are the typed ones.").ShouldBeEmpty("the names of the replacements are not removed names");
-    }
-
-    [Fact]
-    public void The_changelog_has_a_migration_note_for_every_row_of_the_removal_table()
-    {
-        var changelog = Repository.NormalizedText(Path.Combine(Repository.RootPath, "CHANGELOG.md"));
-        var release = changelog[changelog.IndexOf("## [0.4.0]", StringComparison.Ordinal)..];
-        release = release[..release.IndexOf("\n## [0.3.0]", StringComparison.Ordinal)];
-        var rows = release[release.IndexOf("Row by row", StringComparison.Ordinal)..];
-
-        var missing = MigrationNotes.Where(name => !rows.Contains(name, StringComparison.Ordinal)).ToArray();
-
-        missing.ShouldBeEmpty("the migration notes of 0.4.0, row by row, name every removed member with its replacement (#263, criterion 4). Missing: " + string.Join(", ", missing));
     }
 
     [Fact]

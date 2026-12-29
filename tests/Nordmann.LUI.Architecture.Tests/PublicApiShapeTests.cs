@@ -328,12 +328,6 @@ public sealed class PublicApiShapeTests
         Required(typeof(LuiIndexInfo)).ShouldBe(
             ["KeyType", "Kind", "Name", "NeedsInitialization", "Source", "TypoDictionaryState", "TypoDistance"],
             "the definition fields, the state of the typo dictionary and what the index needs at its start (#266); the payload type and format only where there is a payload");
-        // and its properties are named (ADR-0076, decision 5): a count or the state of the triggers is a rejected alternative — one
-        // statement per index for a list that is called often. A property that joins them is named here in its pull request, with its ADR.
-        typeof(LuiIndexInfo).GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
-            .Select(property => property.Name).Order(StringComparer.Ordinal).ToArray()
-            .ShouldBe(["KeyType", "Kind", "Name", "NeedsInitialization", "PayloadFormat", "PayloadType", "Source", "TypoDictionaryState", "TypoDistance", "TypoReach"],
-                "the properties of LuiIndexInfo; TypoReach with ADR-0095 (issue #437), not required");
     }
 
     [Fact]
@@ -475,24 +469,6 @@ public sealed class PublicApiShapeTests
 
         Members(typeof(LuiEmbeddedIndex<>)).ShouldContain(name => string.Equals(name, "Upsert", StringComparison.Ordinal));
         Members(typeof(LuiLinkedIndex<>)).ShouldContain(name => string.Equals(name, "ApplyPending", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void The_content_sources_are_called_Embedded_and_Linked_and_the_old_word_is_gone_from_the_public_surface()
-    {
-        // In .NET "owned" is the vocabulary of lifetime (Autofac's Owned<T>, an owned IDisposable); the index of LUI's own
-        // table is a singleton that is never disposed. The content source is called Embedded (ADR-0023, issue #41).
-        var types = PackageAssemblies.SelectMany(assembly => assembly.GetExportedTypes()).ToArray();
-
-        var offenders = types
-            .SelectMany(SurfaceNames)
-            .Where(name => name.Contains("Owned", StringComparison.OrdinalIgnoreCase))
-            .Distinct(StringComparer.Ordinal)
-            .Order(StringComparer.Ordinal)
-            .ToArray();
-
-        offenders.ShouldBeEmpty("No public type, member or parameter says 'Owned' — the content source is 'Embedded'.");
-        types.ShouldContain(type => string.Equals(type.Name, "LuiEmbeddedIndex`1", StringComparison.Ordinal), "the guard sees the renamed type");
     }
 
     [Fact]
@@ -1276,29 +1252,8 @@ public sealed class PublicApiShapeTests
     }
 
     [Fact]
-    public void A_hit_has_its_named_members_and_nothing_untyped_reaches_a_handle_without_a_payload_type()
+    public void Nothing_untyped_reaches_a_handle_without_a_payload_type()
     {
-        // A hit carries what LUI found and nothing else: no found positions under any name (ADR-0028, decision 1), and a hit without a
-        // payload type no payload (ADR-0074, decision 2). So its members are named here, as the read side is; a member that joins them
-        // is named in its pull request, with its ADR. Equals, GetHashCode, ToString and <Clone>$ are the ones a record has.
-        string[] recordMembers = ["<Clone>$", "Equals", "GetHashCode", "ToString"];
-        static string[] Members(Type type) =>
-        [
-            .. type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly).Select(property => property.Name),
-            .. type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly).Where(method => !method.IsSpecialName).Select(method => method.Name),
-            .. type.GetEvents(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly).Select(@event => @event.Name),
-        ];
-        Members(typeof(LuiHit<>)).Except(recordMembers, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray()
-            .ShouldBe(["AtWordStart", "Key", "Priority", "Similarity", "Text", "Weight"], "the members of a hit without a payload type");
-        Members(typeof(LuiHit<,>)).Except(recordMembers, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray()
-            .ShouldBe(["AtWordStart", "Key", "Payload", "Priority", "Similarity", "Text", "Weight"], "the members of a hit with a payload type");
-        // and the result around the hits carries no positions either: its members are named the same way
-        foreach (var result in new[] { typeof(LuiResult<>), typeof(LuiResult<,>) })
-        {
-            Members(result).Except(recordMembers, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray()
-                .ShouldBe(["CandidatesConsidered", "CorrectedTo", "Explanation", "Hits", "Query", "Timings", "Truncated", "TypoDictionaryNotReady"], $"the members of {result.Name}");
-        }
-
         // ADR-0072, decision 10: "there is no untyped payload — an entry of an index without a declared payload type cannot carry one".
         // So nothing untyped reaches or leaves the handles without a payload type, their entries included: no object, no bytes and no
         // type argument of a method. Nor the handles with one: their payload is one concrete type (decision 11), and a ReadPayload<T> of
@@ -1350,67 +1305,6 @@ public sealed class PublicApiShapeTests
     }
 
     [Fact]
-    public void The_retired_names_are_gone_from_the_public_surface()
-    {
-        // ADR-0033 and ADR-0026: before 0.1.0 a name may change — `Ensure` became `Create`, `OpenIndex` became `Index`,
-        // and the untyped facade (`ILuiDocumentIndex`, `LuiDocumentHit`) is gone: one interface per capability.
-        const BindingFlags declared = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-
-        var retired = PackageAssemblies
-            .SelectMany(assembly => assembly.GetExportedTypes())
-            .SelectMany(type => type.GetMethods(declared))
-            .Where(method => method.Name is "Ensure" or "OpenIndex" or "AddIndex" or "AddLinkedIndex" or "AddOpenIndex")
-            .Select(method => $"{method.DeclaringType?.Name}.{method.Name}")
-            .OrderBy(name => name, StringComparer.Ordinal)
-            .ToArray();
-        retired.ShouldBeEmpty("the retired names are gone, not deprecated");
-
-        var facade = PackageAssemblies
-            .SelectMany(assembly => assembly.GetExportedTypes())
-            .Where(type => type.Name is "ILuiDocumentIndex" or "LuiDocumentHit")
-            .Select(type => type.Name)
-            .ToArray();
-        facade.ShouldBeEmpty("the untyped facade is gone");
-
-        // ADR-0035: the placeholder of "no payload" and the typed JSON serialiser are gone with the type parameters.
-        // `ILuiPayloadSerializer`1` is not in this list any more: ADR-0072 brings the generic serializer back on purpose — one per
-        // payload type, with a `Format`, in the registry of the catalog — and its own guard is
-        // PublicAPI.Shipped.txt (the members, ADR-0089) and `The_payload_registry_has_no_catch_all_and_binds_the_serializer_to_the_type`.
-        PackageAssemblies
-            .SelectMany(assembly => assembly.GetExportedTypes())
-            .Where(type => type.Name is "LuiNoPayload" or "LuiJsonPayloadSerializer`1" or "LuiEmbeddedIndexBuilderExtensions")
-            .Select(type => type.Name)
-            .ShouldBeEmpty("the placeholder and the typed JSON serialiser are gone");
-
-        // ADR-0073 (#268): the types the typed handles replaced are removed, not deprecated (the list is not filtered)
-        PackageAssemblies
-            .SelectMany(assembly => assembly.GetExportedTypes())
-            .Select(type => type.Name)
-            .Where(name => name is "ILuiIndex" or "ILuiEmbeddedIndex" or "ILuiLinkedIndex" or "LuiHit" or "LuiResult" or "LuiEntry" or "LuiQuery"
-                or "LuiTypedIndex`1" or "LuiTypedResult`1" or "LuiTypedHit`1" or "LuiIndexExtensions" or "LuiKey" or "LuiKeyKind" or "ILuiPayloadSerializer"
-                or "LuiWarmupOptions")
-            .ShouldBeEmpty("the interfaces, the untyped handles, the typed views, LuiKey and LuiKeyKind, the untyped serializer and the warm-up options are gone");
-
-        // ... and so are their members: the calls by name, the builder's Create() and WithKey, the untyped payload, the serializer option, the warm-up,
-        // and CheckKeys() under any type (ADR-0073, decision 15: "There is no CheckKeys()")
-        var members = PackageAssemblies
-            .SelectMany(assembly => assembly.GetExportedTypes())
-            .SelectMany(type => type.GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
-                .Select(member => (Type: TypeNames.Of(type), member.Name)))
-            .Where(member => (member.Type is "LuiCatalog" && member.Name is "CreateLinked" or "LinkedIndex")
-                || (member.Type is "LuiEmbeddedIndexBuilder" or "LuiLinkedIndexBuilder" && member.Name is "Create" or "WithKey")
-                || (member.Type is "LuiHit" && member.Name is "GetPayload" or "TryGetPayload" or "HasPayload")
-                || (member.Type is "LuiCatalogOptions" && member.Name is "PayloadSerializer")
-                || member.Name is "AddLuiWarmup" or "CheckKeys")
-            .Select(member => $"{member.Type}.{member.Name}")
-            .ToArray();
-        members.ShouldBeEmpty("the removed members are gone");
-        typeof(LuiCatalog).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-            .Where(method => (method.Name is "Create" or "Index") && method.GetParameters().Any(parameter => parameter.ParameterType == typeof(string)))
-            .ShouldBeEmpty("Create(name, …) and Index(name) are gone: an index is created and opened with its definition");
-    }
-
-    [Fact]
     public void The_container_holds_the_catalog_and_the_warm_up_but_no_index()
     {
         // ADR-0033: the container does not describe indexes — the application asks the catalog for what it needs.
@@ -1447,102 +1341,6 @@ public sealed class PublicApiShapeTests
         type.GetProperty("Interval")!.GetValue(defaults).ShouldBe(TimeSpan.FromSeconds(30));
         type.GetProperty("MaxBackoff")!.GetValue(defaults).ShouldBe(TimeSpan.FromMinutes(5));
     }
-
-    [Fact]
-    public void The_guard_of_the_vocabulary_reads_the_public_surface_and_only_that()
-    {
-        // Review of pull request 46: the first version missed the parameters of a public constructor and tripped over a
-        // private property. A guard that reads the wrong surface is worse than none — it feigns a promise.
-        var names = new[] { typeof(PublicSurfaceProbe), typeof(PrivateSurfaceProbe) }.SelectMany(SurfaceNames).ToArray();
-
-        // public: the type, a constructor parameter, a method and its parameter, a property, a protected member, a field
-        names.ShouldContain(name => name.EndsWith("PublicSurfaceProbe..ctor(owned)", StringComparison.Ordinal), "a public constructor parameter");
-        names.ShouldContain(name => name.EndsWith("PublicSurfaceProbe.Ask(owned)", StringComparison.Ordinal), "a public method parameter");
-        names.ShouldContain(name => name.EndsWith("PublicSurfaceProbe.OwnedProperty", StringComparison.Ordinal), "a public property");
-        names.ShouldContain(name => name.EndsWith("PublicSurfaceProbe.OwnedProtected", StringComparison.Ordinal), "a protected property of an open class");
-        names.ShouldContain(name => name.EndsWith("PublicSurfaceProbe.OwnedField", StringComparison.Ordinal), "a public field");
-
-        // not public: nothing of the private members, however they are named
-        names.ShouldNotContain(name => name.Contains("OwnedCache", StringComparison.Ordinal), "a private property");
-        names.ShouldNotContain(name => name.Contains("OwnedSecret", StringComparison.Ordinal), "a private method");
-        names.ShouldNotContain(name => name.Contains("hidden", StringComparison.Ordinal), "the parameter of a private constructor");
-        names.ShouldNotContain(name => name.Contains("OwnedInternal", StringComparison.Ordinal), "an internal member");
-    }
-
-    /// <summary>
-    /// The names a consumer can see on a public type: the type, its public and protected members, and the parameters of its
-    /// public and protected methods and constructors. A protected member of a sealed class is not visible, but the C#
-    /// compiler does not let one be declared there either.
-    /// </summary>
-    private static IEnumerable<string> SurfaceNames(Type type)
-    {
-        const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-
-        yield return type.FullName!;
-
-        foreach (var method in type.GetMethods(all).Cast<MethodBase>().Concat(type.GetConstructors(all)).Where(Visible))
-        {
-            yield return $"{type.FullName}.{method.Name}";
-            foreach (var parameter in method.GetParameters())
-            {
-                yield return $"{type.FullName}.{method.Name}({parameter.Name})";
-            }
-        }
-
-        foreach (var property in type.GetProperties(all).Where(property => Visible(property.GetMethod) || Visible(property.SetMethod)))
-        {
-            yield return $"{type.FullName}.{property.Name}";
-        }
-
-        foreach (var field in type.GetFields(all).Where(field => field.IsPublic || field.IsFamily || field.IsFamilyOrAssembly))
-        {
-            yield return $"{type.FullName}.{field.Name}";
-        }
-
-        foreach (var @event in type.GetEvents(all).Where(@event => Visible(@event.AddMethod) || Visible(@event.RemoveMethod)))
-        {
-            yield return $"{type.FullName}.{@event.Name}";
-        }
-    }
-
-    /// <summary>Whether a method (or an accessor) can be reached from outside the assembly: public, protected, or both.</summary>
-    private static bool Visible(MethodBase? method) => method is { IsPublic: true } or { IsFamily: true } or { IsFamilyOrAssembly: true };
-
-#pragma warning disable CA1051, CA1822, CA1823, CA1812, CS0169, CS0414, IDE0051, IDE0052, IDE0060, S1144, S4487, S1450
-    /// <summary>A type with a retired word in every place a consumer can see — for the guard of the guard.</summary>
-    public class PublicSurfaceProbe
-    {
-        public int OwnedField;
-
-        public PublicSurfaceProbe(string owned)
-        {
-        }
-
-        public string OwnedProperty { get; set; } = string.Empty;
-
-        protected string OwnedProtected { get; set; } = string.Empty;
-
-        internal string OwnedInternal { get; set; } = string.Empty;
-
-        public void Ask(string owned)
-        {
-        }
-    }
-
-    /// <summary>A type whose retired words are all out of sight.</summary>
-    public sealed class PrivateSurfaceProbe
-    {
-        private PrivateSurfaceProbe(int hidden)
-        {
-        }
-
-        private string OwnedCache { get; set; } = string.Empty;
-
-        private void OwnedSecret(string hidden)
-        {
-        }
-    }
-#pragma warning restore CA1051, CA1822, CA1823, CA1812, CS0169, CS0414, IDE0051, IDE0052, IDE0060, S1144, S4487, S1450
 
     private static string Describe(TestResult result) =>
         result.FailingTypeNames is { Count: > 0 } names

@@ -8,7 +8,7 @@
   - `.agents/README.md` — the index of the papers, without the specification (**deleted**, ADR-0087)
   - `AGENTS.md` — the contract of the repository, without the specification
   - the whole tree — every reference to a section of the specification
-  - `tests/Nordmann.LUI.Architecture.Tests/SpecificationIsGoneTests.cs` (new) — the guard that holds it gone
+  - `tests/Nordmann.LUI.Architecture.Tests/SpecificationIsGoneTests.cs` (new; **deleted** with #453) — the guard that holds it gone
 - **Issues:** #125 (epic #117)
 
 ## Context

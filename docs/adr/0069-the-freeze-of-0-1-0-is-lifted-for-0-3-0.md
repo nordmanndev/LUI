@@ -13,7 +13,7 @@
   - `Directory.Build.props` — the version is 0.3.0
   - `CHANGELOG.md` — the entry of the release, with the migration note
   - `docs/api.md` — the members that move
-  - `tests/Nordmann.LUI.Architecture.Tests/ReleaseThreeTests.cs` — the guard of the shape of the API of 0.3.0
+  - `tests/Nordmann.LUI.Architecture.Tests/ReleaseThreeTests.cs` (**deleted** with #453: the compiler holds the public API, ADR-0089) — the guard of the shape of the API of 0.3.0
 - **Issue:** [#172](https://github.com/nordmanndev/LUI/issues/172), the epic of 0.3.0 ([#166](https://github.com/nordmanndev/LUI/issues/166))
 
 ## Context

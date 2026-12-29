@@ -134,7 +134,7 @@ rule that holds only most of the time does not hold.
 
 ## Architecture tests
 
-They are four kinds of guard in one project. Most read text from disk, not the compiled library.
+They are three kinds of guard in one project. Most read text from disk, not the compiled library.
 
 **Rules of the code.** `InternalLayeringTests` (the direction of the namespaces), `NamespaceConventionTests` (a folder is
 a namespace), `PublicApiShapeTests` (the design rules of the public API: synchronous, sealed, one way to a handle, no
@@ -144,7 +144,7 @@ write through a linked handle), `PoolIsolationGuardTests`, `TimingTraitTests`.
 **Guards of the pages.** `PublicApiDocumentationTests` (`docs/api.md` names every public type and nothing that does not
 exist), `ReadmeBenchmarksTests` and `ReadmeBudgetsTests` (the tables equal the reports and the budget file),
 `ReadmeProseTests`, `LinkCheckTests`, `AdrIndexTests`, `AdrPathTests`, `TestLandscapeTests` (the map below),
-`RemovedMembersTests`, `CatalogueIsOneFileDocumentationTests`, `SpecificationIsGoneTests`.
+`RemovedMembersTests` (no page teaches a member that was removed; it stays until 1.0.0).
 *Red means:* a page and the code disagree. The usual fix is the page: a new public type gets its row in `docs/api.md`, a
 new folder of tests its row in the map, a new decision its row in the index.
 
@@ -153,8 +153,6 @@ version, the allowed dependencies), `LtsLineTests` (the LTS line of .NET), `Work
 named, timeouts), `PerformanceLaneTests`, `LuiBudgetsTests`, `SampleClientTests` (the client of the sample: one fetch
 boundary, no `innerHTML`).
 *Red means:* a project file, a workflow or the budget file left a rule. The message names the file and the rule.
-
-**Guards of a release.** `ReleaseThreeTests` holds what 0.3.0 changed and the version of the round.
 
 ## What the compiler already checks
 
@@ -313,7 +311,7 @@ a single file proves is the comment of its class — the guard holds that every 
 | [`Catalog`](../tests/Nordmann.LUI.Integration.Tests/Catalog) | Integration | the catalog: the ways to open a file, the pragmas, read-only, the definition of an index and its mismatch, the handles and their lifetime, `Initialize`, the format of the file |
 | [`Embedded`](../tests/Nordmann.LUI.Integration.Tests/Embedded) | Integration | an embedded index: single writes and batches, the payload and its fingerprint, the weights, the merge of the search index, the schema |
 | [`Linked`](../tests/Nordmann.LUI.Integration.Tests/Linked) | Integration | a linked index over a table of the application: the sync in batches, the triggers and the outbox, text keys, the rows that did not change, the state of the index |
-| [`Querying`](../tests/Nordmann.LUI.Integration.Tests/Querying) | Integration | a query: single-word and multi-word, the golden queries, the prefix path, the payload of a hit, the explanation, the plan of the candidate query |
+| [`Querying`](../tests/Nordmann.LUI.Integration.Tests/Querying) | Integration | a query: single-word and multi-word, the golden queries, the prefix path, the payload of a hit, the explanation |
 | [`Typos`](../tests/Nordmann.LUI.Integration.Tests/Typos) | Integration | the typo tolerance: the distance, the reach, the dictionary and its life, the contract with the library behind it, the quality of the correction |
 | [`Maintenance`](../tests/Nordmann.LUI.Integration.Tests/Maintenance) | Integration | `Check`, `Rebuild`, `Optimize` and `CheckPayloads`, by a handle and by name |
 | [`Concurrency`](../tests/Nordmann.LUI.Integration.Tests/Concurrency) | Integration | readers beside a writer, the lock of the writers, the busy timeout, two catalogs on one file, calls that open at the same time |

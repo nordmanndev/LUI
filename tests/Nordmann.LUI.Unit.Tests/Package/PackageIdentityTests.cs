@@ -1,4 +1,5 @@
 using System.Reflection;
+using Nordmann.LUI.Testing;
 using Shouldly;
 
 namespace Nordmann.LUI.Unit.Tests.Package;
@@ -24,8 +25,15 @@ public class PackageIdentityTests
             .GetCustomAttributes<AssemblyInformationalVersionAttribute>()
             .FirstOrDefault();
 
+        // the version is written once, in Directory.Build.props: a release stamps it there and edits no test (issue #453)
+        var properties = File.ReadAllText(Path.Combine(Repository.RootPath, "Directory.Build.props"));
+        var open = properties.IndexOf("<Version>", StringComparison.Ordinal);
+        open.ShouldBeGreaterThanOrEqualTo(0, "Directory.Build.props carries the version");
+        var version = properties[(open + "<Version>".Length)..properties.IndexOf("</Version>", open, StringComparison.Ordinal)];
+        version.ShouldMatch(@"^\d+\.\d+\.\d+$", "a version of three numbers");
+
         informational.ShouldNotBeNull();
-        informational!.InformationalVersion.ShouldStartWith("0.8.0");
+        informational!.InformationalVersion.ShouldStartWith(version);
     }
 
     [Fact]
