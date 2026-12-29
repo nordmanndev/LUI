@@ -24,6 +24,7 @@ python3 tools/link-check.py              # every relative link resolves (the CI 
 bash tools/package-smoke-test.sh         # packs the packages and runs the README against them
 python3 tools/tutorial-check.py          # the C# blocks of the tutorial, against the library
 bash tools/load-run.sh --self-test       # the run under load names the test that failed
+bash tools/mutation-check.sh --check     # the controls of the mutation check still match their lines (seconds)
 bash tools/mutation-check.sh             # the guards bite (long; the CI runs it in four shards)
 ```
 

@@ -149,6 +149,11 @@ purpose** and asks the guard to react. Every mutation says which of the two mech
 
 Every mutation runs on its own copy, and the CI runs the mutations in four shards side by side.
 
+A control goes stale when the line it rewrites is changed: its mutation then changes nothing, and the test it names stays
+green for the wrong reason. `--check` applies every mutation without building and names the ones that change no file; it
+takes seconds, and the CI runs it before the build. A run says the same apart: "the mutation changed nothing" is a stale
+control, "no test caught the mutation" is a test that does not bite.
+
 ### The gates: a skip that says why
 
 A test that cannot run — the whole word list is not there — is **skipped with a reason**, not green.

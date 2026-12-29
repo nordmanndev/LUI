@@ -24,6 +24,13 @@
 # fourth mutation, starting at the second. The CI runs the shards side by side;
 # without a shard the script runs every mutation.
 #
+# Two ways to look at the controls without running them (issue #451):
+#
+#   --list    prints every control: its name, how it is caught, the project and the filter.
+#   --check   applies every mutation to one copy of the repository and builds nothing. A mutation that changes no
+#             file is a control whose pattern no longer matches its line — the code moved, the control did not. It
+#             takes seconds, and the CI runs it before the long run.
+#
 # The architecture rules are mutated in the architecture project, the rules of
 # the library itself in the unit project — the fast one, because it needs no
 # database and a mutation that takes 40 seconds is a mutation nobody runs.
@@ -53,13 +60,16 @@ export DOTNET_NOLOGO=1
 # The shard: "i/n" runs the mutations whose number modulo n is i - 1.
 shard="${MUTATION_SHARD:-1/1}"
 only=""
+mode="run"
 while [ $# -gt 0 ]; do
   case "$1" in
     --shard) shard="$2"; shift 2 ;;
     --shard=*) shard="${1#--shard=}"; shift ;;
     --only) only="$2"; shift 2 ;;
     --only=*) only="${1#--only=}"; shift ;;
-    *) echo "usage: $0 [--shard i/n] [--only <name of a mutation>]" >&2; exit 2 ;;
+    --check) mode="check"; shift ;;
+    --list) mode="list"; shift ;;
+    *) echo "usage: $0 [--shard i/n] [--only <name of a mutation>] [--check | --list]" >&2; exit 2 ;;
   esac
 done
 if ! [[ "${shard}" =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] || [ "${BASH_REMATCH[1]}" -gt "${BASH_REMATCH[2]}" ]; then
@@ -78,6 +88,8 @@ in_shard() {
   mutation_number=$((mutation_number + 1))
   if [ -n "${only}" ]; then
     [ "$1" = "${only}" ] || return 1
+  elif [ "${mode}" != "run" ]; then
+    : # --check and --list look at every control, whatever the shard
   elif [ $(((mutation_number - 1) % SHARD_COUNT)) -ne $((SHARD_INDEX - 1)) ]; then
     return 1
   fi
@@ -110,9 +122,40 @@ prepare_copy() {
   echo "${target}"
 }
 
+# looked_at <name> <how it is caught> <project or command> <filter or text> <mutation-command>
+#
+# Every expectation calls it after in_shard. In a run it does nothing and says so (1). With --list it prints the
+# control; with --check it applies the mutation to the one copy of the check, says whether a file changed, and puts
+# the copy back. In both it returns 0, and the expectation is done.
+looked_at() {
+  case "${mode}" in
+    list)
+      printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$(basename "$3" .csproj)" "$4"
+      return 0 ;;
+    check)
+      if [ -n "$5" ]; then
+        ( cd "${CHECK_COPY}" && eval "$5" ) >/dev/null 2>&1
+        if [ -z "$(git -C "${CHECK_COPY}" status --porcelain --ignored)" ]; then
+          echo "FAIL  $1: the mutation changes nothing — its pattern no longer matches the line it was written for"
+          failures=$((failures + 1))
+        fi
+        git -C "${CHECK_COPY}" checkout -q -- . && git -C "${CHECK_COPY}" clean -fdxq
+      fi
+      return 0 ;;
+  esac
+  return 1
+}
+
+# changed_nothing <copy> — true when the copy of a control equals the repository: its mutation did not change a file.
+# Asked only when a control failed, to say which of the two failures it is.
+changed_nothing() {
+  diff -rq -x bin -x obj -x artifacts -x .git -x TestResults "${ROOT}" "$1" >/dev/null 2>&1
+}
+
 # expect_caught <name> <project-file> <test-filter> <mutation-command>
 expect_caught() {
   in_shard "$1" || return 0
+  looked_at "$1" "test" "$2" "$3" "$4" && return 0
   local name="$1"
   local project="$2"
   local filter="$3"
@@ -139,8 +182,12 @@ expect_caught() {
     echo "FAIL  ${name}: REFUSED BY BUILD — the mutation was meant for a test; rewrite it so that it builds"
     echo "${output}" | grep -E "error (NU|MSB|CS|RS)[0-9]+" | head -3
     failures=$((failures + 1))
+  elif changed_nothing "${copy}"; then
+    # The test is green because nothing was mutated: the control is stale, the test is not accused.
+    echo "FAIL  ${name}: the mutation changed nothing — its pattern no longer matches the line it was written for"
+    failures=$((failures + 1))
   else
-    echo "FAIL  ${name}: nothing reacted to the mutation"
+    echo "FAIL  ${name}: no test caught the mutation"
     echo "${output}" | tail -6
     failures=$((failures + 1))
   fi
@@ -152,6 +199,7 @@ expect_caught() {
 # runs, or another error, means that the guard is not the one the script names.
 expect_refused() {
   in_shard "$1" || return 0
+  looked_at "$1" "build ($3)" "$2" "" "$5" && return 0
   local name="$1"
   local project="$2"
   local code="$3"
@@ -185,6 +233,7 @@ expect_refused() {
 # fails for another reason is not a proof.
 expect_command_caught() {
   in_shard "$1" || return 0
+  looked_at "$1" "command" "$2" "$4" "$3" && return 0
   local name="$1"
   local command="$2"
   local mutation="$3"
@@ -219,6 +268,7 @@ expect_command_caught() {
 # expect_pass <name> <project-file> <test-filter>
 expect_pass() {
   in_shard "$1" || return 0
+  looked_at "$1" "clean tree" "$2" "$3" "" && return 0
   local name="$1"
   local project="$2"
   local filter="$3"
@@ -242,6 +292,19 @@ expect_pass() {
   fi
 }
 
+if [ "${mode}" = "check" ]; then
+  # One copy for every control, under git: git says whether a mutation changed a file, and puts the copy back. The
+  # corpora are left out — no control touches them, and they are most of the bytes.
+  readonly CHECK_COPY="${WORK}/check"
+  mkdir -p "${CHECK_COPY}"
+  tar -C "${ROOT}" \
+    --exclude=bin --exclude=obj --exclude=artifacts --exclude=.git --exclude=tests/TestData/corpora \
+    -cf - . | tar -C "${CHECK_COPY}" -xf -
+  git -C "${CHECK_COPY}" init -q
+  git -C "${CHECK_COPY}" add -A -f
+  git -C "${CHECK_COPY}" -c user.name=check -c user.email=check@localhost commit -q -m "the tree before a mutation"
+  echo "=== mutation check: do the controls still change a file? ==="
+elif [ "${mode}" = "run" ]; then
 echo "=== mutation check (shard ${SHARD_INDEX}/${SHARD_COUNT}) ==="
 
 # 0. Pre-flight: the guards are green on the clean tree. When they are not, every mutation below would "fail" for
@@ -252,6 +315,7 @@ if ! ( cd "${preflight}" && dotnet test "${ARCHITECTURE_PROJECT}" \
   echo "ABORT the architecture tests do not pass on the clean tree — fix the environment first"
   echo "      (dotnet on the PATH, a writable DOTNET_CLI_HOME: ${DOTNET_CLI_HOME}, packages restorable)"
   exit 2
+fi
 fi
 
 # 1. A package version sneaks into a project file. Central package management refuses it at restore time (NU1008)
@@ -959,6 +1023,14 @@ expect_command_caught "a-tutorial-page-that-says-something-else" \
 expect_caught "ngram-dice-allocates-its-buffer" "${UNIT_PROJECT}" \
   "NgramDiceEquivalenceTests.A_comparison_allocates_nothing" \
   "sed -i 's|var buffer = stack;|Span<uint> buffer = new uint[stack.Length];|' src/Nordmann.LUI/LuiSimilarity.cs"
+
+# 31c. A control whose pattern is gone (issue #451): the line a control rewrites was changed, and its mutation changes nothing any
+#      more. The check of the controls has to say so and name the control — in seconds, before the long run says "no test
+#      caught it" about a test that was never asked.
+expect_command_caught "a-control-whose-pattern-is-gone" \
+  "bash tools/mutation-check.sh --check" \
+  "sed -i 's|var buffer = stack;|var buffer  = stack;|' src/Nordmann.LUI/LuiSimilarity.cs" \
+  "ngram-dice-allocates-its-buffer: the mutation changes nothing"
 
 # 32. A probe that does not name the iteration that allocated (issue #134): the report of a dirty
 #      window has to name the iteration and the amount. A report that says only "something
@@ -1984,5 +2056,9 @@ if [ "${mutations_run}" -eq 0 ]; then
   failures=$((failures + 1))
 fi
 
-echo "=== shard ${SHARD_INDEX}/${SHARD_COUNT}: ${mutations_run} of ${mutation_number} mutation(s), ${failures} failure(s) ==="
+case "${mode}" in
+  list) ;;
+  check) echo "=== ${mutations_run} control(s) looked at, ${failures} change(s) nothing ===" ;;
+  *) echo "=== shard ${SHARD_INDEX}/${SHARD_COUNT}: ${mutations_run} of ${mutation_number} mutation(s), ${failures} failure(s) ===" ;;
+esac
 exit "${failures}"
