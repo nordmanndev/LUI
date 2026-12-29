@@ -18,6 +18,14 @@ expect_command_caught "a-tutorial-page-that-says-something-else" \
   "sed -i 's|^1: vegan (120)\$|1: vegan (999)|' docs/tutorial/01-first-index.md" \
   "docs/tutorial/01-first-index.md"
 
+# A step of the tutorial that breaks a later one (issue #328): the pages share one file, app.db, and run in their
+# order. Step 2 makes a linked index with the name step 4 gives its embedded one — each page is right alone, and
+# step 4 fails on the file step 2 left. A check that runs every page on a file of its own does not see it.
+expect_command_caught "a-tutorial-step-that-breaks-a-later-one" \
+  "${PYTHON} tools/tutorial-check.py" \
+  "sed -i 's|\"recipe_titles\"|\"recipes\"|' docs/tutorial/02-your-own-data.md" \
+  "docs/tutorial/04-many-entries.md: the program of the page failed"
+
 # A control whose pattern is gone (issue #451): the line a control rewrites was changed, and its mutation changes nothing any
 # more. The check of the controls has to say so and name the control — in seconds, before the long run says "no test
 # caught it" about a test that was never asked.
