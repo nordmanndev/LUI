@@ -29,7 +29,9 @@
 #   --list    prints every control: its name, how it is caught, the project and the filter.
 #   --check   applies every mutation to one copy of the repository and builds nothing. A mutation that changes no
 #             file is a control whose pattern no longer matches its line — the code moved, the control did not. It
-#             takes seconds, and the CI runs it before the long run.
+#             takes seconds, and the CI runs it before the build. What it does not see: a control that changes
+#             more than one thing — two patterns, or a pattern and a new file — still changes a file when one of
+#             them went stale. The long run stays the proof.
 #
 # The architecture rules are mutated in the architecture project, the rules of
 # the library itself in the unit project — the fast one, because it needs no
@@ -80,6 +82,7 @@ readonly SHARD_INDEX="${BASH_REMATCH[1]}"
 readonly SHARD_COUNT="${BASH_REMATCH[2]}"
 mutation_number=0
 mutations_run=0
+checked=0
 
 # in_shard <name> — counts every mutation and says whether this run runs it. Every expectation calls it first, so
 # that the numbering is the same in every shard and every mutation runs in exactly one of them. `--only <name>` runs
@@ -135,11 +138,14 @@ looked_at() {
     check)
       if [ -n "$5" ]; then
         ( cd "${CHECK_COPY}" && eval "$5" ) >/dev/null 2>&1
-        if [ -z "$(git -C "${CHECK_COPY}" status --porcelain --ignored)" ]; then
+        # The declaration of a changed public API is left out: a control that writes it changes that file whatever
+        # its pattern does (declare_public_api), and a stale pattern would hide behind it.
+        if [ -z "$(git -C "${CHECK_COPY}" status --porcelain --ignored -- . ':(exclude)src/Nordmann.LUI/PublicAPI.Unshipped.txt')" ]; then
           echo "FAIL  $1: the mutation changes nothing — its pattern no longer matches the line it was written for"
           failures=$((failures + 1))
         fi
         git -C "${CHECK_COPY}" checkout -q -- . && git -C "${CHECK_COPY}" clean -fdxq
+        checked=$((checked + 1))
       fi
       return 0 ;;
   esac
@@ -149,7 +155,7 @@ looked_at() {
 # changed_nothing <copy> — true when the copy of a control equals the repository: its mutation did not change a file.
 # Asked only when a control failed, to say which of the two failures it is.
 changed_nothing() {
-  diff -rq -x bin -x obj -x artifacts -x .git -x TestResults "${ROOT}" "$1" >/dev/null 2>&1
+  diff -rq -x bin -x obj -x artifacts -x .git -x TestResults -x PublicAPI.Unshipped.txt "${ROOT}" "$1" >/dev/null 2>&1
 }
 
 # expect_caught <name> <project-file> <test-filter> <mutation-command>
@@ -218,6 +224,9 @@ expect_refused() {
     echo "FAIL  ${name}: refused by the build, but not with ${code} — the guard is not the one the script names"
     echo "${output}" | grep -E "error (NU|MSB|CS|RS)[0-9]+" | head -3
     failures=$((failures + 1))
+  elif changed_nothing "${copy}"; then
+    echo "FAIL  ${name}: the mutation changed nothing — its pattern no longer matches the line it was written for"
+    failures=$((failures + 1))
   else
     echo "FAIL  ${name}: the build accepted the mutation — the toolchain does not guard this rule"
     echo "${output}" | tail -6
@@ -250,6 +259,9 @@ expect_command_caught() {
   if [ "${status}" -eq 127 ]; then
     # The command does not exist — a broken script reports a green that proves nothing.
     echo "FAIL  ${name}: the command does not exist — the script is broken"
+    failures=$((failures + 1))
+  elif [ "${status}" -eq 0 ] && changed_nothing "${copy}"; then
+    echo "FAIL  ${name}: the mutation changed nothing — its pattern no longer matches the line it was written for"
     failures=$((failures + 1))
   elif [ "${status}" -eq 0 ]; then
     echo "FAIL  ${name}: the command accepted the mutation"
@@ -300,9 +312,14 @@ if [ "${mode}" = "check" ]; then
   tar -C "${ROOT}" \
     --exclude=bin --exclude=obj --exclude=artifacts --exclude=.git --exclude=tests/TestData/corpora \
     -cf - . | tar -C "${CHECK_COPY}" -xf -
-  git -C "${CHECK_COPY}" init -q
-  git -C "${CHECK_COPY}" add -A -f
-  git -C "${CHECK_COPY}" -c user.name=check -c user.email=check@localhost commit -q -m "the tree before a mutation"
+  # The copy has to be clean under git before the first control: a commit that failed (a signing key, a hook) leaves
+  # every file staged, and the check would call every control changed — a green that proves nothing.
+  git -C "${CHECK_COPY}" init -q \
+    && git -C "${CHECK_COPY}" add -A -f \
+    && git -C "${CHECK_COPY}" -c user.name=check -c user.email=check@localhost -c commit.gpgsign=false \
+         commit -q --no-verify -m "the tree before a mutation" \
+    && [ -z "$(git -C "${CHECK_COPY}" status --porcelain --ignored)" ] \
+    || { echo "ABORT the copy of the check could not be put under git — the check would call every control changed" >&2; exit 2; }
   echo "=== mutation check: do the controls still change a file? ==="
 elif [ "${mode}" = "run" ]; then
 echo "=== mutation check (shard ${SHARD_INDEX}/${SHARD_COUNT}) ==="
@@ -2058,7 +2075,7 @@ fi
 
 case "${mode}" in
   list) ;;
-  check) echo "=== ${mutations_run} control(s) looked at, ${failures} change(s) nothing ===" ;;
+  check) echo "=== ${checked} mutation(s) applied, ${failures} change(s) nothing ===" ;;
   *) echo "=== shard ${SHARD_INDEX}/${SHARD_COUNT}: ${mutations_run} of ${mutation_number} mutation(s), ${failures} failure(s) ===" ;;
 esac
 exit "${failures}"
