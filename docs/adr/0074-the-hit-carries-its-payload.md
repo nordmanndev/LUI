@@ -17,7 +17,7 @@
   - `src/Nordmann.LUI/LuiPayloadCheck.cs`, `src/Nordmann.LUI/LuiUnreadablePayload.cs` — the report
   - `src/Nordmann.LUI/Schema/IndexDescription.cs`, `src/Nordmann.LUI/LuiLinkedIndexBuilderOfPayload.cs`, `src/Nordmann.LUI/LuiCatalog.cs` — the type a map builds, for the message
   - `docs/api.md`, `docs/testing.md`, `CHANGELOG.md`, `docs/adr/README.md`, `docs/adr/0035-the-index-knows-no-types.md`, `docs/adr/0044-the-typed-view-over-the-untyped-index.md`
-  - `tests/Nordmann.LUI.Integration.Tests/Querying/HitPayloadTests.cs`, `tests/Nordmann.LUI.Integration.Tests/Maintenance/CheckPayloadsTests.cs`, `tests/Nordmann.LUI.Architecture.Tests/PublicApiShapeTests.cs`, `tools/mutation-check.sh` — the rules and the guards of the shape
+  - `tests/Nordmann.LUI.Integration.Tests/Querying/HitPayloadTests.cs`, `tests/Nordmann.LUI.Integration.Tests/Maintenance/CheckPayloadsTests.cs`, `tests/Nordmann.LUI.Architecture.Tests/Code/PublicApiResultTests.cs`, `tools/mutation-check.sh` — the rules and the guards of the shape
 - **Issue:** [#262](https://github.com/nordmanndev/LUI/issues/262), part of the epic of 0.4.0 ([#258](https://github.com/nordmanndev/LUI/issues/258))
 
 ## Context

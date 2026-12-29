@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 using Nordmann.LUI.Testing;
 using Shouldly;
 
-namespace Nordmann.LUI.Architecture.Tests;
+namespace Nordmann.LUI.Architecture.Tests.Code;
 
 /// <summary>
 /// The rules of the sample's client (PR-011, ADR-0027) that must not depend on someone remembering them: the page is plain ES

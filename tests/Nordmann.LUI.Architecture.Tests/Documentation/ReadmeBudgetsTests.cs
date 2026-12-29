@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 using Nordmann.LUI.Testing;
 using Shouldly;
 
-namespace Nordmann.LUI.Architecture.Tests;
+namespace Nordmann.LUI.Architecture.Tests.Documentation;
 
 /// <summary>
 /// The budget table of the README is the promise a reader checks — and a promise that is copied by hand drifts

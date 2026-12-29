@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 using Nordmann.LUI.Testing;
 using Shouldly;
 
-namespace Nordmann.LUI.Architecture.Tests;
+namespace Nordmann.LUI.Architecture.Tests.Documentation;
 
 /// <summary>
 /// The map of the tests (<c>docs/testing.md</c>) says for every folder of tests what its tests prove. A map that rots

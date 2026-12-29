@@ -29,7 +29,7 @@
     `src/Nordmann.LUI/Schema/KeyCodec.cs`, `src/Nordmann.LUI/Schema/KeyTypes.cs`, `src/Nordmann.LUI/Schema/Meta.cs`, `src/Nordmann.LUI/Schema/LinkedSource.cs`,
     `src/Nordmann.LUI/Indexes/IndexStore.cs`, `src/Nordmann.LUI/Indexes/LinkedIndex.cs` — the key types and the LUI format version (#270)
   - `docs/api.md`, `docs/testing.md`, `CHANGELOG.md`, `docs/adr/README.md`
-  - `tests/Nordmann.LUI.Architecture.Tests/PublicApiShapeTests.cs` — the guard of the shape of the typed handles
+  - `tests/Nordmann.LUI.Architecture.Tests/Code/PublicApiHandleTests.cs` — the guard of the shape of the typed handles
 - **Issue:** [#261](https://github.com/nordmanndev/LUI/issues/261), part of the epic of 0.4.0 ([#258](https://github.com/nordmanndev/LUI/issues/258)); [#269](https://github.com/nordmanndev/LUI/issues/269) (payloads, the sections 10 to 14 below),
   #270 (key types and the LUI format version, the sections 15 and 16 below) and #268 (the removal of the old calls) add their parts to this record
 

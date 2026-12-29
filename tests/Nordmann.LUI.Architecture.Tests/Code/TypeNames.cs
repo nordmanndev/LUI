@@ -1,4 +1,4 @@
-namespace Nordmann.LUI.Architecture.Tests;
+namespace Nordmann.LUI.Architecture.Tests.Code;
 
 /// <summary>
 /// The name of a type as the documents write it: without the arity that the runtime appends to a generic type

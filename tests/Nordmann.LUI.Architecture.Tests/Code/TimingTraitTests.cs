@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 using Nordmann.LUI.Testing;
 using Shouldly;
 
-namespace Nordmann.LUI.Architecture.Tests;
+namespace Nordmann.LUI.Architecture.Tests.Code;
 
 /// <summary>
 /// A test whose verdict depends on the clock carries the trait <c>Category=Timing</c> (issue #78). On a loaded runner such a

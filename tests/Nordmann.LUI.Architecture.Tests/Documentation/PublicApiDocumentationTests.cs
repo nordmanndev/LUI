@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 using Nordmann.LUI.Testing;
 using Shouldly;
 
-namespace Nordmann.LUI.Architecture.Tests;
+namespace Nordmann.LUI.Architecture.Tests.Documentation;
 
 /// <summary>
 /// The public API has a page of its own — <c>docs/api.md</c> — and this test holds it up (ADR-0038). A page that is

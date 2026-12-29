@@ -2,7 +2,7 @@ using System.Globalization;
 using Nordmann.LUI.Testing;
 using Shouldly;
 
-namespace Nordmann.LUI.Architecture.Tests;
+namespace Nordmann.LUI.Architecture.Tests.Documentation;
 
 /// <summary>
 /// The records of the decisions name the files they are about, in the list of the affected files. A

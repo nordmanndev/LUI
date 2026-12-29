@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The architecture tests have four folders** (#455): `Code`, `Documentation`, `Build` and `History`.
+  `PublicApiShapeTests` (1,500 lines) is four files by theme. No test changed its name or its body.
 - **The controls of the mutation check live in one file per theme** (#454): `tools/mutations` holds twenty files — the
   repository, the public API, a linked index, the typo tolerance and so on — and `tools/mutation-check.sh` is the runner
   that reads them. No control changed what it mutates or what catches it. One control is new (the

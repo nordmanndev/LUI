@@ -20,7 +20,7 @@
     `Create` and `Sync()` build a damaged search index anew), `README.md` (the dependencies)
   - `Directory.Packages.props`, `src/Nordmann.LUI/Nordmann.LUI.csproj`, `.github/dependabot.yml` (`System.IO.Hashing`)
   - `tests/Nordmann.LUI.Integration.Tests/Linked/LinkedUnchangedRowsTests.cs` (new), `tests/Nordmann.LUI.Integration.Tests/Catalog/FormatVersionTests.cs`,
-    `SchemaCounterTests.cs`, `tests/Nordmann.LUI.Architecture.Tests/RepositoryLayoutTests.cs`, `LtsLineTests.cs`
+    `SchemaCounterTests.cs`, `tests/Nordmann.LUI.Architecture.Tests/Build/RepositoryLayoutTests.cs`, `LtsLineTests.cs`
   - `tests/Nordmann.LUI.Integration.Tests/Maintenance/MaintenanceByNameTests.cs`, `docs/adr/0076-maintenance-works-by-name.md`
   - `tools/mutation-check.sh`, `docs/api.md`, `docs/testing.md`, `docs/benchmarks.md`, `CHANGELOG.md`, `docs/adr/README.md`
 - **Issues:** [#298](https://github.com/nordmanndev/LUI/issues/298) (the second part: the sync), [#316](https://github.com/nordmanndev/LUI/issues/316) (the names)

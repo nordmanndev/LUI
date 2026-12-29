@@ -2,7 +2,7 @@ using System.Globalization;
 using Nordmann.LUI.Testing;
 using Shouldly;
 
-namespace Nordmann.LUI.Architecture.Tests;
+namespace Nordmann.LUI.Architecture.Tests.Documentation;
 
 /// <summary>
 /// The index of the records of the decisions (<c>docs/adr/README.md</c>) is written by hand, and a

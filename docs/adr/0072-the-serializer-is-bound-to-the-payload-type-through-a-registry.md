@@ -16,7 +16,7 @@
   - `src/Nordmann.LUI/LuiCatalog.cs`, `src/Nordmann.LUI/LuiIndexDefinitionBase.cs`, `src/Nordmann.LUI/LuiIndexDefinitionOfKeyAndPayload.cs`, `src/Nordmann.LUI/LuiEmbeddedIndexOfKeyAndPayload.cs` — the lookup at `Create` and `Index`, once per runtime
   - `src/Nordmann.LUI/Indexes/IndexStore.cs`, `src/Nordmann.LUI/LuiDefinitionMismatchException.cs`, `src/Nordmann.LUI/Indexes/IndexRuntimes.cs`, `src/Nordmann.LUI/Indexes/EmbeddedIndex.cs` — the comparison and the message, the codec in the runtime
   - `docs/api.md`, `docs/testing.md`, `CHANGELOG.md`, `docs/adr/README.md`, `docs/adr/0035-the-index-knows-no-types.md`
-  - `tests/Nordmann.LUI.Architecture.Tests/PublicApiShapeTests.cs`, `tools/mutation-check.sh` — the shape of the registry and the guard of the retired names
+  - `tests/Nordmann.LUI.Architecture.Tests/Code/PublicApiHandleTests.cs`, `tools/mutation-check.sh` — the shape of the registry and the guard of the retired names
 - **Issue:** [#260](https://github.com/nordmanndev/LUI/issues/260), part of the epic of 0.4.0 ([#258](https://github.com/nordmanndev/LUI/issues/258))
 
 ## Context

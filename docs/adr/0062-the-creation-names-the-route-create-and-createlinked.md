@@ -10,7 +10,7 @@
   - `LuiCatalog.Create` — creates an **embedded** index; `LuiCatalog.CreateLinked` — creates a **linked** index. The
     linked overload of `Create` is gone
   - `docs/api.md`, `docs/tutorial/02-your-own-data.md`, `docs/tutorial/03-the-payload.md`, `README.md`
-  - `tests/Nordmann.LUI.Architecture.Tests/PublicApiShapeTests.cs` — the guard
+  - `tests/Nordmann.LUI.Architecture.Tests/Code/PublicApiHandleTests.cs` — the guard
   - `CHANGELOG.md` — the migration note
 - **Issue:** #145 (epic #117, and the point A.3 of epic #39)
 
