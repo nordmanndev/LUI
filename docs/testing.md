@@ -421,6 +421,8 @@ dotnet test Nordmann.LUI.slnx --filter "Category!=Timing"
 (cd samples/Lui.Sample && npm test)
 
 # the mutation check — all of it, one shard of it, or the one mutation you are writing
+bash tools/mutation-check.sh --check   # seconds: does every control still change a file?
+bash tools/mutation-check.sh --list    # every control: name, how it is caught, project, filter
 bash tools/mutation-check.sh
 bash tools/mutation-check.sh --shard 2/4
 bash tools/mutation-check.sh --only the-provider-retries-for-thirty-seconds

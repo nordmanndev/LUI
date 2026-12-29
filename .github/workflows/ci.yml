@@ -142,6 +142,11 @@ jobs:
             exit 1
           fi
 
+      # Every control of the mutation check still changes a file (issue #451): a control whose pattern no longer matches
+      # its line is named here, in seconds — the long run would only say that no test caught it.
+      - name: The controls of the mutation check still match
+        run: bash tools/mutation-check.sh --check
+
       - uses: ./.github/actions/setup
 
       - name: Build
