@@ -192,6 +192,6 @@ map is a guard, not a document. What changed is what it holds:
 - the sentence on a single file is the comment of its class, and the guard holds that every test file has one, above
   the class that carries the name of the file;
 - the question "which test proves ADR-0012?" is answered by a search for the number in the comments of the test
-  classes, which name the decision or the issue they hold up.
+  classes, which name the decision or the issue they hold up, where there is one.
 
 The sentences above that speak of a row per file stay as written.

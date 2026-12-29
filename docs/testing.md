@@ -69,7 +69,7 @@ The switches of the environment, all of them off in an ordinary run:
 | **A test that cannot run is skipped with a reason**, never green. | ADR-0051, ADR-0058 |
 | **A measurement is never a test of behaviour.** | ADR-0058 |
 | **A time is asserted by its order of magnitude**, never by its milliseconds, and a test whose verdict depends on the clock carries `[Trait("Category", "Timing")]`. A test waits for the event it needs, not for a fixed window. | ADR-0050 |
-| **A test names the rule it holds up** — the decision or the issue — in the comment of its class. The way from a decision to its tests is a search: `grep -rl "ADR-0012" tests samples`. | ADR-0019 |
+| **A test names the rule it holds up** — the decision or the issue, where there is one — in the comment of its class. The way from a decision to its tests is a search: `grep -rl --include='*.cs' "ADR-0012" tests samples`. | ADR-0019 |
 | **A change to a rule comes with a change to its test**, and a new guard comes with a control that shows it red. | `CONTRIBUTING.md`, ADR-0019 |
 
 ## Unit tests
@@ -271,8 +271,8 @@ it: `--check` names it, and its pattern is repaired in the same pull request.
 
 The gates of a pull request are in [`ci.yml`](../.github/workflows/ci.yml). Every job that builds sets itself up the same way
 ([`.github/actions/setup`](../.github/actions/setup/action.yml): the SDK of [`global.json`](../global.json), the restore
-in locked mode — ADR-0088), names its image, has a timeout, and stops a test that hangs for ten minutes with a dump
-(ADR-0047, `WorkflowRulesTests`).
+in locked mode — ADR-0088), and every job names its image and has a timeout; a `dotnet test` step of a
+workflow stops a test that hangs for ten minutes with a dump (ADR-0047, `WorkflowRulesTests`).
 
 | Lane | What it runs | What it is there for |
 |---|---|---|
