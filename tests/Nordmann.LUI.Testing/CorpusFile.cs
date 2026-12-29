@@ -45,7 +45,7 @@ public sealed class CorpusFile
     /// <summary>
     /// The names of the corpora of the repository — the file name is the identity of a corpus, there is no manifest.
     /// </summary>
-    public static IReadOnlyList<string> Names { get; } = ["words.txt", "places.tsv", "movies.tsv", "wiki-titles.tsv"];
+    public static IReadOnlyList<string> Names { get; } = ["words.txt", "wiki-titles.tsv"];
 
     private CorpusFile(
         string name,

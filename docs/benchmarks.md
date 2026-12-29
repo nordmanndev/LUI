@@ -97,15 +97,13 @@ after they were measured (ADR-0010, ADR-0020): a **loosening**, written down as 
 ## The corpora
 
 The corpus of a measurement is a **file in the repository** (ADR-0059), not something that is generated at the
-start of a run. The file name is the identity; there is no manifest. Four files, gzip-compressed, in
+start of a run. The file name is the identity; there is no manifest. Two files, gzip-compressed, in
 [`tests/TestData/corpora/`](../tests/TestData/corpora):
 
 | File | Entries | Format | Kind | Source | Licence | Snapshot |
 |---|---:|---|---|---|---|---|
 | [`words.txt.gz`](../tests/TestData/corpora/words.txt.gz) | 1,908,798 | `text⇥weight` | single words | [`kkrypt0nn/wordlists`](https://github.com/kkrypt0nn/wordlists), `wordlists/languages/german.txt` | none stated by the repository for the lists it gathers itself — the owner accepted that | 2026-11-12 |
-| [`places.tsv.gz`](../tests/TestData/corpora/places.tsv.gz) | 5,779,011 | `text⇥weight⇥context` | titles | [`download.geonames.org/export/dump/`](https://download.geonames.org/export/dump/) — `allCountries.txt`, `countryInfo.txt`, `admin1CodesASCII.txt`, `admin2Codes.txt` | **CC BY 4.0** | 2026-11-12 |
-| [`movies.tsv.gz`](../tests/TestData/corpora/movies.tsv.gz) | 652,001 | `text⇥weight` | titles | [`datasets.imdbws.com`](https://datasets.imdbws.com/#help) — `title.basics.tsv`, `title.ratings.tsv` | the **non-commercial** IMDb datasets | 2026-11-12 |
-| [`wiki-titles.tsv.gz`](../tests/TestData/corpora/wiki-titles.tsv.gz) | 5,167,623 | `text⇥weight` | titles | [`dumps.wikimedia.org`](https://dumps.wikimedia.org/dewiki/latest/dewiki-latest-all-titles.gz) | **CC BY-SA 4.0** + GFDL | 2026-11-12 |
+| [`wiki-titles.tsv.gz`](../tests/TestData/corpora/wiki-titles.tsv.gz) | 1,000,000 (the first of the 5,167,623 of the source) | `text⇥weight` | titles | [`dumps.wikimedia.org`](https://dumps.wikimedia.org/dewiki/latest/dewiki-latest-all-titles.gz) | **CC BY-SA 4.0** + GFDL | 2026-11-12 |
 
 Three rules hold for every corpus:
 
@@ -117,8 +115,8 @@ Three rules hold for every corpus:
 - **The order of the entries is the SHA-256 of their text.** A **prefix is therefore always a representative sample**,
   never the alphabetically first *n* — that was the bug of the old generator, whose prefix of 200,000 entries held
   nothing but the letters a to f.
-- **The weight belongs to the file.** The places carry their population, the films their votes; the words and the
-  Wikipedia titles carry the derived weight of their text, `1 + floor(9999 · (1 − u)³)` with `u` the first four bytes
+- **The weight belongs to the file.** A file with a weight column carries its own weight (and, in a third column, a
+  context that is not indexed); the words and the Wikipedia titles carry the derived weight of their text, `1 + floor(9999 · (1 − u)³)` with `u` the first four bytes
   of the SHA-256, computed in exact integer arithmetic.
 
 The **budgets** name the corpus of each target
@@ -135,7 +133,14 @@ list of all `.de` domains: DENIC hands out no zone files to third parties. The r
 level:** *Müller is rank 1 in Germany* says nothing about a person and is published; *Sven Liebscher, M, DE* is a person
 and is not.
 
-**Rebuild them.** [`tools/make-corpora.py`](../tools/make-corpora.py) writes the four files: it fetches the sources
+**Two corpora, not four** (issue #457). The places of GeoNames (5,779,011) and the film titles of IMDb (652,001) were
+in the repository until 2026-12-29: one unit test read each of them and no budget, benchmark or measurement did, for
+90 MB of every checkout. The titles of the Wikipedia are cut to their first million in the order of the hash — the
+budget of the file size reads a million, the benchmarks 200,000, and a prefix of the whole file and the cut file are
+the same entries. The checkout carries 26 MB of corpora instead of 155 MB; the files of before are in the history of
+the repository.
+
+**Rebuild them.** [`tools/make-corpora.py`](../tools/make-corpora.py) writes the two files: it fetches the sources
 if they are missing, sorts the entries by the hash of their text, and writes the header of each file. The count in the
 header is the count of the file — the builder counts the entries while it streams them.
 

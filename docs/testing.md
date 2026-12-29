@@ -356,9 +356,7 @@ a single file proves is the comment of its class — the guard holds that every 
 | [`wordlist/edge-cases.txt`](../tests/TestData/wordlist/edge-cases.txt) | the characters a stride does not reach: umlauts, ß, accents, ligatures, decomposed forms |
 | [`golden/embedded-schema.txt`](../tests/TestData/golden/embedded-schema.txt) | the schema of an embedded index |
 | [`corpora/words.txt.gz`](../tests/TestData/corpora/words.txt.gz) | 1,908,798 German words with a derived weight (ADR-0059) |
-| [`corpora/wiki-titles.tsv.gz`](../tests/TestData/corpora/wiki-titles.tsv.gz) | 5,167,623 titles of the German Wikipedia |
-| [`corpora/places.tsv.gz`](../tests/TestData/corpora/places.tsv.gz) | 5,779,011 places of the world |
-| [`corpora/movies.tsv.gz`](../tests/TestData/corpora/movies.tsv.gz) | 652,001 film titles |
+| [`corpora/wiki-titles.tsv.gz`](../tests/TestData/corpora/wiki-titles.tsv.gz) | the first 1,000,000 of the 5,167,623 titles of the German Wikipedia, in the order of their hash |
 
 The whole German word list (685,829 words) is not in the repository.
 [`tools/fetch-wordlist.sh`](../tools/fetch-wordlist.sh) puts it into `artifacts/wordlist/` and counts its lines: a lane
