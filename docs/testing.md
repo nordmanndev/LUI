@@ -218,23 +218,32 @@ repository, breaks one rule on purpose — one `sed` over one line, mostly — a
 
 ```bash
 bash tools/mutation-check.sh --only <name>   # the one control you are writing
+bash tools/mutation-check.sh --check         # does every mutation still change a file? Seconds, nothing is built
+bash tools/mutation-check.sh --list          # every control: its name, how it is caught, its project, its filter
 bash tools/mutation-check.sh --shard 2/4     # every fourth control, as one job of the CI
 bash tools/mutation-check.sh                 # all of them
 ```
+
+**A control goes stale silently.** Its mutation is a pattern over a line of the code; when the line changes, the
+pattern matches nothing, the mutation changes nothing and the control proves nothing. `--check` applies every mutation
+to one copy of the repository and names the ones that change no file; the CI runs it before the build. It does not see
+a control that changes more than one thing — two patterns, or a pattern and a new file — of which one went stale: the
+long run stays the proof.
 
 **How to read a line.**
 
 | The line | It means | What to do |
 |---|---|---|
 | `PASS  <name>: CAUGHT BY TEST` | the guard bites | nothing |
-| `FAIL  <name>: nothing reacted to the mutation` | the test stayed green — or the mutation no longer matches its line and changed nothing | look at the line the control rewrites: if it moved, repair the pattern; if not, the test does not hold the rule |
+| `FAIL  <name>: the mutation changed nothing — …` | the pattern of the control no longer matches the line it was written for | repair the pattern |
+| `FAIL  <name>: no test caught the mutation` | the mutation was applied and the test stayed green | the test does not hold the rule: repair the test |
 | `FAIL  <name>: REFUSED BY BUILD` | the mutation does not compile, so the test never ran | rewrite the mutation so that it builds |
 | `FAIL  <name>: the filter matches no test — the script is broken` | the test was renamed or removed | repair the filter |
 
 **How to write a control.** Write the test, see it green. Break the rule in the source by hand, see the test red, and
 note the smallest change that did it. Put that change into a control beside the ones of its subject, with a comment that
 says which rule it breaks, and run it with `--only`. A change to a line that a control rewrites takes the control with
-it: repair its pattern in the same pull request.
+it: `--check` names it, and its pattern is repaired in the same pull request.
 
 ## A new test
 
@@ -267,7 +276,7 @@ in locked mode — ADR-0088), names its image, has a timeout, and stops a test t
 |---|---|---|
 | static-analysis | `dotnet format --verify-no-changes`, then the build with the analyzers | required; a red job names a rule, not a test |
 | dependency-scan | `dotnet list package --vulnerable --include-transitive` | required; a package with a known vulnerability fails the pull request |
-| build-and-test | unit, architecture, integration, the sample and its client — in the zone `Asia/Kolkata` and the locale `de_DE.UTF-8` | required; the whole tree, on a machine whose zone and locale the tests must not depend on |
+| build-and-test | the check of the controls (`--check`), then unit, architecture, integration, the sample and its client — in the zone `Asia/Kolkata` and the locale `de_DE.UTF-8` | required; the whole tree, on a machine whose zone and locale the tests must not depend on |
 | Workflows · actionlint | every workflow | a mistake in the workflow of the release is found on the pull request (ADR-0048) |
 | The normalisation parity over the whole word list | the two tests that need the 685,829 words, after the fetch | the normalisation exists twice, as SQL and as C#, and the two have to agree (ADR-0005) |
 | The guards bite | the mutation check in four shards, and one job that waits for the four | a green test proves nothing until it has been seen red (ADR-0019) |
