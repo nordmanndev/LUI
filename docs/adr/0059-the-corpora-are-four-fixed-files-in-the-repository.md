@@ -14,7 +14,7 @@
 - **Affects:**
   - `tests/TestData/corpora/` (new) — the four corpus files, gzip-compressed
   - `tests/Nordmann.LUI.Testing/CorpusFile.cs` (new), `Corpus.cs`, `TestFiles.cs`
-  - `tests/Nordmann.LUI.Unit.Tests/Corpora/CorpusFileTests.cs` (new)
+  - `tests/Nordmann.LUI.Unit.Tests/Testing/CorpusFileTests.cs` (new)
   - `tests/Nordmann.LUI.Performance.Tests/` — the six measurement files, `PerformanceScenario.cs`,
     `performance.scenario.json`
   - `benchmarks/Nordmann.LUI.Benchmarks/` — the fixture measures the same files as the budgets

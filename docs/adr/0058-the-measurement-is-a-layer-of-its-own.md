@@ -10,7 +10,7 @@
   - `tests/Nordmann.LUI.Performance.Tests/` (new) — the six files that read the clock, and the scenario file
   - `tests/Nordmann.LUI.Testing/PerformanceBudget.cs`, `BudgetMachine.cs` (moved from the integration layer),
     `BudgetTargetMissedException.cs`, `FullWordListFactAttribute.cs` (new)
-  - `tests/Nordmann.LUI.Unit.Tests/Budgets/BudgetMachineTests.cs` (moved from the integration layer)
+  - `tests/Nordmann.LUI.Unit.Tests/Testing/BudgetMachineTests.cs` (moved from the integration layer)
   - `tests/Nordmann.LUI.Architecture.Tests/Documentation/TestLandscapeTests.cs`, `tests/Nordmann.LUI.Architecture.Tests/Code/TimingTraitTests.cs`
   - `src/Nordmann.LUI/Nordmann.LUI.csproj` — the fifth `InternalsVisibleTo` (the measurement layer reads the internals
     of the library; no public member, no dependency and no file of `src/` changes)
