@@ -56,10 +56,12 @@ public sealed class TestLandscapeTests
 
     /// <summary>
     /// The comment of a test class: a summary that ends right above the class — more lines of <c>///</c> and attributes
-    /// may stand between them. A summary above a method or a field is not the one of the class.
+    /// may stand between them. A summary above a method or a field is not the one of the class, and the class is the
+    /// one that carries the name of the file: a commented helper beside it — a JSON context, a probe — says nothing
+    /// about the tests (review of pull request 460).
     /// </summary>
     private static readonly Regex ClassComment = new(
-        @"</summary>\s*(?:///[^\n]*\s*)*(?:\[[^\n]*\]\s*)*public\s+(?:sealed\s+|static\s+|abstract\s+|partial\s+)*class\b",
+        @"</summary>\s*(?:///[^\n]*\s*)*(?:\[[^\n]*\]\s*)*public\s+(?:sealed\s+|static\s+|abstract\s+|partial\s+)*class\s+(?<name>\w+)",
         RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
         TimeSpan.FromSeconds(1));
 
@@ -127,13 +129,15 @@ public sealed class TestLandscapeTests
     {
         // issue #452: the map has a row per folder, so the sentence on a file lives in the file — above its class
         var silent = TestFiles()
-            .Where(file => !ClassComment.IsMatch(File.ReadAllText(Path.Combine(Repository.RootPath, file.Folder, file.File))))
+            .Where(file => !ClassComment
+                .Matches(File.ReadAllText(Path.Combine(Repository.RootPath, file.Folder, file.File)))
+                .Any(match => string.Equals(match.Groups["name"].Value, Path.GetFileNameWithoutExtension(file.File), StringComparison.Ordinal)))
             .Select(file => $"{file.Folder}/{file.File}")
             .OrderBy(name => name, StringComparer.Ordinal)
             .ToArray();
 
         silent.ShouldBeEmpty(
-            "Every test file says what it proves in a comment (/// <summary>) above its class: the map lists folders, not files.");
+            "Every test file says what it proves in a comment (/// <summary>) above the class that carries its name: the map lists folders, not files.");
     }
 
     [Fact]

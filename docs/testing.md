@@ -69,6 +69,7 @@ The switches of the environment, all of them off in an ordinary run:
 | **A test that cannot run is skipped with a reason**, never green. | ADR-0051, ADR-0058 |
 | **A measurement is never a test of behaviour.** | ADR-0058 |
 | **A time is asserted by its order of magnitude**, never by its milliseconds, and a test whose verdict depends on the clock carries `[Trait("Category", "Timing")]`. A test waits for the event it needs, not for a fixed window. | ADR-0050 |
+| **A test names the rule it holds up** — the decision or the issue — in the comment of its class. The way from a decision to its tests is a search: `grep -rl "ADR-0012" tests samples`. | ADR-0019 |
 | **A change to a rule comes with a change to its test**, and a new guard comes with a control that shows it red. | `CONTRIBUTING.md`, ADR-0019 |
 
 ## Unit tests
@@ -78,7 +79,8 @@ makes the rule cheap to check and its failure exact — one sentence, one pair o
 
 **What belongs here.** The search form of a text, the word starts, the four similarity measures, the keys and their
 codec, the payload registry, the ranking, the expression of a multi-word query. A unit test that names a database
-(`LuiCatalog`, `TestDatabase`, SQLite) fails the build: it belongs to the integration tests.
+(`LuiCatalog`, `TestDatabase`, SQLite) fails an architecture test: it belongs to the integration tests. `Support/`
+holds what the tests of several subjects share (`CleanWindow`, the probe).
 
 **The oracle.** LUI has similarity measures of its own. Each is compared with the library it replaces
 (`F23.StringSimilarity`) for known pairs, ten thousand random pairs and the lengths 0 to 12, without a tolerance
@@ -234,10 +236,10 @@ long run stays the proof.
 
 | The line | It means | What to do |
 |---|---|---|
-| `PASS  <name>: CAUGHT BY TEST` | the guard bites | nothing |
+| `PASS  <name>: CAUGHT BY TEST`, `CAUGHT BY THE COMMAND`, `REFUSED BY BUILD (<code>)` | the guard bites, in the way the control names | nothing |
 | `FAIL  <name>: the mutation changed nothing — …` | the pattern of the control no longer matches the line it was written for | repair the pattern |
 | `FAIL  <name>: no test caught the mutation` | the mutation was applied and the test stayed green | the test does not hold the rule: repair the test |
-| `FAIL  <name>: REFUSED BY BUILD` | the mutation does not compile, so the test never ran | rewrite the mutation so that it builds |
+| `FAIL  <name>: REFUSED BY BUILD — …` | the mutation does not compile, so the test never ran | rewrite the mutation so that it builds |
 | `FAIL  <name>: the filter matches no test — the script is broken` | the test was renamed or removed | repair the filter |
 
 **How to write a control.** Write the test, see it green. Break the rule in the source by hand, see the test red, and
@@ -267,7 +269,7 @@ it: `--check` names it, and its pattern is repaired in the same pull request.
 
 ## The lanes of the CI
 
-The gates of a pull request are in [`ci.yml`](../.github/workflows/ci.yml). Every job sets itself up the same way
+The gates of a pull request are in [`ci.yml`](../.github/workflows/ci.yml). Every job that builds sets itself up the same way
 ([`.github/actions/setup`](../.github/actions/setup/action.yml): the SDK of [`global.json`](../global.json), the restore
 in locked mode — ADR-0088), names its image, has a timeout, and stops a test that hangs for ten minutes with a dump
 (ADR-0047, `WorkflowRulesTests`).

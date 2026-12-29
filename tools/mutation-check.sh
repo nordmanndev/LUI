@@ -429,10 +429,11 @@ expect_caught "map-row-names-another-layer" "${ARCHITECTURE_PROJECT}" \
   "sed -i 's#^\(| \[\`Lui.Sample.Tests\`\]([^)]*) | \)Sample |#\1Integration |#' docs/testing.md"
 
 # 13e2. A test file whose class has no comment (issue #452): the map lists folders, so the sentence on what a file proves is
-#       the comment of its class — a file without one is a test nobody can place.
+#       the comment of its class — a file without one is a test nobody can place. A commented helper beside the class
+#       does not speak for it (review of pull request 460).
 expect_caught "test-file-without-a-comment" "${ARCHITECTURE_PROJECT}" \
   "Every_test_file_says_in_the_comment_of_its_class_what_it_proves" \
-  "printf 'namespace Nordmann.LUI.Unit.Tests.Text;\n\npublic sealed class SilentTests\n{\n    [Fact]\n    public void A_test()\n    {\n    }\n}\n' > tests/Nordmann.LUI.Unit.Tests/Text/SilentTests.cs"
+  "printf 'namespace Nordmann.LUI.Unit.Tests.Text;\n\n/// <summary>A helper of the tests.</summary>\npublic sealed class SilentHelper\n{\n}\n\npublic sealed class SilentTests\n{\n    [Fact]\n    public void A_test()\n    {\n    }\n}\n' > tests/Nordmann.LUI.Unit.Tests/Text/SilentTests.cs"
 
 # 13f. A test project the map has no layer for (issue #89): a fixed list of projects did not see a new one at all.
 expect_caught "test-project-without-a-layer" "${ARCHITECTURE_PROJECT}" \
