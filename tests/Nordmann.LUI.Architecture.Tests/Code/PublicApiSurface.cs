@@ -1,7 +1,4 @@
 using System.Reflection;
-using Microsoft.Extensions.DependencyInjection;
-using NetArchTest.Rules;
-using Nordmann.LUI.Testing;
 using Shouldly;
 using TestResult = NetArchTest.Rules.TestResult;
 

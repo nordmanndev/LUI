@@ -4,13 +4,13 @@ using NetArchTest.Rules;
 using Nordmann.LUI.Testing;
 using Shouldly;
 using static Nordmann.LUI.Architecture.Tests.Code.PublicApiSurface;
-using TestResult = NetArchTest.Rules.TestResult;
 
 namespace Nordmann.LUI.Architecture.Tests.Code;
 
 /// <summary>
 /// What the library depends on and what it lets through its public API (ADR-0016, ADR-0018): no web stack, no
-/// <c>Task</c> the caller never had to await, one namespace for the consumer, no type of the application in the index layer.
+/// <c>Task</c> the caller never had to await, one namespace for the consumer, no type of the application in the index layer —
+/// and, behind the API, a read path whose statements are prepared (ADR-0067).
 /// </summary>
 public sealed class PublicApiBoundaryTests
 {

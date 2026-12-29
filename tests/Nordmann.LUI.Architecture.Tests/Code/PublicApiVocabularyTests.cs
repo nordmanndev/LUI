@@ -1,15 +1,10 @@
-using System.Reflection;
-using Microsoft.Extensions.DependencyInjection;
-using NetArchTest.Rules;
-using Nordmann.LUI.Testing;
 using Shouldly;
 using static Nordmann.LUI.Architecture.Tests.Code.PublicApiSurface;
-using TestResult = NetArchTest.Rules.TestResult;
 
 namespace Nordmann.LUI.Architecture.Tests.Code;
 
 /// <summary>
-/// The words of the public API (ADR-0014): the content sources are called <c>Embedded</c> and <c>Linked</c>, the
+/// The words of the public API (ADR-0023): the content sources are called <c>Embedded</c> and <c>Linked</c>, the
 /// retired word is on no name a consumer can see — and the guard that reads the names reads the public surface and only that.
 /// </summary>
 public sealed class PublicApiVocabularyTests

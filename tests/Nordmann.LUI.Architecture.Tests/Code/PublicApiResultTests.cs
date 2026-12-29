@@ -1,15 +1,11 @@
 using System.Reflection;
-using Microsoft.Extensions.DependencyInjection;
-using NetArchTest.Rules;
-using Nordmann.LUI.Testing;
 using Shouldly;
 using static Nordmann.LUI.Architecture.Tests.Code.PublicApiSurface;
-using TestResult = NetArchTest.Rules.TestResult;
 
 namespace Nordmann.LUI.Architecture.Tests.Code;
 
 /// <summary>
-/// What the public API hands out and takes in (ADR-0016): results, options, reports and exceptions are sealed, have
+/// What the public API hands out and takes in (ADR-0013): results, options, reports and exceptions are sealed, have
 /// named members, and nothing of them is changed after it was made.
 /// </summary>
 public sealed class PublicApiResultTests

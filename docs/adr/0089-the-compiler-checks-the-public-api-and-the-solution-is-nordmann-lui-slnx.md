@@ -12,7 +12,7 @@
     `src/Nordmann.LUI.Hosting/PublicAPI.Shipped.txt`, `src/Nordmann.LUI.Hosting/PublicAPI.Unshipped.txt` (new)
   - `src/Nordmann.LUI/Nordmann.LUI.csproj`, `src/Nordmann.LUI.Hosting/Nordmann.LUI.Hosting.csproj`,
     `Directory.Packages.props`, `.github/dependabot.yml` — the analyzer, at build time only
-  - `tests/Nordmann.LUI.Architecture.Tests/Code/PublicApiResultTests.cs` — the member lists the compiler now checks are
+  - `tests/Nordmann.LUI.Architecture.Tests/Code/PublicApiResultTests.cs`, `tests/Nordmann.LUI.Architecture.Tests/Code/PublicApiHandleTests.cs` — the member lists the compiler now checks are
     gone; what the files do not record stays
   - `tests/Nordmann.LUI.Architecture.Tests/Build/RepositoryLayoutTests.cs`, `tests/Nordmann.LUI.Architecture.Tests/Build/LtsLineTests.cs`
     — the analyzer is a documented dependency, with versions of its own

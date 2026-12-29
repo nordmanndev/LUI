@@ -1,15 +1,11 @@
 using System.Reflection;
-using Microsoft.Extensions.DependencyInjection;
-using NetArchTest.Rules;
-using Nordmann.LUI.Testing;
 using Shouldly;
 using static Nordmann.LUI.Architecture.Tests.Code.PublicApiSurface;
-using TestResult = NetArchTest.Rules.TestResult;
 
 namespace Nordmann.LUI.Architecture.Tests.Code;
 
 /// <summary>
-/// The way to an index in the public API (ADR-0073, ADR-0075, ADR-0076): the catalog is the only way to a handle, a
+/// The way to an index in the public API (ADR-0062, ADR-0072, ADR-0073, ADR-0076): the catalog is the only way to a handle, a
 /// definition declares an index once, and a handle has the operations of its kind and no others.
 /// </summary>
 public sealed class PublicApiHandleTests
