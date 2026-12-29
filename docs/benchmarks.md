@@ -121,7 +121,7 @@ The **budgets** name the corpus of each target
 ([`tests/Nordmann.LUI.Testing/Budgets/budgets.json`](../tests/Nordmann.LUI.Testing/Budgets/budgets.json),
 ADR-0056), and a measurement takes the corpus of the budget whose target it measures. The scenario of the run
 (`tests/Nordmann.LUI.Performance.Tests/performance.scenario.json`) carries the prefix length, the batch, the minimum
-weight, the optimization, the machine and the database — and no corpus: the corpus is not named twice.
+weight and the machine — and no corpus: the corpus is not named twice.
 
 **What is not in the repository, and why.** The books of the Amazon scrape (1,601 titles), the German names (27,273)
 and the Cologne first names (9,620): below the floor of 100,000 entries. The street addresses (5,858,056 measured): a

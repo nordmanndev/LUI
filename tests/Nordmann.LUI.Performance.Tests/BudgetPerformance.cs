@@ -9,8 +9,9 @@ namespace Nordmann.LUI.Performance.Tests;
 /// (<c>docs/benchmarks.md</c>, rule 5); a waiver that is met is reported, so it can go.
 /// <para>
 /// The scenario is three million entries (one million titles for the file size). With the <c>entries</c> of the
-/// scenario file smaller, the numbers are reported and nothing is asserted: a budget of three million entries is
-/// not a claim about 200,000.
+/// scenario file smaller, the numbers are reported and the times are not asserted: a budget of three million entries
+/// is not a claim about 200,000. The allocation of a query is the exception — it does not grow with the entries, and it
+/// is asserted at every size.
 /// </para>
 /// <code>dotnet test tests/Nordmann.LUI.Performance.Tests --filter BudgetPerformance --logger "console;verbosity=detailed"</code>
 /// </summary>
@@ -61,8 +62,11 @@ public sealed class BudgetPerformance(ITestOutputHelper output)
         budget.AtMost("query-p95-long", Percentile(OfLength(inputs, latencies, 5, 8), 95), "ms");
 
         // ADR-0020 since ADR-0032: the causes of #30 are measured and the allocation is lowered — the target is p50 ≤ 60 KB, p95 ≤ 100 KB
-        budget.AtMost("allocation-p50", Percentile(allocations, 50) / 1024, "KB");
-        budget.AtMost("allocation-p95", Percentile(allocations, 95) / 1024, "KB");
+        // the allocation is a property of the query, not of the corpus: a query reads at most its budget of candidates, so
+        // the target is asserted at every number of entries (issue #456 — the limit of 250 KB that QueryPerformance
+        // carried in its code is gone, the limits are those of the file)
+        budget.AtMostAtEverySize("allocation-p50", Percentile(allocations, 50) / 1024, "KB");
+        budget.AtMostAtEverySize("allocation-p95", Percentile(allocations, 95) / 1024, "KB");
 
         // the typo dictionary of three million entries is built before the corrected queries are timed
         var warm = Stopwatch.StartNew();

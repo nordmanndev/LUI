@@ -119,9 +119,11 @@ public sealed class LuiBudgetsTests
 
         var unasserted = LuiBudgets.All
             .Select(budget => budget.Id)
-            .Where(id => !sources.Any(source => source.Contains($"AtMost(\"{id}\"", StringComparison.Ordinal)))
+            .Where(id => !sources.Any(source =>
+                source.Contains($"AtMost(\"{id}\"", StringComparison.Ordinal)
+                || source.Contains($"AtMostAtEverySize(\"{id}\"", StringComparison.Ordinal)))
             .ToList();
 
-        unasserted.ShouldBeEmpty("a budget of budgets.json that no measurement asserts (budget.AtMost(id, …)): " + string.Join(", ", unasserted));
+        unasserted.ShouldBeEmpty("a budget of budgets.json that no measurement asserts (budget.AtMost(id, …) or budget.AtMostAtEverySize(id, …)): " + string.Join(", ", unasserted));
     }
 }
