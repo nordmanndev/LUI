@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
-"""make-corpora.py — baut die vier Korpora des Repositorys (Issue #123, ADR-0059).
+"""make-corpora.py — baut die zwei Korpora des Repositorys (Issue #123, ADR-0059).
+
+Bis Issue #457 waren es vier: die Orte (GeoNames) und die Filme (IMDb) las keine
+Messung, sie sind aus dem Repository und aus diesem Skript entfernt. Die Titel
+der Wikipedia sind auf die erste Million der Hash-Ordnung gekürzt — mehr liest
+keine Messung.
 
 Die Korpora sind **Dateien**, keine Generatoren: eine Liste, die sich mit dem
 Skalierungsparameter ändert, ist ein anderes Korpus (Plan vom 2026-11-11, §2).
 Jede Datei trägt ihren Kopf (Quelle, Lizenz, Stand, Zahl der Einträge, Format) —
 der Name der Datei ist ihre Identität, ein Manifest gibt es nicht.
 
-Drei Regeln, eine für alle vier Dateien:
+Drei Regeln, eine für beide Dateien:
 
 1. **Der Kopf ist der Block der Kommentarzeilen ganz oben.** Ein `#` in einem
    Eintrag ist **Daten** — ein Filmtitel, der mit `#` beginnt, überlebt.
@@ -15,12 +20,12 @@ Drei Regeln, eine für alle vier Dateien:
    ersten N im Alphabet". Das war der Fehler des alten Generators.
 3. **Ohne Gewichtsspalte** bekommt der Eintrag ein abgeleitetes Gewicht:
    `1 + floor(9999 · (1 − u)³)`, `u` = die ersten vier Bytes des SHA-256 des
-   Textes als Anteil von 2³². Die Orte und die Filme tragen ein **echtes**
-   Gewicht (Bevölkerung, Stimmen).
+   Textes als Anteil von 2³². Beide Dateien tragen dieses Gewicht; eine Datei
+   mit einem **echten** Gewicht (und einem Kontext als dritte Spalte) liest der
+   Lader weiterhin.
 
-Die Dateien werden gzip-komprimiert eingecheckt (GitHub nimmt keine Datei über
-100 MB an, `places.tsv` wiegt über 300 MB). Der Lader liest die komprimierte
-Datei mit GZipStream — der Inhalt ist derselbe.
+Die Dateien werden gzip-komprimiert eingecheckt. Der Lader liest die
+komprimierte Datei mit GZipStream — der Inhalt ist derselbe.
 
 Aufruf:  python3 make-corpora.py <quelle-dir> <ziel-dir> [--snapshot YYYY-MM-DD]
 """
@@ -29,15 +34,19 @@ from __future__ import annotations
 import argparse
 import gzip
 import hashlib
-import io
 import os
 import subprocess
 import sys
 import tempfile
-import zipfile
 from pathlib import Path
 
 SNAPSHOT_DEFAULT = "2026-11-11"
+
+# Die Titel der Wikipedia: die Datei hält die erste Million der Hash-Ordnung
+# (Issue #457). Das Budget der Dateigröße liest eine Million, die Benchmarks
+# 200.000 — ein Präfix der ganzen Datei und die gekürzte Datei sind dieselben
+# Einträge.
+WIKI_TITLES = 1_000_000
 
 # Die Zahl der Kopfzeilen je Datei — der zweite Durchgang schreibt nur die ersten
 # Zeilen neu, weil ein Eintrag mit `#` Daten ist.
@@ -64,7 +73,7 @@ def derived_weight(text: str) -> int:
 
 def sort_by_hash(tmp: Path) -> None:
     """Sortiert die Datei `hash<TAB>zeile` nach dem Hash und entfernt die
-    Hashspalte. GNU sort arbeitet mit externem Speicher — 5,7 M Zeilen passen
+    Hashspalte. GNU sort arbeitet mit externem Speicher — Millionen Zeilen passen
     nicht in den RAM."""
     env = dict(os.environ, LC_ALL="C")
     subprocess.run(["sort", "-S", "256M", "-t", "\t", "-k1,1", "-o", str(tmp), str(tmp)],
@@ -72,9 +81,10 @@ def sort_by_hash(tmp: Path) -> None:
 
 
 def write_corpus(dst: Path, name: str, header: list[str], tmp: Path,
-                 with_weight: bool, with_context: bool) -> int:
+                 with_weight: bool, with_context: bool, limit: int | None = None) -> int:
     """Schreibt Kopf + sortierte Einträge in die gzip-Datei und liefert die Zahl
-    der Einträge."""
+    der Einträge. Mit `limit` endet die Datei nach so vielen Einträgen der
+    Hash-Ordnung."""
     sort_by_hash(tmp)
     out = dst / f"{name}.gz"
     count = 0
@@ -100,6 +110,8 @@ def write_corpus(dst: Path, name: str, header: list[str], tmp: Path,
                     parts.append(context)
                 gz.write(("\t".join(parts) + "\n").encode("utf-8"))
                 count += 1
+                if limit is not None and count >= limit:
+                    break
     tmp.unlink(missing_ok=True)
     HEADER_LINES[name] = len(header)
     return count
@@ -130,12 +142,6 @@ def header_lines(title: str, fmt: str, source: str, licence: str, snapshot: str,
 SOURCES = {
     "german.txt":
         "https://raw.githubusercontent.com/kkrypt0nn/wordlists/master/wordlists/languages/german.txt",
-    "allCountries.zip": "https://download.geonames.org/export/dump/allCountries.zip",
-    "countryInfo.txt": "https://download.geonames.org/export/dump/countryInfo.txt",
-    "admin1CodesASCII.txt": "https://download.geonames.org/export/dump/admin1CodesASCII.txt",
-    "admin2Codes.txt": "https://download.geonames.org/export/dump/admin2Codes.txt",
-    "title.basics.tsv.gz": "https://datasets.imdbws.com/title.basics.tsv.gz",
-    "title.ratings.tsv.gz": "https://datasets.imdbws.com/title.ratings.tsv.gz",
     "dewiki-latest-all-titles.gz":
         "https://dumps.wikimedia.org/dewiki/latest/dewiki-latest-all-titles.gz",
 }
@@ -163,9 +169,6 @@ def fetch(src: Path) -> None:
 # eine Selbstbeschreibung, die niemand liest, ist eine zweite Wahrheit.
 FORMATS = {
     "words.txt": ("text<TAB>weight", "the weight is the derived weight of the text"),
-    "places.tsv": ("text<TAB>weight<TAB>context",
-                   "the weight is the population, the context is country/region/district"),
-    "movies.tsv": ("text<TAB>weight", "the weight is the number of votes"),
     "wiki-titles.tsv": ("text<TAB>weight", "the weight is the derived weight of the text"),
 }
 
@@ -188,96 +191,6 @@ def build_words(src: Path, dst: Path, snapshot: str) -> int:
     )
     count = write_corpus(dst, "words.txt", head, tmp, with_weight=False, with_context=False)
     print(f"words.txt: {count} entries")
-    return count
-
-
-def build_places(src: Path, dst: Path, snapshot: str) -> int:
-    laender: dict[str, str] = {}
-    regionen: dict[str, str] = {}
-    bezieke: dict[str, str] = {}
-    for line in (src / "countryInfo.txt").read_text(encoding="utf-8").splitlines():
-        f = line.split("\t")
-        if len(f) > 4:
-            laender[f[0]] = f[4]
-    for line in (src / "admin1CodesASCII.txt").read_text(encoding="utf-8").splitlines():
-        f = line.split("\t")
-        if len(f) > 1:
-            regionen[f[0]] = f[1]
-    for line in (src / "admin2Codes.txt").read_text(encoding="utf-8").splitlines():
-        f = line.split("\t")
-        if len(f) > 1:
-            bezieke[f[0]] = f[1]
-
-    tmp = Path(tempfile.mkstemp(dir="/tmp", prefix="corpus-places-")[1])
-    count = 0
-    with zipfile.ZipFile(src / "allCountries.zip") as zf, tmp.open("w", encoding="utf-8") as fh:
-        with zf.open("allCountries.txt") as raw:
-            for bline in io.TextIOWrapper(raw, encoding="utf-8", errors="replace"):
-                f = bline.rstrip("\n").split("\t")
-                if len(f) < 15 or f[6] not in ("P", "A"):
-                    continue
-                name = f[1]
-                population = f[14] if f[14].isdigit() else "0"
-                # die Schluessel der Dateien sind "LAND.ADM1" und "LAND.ADM1.ADM2",
-                # in allCountries stehen aber nur "ADM1" und "ADM2" — ohne das
-                # Land findet dercontext nichts
-                region = regionen.get(f"{f[8]}.{f[10]}", "") if f[10] else ""
-                bezirk = bezieke.get(f"{f[8]}.{f[10]}.{f[11]}", "") if f[10] and f[11] else ""
-                context = "/".join(x for x in (laender.get(f[8], ""), region, bezirk) if x)
-                fh.write(f"{sha256_prefix4(name).hex()}\t{name}\t{population}\t{context}\n")
-                count += 1
-    head = header_lines(
-        "the places of the world",
-        "text<TAB>weight<TAB>context",
-        "https://download.geonames.org/export/dump/ (allCountries.txt, countryInfo.txt, "
-        "admin1CodesASCII.txt, admin2Codes.txt)",
-        "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) — Geonames",
-        snapshot,
-        "multi",
-        note="the weight is the population, the context is country/region/district",
-    )
-    count = write_corpus(dst, "places.tsv", head, tmp, with_weight=True, with_context=True)
-    print(f"places.tsv: {count} entries")
-    return count
-
-
-def build_movies(src: Path, dst: Path, snapshot: str) -> int:
-    stimmen: dict[str, str] = {}
-    with gzip.open(src / "title.ratings.tsv.gz", "rt", encoding="utf-8") as fh:
-        next(fh)
-        for line in fh:
-            f = line.rstrip("\n").split("\t")
-            if len(f) >= 3:
-                stimmen[f[0]] = f[2]
-
-    tmp = Path(tempfile.mkstemp(dir="/tmp", prefix="corpus-movies-")[1])
-    seen: set[str] = set()
-    count = 0
-    with gzip.open(src / "title.basics.tsv.gz", "rt", encoding="utf-8") as fh, \
-            tmp.open("w", encoding="utf-8") as out:
-        next(fh)
-        for line in fh:
-            f = line.rstrip("\n").split("\t")
-            if len(f) < 3 or f[1] != "movie":
-                continue
-            title = f[2]
-            if title in seen:
-                continue
-            seen.add(title)
-            votes = stimmen.get(f[0], "0") or "0"
-            out.write(f"{sha256_prefix4(title).hex()}\t{title}\t{votes}\n")
-            count += 1
-    head = header_lines(
-        "the movie titles",
-        "text<TAB>weight",
-        "https://datasets.imdbws.com/ (title.basics.tsv, title.ratings.tsv)",
-        "the non-commercial IMDb datasets (https://datasets.imdbws.com/#help)",
-        snapshot,
-        "multi",
-        note="the weight is the number of votes",
-    )
-    count = write_corpus(dst, "movies.tsv", head, tmp, with_weight=True, with_context=False)
-    print(f"movies.tsv: {count} entries")
     return count
 
 
@@ -307,7 +220,12 @@ def build_wiki(src: Path, dst: Path, snapshot: str) -> int:
         "multi",
         note="the weight is the derived weight of the text",
     )
-    count = write_corpus(dst, "wiki-titles.tsv", head, tmp, with_weight=False, with_context=False)
+    if count > WIKI_TITLES:
+        head.append(
+            f"cut: the first {WIKI_TITLES:,} of the {count:,} titles of the source, in the order of this "
+            "file — no measurement reads more (issue #457)")
+    count = write_corpus(dst, "wiki-titles.tsv", head, tmp, with_weight=False, with_context=False,
+                         limit=WIKI_TITLES)
     print(f"wiki-titles.tsv: {count} entries")
     return count
 
@@ -332,8 +250,6 @@ def main() -> int:
     only = set(args.only or [])
     counts = {
         "words.txt": build_words(src, dst, args.snapshot) if not only or "words.txt" in only else None,
-        "places.tsv": build_places(src, dst, args.snapshot) if not only or "places.tsv" in only else None,
-        "movies.tsv": build_movies(src, dst, args.snapshot) if not only or "movies.tsv" in only else None,
         "wiki-titles.tsv": build_wiki(src, dst, args.snapshot) if not only or "wiki-titles.tsv" in only else None,
     }
     counts = {name: count for name, count in counts.items() if count is not None or only}
@@ -368,7 +284,7 @@ def main() -> int:
                 if not line.startswith("#"):
                     raise SystemExit(f"{path}: der Kopf ist kein Block von Kommentaren: {line!r}")
                 head.append(line[2:].rstrip("\n"))
-            # der Rumpf strömt — 5,8 M Zeilen passen nicht in den Speicher
+            # der Rumpf strömt — Millionen Zeilen passen nicht in den Speicher
             for line in fh:
                 out.write(line)
                 count += 1

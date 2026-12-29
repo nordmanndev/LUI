@@ -176,3 +176,21 @@ away: this section is the lift.
 
 The paper of 2026-11-11 names this decision ADR 0059 (D7). The number was given to the decision of the corpora
 (issue #123) before it was built, and the numbers are given when the decision is built.
+
+## Note (2026-12-29, issue #457) — proposed, until the owner accepts it
+
+The repository carries two corpora, not four. The places (`places.tsv`, 5,779,011 entries, 82 MB compressed) and the
+films (`movies.tsv`, 652,001 entries, 8 MB) were read by one unit test each and by no budget, benchmark or measurement;
+they are gone from `tests/TestData/corpora/`, from `CorpusFile.Names` and from `tools/make-corpora.py`. The titles of
+the Wikipedia (`wiki-titles.tsv`) are cut to their first 1,000,000 of 5,167,623 in the order of the hash: the budget of
+the file size reads a million and the benchmarks 200,000, so a prefix of the whole file and the cut file are the same
+entries (at the minimum weight 0, which the scenario and the lane use) — the header of the file says that it is cut. A
+checkout carries 26 MB of corpora instead of 162 MB.
+
+What stands: a corpus is a fixed file in the repository and not a generator, the file name is its identity, the header
+is read and checked, the order is the hash of the text, and a budget names its corpus. What a corpus with a weight of
+its own and a context proved about the reader — the third column, a `#` at the start of an entry — is proved by tests
+with a file of the test. With the films the one corpus under a non-commercial licence leaves the repository.
+
+The floor of this decision, a corpus of more than 100,000 entries, holds for both files. The files of before stay in
+the history of the repository; `tools/make-corpora.py` of that history builds them again.

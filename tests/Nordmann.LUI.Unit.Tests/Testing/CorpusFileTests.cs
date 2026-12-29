@@ -20,7 +20,8 @@ namespace Nordmann.LUI.Unit.Tests.Testing;
 /// <para>
 /// The corpora of the repository are read from the tree, not from a fixture: the files that the measurements run on are
 /// the files these tests check. A test with a corpus of its own would prove that the loader can read a file it wrote
-/// itself.
+/// itself. The exceptions are the rules no file of the repository exercises — a weight of the file's own, a context, an
+/// entry that begins with '#', a header that is wrong: they are proved on a file of the test.
 /// </para>
 /// </summary>
 public sealed class CorpusFileTests
@@ -29,9 +30,13 @@ public sealed class CorpusFileTests
     private const int Floor = 100_000;
 
     [Fact]
-    public void The_repository_has_four_corpora_and_each_of_them_has_more_than_a_hundred_thousand_entries()
+    public void The_repository_has_two_corpora_and_each_of_them_has_more_than_a_hundred_thousand_entries()
     {
-        CorpusFile.Names.Count.ShouldBe(4, "the corpora of the repository: the words, the places, the films, the titles");
+        // four until issue #457: the places and the films were read by a test of this class each and by no measurement
+        CorpusFile.Names.ShouldBe(["words.txt", "wiki-titles.tsv"], "the corpora of the repository: the words and the titles");
+
+        Directory.EnumerateFiles(CorpusFile.Directory).Select(Path.GetFileName).Order(StringComparer.Ordinal).ToArray()
+            .ShouldBe(["wiki-titles.tsv.gz", "words.txt.gz"], "the directory of the corpora holds the files that are named, and no other");
 
         foreach (var name in CorpusFile.Names)
         {
@@ -73,14 +78,39 @@ public sealed class CorpusFileTests
     }
 
     [Fact]
-    public void The_weight_of_a_place_is_its_population_and_not_the_derived_weight()
+    public void The_weight_of_a_file_with_a_weight_column_is_the_one_of_the_file_and_the_context_is_beside_it()
     {
-        var file = CorpusFile.Open("places.tsv", 100_000, 0);
+        // the corpus of the places carried its population and its region this way until issue #457; the format stays
+        var file = CorpusFile.Read(
+            Compressed(
+                "# LUI corpus — a corpus of the test",
+                "# format: text<TAB>weight<TAB>context",
+                "# kind: single",
+                "# source: the test",
+                "# licence: the test",
+                "# snapshot: 2026-12-29",
+                "# entries: 2",
+                "",
+                "Wien\t1691468\tAT/Wien/Wien",
+                "Graz\t222326\tAT/Steiermark/Graz"),
+            "test-corpus",
+            10,
+            0);
 
-        // the derived weight never reaches 10,000 — a bigger weight is the population of the place
-        file.Weights.Max().ShouldBeGreaterThan(10_000, "the places carry their population");
-        file.Contexts.ShouldContain(context => context.Contains('/', StringComparison.Ordinal),
-            "the places carry the country, the region and the district of the entry beside them");
+        // the derived weight never reaches 10,000 — a bigger weight is the one of the file
+        file.Weights.ShouldBe([1_691_468, 222_326]);
+        file.Contexts.ShouldBe(["AT/Wien/Wien", "AT/Steiermark/Graz"]);
+    }
+
+    [Fact]
+    public void The_corpus_of_the_titles_holds_a_million_entries_and_its_header_names_them()
+    {
+        // issue #457: no measurement reads more than a million titles, so the file holds the first million of the
+        // order of the hash — the same entries a prefix of the whole file gave
+        var file = CorpusFile.Open("wiki-titles.tsv", 1_000_001, 0);
+
+        file.EntryCount.ShouldBe(1_000_000, "the header names the entries the file has");
+        file.Texts.Count.ShouldBe(1_000_000, "the file holds what its header names");
     }
 
     [Fact]
@@ -98,15 +128,6 @@ public sealed class CorpusFileTests
         // the alphabetically first words of the list
         file.Texts.ShouldNotBe(file.Texts.OrderBy(text => text, StringComparer.Ordinal).ToArray(),
             "the entries of the prefix are not the alphabetically first ones");
-    }
-
-    [Fact]
-    public void The_film_corpus_carries_the_titles_that_begin_with_a_hash()
-    {
-        // the whole file: the titles that begin with a hash stand wherever the hash order puts them
-        var file = CorpusFile.Open("movies.tsv", 652_001, 0);
-
-        file.Texts.ShouldContain(text => text.StartsWith('#'), "a title that begins with '#' is a title");
     }
 
     [Fact]
@@ -304,6 +325,22 @@ public sealed class CorpusFileTests
         var error = Should.Throw<InvalidOperationException>(() => CorpusFile.Open("there-is-no-such-corpus.txt", 10, 0));
 
         error.Message.ShouldContain("there-is-no-such-corpus.txt");
+    }
+
+    /// <summary>A corpus file of the test: its lines, gzip-compressed as the files of the repository are.</summary>
+    private static MemoryStream Compressed(params string[] lines)
+    {
+        var content = new MemoryStream();
+        using (var gzip = new GZipStream(content, CompressionLevel.Optimal, leaveOpen: true))
+        {
+            foreach (var line in lines)
+            {
+                gzip.Write(Encoding.UTF8.GetBytes(line + "\n"));
+            }
+        }
+
+        content.Position = 0;
+        return content;
     }
 
     /// <summary>The first four bytes of the SHA-256 of a text — the sort key of the corpora.</summary>
