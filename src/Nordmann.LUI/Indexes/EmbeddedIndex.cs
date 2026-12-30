@@ -27,9 +27,6 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
     private readonly Database _database;
     private readonly PayloadSerialization _payload;
     private readonly QueryRunner _runner;
-    /// <summary><c>SQLITE_CONSTRAINT_CHECK</c>.</summary>
-    private const int SqliteCheckConstraintFailed = 275;
-
     private readonly EmbeddedSource _source;
     private readonly TypoDictionary _typos;
     private readonly EmbeddedSync _sync;
@@ -98,13 +95,9 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
                 statements.Upsert(keyText, entry.Text, entry.Weight, (int)entry.Priority, bytes, transaction);
             }
         }
-        catch (SqliteException exception) when (IsDocIdExhausted(exception))
+        catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw DocIdsExhausted(exception);
-        }
-        catch (SqliteException exception) when (Database.IsReadOnlyRefusal(exception))
-        {
-            throw _database.ReadOnlyRefusal("writing an entry", Name, exception);
+            throw WriteRefusal.Of(exception, _database, "writing an entry", Name, linked: false);
         }
 
         // the new word beginnings join the typo dictionary, if it is built (ADR-0012)
@@ -134,13 +127,9 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
                 WriteBatch(statements, entries, transaction, written, cancellationToken);
             }
         }
-        catch (SqliteException exception) when (IsDocIdExhausted(exception))
+        catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw DocIdsExhausted(exception);
-        }
-        catch (SqliteException exception) when (Database.IsReadOnlyRefusal(exception))
-        {
-            throw _database.ReadOnlyRefusal("writing entries", Name, exception);
+            throw WriteRefusal.Of(exception, _database, "writing entries", Name, linked: false);
         }
 
         // once, after the writes: the dictionary takes its write lock one time for the whole batch
@@ -202,17 +191,6 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
         return _payload.Serialize(payload, Name);
     }
 
-    private InvalidOperationException DocIdsExhausted(SqliteException exception) =>
-        new(
-            $"The index '{Name}' has used up its document ids (0 … {RowId.MaxDocId:N0}); a new entry gets the "
-            + "highest id plus one. Export the entries, drop the index (LuiCatalog.DropIndex), create it again and "
-            + "load them: the ids start from 1 again.",
-            exception);
-
-    private static bool IsDocIdExhausted(SqliteException exception) =>
-        exception.SqliteExtendedErrorCode == SqliteCheckConstraintFailed
-        && exception.Message.Contains("doc_id", StringComparison.Ordinal);
-
     public LuiSyncReport Sync(
         IEnumerable<RawEntry> entries,
         LuiSyncOptions? options = null,
@@ -223,13 +201,9 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
         {
             return _sync.Run(entries, options ?? DefaultSyncOptions, cancellationToken);
         }
-        catch (SqliteException exception) when (IsDocIdExhausted(exception))
+        catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw DocIdsExhausted(exception);
-        }
-        catch (SqliteException exception) when (Database.IsReadOnlyRefusal(exception))
-        {
-            throw _database.ReadOnlyRefusal("syncing an index", Name, exception);
+            throw WriteRefusal.Of(exception, _database, "syncing an index", Name, linked: false);
         }
     }
 
@@ -239,9 +213,9 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
         {
             return _check.Against(entries, cancellationToken);
         }
-        catch (SqliteException exception) when (Database.IsReadOnlyRefusal(exception))
+        catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw _database.ReadOnlyRefusal("checking an index", Name, exception);
+            throw WriteRefusal.Of(exception, _database, "checking an index", Name, linked: false);
         }
     }
 
@@ -251,9 +225,9 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
         {
             return _check.Itself();
         }
-        catch (SqliteException exception) when (Database.IsReadOnlyRefusal(exception))
+        catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw _database.ReadOnlyRefusal("checking an index", Name, exception);
+            throw WriteRefusal.Of(exception, _database, "checking an index", Name, linked: false);
         }
     }
 
@@ -272,9 +246,9 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
         {
             _check.Rebuild();
         }
-        catch (SqliteException exception) when (Database.IsReadOnlyRefusal(exception))
+        catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw _database.ReadOnlyRefusal("rebuilding an index", Name, exception);
+            throw WriteRefusal.Of(exception, _database, "rebuilding an index", Name, linked: false);
         }
     }
 
@@ -284,9 +258,9 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
         {
             _check.Optimize();
         }
-        catch (SqliteException exception) when (Database.IsReadOnlyRefusal(exception))
+        catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw _database.ReadOnlyRefusal("optimizing an index", Name, exception);
+            throw WriteRefusal.Of(exception, _database, "optimizing an index", Name, linked: false);
         }
     }
 
@@ -311,9 +285,9 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
             own.Commit();
             return updated;
         }
-        catch (SqliteException exception) when (Database.IsReadOnlyRefusal(exception))
+        catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw _database.ReadOnlyRefusal("changing the weight of an entry", Name, exception);
+            throw WriteRefusal.Of(exception, _database, "changing the weight of an entry", Name, linked: false);
         }
     }
 
@@ -351,9 +325,9 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
                 return updated;
             }
         }
-        catch (SqliteException exception) when (Database.IsReadOnlyRefusal(exception))
+        catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw _database.ReadOnlyRefusal("changing the weights of entries", Name, exception);
+            throw WriteRefusal.Of(exception, _database, "changing the weights of entries", Name, linked: false);
         }
     }
 
@@ -398,9 +372,9 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
             own.Commit();
             return updated;
         }
-        catch (SqliteException exception) when (Database.IsReadOnlyRefusal(exception))
+        catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw _database.ReadOnlyRefusal("changing the priority of an entry", Name, exception);
+            throw WriteRefusal.Of(exception, _database, "changing the priority of an entry", Name, linked: false);
         }
     }
 
@@ -424,9 +398,9 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
             own.Commit();
             return removed;
         }
-        catch (SqliteException exception) when (Database.IsReadOnlyRefusal(exception))
+        catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw _database.ReadOnlyRefusal("removing an entry", Name, exception);
+            throw WriteRefusal.Of(exception, _database, "removing an entry", Name, linked: false);
         }
     }
 
@@ -450,9 +424,7 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
         // the check and the count in one snapshot: the index that was created again in between is not the one that is counted
         using var snapshot = _guard is null ? null : connection.BeginTransaction(deferred: true);
         _guard?.Check(connection, snapshot);
-        using var command = connection.CreateCommand();
-        command.Transaction = snapshot;
-        command.CommandText = _source.CountSql;
+        using var command = Sql.Command(connection, snapshot, _source.CountSql);
         return (long)command.ExecuteScalar()!;
     }
 
@@ -610,9 +582,7 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
     /// </summary>
     private WriteStatements ForApplication(SqliteConnection connection, SqliteTransaction transaction)
     {
-        using var check = connection.CreateCommand();
-        check.Transaction = transaction;
-        check.CommandText = "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = $name;";
+        using var check = Sql.Command(connection, transaction, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = $name;");
         check.Parameters.AddWithValue("$name", _source.ContentTable);
 
         if ((long)check.ExecuteScalar()! == 0)

@@ -12,7 +12,7 @@ expect_caught "a-payload-that-is-not-stored-is-no-failure" "${INTEGRATION_PROJEC
 # while the query throws a LuiKeyException. The test of the damaged key has to notice.
 expect_caught "check-payloads-skips-the-key-of-a-readable-entry" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~CheckPayloadsTests.A_damaged_stored_key_fails_CheckPayloads" \
-  "sed -i 's|                    var typedKey = KeyConversion.FromText<TKey>(key, Name);|                    var typedKey = default(TKey)!;|' src/Nordmann.LUI/LuiEmbeddedIndexOfKeyAndPayload.cs"
+  "sed -i 's|                    var typedKey = KeyConversion.FromText<TKey>(key, call.Self.Name);|                    var typedKey = default(TKey)!;|' src/Nordmann.LUI/LuiEmbeddedIndexOfKeyAndPayload.cs"
 
 # CheckPayloads reads without the guard of the handle (ADR-0075, ADR-0074): an index that was created again with
 # another definition is read as if it were the old one.

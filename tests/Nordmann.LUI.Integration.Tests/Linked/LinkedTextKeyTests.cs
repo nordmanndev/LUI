@@ -47,6 +47,28 @@ public sealed class LinkedTextKeyTests
         articles.Check().Problems.ShouldBeEmpty();
     }
 
+    // issue #350: before, the bare error of SQLite reached the application
+    [Fact]
+    public void Running_out_of_document_ids_says_so_and_names_the_way_out()
+    {
+        using var database = new TestDatabase();
+        Run(database, Articles(withoutRowId: false));
+        Insert(database, (Ulid1, "vegan", 5));
+        using var catalog = database.Open();
+        var articles = catalog.Create(Definition);
+        articles.Sync();
+        Run(database, "UPDATE lui_articles_entries SET doc_id = 4294967295;");
+        Insert(database, (Ulid2, "vegetarisch", 9));
+
+        var sync = Should.Throw<InvalidOperationException>(() => articles.Sync());
+        var refresh = Should.Throw<InvalidOperationException>(() => articles.Refresh(Ulid2));
+
+        sync.Message.ShouldContain("'articles' has used up its document ids");
+        sync.Message.ShouldContain("create it again and sync it", customMessage: "a linked index has nothing to export");
+        sync.InnerException.ShouldBeOfType<SqliteException>();
+        refresh.Message.ShouldBe(sync.Message);
+    }
+
     [Fact]
     public void The_payload_of_a_hit_is_read_by_the_text_key()
     {

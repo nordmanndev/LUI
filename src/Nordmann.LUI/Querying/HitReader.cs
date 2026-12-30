@@ -2,6 +2,7 @@ using System.Buffers;
 using Microsoft.Data.Sqlite;
 using Nordmann.LUI.Normalization;
 using Nordmann.LUI.Schema;
+using Nordmann.LUI.Storage;
 
 namespace Nordmann.LUI.Querying;
 
@@ -115,9 +116,7 @@ internal sealed class HitReader(ContentSource source, PayloadReader payload)
 
     private SqliteCommand HitsCommand(SqliteConnection connection, SqliteTransaction snapshot, Scored[] ranked, bool textFromHits, out Dictionary<long, int> slot)
     {
-        var command = connection.CreateCommand();
-        command.Transaction = snapshot;
-        command.CommandText = textFromHits ? HitsWithTextSql(ranked.Length) : HitsSql(ranked.Length);
+        var command = Sql.Command(connection, snapshot, textFromHits ? HitsWithTextSql(ranked.Length) : HitsSql(ranked.Length));
 
         slot = new Dictionary<long, int>(ranked.Length);
         for (var i = 0; i < ranked.Length; i++)

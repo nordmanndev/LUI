@@ -2,6 +2,7 @@ using Microsoft.Data.Sqlite;
 using Nordmann.LUI.Schema;
 using Nordmann.LUI.Storage;
 using Nordmann.LUI.Typos;
+using static Nordmann.LUI.Storage.Sql;
 
 namespace Nordmann.LUI.Indexes;
 
@@ -207,8 +208,7 @@ internal sealed class EmbeddedSync(
         {
             using (database.EnterWriter())
             {
-                using var drop = writer.CreateCommand();
-                drop.CommandText = EmbeddedSource.DropTempSql(start);
+                using var drop = Command(writer, transaction: null, EmbeddedSource.DropTempSql(start));
                 drop.ExecuteNonQuery();
             }
         }
@@ -238,20 +238,6 @@ internal sealed class EmbeddedSync(
 
             transaction.Commit();
         }
-    }
-
-    private static void Execute(SqliteConnection connection, SqliteTransaction transaction, string sql)
-    {
-        using var command = Command(connection, transaction, sql);
-        command.ExecuteNonQuery();
-    }
-
-    private static SqliteCommand Command(SqliteConnection connection, SqliteTransaction transaction, string sql)
-    {
-        var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = sql;
-        return command;
     }
 
     /// <summary>The three statements of a batch, prepared once for it: compare, upsert, cross off.</summary>

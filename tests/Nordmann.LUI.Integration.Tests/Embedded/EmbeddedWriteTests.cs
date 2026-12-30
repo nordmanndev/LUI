@@ -265,6 +265,7 @@ public sealed class EmbeddedWriteTests
 
         var exception = Should.Throw<InvalidOperationException>(() => tags.Upsert(2, "one too many", 1));
         exception.Message.ShouldContain("document ids");
+        exception.Message.ShouldContain("Export the entries");
     }
 
     // review of pull request 6, P1: a write that changes nothing leaves the search index alone

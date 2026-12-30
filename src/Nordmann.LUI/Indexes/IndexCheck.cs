@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Nordmann.LUI.Schema;
+using Nordmann.LUI.Storage;
 
 namespace Nordmann.LUI.Indexes;
 
@@ -51,9 +52,7 @@ internal static class IndexCheck
     {
         try
         {
-            using var command = connection.CreateCommand();
-            command.Transaction = transaction;
-            command.CommandText = source.IntegrityCheckSql;
+            using var command = Sql.Command(connection, transaction, source.IntegrityCheckSql);
             command.ExecuteNonQuery();
         }
         catch (SqliteException exception) when (exception.SqliteErrorCode == SqliteCorrupt)
