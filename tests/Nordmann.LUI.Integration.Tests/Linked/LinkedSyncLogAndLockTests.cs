@@ -194,15 +194,22 @@ public sealed class LinkedSyncLogAndLockTests
     [Trait("Category", "Timing")]
     public async Task LongestLock_does_not_count_the_time_the_sync_waited_for_the_lock_of_the_application()
     {
-        // review of #291, round 3, B2: the application holds the write lock for 1.5 s while the sync starts. The sync waits — that is the application's lock, not
-        // the sync's. Every transaction of the sync holds the file after the application has let go of it, so the longest of them is shorter than the time
-        // from that commit to the end of the sync. That time is measured here and is the bound (#473): it is a few milliseconds on a fast machine and grows
-        // with a slow one, where a fixed bound of one second failed without a fault. A wait that is counted is the 1.5 s, on every machine
+        // review of #291, round 3, B2: the application holds the write lock for two seconds while the sync starts. The sync waits — that is the application's
+        // lock, not the sync's. The bound (#473): what the sync held is at most the time it ran after the application let go of the lock, and the checkpoint
+        // before its first transaction, which runs while the application still holds the lock and is counted. The first is measured here and grows with a
+        // slow machine; the second gets a second. A wait that is counted is the two seconds, on every machine
+        var hold = TimeSpan.FromSeconds(2);
+        var forTheFirstCheckpoint = TimeSpan.FromSeconds(1);
         using var database = new TestDatabase();
         using var catalog = database.Open(new LuiCatalogOptions { Pragmas = new LuiPragmas { BusyTimeout = TimeSpan.FromSeconds(15) } });
         Run(database, Table);
         Fill(database, 30);
         var tags = catalog.Create(LinkedTags);
+
+        // the end of every transaction of the sync, for the message of a failure: it says which transaction was the long one
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var transactions = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        catalog.Database.AfterSyncTransaction = phase => transactions.Enqueue(FormattableString.Invariant($"{phase} ended at {clock.Elapsed.TotalMilliseconds:F0} ms"));
 
         using var holder = database.Connect();
         using (var begin = holder.CreateCommand())
@@ -212,9 +219,9 @@ public sealed class LinkedSyncLogAndLockTests
         }
 
         var sync = Task.Run(() => tags.Sync(new LuiSyncOptions { BatchSize = 10 }));
-        await Task.Delay(TimeSpan.FromMilliseconds(1_500));
+        await Task.Delay(hold);
         sync.IsCompleted.ShouldBeFalse("the sync waits for the lock of the application");
-        var sinceTheApplicationLetGo = System.Diagnostics.Stopwatch.StartNew();
+        var letGo = clock.Elapsed;
         using (var commit = holder.CreateCommand())
         {
             commit.CommandText = "COMMIT;";
@@ -222,9 +229,12 @@ public sealed class LinkedSyncLogAndLockTests
         }
 
         var report = await sync.WaitAsync(Deadline);
-        var theSyncAlone = sinceTheApplicationLetGo.Elapsed;
+        var theSyncAlone = clock.Elapsed - letGo;
 
         report.Indexed.ShouldBe(30);
-        report.LongestLock.ShouldBeLessThan(theSyncAlone, "the wait for the lock is not time that the sync held it");
+        report.LongestLock.ShouldBeLessThan(
+            theSyncAlone + forTheFirstCheckpoint,
+            FormattableString.Invariant(
+                $"the wait for the lock is not time that the sync held it — the application let go at {letGo.TotalMilliseconds:F0} ms, the sync ended {theSyncAlone.TotalMilliseconds:F0} ms later; {string.Join(", ", transactions)}"));
     }
 }

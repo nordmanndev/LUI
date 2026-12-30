@@ -10,9 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **A test of the linked sync no longer fails on a slow machine** (#473), in the tests only — the library is unchanged.
-  `LongestLock_does_not_count_the_time_the_sync_waited_for_the_lock_of_the_application` held `LongestLock` against a
-  fixed second and failed once on the Windows lane with 1.25 s. The bound is now the time the sync ran after the
-  application let go of the lock: no transaction of the sync can be longer, and a wait that is counted is still found.
+  `LongestLock_does_not_count_the_time_the_sync_waited_for_the_lock_of_the_application` compared `LongestLock` with a
+  fixed bound of one second and failed once on the Windows lane with 1.25 s. The bound is now the time the sync ran
+  after the application let go of the lock, and a second for the checkpoint before its first transaction. A wait that
+  is counted is still found, and a failure names the transaction that was long.
 
 ## [0.9.0] — 2026-12-29
 
