@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`LuiCatalog` is divided into three parts** (#351), inside the library — its public surface is the same, member by
   member, and no behaviour changes. Behind it stand `CatalogFile` (the path, the file and its opening),
   `IndexDirectory` (creating, opening and dropping an index, and the handles) and `CatalogMaintenance` (the calls by
-  name). `LuiCatalog.cs` went from 1,437 lines to 564, most of them the documentation of the public members.
+  name). `LuiCatalog.cs` went from 1,437 lines to 557, most of them the documentation of the public members.
 
 - **The test seams of `Database` stand in one type** (#354), inside the library: `DatabaseSeams` holds the five members
   that only tests set, and `Database` holds one reference to it. Nothing changes for an application, and a query
