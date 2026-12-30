@@ -95,7 +95,7 @@ expect_caught "a-dictionary-that-is-not-checked-after-its-build" "${INTEGRATION_
 # the handle escapes the drop and works on the index that is created again.
 expect_caught "a-handle-built-on-a-snapshot-that-a-drop-replaced" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~OpenCallTests.A_handle_that_was_judged_before_a_drop_and_made_after_it_is_not_returned_on_the_old_snapshot" \
-  "sed -i 's|                if (StoredIndexes.Current.Counter != snapshot.Counter)|                if (snapshot is null)|' src/Nordmann.LUI/LuiCatalog.cs"
+  "sed -i 's|                if (StoredIndexes.Current.Counter != snapshot.Counter)|                if (snapshot is null)|' src/Nordmann.LUI/IndexDirectory.cs"
 
 # A drop that moves no schema counter when the tables of the index were gone already (issue #287, ADR-0075): an open call of
 # the same catalog builds a handle on the old snapshot, a reload that read the file before the drop brings the index back, and
@@ -109,19 +109,19 @@ expect_caught "a-drop-that-moves-no-counter-when-the-tables-are-gone" "${INTEGRA
 # the index that is created again.
 expect_caught "a-drop-without-the-lock-of-the-handles" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~OpenCallTests.A_call_that_waits_for_the_lock_while_DropIndex_marks_and_reads_the_definitions_does_not_escape_it" \
-  "perl -0pi -e 's|lock \(_handleGate\)\n        \{\n            // the words of the dropped|if (name is not null)\n        {\n            // the words of the dropped|' src/Nordmann.LUI/LuiCatalog.cs"
+  "perl -0pi -e 's|lock \(_handleGate\)\n        \{\n            // the words of the dropped|if (name is not null)\n        {\n            // the words of the dropped|' src/Nordmann.LUI/IndexDirectory.cs"
 
 # A DropIndex that reads the definitions again after it let go of the lock (issue #265, ADR-0075, review of pull request 286):
 # a call that waits for the lock sees the old snapshot and builds on it.
 expect_caught "a-drop-that-reads-the-definitions-after-the-lock" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~OpenCallTests.A_call_that_waits_for_the_lock_while_DropIndex_marks_and_reads_the_definitions_does_not_escape_it" \
-  "perl -0pi -e 's|            _ = StoredIndexes.Reload\(\);\n        \}\n\n        return existed;|        }\n\n        _ = StoredIndexes.Reload();\n        return existed;|' src/Nordmann.LUI/LuiCatalog.cs"
+  "perl -0pi -e 's|            _ = StoredIndexes.Reload\(\);\n        \}\n\n        return existed;|        }\n\n        _ = StoredIndexes.Reload();\n        return existed;|' src/Nordmann.LUI/IndexDirectory.cs"
 
 # An entry that cannot be read is thrown without a look at the file (issue #265, review of pull request 286): the host that
 # opened a file with an index of an older fold keeps throwing the mismatch after a migrator dropped and created the index.
 expect_caught "an-unreadable-row-thrown-without-a-look-at-the-file" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~OpenCallTests.A_stale_snapshot_whose_row_is_of_another_fold_is_looked_at_against_the_file_and_does_not_fail_for_ever" \
-  "sed -i 's|            if (!StoredIndexes.Refresh(snapshot))|            if (unreadable is not null \|\| !StoredIndexes.Refresh(snapshot))|' src/Nordmann.LUI/LuiCatalog.cs"
+  "sed -i 's|            if (!StoredIndexes.Refresh(snapshot))|            if (unreadable is not null \|\| !StoredIndexes.Refresh(snapshot))|' src/Nordmann.LUI/IndexDirectory.cs"
 
 # The first sync does not look at the flag in the transaction that takes the lease (issue #266, ADR-0077): two catalogs that both read 'due' run the sync one after the other.
 expect_caught "the-first-sync-does-not-look-at-the-flag-under-the-lease" "${INTEGRATION_PROJECT}" \

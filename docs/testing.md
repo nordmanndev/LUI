@@ -124,7 +124,7 @@ and an operation that only passes on to a recorded one has no part of its own.
 **The seams.** Some tests of concurrency have to stop the library at an exact point. For that the library has a handful
 of internal members that only the tests set: those of `Database` stand together in `DatabaseSeams`
 (`catalog.Database.Seams`); the others stand where they fire, with "seam of the tests" in their comment (in `LuiCatalog`,
-`StoredIndexes`, `TypoDictionaries`, `FrozenPayloadRegistry`). They are no public API.
+`IndexDirectory`, `StoredIndexes`, `TypoDictionaries`, `FrozenPayloadRegistry`). They are no public API.
 
 **Skips.** Two tests need the whole word list and are skipped with a reason when it is not there
 (`[FullWordListFact]`); the CI fetches it. The tests about a file or a directory that may not be written are skipped on Windows,

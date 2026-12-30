@@ -150,7 +150,7 @@ expect_caught "another-reach-is-not-a-mismatch" "${INTEGRATION_PROJECT}" \
 
 expect_caught "the-list-of-the-indexes-says-ten-letters-for-every-index" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~TypoReachTests" \
-  "sed -i '/TypoReach = definition.Reach,/d' src/Nordmann.LUI/LuiCatalog.cs"
+  "sed -i '/TypoReach = definition.Reach,/d' src/Nordmann.LUI/CatalogMaintenance.cs"
 
 for builder in LuiEmbeddedIndexBuilder LuiLinkedIndexBuilder LuiLinkedIndexBuilderOfPayload; do
   expect_caught "a-reach-outside-the-steps-is-taken-${builder}" "${INTEGRATION_PROJECT}" \

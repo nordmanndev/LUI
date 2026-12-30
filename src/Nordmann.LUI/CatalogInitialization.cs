@@ -111,7 +111,7 @@ internal sealed class CatalogInitialization(LuiCatalog catalog, LuiInitializeOpt
                 }
 
                 Announce(run, LuiInitializeStep.Triggers);
-                _ = catalog.Maintain(run.Name, runtime =>
+                _ = catalog.Maintenance.Maintain(run.Name, runtime =>
                 {
                     ((LinkedIndex)runtime.Index).CreateTriggers();
                     return true;
@@ -140,7 +140,7 @@ internal sealed class CatalogInitialization(LuiCatalog catalog, LuiInitializeOpt
                 Announce(run, LuiInitializeStep.InitialSync);
                 try
                 {
-                    run.Sync = catalog.Maintain(run.Name, runtime => ((LinkedIndex)runtime.Index).SyncWhenNeeded(SyncOptionsOf(run), cancellationToken));
+                    run.Sync = catalog.Maintenance.Maintain(run.Name, runtime => ((LinkedIndex)runtime.Index).SyncWhenNeeded(SyncOptionsOf(run), cancellationToken));
                 }
                 catch (LuiSyncInProgressException exception) when (exception.Owner is not null)
                 {
@@ -160,13 +160,13 @@ internal sealed class CatalogInitialization(LuiCatalog catalog, LuiInitializeOpt
                     return;
                 }
 
-                if (catalog.Maintain(run.Name, runtime => ((LinkedIndex)runtime.Index).Pending()) == 0)
+                if (catalog.Maintenance.Maintain(run.Name, runtime => ((LinkedIndex)runtime.Index).Pending()) == 0)
                 {
                     return;
                 }
 
                 Announce(run, LuiInitializeStep.Outbox);
-                run.PendingApplied += catalog.Maintain(run.Name, runtime => ((LinkedIndex)runtime.Index).ApplyPending(cancellationToken));
+                run.PendingApplied += catalog.Maintenance.Maintain(run.Name, runtime => ((LinkedIndex)runtime.Index).ApplyPending(cancellationToken));
             });
 
     private void BuildTypoDictionary(IndexRun run) =>
@@ -188,7 +188,7 @@ internal sealed class CatalogInitialization(LuiCatalog catalog, LuiInitializeOpt
                 }
 
                 Announce(run, LuiInitializeStep.TypoDictionary);
-                _ = catalog.Maintain(run.Name, runtime =>
+                _ = catalog.Maintenance.Maintain(run.Name, runtime =>
                 {
                     runtime.Index.WarmUpTypoDictionary(cancellationToken);
                     return true;
@@ -251,7 +251,7 @@ internal sealed class CatalogInitialization(LuiCatalog catalog, LuiInitializeOpt
 
         try
         {
-            run.State = catalog.Maintain(run.Name, runtime =>
+            run.State = catalog.Maintenance.Maintain(run.Name, runtime =>
             {
                 var linked = runtime.Index as LinkedIndex;
                 return new IndexState(runtime.Index.TypoDistance, runtime.Index.TypoDictionaryState, linked?.ReadInitializationState());
@@ -329,7 +329,7 @@ internal sealed class CatalogInitialization(LuiCatalog catalog, LuiInitializeOpt
 
         try
         {
-            return catalog.Maintain(run.Name, runtime =>
+            return catalog.Maintenance.Maintain(run.Name, runtime =>
                 new IndexState(runtime.Index.TypoDistance, runtime.Index.TypoDictionaryState, (runtime.Index as LinkedIndex)?.ReadInitializationState()));
         }
 #pragma warning disable CA1031 // the index failed already; what is left of it is not known now

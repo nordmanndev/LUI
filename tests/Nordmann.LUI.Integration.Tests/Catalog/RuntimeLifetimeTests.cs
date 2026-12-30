@@ -32,7 +32,7 @@ public sealed class RuntimeLifetimeTests
         CollectEverything();
         var grown = GC.GetTotalMemory(forceFullCollection: true) - before;
 
-        catalog.CachedHandles.ShouldBeLessThan(Requests / 10, "the handles die with their definition objects");
+        catalog.IndexDirectory.CachedHandles.ShouldBeLessThan(Requests / 10, "the handles die with their definition objects");
         grown.ShouldBeLessThan(MemoryBound, $"{Requests:N0} requests grew the heap by {grown:N0} B — a runtime is about 20 KB, and it dies with its definition");
     }
 
@@ -50,7 +50,7 @@ public sealed class RuntimeLifetimeTests
         CollectEverything();
         var grown = GC.GetTotalMemory(forceFullCollection: true) - before;
 
-        catalog.CachedHandles.ShouldBeLessThan(Requests / 10);
+        catalog.IndexDirectory.CachedHandles.ShouldBeLessThan(Requests / 10);
         grown.ShouldBeLessThan(MemoryBound, $"{Requests:N0} requests grew the heap by {grown:N0} B");
     }
 
@@ -74,7 +74,7 @@ public sealed class RuntimeLifetimeTests
         CollectEverything();
 
         old.IsAlive.ShouldBeFalse("nothing in the catalog holds the handle and the runtime of the index that was created again");
-        second.CachedHandles.ShouldBeLessThanOrEqualTo(2);
+        second.IndexDirectory.CachedHandles.ShouldBeLessThanOrEqualTo(2);
     }
 
     [Fact]
