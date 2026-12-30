@@ -2,6 +2,7 @@ using Microsoft.Data.Sqlite;
 using Nordmann.LUI.Querying;
 using Nordmann.LUI.Schema;
 using Nordmann.LUI.Storage;
+using static Nordmann.LUI.Storage.Sql;
 
 namespace Nordmann.LUI.Indexes;
 
@@ -259,19 +260,5 @@ internal sealed class EmbeddedCheck(Database database, EmbeddedSource source, Fu
         }
 
         return keys;
-    }
-
-    private static void Execute(SqliteConnection connection, SqliteTransaction? transaction, string sql)
-    {
-        using var command = Command(connection, transaction, sql);
-        command.ExecuteNonQuery();
-    }
-
-    private static SqliteCommand Command(SqliteConnection connection, SqliteTransaction? transaction, string sql)
-    {
-        var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = sql;
-        return command;
     }
 }

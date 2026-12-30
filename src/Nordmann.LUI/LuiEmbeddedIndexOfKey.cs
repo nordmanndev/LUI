@@ -44,7 +44,10 @@ public sealed class LuiEmbeddedIndex<TKey> : LuiIndex<TKey>
     public void Upsert(LuiEntry<TKey> entry, SqliteTransaction? transaction = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        Calls.Run((Self: this, entry, transaction), static call => call.Self._index.Upsert(call.entry.ToEntry(), call.transaction));
+
+        // converted before the call: the entry of the short form above then never leaves this method, and the runtime keeps it off the heap
+        var raw = entry.ToEntry();
+        Calls.Run((Self: this, raw, transaction), static call => call.Self._index.Upsert(call.raw, call.transaction));
     }
 
     /// <summary>Writes many entries in one transaction.</summary>

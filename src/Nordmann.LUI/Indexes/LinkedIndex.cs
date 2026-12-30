@@ -4,6 +4,7 @@ using Nordmann.LUI.Querying;
 using Nordmann.LUI.Schema;
 using Nordmann.LUI.Storage;
 using Nordmann.LUI.Typos;
+using static Nordmann.LUI.Storage.Sql;
 
 namespace Nordmann.LUI.Indexes;
 
@@ -138,9 +139,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
 
     private LuiTriggerState TriggerState(SqliteConnection connection, SqliteTransaction? transaction)
     {
-        using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = _source.StoredTriggersSql;
+        using var command = Command(connection, transaction, _source.StoredTriggersSql);
 
         var stored = new Dictionary<string, string>(StringComparer.Ordinal);
         using (var reader = command.ExecuteReader())
@@ -469,9 +468,9 @@ internal sealed class LinkedIndex : IMaintainedIndex
                 transaction.Rollback();
             }
         }
-        catch (SqliteException exception) when (Database.IsReadOnlyRefusal(exception))
+        catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw _database.ReadOnlyRefusal("checking an index", Name, exception);
+            throw WriteRefusal.Of(exception, _database, "checking an index", Name);
         }
 
         if (!fits)
@@ -609,9 +608,9 @@ internal sealed class LinkedIndex : IMaintainedIndex
                 own.Commit();
             }
         }
-        catch (SqliteException exception) when (Database.IsReadOnlyRefusal(exception))
+        catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw _database.ReadOnlyRefusal("writing to a linked index", Name, exception);
+            throw WriteRefusal.Of(exception, _database, "writing to a linked index", Name);
         }
     }
 
@@ -664,28 +663,6 @@ internal sealed class LinkedIndex : IMaintainedIndex
                 + "again to see what is missing; a changed table is a new definition: drop the index and create it anew.",
                 exception);
         }
-    }
-
-    private static SqliteCommand Command(SqliteConnection connection, SqliteTransaction transaction, string sql)
-    {
-        var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = sql;
-        return command;
-    }
-
-    private static void Execute(SqliteConnection connection, SqliteTransaction transaction, string sql)
-    {
-        using var command = Command(connection, transaction, sql);
-        command.ExecuteNonQuery();
-    }
-
-    private static long Scalar(SqliteConnection connection, SqliteTransaction? transaction, string sql)
-    {
-        using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = sql;
-        return (long)command.ExecuteScalar()!;
     }
 
     /// <summary>

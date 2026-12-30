@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Nordmann.LUI.Schema;
+using Nordmann.LUI.Storage;
 
 namespace Nordmann.LUI.Indexes;
 
@@ -100,9 +101,7 @@ internal static class LinkedTable
     private static Dictionary<string, (string Type, long PrimaryKey)> Columns(
         SqliteConnection connection, SqliteTransaction transaction, string table)
     {
-        using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = "SELECT name, type, pk FROM pragma_table_info($table);";
+        using var command = Sql.Command(connection, transaction, "SELECT name, type, pk FROM pragma_table_info($table);");
         command.Parameters.AddWithValue("$table", table);
 
         var columns = new Dictionary<string, (string, long)>(StringComparer.OrdinalIgnoreCase);
@@ -121,18 +120,14 @@ internal static class LinkedTable
     /// </summary>
     private static bool HasPrimaryKeyIndex(SqliteConnection connection, SqliteTransaction transaction, string table)
     {
-        using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = "SELECT count(*) FROM pragma_index_list($table) WHERE origin = 'pk';";
+        using var command = Sql.Command(connection, transaction, "SELECT count(*) FROM pragma_index_list($table) WHERE origin = 'pk';");
         command.Parameters.AddWithValue("$table", table);
         return (long)command.ExecuteScalar()! > 0;
     }
 
     private static bool WithoutRowId(SqliteConnection connection, SqliteTransaction transaction, string table)
     {
-        using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = "SELECT wr FROM pragma_table_list WHERE schema = 'main' AND name = $table;";
+        using var command = Sql.Command(connection, transaction, "SELECT wr FROM pragma_table_list WHERE schema = 'main' AND name = $table;");
         command.Parameters.AddWithValue("$table", table);
         return command.ExecuteScalar() is long withoutRowId && withoutRowId != 0;
     }

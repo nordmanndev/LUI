@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Nordmann.LUI.Schema;
+using static Nordmann.LUI.Storage.Sql;
 
 namespace Nordmann.LUI.Indexes;
 
@@ -83,24 +84,4 @@ internal sealed class MergeSteps(string ftsTable, int pages)
 
     private static long Total(SqliteConnection connection, SqliteTransaction transaction) =>
         Scalar(connection, transaction, LinkedSource.TotalChangesSql);
-
-    private static long Scalar(SqliteConnection connection, SqliteTransaction transaction, string sql)
-    {
-        using var command = Command(connection, transaction, sql);
-        return (long)command.ExecuteScalar()!;
-    }
-
-    private static void Execute(SqliteConnection connection, SqliteTransaction transaction, string sql)
-    {
-        using var command = Command(connection, transaction, sql);
-        command.ExecuteNonQuery();
-    }
-
-    private static SqliteCommand Command(SqliteConnection connection, SqliteTransaction transaction, string sql)
-    {
-        var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = sql;
-        return command;
-    }
 }

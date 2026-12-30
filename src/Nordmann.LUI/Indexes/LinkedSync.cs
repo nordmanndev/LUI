@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.Data.Sqlite;
 using Nordmann.LUI.Schema;
 using Nordmann.LUI.Storage;
+using static Nordmann.LUI.Storage.Sql;
 
 namespace Nordmann.LUI.Indexes;
 
@@ -125,9 +126,9 @@ internal sealed class LinkedSync
                 GiveTheLimitOfTheLogBack(writer, limitOfTheLog);
             }
         }
-        catch (SqliteException exception) when (Database.IsReadOnlyRefusal(exception))
+        catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw _database.ReadOnlyRefusal("writing to a linked index", _name, exception);
+            throw WriteRefusal.Of(exception, _database, "writing to a linked index", _name);
         }
 
         return Report();
@@ -265,8 +266,7 @@ internal sealed class LinkedSync
 
         try
         {
-            using var checkpoint = writer.CreateCommand();
-            checkpoint.CommandText = "PRAGMA wal_checkpoint(RESTART);";
+            using var checkpoint = Command(writer, transaction: null, "PRAGMA wal_checkpoint(RESTART);");
             using var result = checkpoint.ExecuteReader();
             while (result.Read())
             {
@@ -687,20 +687,6 @@ internal sealed class LinkedSync
         Written = _written,
         LongestLock = _longestLock,
     };
-
-    private static SqliteCommand Command(SqliteConnection connection, SqliteTransaction? transaction, string sql)
-    {
-        var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = sql;
-        return command;
-    }
-
-    private static void Execute(SqliteConnection connection, SqliteTransaction? transaction, string sql)
-    {
-        using var command = Command(connection, transaction, sql);
-        command.ExecuteNonQuery();
-    }
 
     /// <summary>
     /// What a batch found: the key that ends it (none for the last one), the rows it read, the rows it left out, the rows it wrote and the entries

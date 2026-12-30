@@ -143,3 +143,22 @@ expect_caught "a-handle-catches-for-itself" "${ARCHITECTURE_PROJECT}" \
 expect_caught "a-handle-reaches-its-index-beside-the-one-place" "${ARCHITECTURE_PROJECT}" \
   "FullyQualifiedName~HandleCallTests.A_typed_handle_reaches_its_index_only_through_the_one_place" \
   "sed -i 's|        Calls.Run(this, static call => call._inner.Count());|        _inner.Count();|' src/Nordmann.LUI/LuiIndexOfKey.cs"
+
+# The one place of the write refusals forgets a refusal (#350): the operation shows the application the bare error of SQLite.
+expect_caught "a-write-refusal-forgets-the-document-ids" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~EmbeddedWriteTests.Running_out_of_document_ids_says_so" \
+  "sed -i 's/Database.IsReadOnlyRefusal(exception) || IsDocIdExhausted(exception);/Database.IsReadOnlyRefusal(exception);/' src/Nordmann.LUI/Indexes/WriteRefusal.cs"
+
+expect_caught "a-write-refusal-forgets-the-file-that-may-not-be-written" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~ReadOnlyCatalogTests.A_write_in_a_read_only_catalog_is_refused" \
+  "sed -i 's/Database.IsReadOnlyRefusal(exception) || IsDocIdExhausted(exception);/IsDocIdExhausted(exception);/' src/Nordmann.LUI/Indexes/WriteRefusal.cs"
+
+# An operation decides for itself again what an error of SQLite means (#350): a catch that is not the one form and not in the table.
+expect_caught "an-operation-explains-an-error-of-sqlite-itself" "${ARCHITECTURE_PROJECT}" \
+  "FullyQualifiedName~WriteRefusalTests.A_catch_of_an_error_of_sqlite_is_the_one_form_or_one_of_the_counted_others" \
+  "sed -i '0,/when (WriteRefusal.Is(exception))/s//when (Database.IsReadOnlyRefusal(exception))/' src/Nordmann.LUI/Indexes/EmbeddedIndex.cs"
+
+# A class gets a private copy of the helper for commands again (#350).
+expect_caught "a-class-has-its-own-helper-for-commands" "${ARCHITECTURE_PROJECT}" \
+  "FullyQualifiedName~SqlHelperTests.No_class_has_a_private_copy_of_the_helper_for_commands" \
+  "sed -i 's|    internal const int Examples = 5;|&\n\n    private static void Execute(SqliteConnection connection, string sql) => Sql.Execute(connection, transaction: null, sql);|' src/Nordmann.LUI/Indexes/IndexCheck.cs"

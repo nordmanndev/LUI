@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **One place says what an error means** (#350), inside the library — the public API and every exception with its
+  message are unchanged.
+  - The typed handles run every operation through one place that knows an index that was dropped: 47 equal `catch`
+    blocks in six classes are gone. Nothing is allocated for it: a query allocates what it did, to the byte.
+  - A write that SQLite refuses — the file may not be written, or the index has used up its document ids — is explained
+    by one place, `WriteRefusal`; the fifteen operations that write ask it in one form of `catch`.
+  - One helper makes and runs a command (`Storage.Sql`); six classes lose their private copies.
+  - Four architecture tests keep the three rules, and seven controls of the mutation check show that they bite.
+
 ### Fixed
 
 - **A test of the linked sync has a bound that moves with the machine** (#473), in the tests only — the library is

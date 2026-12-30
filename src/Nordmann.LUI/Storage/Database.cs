@@ -298,9 +298,7 @@ internal sealed class Database : IDisposable
     /// <returns>The counter.</returns>
     internal static long ReadSchemaCounter(SqliteConnection connection, SqliteTransaction? transaction = null)
     {
-        using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = "PRAGMA schema_version;";
+        using var command = Sql.Command(connection, transaction, "PRAGMA schema_version;");
         return (long)command.ExecuteScalar()!;
     }
 
@@ -334,8 +332,7 @@ internal sealed class Database : IDisposable
                 Configured.Remove(handle);
             }
 
-            using var command = connection.CreateCommand();
-            command.CommandText = _pragmaStatement;
+            using var command = Sql.Command(connection, transaction: null, _pragmaStatement);
             command.ExecuteNonQuery();
             if (handle is not null)
             {
@@ -363,8 +360,7 @@ internal sealed class Database : IDisposable
             return;
         }
 
-        using var wal = connection.CreateCommand();
-        wal.CommandText = "PRAGMA journal_mode = WAL;";
+        using var wal = Sql.Command(connection, transaction: null, "PRAGMA journal_mode = WAL;");
         wal.ExecuteNonQuery();
     }
 

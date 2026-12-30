@@ -1379,8 +1379,7 @@ public sealed class LuiCatalog : IDisposable
     {
         using var connection = new SqliteConnection("Data Source=:memory:");
         connection.Open();
-        using var command = connection.CreateCommand();
-        command.CommandText = "SELECT sqlite_version();";
+        using var command = Sql.Command(connection, transaction: null, "SELECT sqlite_version();");
         return (string)command.ExecuteScalar()!;
     }
 

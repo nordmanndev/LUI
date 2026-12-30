@@ -15,8 +15,7 @@ internal static class TypoSource
         try
         {
             using var connection = database.OpenReadConnection();
-            using var command = connection.CreateCommand();
-            command.CommandText = sql;
+            using var command = Sql.Command(connection, transaction: null, sql);
 
             using var reader = command.ExecuteReader();
             while (reader.Read())

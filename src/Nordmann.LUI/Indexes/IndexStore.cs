@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.Data.Sqlite;
 using Nordmann.LUI.Schema;
 using Nordmann.LUI.Storage;
+using static Nordmann.LUI.Storage.Sql;
 
 namespace Nordmann.LUI.Indexes;
 
@@ -33,8 +34,7 @@ internal static class IndexStore
             return;
         }
 
-        using var meta = connection.CreateCommand();
-        meta.CommandText = Meta.CreateTable;
+        using var meta = Command(connection, transaction: null, Meta.CreateTable);
         meta.ExecuteNonQuery();
     }
 
@@ -70,8 +70,7 @@ internal static class IndexStore
     /// <exception cref="LuiFormatException">An index of the file was written in another format, or the table lacks a column of the format.</exception>
     private static void EnsureFormat(Database database, SqliteConnection connection)
     {
-        using var command = connection.CreateCommand();
-        command.CommandText = "SELECT schema_version FROM lui_meta WHERE schema_version <> $format ORDER BY schema_version LIMIT 1;";
+        using var command = Command(connection, transaction: null, "SELECT schema_version FROM lui_meta WHERE schema_version <> $format ORDER BY schema_version LIMIT 1;");
         command.Parameters.AddWithValue("$format", Meta.SchemaVersion);
 
         if (command.ExecuteScalar() is long found)
@@ -94,9 +93,7 @@ internal static class IndexStore
     /// <summary>The columns of <see cref="Meta.StateColumns"/> that <c>lui_meta</c> lacks, in their order.</summary>
     private static List<(string Name, string Declaration)> MissingStateColumns(SqliteConnection connection, SqliteTransaction? transaction = null)
     {
-        using var columns = connection.CreateCommand();
-        columns.Transaction = transaction;
-        columns.CommandText = "SELECT name FROM pragma_table_info('lui_meta');";
+        using var columns = Command(connection, transaction, "SELECT name FROM pragma_table_info('lui_meta');");
 
         var present = new HashSet<string>(StringComparer.Ordinal);
         using (var reader = columns.ExecuteReader())
@@ -112,9 +109,7 @@ internal static class IndexStore
 
     private static bool HasAnyIndex(SqliteConnection connection, SqliteTransaction? transaction = null)
     {
-        using var any = connection.CreateCommand();
-        any.Transaction = transaction;
-        any.CommandText = "SELECT count(*) FROM lui_meta;";
+        using var any = Command(connection, transaction, "SELECT count(*) FROM lui_meta;");
         return (long)any.ExecuteScalar()! != 0;
     }
 
@@ -138,17 +133,14 @@ internal static class IndexStore
 
         foreach (var (name, declaration) in missing)
         {
-            using var add = connection.CreateCommand();
-            add.Transaction = transaction;
-            add.CommandText = $"ALTER TABLE lui_meta ADD COLUMN {name} {declaration};";
+            using var add = Command(connection, transaction, $"ALTER TABLE lui_meta ADD COLUMN {name} {declaration};");
             add.ExecuteNonQuery();
         }
     }
 
     private static bool HasMetaTable(SqliteConnection connection)
     {
-        using var command = connection.CreateCommand();
-        command.CommandText = "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'lui_meta';";
+        using var command = Command(connection, transaction: null, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'lui_meta';");
         return (long)command.ExecuteScalar()! != 0;
     }
 
@@ -342,8 +334,7 @@ internal static class IndexStore
     internal static bool Exists(Database database, string name)
     {
         using var connection = database.OpenReadConnection();
-        using var command = connection.CreateCommand();
-        command.CommandText = "SELECT count(*) FROM lui_meta WHERE index_name = $name;";
+        using var command = Command(connection, transaction: null, "SELECT count(*) FROM lui_meta WHERE index_name = $name;");
         command.Parameters.AddWithValue("$name", name);
         return (long)command.ExecuteScalar()! > 0;
     }
@@ -410,9 +401,9 @@ internal static class IndexStore
         {
             return DropIndex(database, name, dropTriggers);
         }
-        catch (SqliteException exception) when (Database.IsReadOnlyRefusal(exception))
+        catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw database.ReadOnlyRefusal("dropping an index", name, exception);
+            throw WriteRefusal.Of(exception, database, "dropping an index", name);
         }
     }
 
@@ -508,9 +499,7 @@ internal static class IndexStore
     /// <returns>What <c>lui_meta</c> holds, or <see langword="null"/> when there is no such index.</returns>
     internal static IndexStoreEntry? ReadIndex(SqliteConnection connection, SqliteTransaction? transaction, string indexName)
     {
-        using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = ReadSql;
+        using var command = Command(connection, transaction, ReadSql);
         command.Parameters.AddWithValue("$name", indexName);
 
         using var reader = command.ExecuteReader();
@@ -529,9 +518,7 @@ internal static class IndexStore
     /// <returns>The entries by the name of the index; <see langword="null"/> for a row that cannot be read.</returns>
     internal static Dictionary<string, IndexStoreEntry?> ReadAll(SqliteConnection connection, SqliteTransaction? transaction = null)
     {
-        using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = "SELECT index_name, kind, source, definition, schema_version FROM lui_meta;";
+        using var command = Command(connection, transaction, "SELECT index_name, kind, source, definition, schema_version FROM lui_meta;");
 
         var entries = new Dictionary<string, IndexStoreEntry?>(StringComparer.Ordinal);
         using var reader = command.ExecuteReader();
@@ -591,8 +578,7 @@ internal static class IndexStore
     internal static IReadOnlyList<string> ReadIndexNames(Database database)
     {
         using var connection = database.OpenReadConnection();
-        using var command = connection.CreateCommand();
-        command.CommandText = "SELECT index_name FROM lui_meta ORDER BY index_name;";
+        using var command = Command(connection, transaction: null, "SELECT index_name FROM lui_meta ORDER BY index_name;");
 
         var names = new List<string>();
         using var reader = command.ExecuteReader();
@@ -622,9 +608,7 @@ internal static class IndexStore
     /// </summary>
     private static (IndexDefinition? Stored, string? Source, bool Existed) ReadForDrop(SqliteConnection connection, SqliteTransaction transaction, string indexName)
     {
-        using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = "SELECT definition, source FROM lui_meta WHERE index_name = $name;";
+        using var command = Command(connection, transaction, "SELECT definition, source FROM lui_meta WHERE index_name = $name;");
         command.Parameters.AddWithValue("$name", indexName);
         using var reader = command.ExecuteReader();
         if (!reader.Read())
@@ -646,9 +630,7 @@ internal static class IndexStore
     /// <summary>The stored definition of an index, or <see langword="null"/> when there is none.</summary>
     internal static IndexDefinition? ReadDefinition(SqliteConnection connection, SqliteTransaction? transaction, string indexName)
     {
-        using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = "SELECT definition FROM lui_meta WHERE index_name = $name;";
+        using var command = Command(connection, transaction, "SELECT definition FROM lui_meta WHERE index_name = $name;");
         command.Parameters.AddWithValue("$name", indexName);
 
         return command.ExecuteScalar() is string json ? IndexDefinition.FromJson(json) : null;
@@ -688,9 +670,7 @@ internal static class IndexStore
     /// <returns>The state; <see langword="null"/> when the snapshot has no such index.</returns>
     internal static bool? ReadNeedsInitialSync(SqliteConnection connection, SqliteTransaction? transaction, string indexName)
     {
-        using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = "SELECT needs_initial_sync FROM lui_meta WHERE index_name = $name;";
+        using var command = Command(connection, transaction, "SELECT needs_initial_sync FROM lui_meta WHERE index_name = $name;");
         command.Parameters.AddWithValue("$name", indexName);
 
         return command.ExecuteScalar() is long flag ? flag != 0 : null;
@@ -705,26 +685,14 @@ internal static class IndexStore
     /// <param name="indexName">The name of the index.</param>
     internal static void MarkSynced(SqliteConnection connection, SqliteTransaction transaction, string indexName)
     {
-        using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = "UPDATE lui_meta SET needs_initial_sync = 0 WHERE index_name = $name;";
+        using var command = Command(connection, transaction, "UPDATE lui_meta SET needs_initial_sync = 0 WHERE index_name = $name;");
         command.Parameters.AddWithValue("$name", indexName);
         command.ExecuteNonQuery();
     }
 
     private static bool HasTriggers(SqliteConnection connection, SqliteTransaction transaction, string indexName)
     {
-        using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = LinkedSource.TriggerCountSql(indexName);
+        using var command = Command(connection, transaction, LinkedSource.TriggerCountSql(indexName));
         return (long)command.ExecuteScalar()! > 0;
-    }
-
-    private static void Execute(SqliteConnection connection, SqliteTransaction transaction, string statement)
-    {
-        using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = statement;
-        command.ExecuteNonQuery();
     }
 }
