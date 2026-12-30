@@ -172,3 +172,17 @@ expect_caught "a-linked-index-is-told-to-export-its-entries" "${INTEGRATION_PROJ
 expect_caught "an-operation-asks-the-one-place-and-answers-itself" "${ARCHITECTURE_PROJECT}" \
   "FullyQualifiedName~WriteRefusalTests.The_one_form_throws_what_the_one_place_makes" \
   "sed -i 's/throw WriteRefusal.Of(exception, database, \"dropping an index\", name, linked: false);/throw database.ReadOnlyRefusal(\"dropping an index\", name, exception);/' src/Nordmann.LUI/Indexes/IndexStore.cs"
+
+# A write to a linked index in a transaction of the application is not whole (#478): the statements before the one that failed stay.
+expect_caught "a-failed-write-in-the-transaction-of-the-application-leaves-a-half" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedTextKeyTests.A_refresh_that_fails_in_a_transaction_of_the_application_changes_nothing" \
+  "sed -i 's/                WriteOrNothing(connection, transaction, write);/                write(connection, transaction);/' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
+
+expect_caught "a-failed-write-is-not-undone-to-the-savepoint" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedSyncTests.A_refresh_of_many_that_fails_in_the_transaction_of_the_application_changes_nothing" \
+  "sed -i 's/ROLLBACK TO {Savepoint}; RELEASE {Savepoint};/RELEASE {Savepoint};/' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
+
+# A savepoint that SQLite does not open is an error (#478): a refresh inside a statement of the application that writes fails.
+expect_caught "a-refresh-inside-a-writing-statement-is-refused" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedSyncTests.A_refresh_inside_a_statement_of_the_application_that_writes_and_returns_rows_works" \
+  "sed -i 's/is var opened \&\& opened == raw.SQLITE_BUSY)/is var opened \&\& opened == raw.SQLITE_ABORT)/' src/Nordmann.LUI/Indexes/LinkedIndex.cs"

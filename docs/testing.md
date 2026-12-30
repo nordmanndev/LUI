@@ -117,7 +117,8 @@ index and holds every SQL statement LUI ran, with the plan SQLite gives for it, 
 [`Statements/Recorded`](../tests/Nordmann.LUI.Integration.Tests/Statements/Recorded). The record is the place to **read**
 the SQL of LUI. A changed statement or plan turns the test red; when the change is wanted, record anew (the command is
 above) and read the difference before you commit it. The wording of a plan belongs to the SQLite the provider brings, so
-an update of `Microsoft.Data.Sqlite` may change the files. The record does not hold the statements that open a catalog,
+an update of `Microsoft.Data.Sqlite` may change the files. The record does not hold the statements that open a catalog
+or the savepoint around a refresh in a transaction of the application (it is no command),
 and an operation that only passes on to a recorded one has no part of its own.
 
 **The seams.** Some tests of concurrency have to stop the library at an exact point. For that the library has a handful

@@ -4,6 +4,7 @@ using Nordmann.LUI.Querying;
 using Nordmann.LUI.Schema;
 using Nordmann.LUI.Storage;
 using Nordmann.LUI.Typos;
+using SQLitePCL;
 using static Nordmann.LUI.Storage.Sql;
 
 namespace Nordmann.LUI.Indexes;
@@ -20,6 +21,9 @@ namespace Nordmann.LUI.Indexes;
 internal sealed class LinkedIndex : IMaintainedIndex
 #pragma warning restore CA1001
 {
+    /// <summary>The savepoint around a write in the transaction of the application.</summary>
+    private const string Savepoint = "lui_write";
+
     /// <summary>The keys of the outbox that <c>ApplyPending</c> brings in step per transaction.</summary>
     internal const int PendingBatch = 1_000;
 
@@ -217,8 +221,9 @@ internal sealed class LinkedIndex : IMaintainedIndex
     {
         ArgumentNullException.ThrowIfNull(keys);
 
-        // a key that comes twice is refreshed once and counted once (review of pull request 16, N2)
-        var distinct = keys.Distinct();
+        // a key that comes twice is refreshed once and counted once (review of pull request 16, N2); the keys are read before
+        // the write begins: a sequence of the application that writes while it is read stays outside the savepoint (#478)
+        var distinct = keys.Distinct().ToList();
 
         using var scope = _database.Begin();
         var learned = new List<(string Text, int Weight)>();
@@ -595,7 +600,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
                 _guard?.ThrowIfFailed();
                 EnsureSameDatabase(connection, transaction);
                 _guard?.Check(connection, transaction, application: true);
-                write(connection, transaction);
+                WriteOrNothing(connection, transaction, write);
                 return;
             }
 
@@ -612,6 +617,46 @@ internal sealed class LinkedIndex : IMaintainedIndex
         {
             throw WriteRefusal.Of(exception, _database, "writing to a linked index", Name, linked: true);
         }
+    }
+
+    /// <summary>
+    /// A write in the transaction of the application is several statements, and an error of one of them undoes only that one.
+    /// A savepoint around them makes the call whole (issue #478): when it fails, the index is as it was before the call, and
+    /// the application may go on with its transaction or roll it back.
+    /// <para>
+    /// SQLite opens no savepoint while a statement that writes is running on the connection — the application reads the rows
+    /// of an <c>UPDATE … RETURNING</c> and refreshes each one. The write runs without a savepoint then, as it did before:
+    /// refusing it would break an application that works.
+    /// </para>
+    /// <para>
+    /// The statements of the savepoint are run on SQLite directly, not as commands: the provider answers a "busy" by
+    /// trying again until the timeout of the command, 30 seconds, and this "busy" does not pass — the statement that is
+    /// running is the one of the caller.
+    /// </para>
+    /// </summary>
+    private static void WriteOrNothing(SqliteConnection connection, SqliteTransaction transaction, Action<SqliteConnection, SqliteTransaction> write)
+    {
+        var handle = connection.Handle!;
+        if (raw.sqlite3_exec(handle, $"SAVEPOINT {Savepoint};") is var opened && opened == raw.SQLITE_BUSY)
+        {
+            write(connection, transaction);
+            return;
+        }
+
+        SqliteException.ThrowExceptionForRC(opened, handle);
+        try
+        {
+            write(connection, transaction);
+        }
+        catch
+        {
+            // an error that ended the whole transaction took the savepoint with it: nothing is left to undo, SQLite says so,
+            // and the first error is the one to show
+            _ = raw.sqlite3_exec(handle, $"ROLLBACK TO {Savepoint}; RELEASE {Savepoint};");
+            throw;
+        }
+
+        SqliteException.ThrowExceptionForRC(raw.sqlite3_exec(handle, $"RELEASE {Savepoint};"), handle);
     }
 
     /// <summary>

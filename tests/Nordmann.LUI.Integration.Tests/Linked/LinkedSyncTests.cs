@@ -80,6 +80,58 @@ public sealed class LinkedSyncTests
         tags.Count().ShouldBe(0);
     }
 
+    // issue #478: a call that fails in the transaction of the application is undone as a whole
+    [Fact]
+    public void A_refresh_of_many_that_fails_in_the_transaction_of_the_application_changes_nothing()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Insert(database, (1, "vegan", 5), (2, "vegetarisch", 9));
+        using var catalog = database.Open();
+        var tags = Tags(catalog);
+
+        using (var connection = database.Connect())
+        using (var transaction = connection.BeginTransaction())
+        {
+            Should.Throw<ArgumentOutOfRangeException>(() => tags.RefreshMany([1, 2, -1], transaction));
+            transaction.Commit();
+        }
+
+        tags.Count().ShouldBe(0, "the keys before the one that failed are undone with it");
+        tags.Search("veg").Hits.ShouldBeEmpty();
+        tags.Check().Problems.ShouldAllBe(problem => problem.Contains("are not in the index", StringComparison.Ordinal), "the two rows are missing in the index, and nothing else is wrong");
+    }
+
+    // issue #478: SQLite opens no savepoint while a statement that writes is running; the refresh works there as it did
+    [Fact]
+    public void A_refresh_inside_a_statement_of_the_application_that_writes_and_returns_rows_works()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Insert(database, (1, "vegan", 5), (2, "vegetarisch", 9));
+        using var catalog = database.Open();
+        var tags = Tags(catalog);
+
+        using (var connection = database.Connect())
+        using (var transaction = connection.BeginTransaction())
+        {
+            using (var update = connection.CreateCommand())
+            {
+                update.Transaction = transaction;
+                update.CommandText = "UPDATE tag SET usage_count = usage_count + 1 RETURNING id;";
+                using var changed = update.ExecuteReader();
+                while (changed.Read())
+                {
+                    tags.Refresh(changed.GetInt64(0), transaction).ShouldBeTrue();
+                }
+            }
+
+            transaction.Commit();
+        }
+
+        tags.Search("veg").Hits.Select(hit => (hit.Key, hit.Weight)).Order().ShouldBe([(1L, 6), (2L, 10)]);
+    }
+
     [Fact]
     public void A_refresh_in_the_transaction_of_the_application_is_part_of_it()
     {
