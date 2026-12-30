@@ -14,18 +14,18 @@ public sealed class SqliteVersionTests
         using var database = new TestDatabase();
 
         Version.Parse(database.Scalar<string>("SELECT sqlite_version()"))
-            .ShouldBeGreaterThanOrEqualTo(LuiCatalog.MinimumSqliteVersion);
+            .ShouldBeGreaterThanOrEqualTo(CatalogFile.MinimumSqliteVersion);
     }
 
     // review of pull request 6, the version check
     [Fact]
     public void A_sqlite_that_is_too_old_is_named_precisely()
     {
-        var exception = Should.Throw<LuiEnvironmentException>(() => LuiCatalog.EnsureSqliteVersion("3.44.0"));
+        var exception = Should.Throw<LuiEnvironmentException>(() => CatalogFile.EnsureSqliteVersion("3.44.0"));
         exception.Message.ShouldContain("3.45");
         exception.Message.ShouldContain("3.44.0");
 
-        Should.NotThrow(() => LuiCatalog.EnsureSqliteVersion("3.45.0"));
-        Should.NotThrow(() => LuiCatalog.EnsureSqliteVersion("3.53.3"));
+        Should.NotThrow(() => CatalogFile.EnsureSqliteVersion("3.45.0"));
+        Should.NotThrow(() => CatalogFile.EnsureSqliteVersion("3.53.3"));
     }
 }

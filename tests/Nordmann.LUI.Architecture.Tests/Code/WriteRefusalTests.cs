@@ -23,7 +23,7 @@ public sealed class WriteRefusalTests
         ["Indexes/IndexStore.cs"] = 2,
         ["Indexes/LinkedIndex.cs"] = 4,
         ["Indexes/LinkedSync.cs"] = 4,
-        ["LuiCatalog.cs"] = 2,
+        ["CatalogFile.cs"] = 2,
         ["Normalization/FoldProbe.cs"] = 1,
     };
 

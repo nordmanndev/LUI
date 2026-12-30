@@ -19,7 +19,7 @@ expect_caught "a-null-string-key-reaches-the-provider" "${INTEGRATION_PROJECT}" 
 # handle — the same instance for the same definition, nothing allocated — is gone.
 expect_caught "an-open-call-that-forgets-its-handle" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~HandleLookupTests.Index_returns_the_same_instance_for_the_same_definition" \
-  "sed -i 's|            _handles.AddOrUpdate(definition, new HandleOfDefinition(handle, runtime.Guard));|            _ = new HandleOfDefinition(handle, runtime.Guard);|' src/Nordmann.LUI/LuiCatalog.cs"
+  "sed -i 's|            _handles.AddOrUpdate(definition, new HandleOfDefinition(handle, runtime.Guard));|            _ = new HandleOfDefinition(handle, runtime.Guard);|' src/Nordmann.LUI/IndexDirectory.cs"
 
 # A name that is not remembered as missing (issue #265, ADR-0075): the unknown name reloads the definitions at every
 # call, and a request for an index that is not there is a read of the whole of lui_meta.
@@ -31,7 +31,7 @@ expect_caught "a-missing-name-that-is-not-remembered" "${INTEGRATION_PROJECT}" \
 # stale, and the next index of that name gets the typo dictionary and the handle of the old one.
 expect_caught "a-drop-that-leaves-the-runtime-alive" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~HandleLookupTests.A_handle_of_an_index_that_this_catalog_dropped_stays_dropped_and_the_open_call_gives_a_new_one" \
-  "sed -i 's|        StaleHandlesOf(name);|        _ = name;|' src/Nordmann.LUI/LuiCatalog.cs"
+  "sed -i 's|        StaleHandlesOf(name);|        _ = name;|' src/Nordmann.LUI/IndexDirectory.cs"
 
 # A guard that judges the newest definitions and not the snapshot of its operation (issue #265, review of pull request 286):
 # a read that pinned its snapshot between a drop and a create runs on tables that are not there.
@@ -112,10 +112,10 @@ expect_caught "the-loser-of-the-take-of-the-lease-fails" "${INTEGRATION_PROJECT}
 # "Data Source=app.db". The test opens six forms of a connection string in the three ways and wants the refusal.
 expect_caught "a-connection-string-is-taken-as-a-path" "${INTEGRATION_PROJECT}" \
   "A_connection_string_is_no_file_path" \
-  "sed -i 's|if (ConnectionStringKeyword(path) is { } keyword)|if (ConnectionStringKeyword(path) is { } keyword \&\& path.Length == 0)|' src/Nordmann.LUI/LuiCatalog.cs"
+  "sed -i 's|if (ConnectionStringKeyword(path) is { } keyword)|if (ConnectionStringKeyword(path) is { } keyword \&\& path.Length == 0)|' src/Nordmann.LUI/CatalogFile.cs"
 
 # The refusal repeats the text it refuses (issue #233, ADR-0078): a password of the connection string would land in the
 # log of the host.
 expect_caught "the-refusal-repeats-the-connection-string" "${INTEGRATION_PROJECT}" \
   "The_refusal_of_a_connection_string_does_not_repeat_it" \
-  "sed -i \"s|and this is a connection string: it names|and '{path}' is a connection string: it names|\" src/Nordmann.LUI/LuiCatalog.cs"
+  "sed -i \"s|and this is a connection string: it names|and '{path}' is a connection string: it names|\" src/Nordmann.LUI/CatalogFile.cs"
