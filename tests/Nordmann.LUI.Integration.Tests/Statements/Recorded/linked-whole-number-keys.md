@@ -2926,6 +2926,26 @@ SEARCH h USING INTEGER PRIMARY KEY (rowid=?)
 ```
 
 ```sql
+SELECT count(*) FROM lui_tags_entries s WHERE NOT EXISTS (SELECT 1 FROM lui_tags_fts f WHERE f.rowid = s.fts_rowid);
+```
+
+```text
+SCAN s USING COVERING INDEX lui_tags_entries_prefix_2
+CORRELATED SCALAR SUBQUERY 1
+  SCAN f VIRTUAL TABLE INDEX 0:=
+```
+
+```sql
+SELECT s.doc_id FROM lui_tags_entries s WHERE NOT EXISTS (SELECT 1 FROM lui_tags_fts f WHERE f.rowid = s.fts_rowid) ORDER BY s.doc_id LIMIT $n;
+```
+
+```text
+SCAN s
+CORRELATED SCALAR SUBQUERY 1
+  SCAN f VIRTUAL TABLE INDEX 0:=
+```
+
+```sql
 SELECT count(*) FROM lui_tags_pending;
 ```
 

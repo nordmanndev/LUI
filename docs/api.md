@@ -104,7 +104,7 @@ Which check for what:
 
 | check | cost | use |
 |---|---|---|
-| `Check()` of a handle, `catalog.Check(name)` | structure only (definition, triggers, the payload columns of a linked index, FTS5's integrity check, the counts against the table); **holds the write lock of the file while FTS5 checks the index** and is refused on a read-only catalog | health checks on a schedule, not a liveness check of a second |
+| `Check()` of a handle, `catalog.Check(name)` | structure only (definition, triggers, the payload columns of a linked index, FTS5's integrity check, the counts against the table, and for a linked index the entries that are not in its search index); **holds the write lock of the file while FTS5 checks the index** and is refused on a read-only catalog | health checks on a schedule, not a liveness check of a second |
 | `catalog.Indexes()` → `NeedsInitialization` | cheap: state only (one small read of the file per linked index) | readiness, every probe |
 | `CheckPayloads()` of a typed handle with a payload (ADR-0074) | reads every stored payload | maintenance, after a change of the payload type |
 

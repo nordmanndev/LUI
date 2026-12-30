@@ -119,3 +119,9 @@ expect_caught "a-damaged-linked-row-loses-its-triggers-without-the-flag" "${INTE
 expect_caught "a-row-of-an-unknown-source-is-dropped-by-a-guess" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~MaintenanceByNameTests.A_row_whose_source_cannot_be_read_is_refused_and_nothing_is_dropped" \
   "sed -i 's|        if (existed \&\& stored is null \&\& source is not (|        if (false \&\& existed \&\& stored is null \&\& source is not (|' src/Nordmann.LUI/Indexes/IndexStore.cs"
+
+# The check of a linked index says nothing about an entry that is not in its search index (issue #480): the count is
+# read and the finding is not written, so the report is healthy while no search finds the entry.
+expect_caught "an-entry-without-a-search-entry-is-no-finding" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~The_check_finds_an_entry_that_is_not_in_the_search_index_and_a_refresh_repairs_it" \
+  "sed -i 's|        if (unsearchable > 0)|        if (unsearchable < 0)|' src/Nordmann.LUI/Indexes/LinkedIndex.cs"

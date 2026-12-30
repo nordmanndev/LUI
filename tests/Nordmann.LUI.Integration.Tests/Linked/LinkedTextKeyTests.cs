@@ -104,6 +104,33 @@ public sealed class LinkedTextKeyTests
         slug.ExecuteScalar().ShouldBe("kept", "what the application wrote in its transaction is kept");
     }
 
+    // issue #480
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_check_finds_an_entry_that_is_not_in_the_search_index_and_a_refresh_repairs_it(bool withoutRowId)
+    {
+        using var database = new TestDatabase();
+        Run(database, Articles(withoutRowId));
+        Insert(database, (Ulid1, "vegan", 5), (Ulid2, "vegetarisch", 9));
+        using var catalog = database.Open();
+        var articles = catalog.Create(Definition);
+        articles.Sync();
+        Run(database, $"DELETE FROM lui_articles_fts WHERE rowid = (SELECT fts_rowid FROM lui_articles_entries WHERE key = '{Ulid2}');");
+        articles.Search("veg").Hits.Select(hit => hit.Key).ShouldBe([Ulid1], "the scene: the search does not find the second entry any more");
+
+        var report = articles.Check();
+
+        report.Problems.ShouldHaveSingleItem().ShouldContain($"1 entries of the index are not in its search index, so no search finds them ('{Ulid2}')");
+        articles.Sync().Written.ShouldBe(0, "a sync leaves a row alone whose text it has seen");
+        articles.Check().IsHealthy.ShouldBeFalse();
+
+        articles.Refresh(Ulid2).ShouldBeTrue();
+
+        articles.Check().IsHealthy.ShouldBeTrue();
+        articles.Search("veg").Hits.Select(hit => hit.Key).Order(StringComparer.Ordinal).ShouldBe([Ulid1, Ulid2]);
+    }
+
     [Fact]
     public void The_payload_of_a_hit_is_read_by_the_text_key()
     {

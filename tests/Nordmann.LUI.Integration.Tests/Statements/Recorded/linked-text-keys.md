@@ -3034,6 +3034,26 @@ SEARCH h USING INDEX sqlite_autoindex_tag_1 (id=?)
 ```
 
 ```sql
+SELECT count(*) FROM lui_tags_entries s WHERE NOT EXISTS (SELECT 1 FROM lui_tags_fts f WHERE f.rowid = s.fts_rowid);
+```
+
+```text
+SCAN s
+CORRELATED SCALAR SUBQUERY 1
+  SCAN f VIRTUAL TABLE INDEX 0:=
+```
+
+```sql
+SELECT s.key FROM lui_tags_entries s WHERE NOT EXISTS (SELECT 1 FROM lui_tags_fts f WHERE f.rowid = s.fts_rowid) ORDER BY s.key LIMIT $n;
+```
+
+```text
+SCAN s USING INDEX sqlite_autoindex_lui_tags_entries_1
+CORRELATED SCALAR SUBQUERY 1
+  SCAN f VIRTUAL TABLE INDEX 0:=
+```
+
+```sql
 SELECT count(*) FROM lui_tags_pending;
 ```
 

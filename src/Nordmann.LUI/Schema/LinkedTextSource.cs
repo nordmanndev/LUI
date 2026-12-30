@@ -186,6 +186,8 @@ internal sealed class LinkedTextSource : LinkedSource
 
     // ---- the check -----------------------------------------------------------------------------------------------------------------
 
+    private protected override string EntryKeyColumn => "key";
+
     internal override string MissingSql(bool count) =>
         $"SELECT {(count ? "count(*)" : Key)} FROM {ContentTable} h WHERE {Key} > '' AND {Indexable} "
         + $"AND NOT EXISTS (SELECT 1 FROM {EntryTable} s WHERE s.key = {Key}){(count ? ";" : $" ORDER BY {Key} LIMIT $n;")}";

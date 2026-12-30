@@ -511,6 +511,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
         var (missing, missingKeys) = Finding(connection, transaction, _source.MissingSql(count: true), _source.MissingSql(count: false));
         var (extra, extraKeys) = Finding(connection, transaction, _source.ExtraSql(count: true), _source.ExtraSql(count: false));
         var (different, differentKeys) = Finding(connection, transaction, _source.DifferentSql(count: true), _source.DifferentSql(count: false));
+        var (unsearchable, unsearchableKeys) = Finding(connection, transaction, _source.UnsearchableSql(count: true), _source.UnsearchableSql(count: false));
 
         var repair = Scalar(connection, transaction, _source.PendingCountSql) is var pending and > 0
             ? $"ApplyPending() brings the {pending:N0} rows the triggers noted in step, Sync() all of them"
@@ -531,6 +532,14 @@ internal sealed class LinkedIndex : IMaintainedIndex
             problems.Add(
                 $"{different:N0} entries of the index have another weight, priority or beginning than their row "
                 + $"({IndexCheck.Keys(differentKeys, different)}): {repair}.");
+        }
+
+        if (unsearchable > 0)
+        {
+            // a sync leaves a row alone whose text it has seen (ADR-0077), so it does not write these entries again: a refresh does
+            problems.Add(
+                $"{unsearchable:N0} entries of the index are not in its search index, so no search finds them "
+                + $"({IndexCheck.Keys(unsearchableKeys, unsearchable)}): Refresh(id) writes an entry again; DropIndex, Create and Sync() build the index anew.");
         }
 
         return new LuiIntegrityReport { Problems = problems, Missing = missing, Extra = extra, Different = different };
