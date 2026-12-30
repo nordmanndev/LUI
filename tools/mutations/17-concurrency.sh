@@ -172,3 +172,12 @@ expect_caught "a-linked-index-is-told-to-export-its-entries" "${INTEGRATION_PROJ
 expect_caught "an-operation-asks-the-one-place-and-answers-itself" "${ARCHITECTURE_PROJECT}" \
   "FullyQualifiedName~WriteRefusalTests.The_one_form_throws_what_the_one_place_makes" \
   "sed -i 's/throw WriteRefusal.Of(exception, database, \"dropping an index\", name, linked: false);/throw database.ReadOnlyRefusal(\"dropping an index\", name, exception);/' src/Nordmann.LUI/Indexes/IndexStore.cs"
+
+# A write to a linked index in a transaction of the application is not whole (#478): the statements before the one that failed stay.
+expect_caught "a-failed-write-in-the-transaction-of-the-application-leaves-a-half" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedTextKeyTests.A_refresh_that_fails_in_a_transaction_of_the_application_changes_nothing" \
+  "sed -i 's/                WriteOrNothing(connection, transaction, write);/                write(connection, transaction);/' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
+
+expect_caught "a-failed-write-is-not-undone-to-the-savepoint" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedTextKeyTests.A_refresh_that_fails_in_a_transaction_of_the_application_changes_nothing" \
+  "sed -i 's/            transaction.Rollback(Savepoint);/            _ = Savepoint;/' src/Nordmann.LUI/Indexes/LinkedIndex.cs"

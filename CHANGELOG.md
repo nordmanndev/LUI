@@ -23,6 +23,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A write to a linked index that fails in a transaction of the application changes nothing** (#478). `Refresh`,
+  `RefreshMany` and `ApplyPending` are several statements, and an error of one of them undid only that one: an
+  application that caught the exception and committed kept an entry that the search no longer found — seen with document
+  ids that are used up. A savepoint around the statements makes the call whole. With a transaction of LUI itself
+  nothing was wrong: it is rolled back.
+
 - **A test of the linked sync has a bound that moves with the machine** (#473), in the tests only — the library is
   unchanged. `LongestLock_does_not_count_the_time_the_sync_waited_for_the_lock_of_the_application` compared
   `LongestLock` with a fixed bound of one second and failed once on the Windows lane with 1.25 s. The bound is now the

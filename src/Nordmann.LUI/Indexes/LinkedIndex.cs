@@ -20,6 +20,9 @@ namespace Nordmann.LUI.Indexes;
 internal sealed class LinkedIndex : IMaintainedIndex
 #pragma warning restore CA1001
 {
+    /// <summary>The savepoint around a write in the transaction of the application.</summary>
+    private const string Savepoint = "lui_write";
+
     /// <summary>The keys of the outbox that <c>ApplyPending</c> brings in step per transaction.</summary>
     internal const int PendingBatch = 1_000;
 
@@ -595,7 +598,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
                 _guard?.ThrowIfFailed();
                 EnsureSameDatabase(connection, transaction);
                 _guard?.Check(connection, transaction, application: true);
-                write(connection, transaction);
+                WriteOrNothing(connection, transaction, write);
                 return;
             }
 
@@ -611,6 +614,40 @@ internal sealed class LinkedIndex : IMaintainedIndex
         catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
             throw WriteRefusal.Of(exception, _database, "writing to a linked index", Name, linked: true);
+        }
+    }
+
+    /// <summary>
+    /// A write in the transaction of the application is several statements, and an error of one of them undoes only that one.
+    /// A savepoint around them makes the call whole (issue #478): when it fails, the index is as it was before the call, and
+    /// the application may go on with its transaction or roll it back.
+    /// </summary>
+    private static void WriteOrNothing(SqliteConnection connection, SqliteTransaction transaction, Action<SqliteConnection, SqliteTransaction> write)
+    {
+        transaction.Save(Savepoint);
+        try
+        {
+            write(connection, transaction);
+        }
+        catch
+        {
+            UndoTo(transaction);
+            throw;
+        }
+
+        transaction.Release(Savepoint);
+    }
+
+    /// <summary>Goes back to the savepoint. An error that ended the whole transaction took the savepoint with it: there is nothing left to undo, and the first error is the one to show.</summary>
+    private static void UndoTo(SqliteTransaction transaction)
+    {
+        try
+        {
+            transaction.Rollback(Savepoint);
+            transaction.Release(Savepoint);
+        }
+        catch (Exception exception) when (exception is SqliteException or InvalidOperationException)
+        {
         }
     }
 

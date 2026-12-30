@@ -69,6 +69,41 @@ public sealed class LinkedTextKeyTests
         refresh.Message.ShouldBe(sync.Message);
     }
 
+    // issue #478: the refresh is several statements; the first ones stayed when a later one failed
+    [Fact]
+    public void A_refresh_that_fails_in_a_transaction_of_the_application_changes_nothing()
+    {
+        using var database = new TestDatabase();
+        Run(database, Articles(withoutRowId: false));
+        Insert(database, (Ulid1, "vegan", 5));
+        using var catalog = database.Open();
+        var articles = catalog.Create(Definition);
+
+        // an entry of a row that is gone holds the last id but one: the sync gives the row the last one and takes this entry away
+        Run(database, "INSERT INTO lui_articles_entries(doc_id, key, sort_rank, prefix_1, prefix_2, sync_generation, text_hash) VALUES (4294967294, 'gone', 0, 'g', 'go', 0, 0);");
+        articles.Sync();
+        articles.Search("veg").Hits.Select(hit => hit.Key).ShouldBe([Ulid1], "the scene is a whole index");
+        articles.Check().Problems.ShouldBeEmpty();
+
+        using (var connection = database.Connect())
+        {
+            using var transaction = connection.BeginTransaction();
+            Run(connection, transaction, $"UPDATE article SET slug = 'kept' WHERE id = '{Ulid1}';");
+            Should.Throw<InvalidOperationException>(() => articles.Refresh(Ulid1, transaction)).Message.ShouldContain("document ids");
+
+            // the application goes on with its transaction: what it wrote itself is kept
+            transaction.Commit();
+        }
+
+        articles.Search("veg").Hits.Select(hit => hit.Key).ShouldBe([Ulid1], "the entry is found as before the call that failed");
+        articles.Count().ShouldBe(1);
+        articles.Check().Problems.ShouldBeEmpty();
+        using var read = database.Connect();
+        using var slug = read.CreateCommand();
+        slug.CommandText = "SELECT slug FROM article;";
+        slug.ExecuteScalar().ShouldBe("kept", "what the application wrote in its transaction is kept");
+    }
+
     [Fact]
     public void The_payload_of_a_hit_is_read_by_the_text_key()
     {

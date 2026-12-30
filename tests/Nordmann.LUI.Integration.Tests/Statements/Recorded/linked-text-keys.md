@@ -1430,6 +1430,10 @@ PRAGMA schema_version;
 ```
 
 ```sql
+SAVEPOINT "lui_write";
+```
+
+```sql
 SELECT CAST(h."name" AS BLOB), min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911) FROM "tag" h WHERE h."id" COLLATE BINARY = $id AND h."name" IS NOT NULL AND h."name" <> '' AND typeof(h."id" COLLATE BINARY) = 'text' AND h."id" COLLATE BINARY <> '';
 ```
 
@@ -1485,6 +1489,10 @@ DELETE FROM lui_tags_pending WHERE key = $id;
 
 ```text
 SEARCH lui_tags_pending USING PRIMARY KEY (key=?)
+```
+
+```sql
+RELEASE SAVEPOINT "lui_write";
 ```
 
 ```sql
