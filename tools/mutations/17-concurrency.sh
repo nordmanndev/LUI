@@ -179,5 +179,10 @@ expect_caught "a-failed-write-in-the-transaction-of-the-application-leaves-a-hal
   "sed -i 's/                WriteOrNothing(connection, transaction, write);/                write(connection, transaction);/' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
 expect_caught "a-failed-write-is-not-undone-to-the-savepoint" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedTextKeyTests.A_refresh_that_fails_in_a_transaction_of_the_application_changes_nothing" \
-  "sed -i 's/            transaction.Rollback(Savepoint);/            _ = Savepoint;/' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
+  "FullyQualifiedName~LinkedSyncTests.A_refresh_of_many_that_fails_in_the_transaction_of_the_application_changes_nothing" \
+  "sed -i 's/ROLLBACK TO {Savepoint}; RELEASE {Savepoint};/RELEASE {Savepoint};/' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
+
+# A savepoint that SQLite does not open is an error (#478): a refresh inside a statement of the application that writes fails.
+expect_caught "a-refresh-inside-a-writing-statement-is-refused" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedSyncTests.A_refresh_inside_a_statement_of_the_application_that_writes_and_returns_rows_works" \
+  "sed -i 's/is var opened \&\& opened == raw.SQLITE_BUSY)/is var opened \&\& opened == raw.SQLITE_ABORT)/' src/Nordmann.LUI/Indexes/LinkedIndex.cs"

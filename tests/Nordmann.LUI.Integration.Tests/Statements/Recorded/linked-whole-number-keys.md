@@ -1445,10 +1445,6 @@ PRAGMA schema_version;
 ```
 
 ```sql
-SAVEPOINT "lui_write";
-```
-
-```sql
 SELECT CAST(h."name" AS BLOB), min(max(coalesce(CAST(h."usage_count" AS INTEGER), 0), 0), 536870911) FROM "tag" h WHERE h."id" = $id AND h."name" IS NOT NULL AND h."name" <> '' AND h."id" BETWEEN 0 AND 4294967295;
 ```
 
@@ -1499,10 +1495,6 @@ DELETE FROM lui_tags_pending WHERE doc_id = $id;
 
 ```text
 SEARCH lui_tags_pending USING INTEGER PRIMARY KEY (rowid=?)
-```
-
-```sql
-RELEASE SAVEPOINT "lui_write";
 ```
 
 ```sql

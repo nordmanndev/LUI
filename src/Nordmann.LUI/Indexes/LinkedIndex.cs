@@ -4,6 +4,7 @@ using Nordmann.LUI.Querying;
 using Nordmann.LUI.Schema;
 using Nordmann.LUI.Storage;
 using Nordmann.LUI.Typos;
+using SQLitePCL;
 using static Nordmann.LUI.Storage.Sql;
 
 namespace Nordmann.LUI.Indexes;
@@ -621,34 +622,40 @@ internal sealed class LinkedIndex : IMaintainedIndex
     /// A write in the transaction of the application is several statements, and an error of one of them undoes only that one.
     /// A savepoint around them makes the call whole (issue #478): when it fails, the index is as it was before the call, and
     /// the application may go on with its transaction or roll it back.
+    /// <para>
+    /// SQLite opens no savepoint while a statement that writes is running on the connection — the application reads the rows
+    /// of an <c>UPDATE … RETURNING</c> and refreshes each one. The write runs without a savepoint then, as it did before:
+    /// refusing it would break an application that works.
+    /// </para>
+    /// <para>
+    /// The three statements of the savepoint are run on SQLite directly, not as commands: the provider answers a "busy" by
+    /// trying again until the timeout of the command, 30 seconds, and this "busy" does not pass — the statement that is
+    /// running is the one of the caller.
+    /// </para>
     /// </summary>
     private static void WriteOrNothing(SqliteConnection connection, SqliteTransaction transaction, Action<SqliteConnection, SqliteTransaction> write)
     {
-        transaction.Save(Savepoint);
+        var handle = connection.Handle!;
+        if (raw.sqlite3_exec(handle, $"SAVEPOINT {Savepoint};") is var opened && opened == raw.SQLITE_BUSY)
+        {
+            write(connection, transaction);
+            return;
+        }
+
+        SqliteException.ThrowExceptionForRC(opened, handle);
         try
         {
             write(connection, transaction);
         }
         catch
         {
-            UndoTo(transaction);
+            // an error that ended the whole transaction took the savepoint with it: nothing is left to undo, SQLite says so,
+            // and the first error is the one to show
+            _ = raw.sqlite3_exec(handle, $"ROLLBACK TO {Savepoint}; RELEASE {Savepoint};");
             throw;
         }
 
-        transaction.Release(Savepoint);
-    }
-
-    /// <summary>Goes back to the savepoint. An error that ended the whole transaction took the savepoint with it: there is nothing left to undo, and the first error is the one to show.</summary>
-    private static void UndoTo(SqliteTransaction transaction)
-    {
-        try
-        {
-            transaction.Rollback(Savepoint);
-            transaction.Release(Savepoint);
-        }
-        catch (Exception exception) when (exception is SqliteException or InvalidOperationException)
-        {
-        }
+        SqliteException.ThrowExceptionForRC(raw.sqlite3_exec(handle, $"RELEASE {Savepoint};"), handle);
     }
 
     /// <summary>
