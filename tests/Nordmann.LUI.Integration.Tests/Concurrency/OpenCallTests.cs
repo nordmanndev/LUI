@@ -140,9 +140,9 @@ public sealed class OpenCallTests
 
         // a second call comes into the slow path while the first one is in it, and finishes completely
         LuiEmbeddedIndex<long>? nested = null;
-        second.AfterSlowPathStarted = () =>
+        second.IndexDirectory.AfterSlowPathStarted = () =>
         {
-            second.AfterSlowPathStarted = null;
+            second.IndexDirectory.AfterSlowPathStarted = null;
             nested = second.Index(Tags);
         };
 
@@ -188,9 +188,9 @@ public sealed class OpenCallTests
         var fresh = new LuiIndexDefinition<long>("tags", index => index.SingleWord());
 
         // the call has found "tags" in the definitions of the catalog; DropIndex runs, completely, before the call takes the lock
-        catalog.BeforeHandleLock = () =>
+        catalog.IndexDirectory.BeforeHandleLock = () =>
         {
-            catalog.BeforeHandleLock = null;
+            catalog.IndexDirectory.BeforeHandleLock = null;
             catalog.DropIndex("tags");
         };
 
@@ -225,9 +225,9 @@ public sealed class OpenCallTests
         var before = database.Scalar<long>("PRAGMA schema_version;");
         var after = -1L;
 
-        catalog.BeforeHandleLock = () =>
+        catalog.IndexDirectory.BeforeHandleLock = () =>
         {
-            catalog.BeforeHandleLock = null;
+            catalog.IndexDirectory.BeforeHandleLock = null;
             catalog.DropIndex("tags");
             after = database.Scalar<long>("PRAGMA schema_version;");
         };
@@ -370,9 +370,9 @@ public sealed class OpenCallTests
         Exception? failure = null;
 
         // the call has judged the stored definition and waits in front of the lock of the handles
-        catalog.BeforeHandleLock = () =>
+        catalog.IndexDirectory.BeforeHandleLock = () =>
         {
-            catalog.BeforeHandleLock = null;
+            catalog.IndexDirectory.BeforeHandleLock = null;
             judged.Set();
             go.Wait(Deadline).ShouldBeTrue("the drop lets the call go");
         };
@@ -383,9 +383,9 @@ public sealed class OpenCallTests
         // in the middle of DropIndex — its handles are marked, its definitions not read again — the call is let go: it comes to the lock,
         // and has to find it taken
         var reloaded = false;
-        catalog.AfterHandlesMarked = () =>
+        catalog.IndexDirectory.AfterHandlesMarked = () =>
         {
-            catalog.AfterHandlesMarked = null;
+            catalog.IndexDirectory.AfterHandlesMarked = null;
 
             // the reload of DropIndex has read the file and not yet replaced the snapshot. With the lock the call cannot pass, and there is
             // nothing to wait for. Without it the call goes first, however late its thread runs: the fault shows every time (#413)
@@ -393,7 +393,7 @@ public sealed class OpenCallTests
             {
                 catalog.StoredIndexes.BeforeSwap = null;
                 reloaded = true;
-                if (!catalog.HoldsHandleLock)
+                if (!catalog.IndexDirectory.HoldsHandleLock)
                 {
                     opener.Join(Deadline).ShouldBeTrue("the call takes the lock that DropIndex let go of");
                 }

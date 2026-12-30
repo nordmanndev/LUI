@@ -166,6 +166,26 @@ public sealed class MaintenanceByNameTests
         states["recipes"].ShouldBe(LuiTypoDictionaryState.NotBuilt);
     }
 
+    // issue #351: the warm-up of all goes index by index — it does not read every definition first, as the one of a list of names does
+    [Fact]
+    public void The_warm_up_of_all_builds_the_indexes_before_one_that_cannot_be_read()
+    {
+        using var database = new TestDatabase();
+        using (var first = database.Open())
+        {
+            first.Create(new LuiIndexDefinition<long>("apples", index => index.SingleWord().TypoTolerance())).Upsert(1, "boskoop");
+            first.Create(new LuiIndexDefinition<long>("pears", index => index.SingleWord().TypoTolerance().TypoReach(LuiTypoReach.TwelveLetters))).Upsert(1, "williams");
+        }
+
+        Run(database, "UPDATE lui_meta SET definition = replace(definition, '\"TwelveLetters\"', '13') WHERE index_name = 'pears';");
+        using var catalog = database.Open();
+
+        Should.Throw<LuiDefinitionMismatchException>(() => catalog.WarmUpTypoDictionaries());
+
+        catalog.TypoDictionaries.IsBuilt("apples").ShouldBeTrue("the dictionary of 'apples' was built before 'pears' was read");
+        Should.Throw<OperationCanceledException>(() => catalog.WarmUpTypoDictionaries(new CancellationToken(canceled: true)), "the cancellation is seen before the first index is read");
+    }
+
     [Fact]
     public void The_dictionary_of_another_definition_is_not_the_dictionary_of_the_stored_one()
     {
