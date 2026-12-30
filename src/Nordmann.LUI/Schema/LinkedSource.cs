@@ -363,7 +363,7 @@ internal class LinkedSource : ContentSource
         + $"(SELECT 1 FROM {ContentTable} h WHERE {_key} = s.doc_id AND {Indexable}){(count ? ";" : " ORDER BY s.doc_id LIMIT $n;")}";
 
     /// <summary>
-    /// The entries that have no entry in the search index (issue #480): the search does not find them, and nothing else
+    /// The entries that have no row in the search index (issue #480): the search does not find them, and nothing else
     /// of the check sees it. The search index keeps a row per document, so this is a look-up by row id for every entry —
     /// the table of the application is not read, and no text is split into words.
     /// </summary>

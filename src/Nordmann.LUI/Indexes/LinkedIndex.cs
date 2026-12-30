@@ -483,7 +483,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
             return new LuiIntegrityReport { Problems = problems };
         }
 
-        // the comparison with the table only reads: a snapshot of its own, beside the writers (review of pull request 18, S3)
+        // the comparison with the table and of the entries with the search index only reads: a snapshot of its own, beside the writers (review of pull request 18, S3)
         using var connection = _database.OpenReadConnection();
         using var snapshot = connection.BeginTransaction(deferred: true);
         _guard?.Check(connection, snapshot);
@@ -505,7 +505,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
         }
     }
 
-    /// <summary>The entries against the rows of the table: missing, extra, with another weight, priority or beginning.</summary>
+    /// <summary>The entries against the rows of the table — missing, extra, with another weight, priority or beginning — and against the search index.</summary>
     private LuiIntegrityReport CompareWithTable(SqliteConnection connection, SqliteTransaction transaction, List<string> problems)
     {
         var (missing, missingKeys) = Finding(connection, transaction, _source.MissingSql(count: true), _source.MissingSql(count: false));
@@ -536,7 +536,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
 
         if (unsearchable > 0)
         {
-            // a sync leaves a row alone whose text it has seen (ADR-0077), so it does not write these entries again: a refresh does
+            // a sync leaves a row alone that has not changed (ADR-0081), so it does not write these entries again: a refresh does
             problems.Add(
                 $"{unsearchable:N0} entries of the index are not in its search index, so no search finds them "
                 + $"({IndexCheck.Keys(unsearchableKeys, unsearchable)}): Refresh(id) writes an entry again; DropIndex, Create and Sync() build the index anew.");

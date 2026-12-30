@@ -118,9 +118,12 @@ public sealed class LinkedSyncTests
 
         var report = tags.Check();
 
-        report.Problems.ShouldHaveSingleItem().ShouldContain("2 entries of the index are not in its search index, so no search finds them ('2', '3')");
+        var problem = report.Problems.ShouldHaveSingleItem();
+        problem.ShouldContain("2 entries of the index are not in its search index, so no search finds them ('2', '3')");
+        problem.ShouldContain("Refresh(id) writes an entry again", Case.Sensitive, "the way out is the refresh, not the sync");
         (report.Missing, report.Extra, report.Different).ShouldBe((0, 0, 0), "the entries are there and fit their rows");
-        tags.Sync().Written.ShouldBe(0, "a sync leaves a row alone whose text it has seen");
+        tags.Sync().Written.ShouldBe(0, "a sync leaves a row alone that has not changed");
+        tags.Check().IsHealthy.ShouldBeFalse();
 
         tags.RefreshMany([2, 3]);
 
