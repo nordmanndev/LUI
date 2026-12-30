@@ -195,7 +195,9 @@ public sealed class LinkedSyncLogAndLockTests
     public async Task LongestLock_does_not_count_the_time_the_sync_waited_for_the_lock_of_the_application()
     {
         // review of #291, round 3, B2: the application holds the write lock for 1.5 s while the sync starts. The sync waits — that is the application's lock, not
-        // the sync's: no transaction of the sync held the file for more than a few milliseconds, and the report says so (bound: one second, headroom for a slow runner)
+        // the sync's. Every transaction of the sync holds the file after the application has let go of it, so the longest of them is shorter than the time
+        // from that commit to the end of the sync. That time is measured here and is the bound (#473): it is a few milliseconds on a fast machine and grows
+        // with a slow one, where a fixed bound of one second failed without a fault. A wait that is counted is the 1.5 s, on every machine
         using var database = new TestDatabase();
         using var catalog = database.Open(new LuiCatalogOptions { Pragmas = new LuiPragmas { BusyTimeout = TimeSpan.FromSeconds(15) } });
         Run(database, Table);
@@ -212,6 +214,7 @@ public sealed class LinkedSyncLogAndLockTests
         var sync = Task.Run(() => tags.Sync(new LuiSyncOptions { BatchSize = 10 }));
         await Task.Delay(TimeSpan.FromMilliseconds(1_500));
         sync.IsCompleted.ShouldBeFalse("the sync waits for the lock of the application");
+        var sinceTheApplicationLetGo = System.Diagnostics.Stopwatch.StartNew();
         using (var commit = holder.CreateCommand())
         {
             commit.CommandText = "COMMIT;";
@@ -219,8 +222,9 @@ public sealed class LinkedSyncLogAndLockTests
         }
 
         var report = await sync.WaitAsync(Deadline);
+        var theSyncAlone = sinceTheApplicationLetGo.Elapsed;
 
         report.Indexed.ShouldBe(30);
-        report.LongestLock.ShouldBeLessThan(TimeSpan.FromSeconds(1), "the wait for the lock is not time that the sync held it");
+        report.LongestLock.ShouldBeLessThan(theSyncAlone, "the wait for the lock is not time that the sync held it");
     }
 }
