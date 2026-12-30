@@ -457,10 +457,8 @@ internal static class IndexStore
     /// </summary>
     private static void ForgetTheRow(SqliteConnection connection, SqliteTransaction transaction, string name, bool existed)
     {
-        using (var meta = connection.CreateCommand())
+        using (var meta = Command(connection, transaction, "DELETE FROM lui_meta WHERE index_name = $name;"))
         {
-            meta.Transaction = transaction;
-            meta.CommandText = "DELETE FROM lui_meta WHERE index_name = $name;";
             meta.Parameters.AddWithValue("$name", name);
             meta.ExecuteNonQuery();
         }
@@ -643,11 +641,11 @@ internal static class IndexStore
         IndexDefinition definition,
         DateTimeOffset createdAt)
     {
-        using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText =
+        using var command = Command(
+            connection,
+            transaction,
             "INSERT INTO lui_meta(index_name, kind, source, definition, schema_version, created_at, needs_initial_sync) "
-            + "VALUES ($name, $kind, $source, $definition, $version, $created, $needsSync);";
+            + "VALUES ($name, $kind, $source, $definition, $version, $created, $needsSync);");
         command.Parameters.AddWithValue("$name", indexName);
         command.Parameters.AddWithValue("$kind", definition.Kind.ToString());
         command.Parameters.AddWithValue("$source", definition.Source);

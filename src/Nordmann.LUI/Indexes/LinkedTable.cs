@@ -90,10 +90,10 @@ internal static class LinkedTable
     /// <summary>The collation of the first column of the index of the primary key; <see langword="null"/> when there is none.</summary>
     private static string? PrimaryKeyCollation(SqliteConnection connection, SqliteTransaction transaction, string table)
     {
-        using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText =
-            "SELECT x.coll FROM pragma_index_list($table) l JOIN pragma_index_xinfo(l.name) x WHERE l.origin = 'pk' AND x.seqno = 0;";
+        using var command = Sql.Command(
+            connection,
+            transaction,
+            "SELECT x.coll FROM pragma_index_list($table) l JOIN pragma_index_xinfo(l.name) x WHERE l.origin = 'pk' AND x.seqno = 0;");
         command.Parameters.AddWithValue("$table", table);
         return command.ExecuteScalar() as string;
     }

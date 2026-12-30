@@ -162,3 +162,13 @@ expect_caught "an-operation-explains-an-error-of-sqlite-itself" "${ARCHITECTURE_
 expect_caught "a-class-has-its-own-helper-for-commands" "${ARCHITECTURE_PROJECT}" \
   "FullyQualifiedName~SqlHelperTests.No_class_has_a_private_copy_of_the_helper_for_commands" \
   "sed -i 's|    internal const int Examples = 5;|&\n\n    private static void Execute(SqliteConnection connection, string sql) => Sql.Execute(connection, transaction: null, sql);|' src/Nordmann.LUI/Indexes/IndexCheck.cs"
+
+# A linked index gets the advice of an embedded one (#350): it has no entries to export.
+expect_caught "a-linked-index-is-told-to-export-its-entries" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~LinkedTextKeyTests.Running_out_of_document_ids_says_so_and_names_the_way_out" \
+  "sed -i 's/throw WriteRefusal.Of(exception, _database, \"writing to a linked index\", _name, linked: true);/throw WriteRefusal.Of(exception, _database, \"writing to a linked index\", _name);/' src/Nordmann.LUI/Indexes/LinkedSync.cs"
+
+# An operation asks the one place and then makes its own exception (#350).
+expect_caught "an-operation-asks-the-one-place-and-answers-itself" "${ARCHITECTURE_PROJECT}" \
+  "FullyQualifiedName~WriteRefusalTests.The_one_form_throws_what_the_one_place_makes" \
+  "sed -i 's/throw WriteRefusal.Of(exception, database, \"dropping an index\", name);/throw database.ReadOnlyRefusal(\"dropping an index\", name, exception);/' src/Nordmann.LUI/Indexes/IndexStore.cs"

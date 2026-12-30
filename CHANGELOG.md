@@ -9,14 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **One place says what an error means** (#350), inside the library — the public API and every exception with its
-  message are unchanged.
+- **One place says what an error means** (#350), inside the library — the public API is unchanged, and so is every
+  exception with its message but the one named below.
   - The typed handles run every operation through one place that knows an index that was dropped: 47 equal `catch`
-    blocks in six classes are gone. Nothing is allocated for it: a query allocates what it did, to the byte.
+    blocks in six classes are gone. Running through it allocates nothing: a query allocates what it did, to the byte.
   - A write that SQLite refuses — the file may not be written, or the index has used up its document ids — is explained
     by one place, `WriteRefusal`; the fifteen operations that write ask it in one form of `catch`.
+  - **A linked index with a text key that has used up its document ids says so**: `Sync`, `ApplyPending`, `Refresh` and
+    `RefreshMany` throw an `InvalidOperationException` that names the index and the way out (drop it, create it again,
+    sync it), as an embedded index does. Before, the bare `SqliteException` of the failed CHECK reached the application.
   - One helper makes and runs a command (`Storage.Sql`); six classes lose their private copies.
-  - Four architecture tests keep the three rules, and seven controls of the mutation check show that they bite.
+  - Five architecture tests keep the three rules, and nine controls of the mutation check show that the tests bite.
 
 ### Fixed
 

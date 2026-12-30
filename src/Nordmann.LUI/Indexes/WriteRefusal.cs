@@ -25,20 +25,25 @@ internal static class WriteRefusal
     /// <param name="database">The database the write was meant for.</param>
     /// <param name="operation">What was refused, in words: "writing an entry".</param>
     /// <param name="indexName">The index the write was meant for.</param>
+    /// <param name="linked">Whether the index is a linked one: the way out of used-up document ids differs.</param>
     /// <returns>The exception to throw.</returns>
-    internal static InvalidOperationException Of(SqliteException exception, Database database, string operation, string indexName) =>
+    internal static InvalidOperationException Of(
+        SqliteException exception, Database database, string operation, string indexName, bool linked = false) =>
         IsDocIdExhausted(exception)
-            ? DocIdsExhausted(indexName, exception)
+            ? DocIdsExhausted(indexName, linked, exception)
             : database.ReadOnlyRefusal(operation, indexName, exception);
 
     private static bool IsDocIdExhausted(SqliteException exception) =>
         exception.SqliteExtendedErrorCode == SqliteCheckConstraintFailed
         && exception.Message.Contains("doc_id", StringComparison.Ordinal);
 
-    private static InvalidOperationException DocIdsExhausted(string indexName, SqliteException exception) =>
+    private static InvalidOperationException DocIdsExhausted(string indexName, bool linked, SqliteException exception) =>
         new(
             $"The index '{indexName}' has used up its document ids (0 … {RowId.MaxDocId:N0}); a new entry gets the "
-            + "highest id plus one. Export the entries, drop the index (LuiCatalog.DropIndex), create it again and "
-            + "load them: the ids start from 1 again.",
+            + "highest id plus one. "
+            + (linked
+                ? "Drop the index (LuiCatalog.DropIndex), create it again and sync it"
+                : "Export the entries, drop the index (LuiCatalog.DropIndex), create it again and load them")
+            + ": the ids start from 1 again.",
             exception);
 }

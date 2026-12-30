@@ -128,7 +128,7 @@ internal sealed class LinkedSync
         }
         catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw WriteRefusal.Of(exception, _database, "writing to a linked index", _name);
+            throw WriteRefusal.Of(exception, _database, "writing to a linked index", _name, linked: true);
         }
 
         return Report();

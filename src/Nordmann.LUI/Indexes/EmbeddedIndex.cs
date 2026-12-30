@@ -27,8 +27,6 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
     private readonly Database _database;
     private readonly PayloadSerialization _payload;
     private readonly QueryRunner _runner;
-    /// <summary><c>SQLITE_CONSTRAINT_CHECK</c>.</summary>
-
     private readonly EmbeddedSource _source;
     private readonly TypoDictionary _typos;
     private readonly EmbeddedSync _sync;

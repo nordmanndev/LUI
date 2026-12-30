@@ -10,8 +10,8 @@ namespace Nordmann.LUI;
 /// gone" leaves as a <see cref="LuiIndexNotFoundException"/>. A new operation of a handle cannot forget the translation: it
 /// has no other way to its index.
 /// <para>
-/// The call is a <see langword="static"/> lambda and what it needs is handed over as a value: no closure and no delegate
-/// is allocated per call — the query runs through here too.
+/// The call is a <see langword="static"/> lambda and what it needs is handed over as a value: running through here
+/// allocates no closure and no delegate per call — the query runs through here too.
 /// </para>
 /// </summary>
 /// <param name="database">The database of the handle.</param>

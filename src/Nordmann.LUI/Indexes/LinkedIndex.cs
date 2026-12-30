@@ -470,7 +470,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
         }
         catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw WriteRefusal.Of(exception, _database, "checking an index", Name);
+            throw WriteRefusal.Of(exception, _database, "checking an index", Name, linked: true);
         }
 
         if (!fits)
@@ -610,7 +610,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
         }
         catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw WriteRefusal.Of(exception, _database, "writing to a linked index", Name);
+            throw WriteRefusal.Of(exception, _database, "writing to a linked index", Name, linked: true);
         }
     }
 
