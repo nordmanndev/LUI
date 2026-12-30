@@ -10,7 +10,7 @@ namespace Nordmann.LUI.Integration.Tests.Concurrency;
 /// writes check inside the transaction that holds the write lock (the other catalog's drop waits for it), the reads inside
 /// their snapshot, and what cannot share one transaction checks inside each of its transactions.
 /// <para>
-/// The interleaving is not a matter of luck: the seam <c>Database.AfterSchemaCheck</c> runs a swap of the index — a drop and a
+/// The interleaving is not a matter of luck: the seam <c>Database.Seams.AfterSchemaCheck</c> runs a swap of the index — a drop and a
 /// create with another definition, by another catalog — at the very place between the check and the work, and waits a moment
 /// for it. Whether the swap can get in is the question; the answer has to be the same one in every order: the operation
 /// either completes on the index it checked, or throws the proper exception — and nothing lands in the new index.
@@ -148,9 +148,9 @@ public sealed class RecreatedIndexTests
         var old = second.Index(Corrected);
 
         // the swap is complete before the dictionary reads: it reads on a connection of its own, and nothing holds a lock
-        second.Database.AfterSchemaCheck = () =>
+        second.Database.Seams.AfterSchemaCheck = () =>
         {
-            second.Database.AfterSchemaCheck = null;
+            second.Database.Seams.AfterSchemaCheck = null;
             first.DropIndex("corrected");
             first.Create(CorrectedOfWords).Upsert(1, "torte");
         };
@@ -335,9 +335,9 @@ public sealed class RecreatedIndexTests
     private static Exception? MeetTheSwap(LuiCatalog operating, Action drop, Action create, Action operation)
     {
         Task? swap = null;
-        operating.Database.AfterSchemaCheck = () =>
+        operating.Database.Seams.AfterSchemaCheck = () =>
         {
-            operating.Database.AfterSchemaCheck = null;
+            operating.Database.Seams.AfterSchemaCheck = null;
             swap = Task.Run(() =>
             {
                 drop();
@@ -347,7 +347,7 @@ public sealed class RecreatedIndexTests
         };
 
         var failure = Record.Exception(operation);
-        operating.Database.AfterSchemaCheck = null;
+        operating.Database.Seams.AfterSchemaCheck = null;
 
         var ran = swap ?? throw new InvalidOperationException("The operation did not check the schema counter: the seam did not run.");
         ran.Wait(Deadline).ShouldBeTrue("the swap ends once the operation let go of the write lock");

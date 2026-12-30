@@ -109,9 +109,9 @@ public sealed class StaleHandleTests
 
         // the snapshot of the read is pinned by the check, with the index gone; the index is created again, with the same
         // definition, a moment later — the definitions that are read now are not the ones of the snapshot
-        second.Database.AfterSchemaCheck = () =>
+        second.Database.Seams.AfterSchemaCheck = () =>
         {
-            second.Database.AfterSchemaCheck = null;
+            second.Database.Seams.AfterSchemaCheck = null;
             first.Create(Tags);
         };
 

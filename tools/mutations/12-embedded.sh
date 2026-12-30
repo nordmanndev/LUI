@@ -36,7 +36,7 @@ expect_caught "the-embedded-merge-stops-after-one-step" "${INTEGRATION_PROJECT}"
   "sed -i 's/        return Total(connection, transaction) - before <= 1;/        return Total(connection, transaction) - before <= 1_000_000_000;/' src/Nordmann.LUI/Indexes/MergeSteps.cs"
 expect_caught "the-embedded-merge-holds-the-write-lock-between-its-steps" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~EmbeddedMergeTests.A_write_of_another_thread_between_the_steps_of_the_merge_gets_the_lock_and_the_merge_ends" \
-  "sed -i 's/        var steps = new MergeSteps(source.FtsTable, database.MergePages ?? DefaultPages);/        using var held = database.EnterWriter();\n        var steps = new MergeSteps(source.FtsTable, database.MergePages ?? DefaultPages);/' src/Nordmann.LUI/Indexes/EmbeddedMerge.cs"
+  "sed -i 's/        var steps = new MergeSteps(source.FtsTable, database.Seams.MergePages ?? DefaultPages);/        using var held = database.EnterWriter();\n        var steps = new MergeSteps(source.FtsTable, database.Seams.MergePages ?? DefaultPages);/' src/Nordmann.LUI/Indexes/EmbeddedMerge.cs"
 expect_caught "the-embedded-merge-starts-over-on-every-step" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~EmbeddedMergeTests.A_write_of_another_thread_between_the_steps_of_the_merge_gets_the_lock_and_the_merge_ends" \
   "sed -i 's/_first ? LinkedSource.MergeSql(ftsTable) : LinkedSource.LevelMergeSql(ftsTable)/LinkedSource.MergeSql(ftsTable)/' src/Nordmann.LUI/Indexes/MergeSteps.cs"

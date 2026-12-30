@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The test seams of `Database` stand in one type** (#354), inside the library: `DatabaseSeams` holds the five members
+  that only tests set, and `Database` holds one reference to it. Nothing changes for an application, and a query
+  allocates what it did.
+
 - **One place says what an error means** (#350), inside the library — the public API is unchanged, and so is every
   exception with its message but the one named below.
   - The typed handles run every operation through one place that knows an index that was dropped: 47 equal `catch`

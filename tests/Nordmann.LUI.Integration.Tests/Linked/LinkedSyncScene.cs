@@ -28,7 +28,7 @@ internal static class LinkedSyncScene
     {
         // the lease went with the last step: the next sync takes it, and with nothing refreshed beside it its merge leaves one segment
         tags.Search("torte").Hits.Select(hit => hit.Key).ShouldContain(7L);
-        catalog.Database.AfterSyncTransaction = null;
+        catalog.Database.Seams.AfterSyncTransaction = null;
         tags.Sync(new LuiSyncOptions { BatchSize = 2_000 });
         Entries(database, "SELECT count(DISTINCT segid) FROM lui_tags_fts_idx").ShouldBe(1);
         tags.Check().IsHealthy.ShouldBeTrue();

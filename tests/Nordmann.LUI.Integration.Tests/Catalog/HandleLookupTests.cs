@@ -74,7 +74,7 @@ public sealed class HandleLookupTests
         using var database = new TestDatabase();
         using var catalog = CreateAll(database);
         var commands = new CommandCounter();
-        catalog.Database.CommandCounter = commands;
+        catalog.Database.Seams.CommandCounter = commands;
 
         foreach (var (name, open) in Opens(catalog))
         {
@@ -100,7 +100,7 @@ public sealed class HandleLookupTests
 
         using var catalog = LuiCatalog.Open(database.FilePath, Registered());
         var commands = new CommandCounter();
-        catalog.Database.CommandCounter = commands;
+        catalog.Database.Seams.CommandCounter = commands;
         var reads = catalog.StoredIndexes.Reloads;
 
         foreach (var (name, open) in Opens(catalog))
@@ -275,7 +275,7 @@ public sealed class HandleLookupTests
         using var database = new TestDatabase();
         using var catalog = CreateAll(database);
         var commands = new CommandCounter();
-        catalog.Database.CommandCounter = commands;
+        catalog.Database.Seams.CommandCounter = commands;
         var recipes = catalog.Index(Recipes);
         recipes.Upsert(1, "kuchen");
         for (var warm = 0; warm < 5; warm++)

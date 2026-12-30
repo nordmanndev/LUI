@@ -39,7 +39,7 @@ internal sealed partial class StatementRecord
 
     internal StatementRecord() => Counter = new CommandCounter { Running = TakeDown };
 
-    /// <summary>The seam the catalog is given: <c>catalog.Database.CommandCounter = record.Counter</c>.</summary>
+    /// <summary>The seam the catalog is given: <c>catalog.Database.Seams.CommandCounter = record.Counter</c>.</summary>
     internal CommandCounter Counter { get; }
 
     /// <summary>What ran while no operation was open — nothing, when the record is complete.</summary>

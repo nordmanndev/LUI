@@ -201,7 +201,7 @@ public sealed class MaintenanceByNameTests
 
         using var tool = LuiCatalog.Open(database.FilePath);
         var commands = new Nordmann.LUI.Storage.CommandCounter();
-        tool.Database.CommandCounter = commands;
+        tool.Database.Seams.CommandCounter = commands;
         var reloads = tool.StoredIndexes.Reloads;
 
         for (var call = 0; call < 20; call++)
@@ -381,9 +381,9 @@ public sealed class MaintenanceByNameTests
         second.Count("recipes").ShouldBe(1);
 
         // the swap is by another catalog, at the place between the check of the schema counter and the work
-        second.Database.AfterSchemaCheck = () =>
+        second.Database.Seams.AfterSchemaCheck = () =>
         {
-            second.Database.AfterSchemaCheck = null;
+            second.Database.Seams.AfterSchemaCheck = null;
             first.DropIndex("recipes");
             _ = first.Create(RecipesOfWords);
         };
@@ -412,7 +412,7 @@ public sealed class MaintenanceByNameTests
         }
 
         var commands = new Nordmann.LUI.Storage.CommandCounter();
-        catalog.Database.CommandCounter = commands;
+        catalog.Database.Seams.CommandCounter = commands;
 
         _ = catalog.Count("recipes");
 
