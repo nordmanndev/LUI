@@ -119,3 +119,10 @@ expect_caught "a-damaged-linked-row-loses-its-triggers-without-the-flag" "${INTE
 expect_caught "a-row-of-an-unknown-source-is-dropped-by-a-guess" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~MaintenanceByNameTests.A_row_whose_source_cannot_be_read_is_refused_and_nothing_is_dropped" \
   "sed -i 's|        if (existed \&\& stored is null \&\& source is not (|        if (false \&\& existed \&\& stored is null \&\& source is not (|' src/Nordmann.LUI/Indexes/IndexStore.cs"
+
+# The warm-up of all reads every definition before it builds the first dictionary (issue #351, review of pull request
+# 482): it takes the way of the warm-up of a list of names, reads every definition twice, and an index that cannot be
+# read stops the ones before it.
+expect_caught "the-warm-up-of-all-reads-every-definition-first" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~MaintenanceByNameTests.The_warm_up_of_all_builds_the_indexes_before_one_that_cannot_be_read" \
+  "sed -i 's|        WarmUpEach(IndexStore.ReadIndexNames(Database), cancellationToken);|        WarmUp(IndexStore.ReadIndexNames(Database), cancellationToken);|' src/Nordmann.LUI/CatalogMaintenance.cs"

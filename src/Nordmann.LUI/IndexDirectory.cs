@@ -52,7 +52,7 @@ internal sealed class IndexDirectory(
     /// <summary>How many handles of definitions are alive in the catalog — the seam of the tests of the lifetime (ADR-0075).</summary>
     internal int CachedHandles => _handles.Count();
 
-    /// <summary>Creates the indexes of a list of definitions in one transaction: all of them, or none (ADR-0075).</summary>
+    /// <summary>Creates the indexes of a list of definitions in one transaction: all of them, or none (ADR-0073).</summary>
     /// <param name="definitions">The definitions; the caller has checked that the list is there.</param>
     internal void CreateAll(LuiIndexDefinitionBase[] definitions)
     {

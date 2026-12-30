@@ -10,7 +10,8 @@ namespace Nordmann.LUI;
 /// <summary>
 /// The file of a catalog and its opening (issue #351): the path is checked, the file is created when it may be, the
 /// catalog is set up or verified in it, and an error of the opening is said in the words of LUI (ADR-0068, ADR-0078).
-/// The three ways to open of <see cref="LuiCatalog"/> come here; nothing in here knows an index.
+/// The three ways to open of <see cref="LuiCatalog"/> come here. It builds the catalog, so it is the one part that knows
+/// it; of the indexes it knows only that their definitions are read once the file is open.
 /// </summary>
 internal static class CatalogFile
 {

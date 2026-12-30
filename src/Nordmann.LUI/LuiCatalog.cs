@@ -1,8 +1,5 @@
-using System.Globalization;
-using System.Runtime.CompilerServices;
 using Microsoft.Data.Sqlite;
 using Nordmann.LUI.Indexes;
-using Nordmann.LUI.Normalization;
 using Nordmann.LUI.Querying;
 using Nordmann.LUI.Schema;
 using Nordmann.LUI.Storage;
@@ -513,10 +510,7 @@ public sealed class LuiCatalog : IDisposable
     /// <exception cref="LuiDefinitionMismatchException">
     /// An index of the file was written by another version of the library (another LUI format, another folding).
     /// </exception>
-    public int ApplyPending(CancellationToken cancellationToken = default)
-    {
-        return Maintenance.ApplyPending(cancellationToken);
-    }
+    public int ApplyPending(CancellationToken cancellationToken = default) => Maintenance.ApplyPending(cancellationToken);
 
     /// <summary>
     /// Removes an index with its tables, indexes and triggers and its row in <c>lui_meta</c>. It works whatever
@@ -560,5 +554,4 @@ public sealed class LuiCatalog : IDisposable
     /// </para>
     /// </summary>
     public void Dispose() => Database.Dispose();
-
 }

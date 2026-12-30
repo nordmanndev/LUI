@@ -36,7 +36,7 @@ internal sealed class CatalogMaintenance(
     /// <summary>Builds the typo dictionary of every index of the catalog that has none in this process.</summary>
     /// <param name="cancellationToken">Ends the builds between two indexes and inside one.</param>
     internal void WarmUpAll(CancellationToken cancellationToken) =>
-        WarmUp(IndexStore.ReadIndexNames(Database), cancellationToken);
+        WarmUpEach(IndexStore.ReadIndexNames(Database), cancellationToken);
 
     /// <summary>Builds the typo dictionaries of the indexes of a list of names; every name is checked before the first build.</summary>
     /// <param name="names">The names; the caller has checked that the list is there.</param>
