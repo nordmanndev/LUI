@@ -197,7 +197,7 @@ public sealed class LinkedSyncLogAndLockTests
         // review of #291, round 3, B2: the application holds the write lock for two seconds while the sync starts. The sync waits — that is the application's
         // lock, not the sync's. The bound (#473): what the sync held is at most the time it ran after the application let go of the lock, and the checkpoint
         // before its first transaction, which runs while the application still holds the lock and is counted. The first is measured here and grows with a
-        // slow machine; the second gets a second. A wait that is counted is the two seconds, on every machine
+        // slow machine; the second gets a second. A wait that is counted is nearly the two seconds, on every machine
         var hold = TimeSpan.FromSeconds(2);
         var forTheFirstCheckpoint = TimeSpan.FromSeconds(1);
         using var database = new TestDatabase();
@@ -218,7 +218,12 @@ public sealed class LinkedSyncLogAndLockTests
             begin.ExecuteNonQuery();
         }
 
-        var sync = Task.Run(() => tags.Sync(new LuiSyncOptions { BatchSize = 10 }));
+        var started = TimeSpan.Zero;
+        var sync = Task.Run(() =>
+        {
+            started = clock.Elapsed;
+            return tags.Sync(new LuiSyncOptions { BatchSize = 10 });
+        });
         await Task.Delay(hold);
         sync.IsCompleted.ShouldBeFalse("the sync waits for the lock of the application");
         var letGo = clock.Elapsed;
@@ -235,6 +240,6 @@ public sealed class LinkedSyncLogAndLockTests
         report.LongestLock.ShouldBeLessThan(
             theSyncAlone + forTheFirstCheckpoint,
             FormattableString.Invariant(
-                $"the wait for the lock is not time that the sync held it — the application let go at {letGo.TotalMilliseconds:F0} ms, the sync ended {theSyncAlone.TotalMilliseconds:F0} ms later; {string.Join(", ", transactions)}"));
+                $"the wait for the lock is not time that the sync held it — the sync started at {started.TotalMilliseconds:F0} ms, the application let go at {letGo.TotalMilliseconds:F0} ms, the sync ended {theSyncAlone.TotalMilliseconds:F0} ms later; {string.Join(", ", transactions)}"));
     }
 }
