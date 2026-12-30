@@ -123,7 +123,7 @@ public sealed class StatementRecordTests
         using var database = new TestDatabase();
         using var catalog = database.Open();
         var record = new StatementRecord();
-        catalog.Database.CommandCounter = record.Counter;
+        catalog.Database.Seams.CommandCounter = record.Counter;
         var definition = new LuiIndexDefinition<long, Chip>("tags", index => (multiWord ? index.MultiWord() : index.SingleWord()).TypoTolerance());
 
         var tags = record.Run("Create the index", () => catalog.Create(definition));
@@ -192,7 +192,7 @@ public sealed class StatementRecordTests
         Application(database, $"INSERT INTO tag(id, name) VALUES ({Literal(key(40))}, NULL);");
 
         var record = new StatementRecord();
-        catalog.Database.CommandCounter = record.Counter;
+        catalog.Database.Seams.CommandCounter = record.Counter;
         var definition = new LuiLinkedIndexDefinition<TKey, string>(
             "tags",
             index => (multiWord ? index.MultiWord() : index.SingleWord()).LinkTo("tag", "id", "name", weight: "usage_count", priority: "priority").WithPayload(["slug"], row => row.GetString("slug")).TypoTolerance());

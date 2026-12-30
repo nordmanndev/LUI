@@ -218,24 +218,8 @@ internal sealed class Database : IDisposable
     /// </summary>
     internal SqliteConnection OpenReadConnection() => Open(ReadConnectionString);
 
-    /// <summary>
-    /// The count of the commands LUI creates, and the watch on them — a seam of the tests (ADR-0075, issue #330);
-    /// <see langword="null"/> in production, where the connections are plain ones.
-    /// </summary>
-    internal CommandCounter? CommandCounter { get; set; }
-
-    /// <summary>
-    /// Runs right after an operation read the schema counter — the place between the check and the work (ADR-0075). A seam of
-    /// the tests: they swap the index there, from another catalog, to see that the check and the work are one step.
-    /// </summary>
-    internal Action? AfterSchemaCheck { get; set; }
-
-    /// <summary>
-    /// The pages of FTS5 that one step of a merge in steps merges — at the end of a linked sync (ADR-0077), at the end of an embedded
-    /// sync and in <c>Optimize()</c> of an embedded index (ADR-0093); <see langword="null"/> is the default of each. A seam of the
-    /// tests: they make the steps small to see the merge in steps.
-    /// </summary>
-    internal int? MergePages { get; set; }
+    /// <summary>The seams of the tests: what a test hangs into this database to count, to watch or to make small. Production sets none of them.</summary>
+    internal DatabaseSeams Seams { get; } = new();
 
     /// <summary>
     /// The leases that a sync of this catalog could not give back when it ended — the file or the write lock was busy (ADR-0092): the index
@@ -275,19 +259,6 @@ internal sealed class Database : IDisposable
     }
 
     /// <summary>
-    /// Runs after each transaction of a linked sync has committed, with the phase it was — <c>lease</c>, <c>batch</c>, <c>removal</c>,
-    /// <c>merge</c> — outside the write lock, on the thread of the sync; and after each step of the merge of an embedded index
-    /// (ADR-0093), with <c>merge</c>. A seam of the tests (ADR-0077); <see langword="null"/> in production.
-    /// </summary>
-    internal Action<string>? AfterSyncTransaction { get; set; }
-
-    /// <summary>
-    /// Runs with <see langword="true"/> when the build of a typo dictionary begins to read the texts of its index and with <see langword="false"/> when it is done —
-    /// on the thread of the build. A seam of the tests (ADR-0076): they see that two builds never run at once; <see langword="null"/> in production.
-    /// </summary>
-    internal Action<bool>? TypoTextsReading { get; set; }
-
-    /// <summary>
     /// SQLite's schema counter — what <c>PRAGMA schema_version</c> reads: a number in the header of the file that changes
     /// whenever a table, an index or a trigger is created or dropped, and not when content is written (ADR-0075). It is
     /// <b>not</b> the LUI format version of <c>lui_meta.schema_version</c> (ADR-0073). One statement on the connection of
@@ -304,7 +275,7 @@ internal sealed class Database : IDisposable
 
     private SqliteConnection Open(string connectionString)
     {
-        var connection = CommandCounter is { } counter
+        var connection = Seams.CommandCounter is { } counter
             ? new CountingConnection(connectionString, counter)
             : new SqliteConnection(connectionString);
         try

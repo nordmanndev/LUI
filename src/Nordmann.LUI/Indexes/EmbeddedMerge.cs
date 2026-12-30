@@ -23,7 +23,7 @@ internal sealed class EmbeddedMerge(Database database, EmbeddedSource source, IC
     /// </summary>
     internal const int DefaultPages = 1_024;
 
-    /// <summary>The phase a step reports to <see cref="Database.AfterSyncTransaction"/> with.</summary>
+    /// <summary>The phase a step reports to <see cref="DatabaseSeams.AfterSyncTransaction"/> with.</summary>
     internal const string Phase = "merge";
 
     /// <summary>
@@ -34,7 +34,7 @@ internal sealed class EmbeddedMerge(Database database, EmbeddedSource source, IC
     /// <param name="writer">The connection of the run; no transaction is open on it.</param>
     internal void Run(SqliteConnection writer)
     {
-        var steps = new MergeSteps(source.FtsTable, database.MergePages ?? DefaultPages);
+        var steps = new MergeSteps(source.FtsTable, database.Seams.MergePages ?? DefaultPages);
         while (true)
         {
             bool done;
@@ -46,7 +46,7 @@ internal sealed class EmbeddedMerge(Database database, EmbeddedSource source, IC
                 transaction.Commit();
             }
 
-            database.AfterSyncTransaction?.Invoke(Phase);
+            database.Seams.AfterSyncTransaction?.Invoke(Phase);
             if (done)
             {
                 return;

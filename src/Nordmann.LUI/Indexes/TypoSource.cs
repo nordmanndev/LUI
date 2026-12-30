@@ -11,7 +11,7 @@ internal static class TypoSource
     /// <summary>The texts and weights of the index, one row at a time, on a connection of their own.</summary>
     internal static IEnumerable<(string Text, int Weight)> Read(Database database, string sql)
     {
-        database.TypoTextsReading?.Invoke(true);
+        database.Seams.TypoTextsReading?.Invoke(true);
         try
         {
             using var connection = database.OpenReadConnection();
@@ -25,7 +25,7 @@ internal static class TypoSource
         }
         finally
         {
-            database.TypoTextsReading?.Invoke(false);
+            database.Seams.TypoTextsReading?.Invoke(false);
         }
     }
 }

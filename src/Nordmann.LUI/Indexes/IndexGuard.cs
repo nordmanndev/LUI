@@ -71,7 +71,7 @@ internal sealed class IndexGuard : IConnectionGuard
         ThrowIfFailed();
 
         var counter = Database.ReadSchemaCounter(connection, transaction);
-        _stored.Database.AfterSchemaCheck?.Invoke();
+        _stored.Database.Seams.AfterSchemaCheck?.Invoke();
         if (counter == Volatile.Read(ref _validatedAt) || (application && IsValidatedIn(transaction, counter)))
         {
             return;

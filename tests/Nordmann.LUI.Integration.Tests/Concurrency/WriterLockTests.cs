@@ -144,7 +144,7 @@ public sealed class WriterLockTests(ITestOutputHelper output)
         // the sync has its lease; then a batch of the process takes the write lock, and holds it while the sync waits for its
         // first batch and again while it tries to give the lease back
         HeldBatch? batch = null;
-        catalog.Database.AfterSyncTransaction = phase =>
+        catalog.Database.Seams.AfterSyncTransaction = phase =>
         {
             if (string.Equals(phase, "lease", StringComparison.Ordinal))
             {
@@ -155,7 +155,7 @@ public sealed class WriterLockTests(ITestOutputHelper output)
         try
         {
             Should.Throw<SqliteException>(() => linked.Sync()).SqliteErrorCode.ShouldBe(5, "the sync gave up at its first batch");
-            catalog.Database.AfterSyncTransaction = null;
+            catalog.Database.Seams.AfterSyncTransaction = null;
             database.Scalar<long>(Leases).ShouldBe(1, "the lease could not be given back: the batch held the write lock");
 
             batch.ShouldNotBeNull().Finish().ShouldBe(2);
@@ -188,7 +188,7 @@ public sealed class WriterLockTests(ITestOutputHelper output)
         var linked = catalog.Create(Linked);
 
         HeldBatch? batch = null;
-        catalog.Database.AfterSyncTransaction = phase =>
+        catalog.Database.Seams.AfterSyncTransaction = phase =>
         {
             if (string.Equals(phase, "lease", StringComparison.Ordinal))
             {
@@ -200,7 +200,7 @@ public sealed class WriterLockTests(ITestOutputHelper output)
         {
             Should.Throw<LuiInitializeException>(() => catalog.Initialize()).InnerException
                 .ShouldBeOfType<SqliteException>().SqliteErrorCode.ShouldBe(5, "the first sync gave up at its first batch");
-            catalog.Database.AfterSyncTransaction = null;
+            catalog.Database.Seams.AfterSyncTransaction = null;
             database.Scalar<long>(Leases).ShouldBe(1, "the lease could not be given back");
             batch.ShouldNotBeNull().Finish().ShouldBe(2);
 

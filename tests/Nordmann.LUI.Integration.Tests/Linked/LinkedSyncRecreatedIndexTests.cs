@@ -89,7 +89,7 @@ public sealed class LinkedSyncRecreatedIndexTests
         var tags = catalog.Create(LinkedTags);
         var checks = 0;
         Task? swap = null;
-        catalog.Database.AfterSchemaCheck = () =>
+        catalog.Database.Seams.AfterSchemaCheck = () =>
         {
             // the transactions of the sync: the lease, the first batch, the second batch — the swap starts inside the second one
             if (++checks != 3)
@@ -97,7 +97,7 @@ public sealed class LinkedSyncRecreatedIndexTests
                 return;
             }
 
-            catalog.Database.AfterSchemaCheck = null;
+            catalog.Database.Seams.AfterSchemaCheck = null;
             swap = Task.Run(() =>
             {
                 other.DropIndex("tags");
@@ -119,7 +119,7 @@ public sealed class LinkedSyncRecreatedIndexTests
                 }
             }),
         }));
-        catalog.Database.AfterSchemaCheck = null;
+        catalog.Database.Seams.AfterSchemaCheck = null;
 
         await (swap ?? throw new InvalidOperationException("the seam did not run")).WaitAsync(Deadline);
         failure.ShouldBeOfType<LuiDefinitionMismatchException>();

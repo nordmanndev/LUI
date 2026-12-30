@@ -402,7 +402,7 @@ public sealed class InitializeTests
         var most = 0;
         var builds = 0;
         using var overlapped = new ManualResetEventSlim();
-        catalog.Database.TypoTextsReading = began =>
+        catalog.Database.Seams.TypoTextsReading = began =>
         {
             if (!began)
             {
@@ -629,7 +629,7 @@ public sealed class InitializeTests
         using var catalog = database.Open();
         _ = catalog.Indexes();
         var commands = new Nordmann.LUI.Storage.CommandCounter();
-        catalog.Database.CommandCounter = commands;
+        catalog.Database.Seams.CommandCounter = commands;
 
         _ = catalog.Indexes();
 

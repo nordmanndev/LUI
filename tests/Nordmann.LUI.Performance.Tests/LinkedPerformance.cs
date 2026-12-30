@@ -339,7 +339,7 @@ public sealed class LinkedPerformance(ITestOutputHelper output)
 
         var clock = Stopwatch.StartNew();
         var previous = TimeSpan.Zero;
-        catalog.Database.AfterSyncTransaction = phase =>
+        catalog.Database.Seams.AfterSyncTransaction = phase =>
         {
             // the time since the transaction before — its own duration and the little that lies between two of them
             var now = clock.Elapsed;
@@ -356,7 +356,7 @@ public sealed class LinkedPerformance(ITestOutputHelper output)
         };
 
         var report = linked.Sync(onProgress is null ? null : new LuiSyncOptions { Progress = new Inline(onProgress) });
-        catalog.Database.AfterSyncTransaction = null;
+        catalog.Database.Seams.AfterSyncTransaction = null;
         var run = new SyncRun(report, phases, clock.Elapsed, peaks);
         Report($"{what}: {run.Total.TotalSeconds:F1} s, {report.Batches} batches, {report.Removed:N0} removed, longest lock {report.LongestLock.TotalSeconds:F2} s; {run.Summary()}; peak of the -wal file after each phase: {run.WalSummary()}");
         return run;

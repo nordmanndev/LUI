@@ -86,7 +86,7 @@ public sealed class LinkedTextKeyBesideSyncTests
         using var database = Filled();
         using var catalog = database.Open();
         var ran = new ConcurrentQueue<string>();
-        catalog.Database.CommandCounter = new CommandCounter { Running = command => ran.Enqueue(command.CommandText) };
+        catalog.Database.Seams.CommandCounter = new CommandCounter { Running = command => ran.Enqueue(command.CommandText) };
         var articles = catalog.Create(Definition);
         articles.Sync();
         ran.Clear();

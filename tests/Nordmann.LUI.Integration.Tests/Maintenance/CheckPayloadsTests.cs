@@ -381,15 +381,15 @@ public sealed class CheckPayloadsTests
     private static Exception? MeetTheSwap(LuiCatalog operating, Action operation, Action swapping)
     {
         Task? swap = null;
-        operating.Database.AfterSchemaCheck = () =>
+        operating.Database.Seams.AfterSchemaCheck = () =>
         {
-            operating.Database.AfterSchemaCheck = null;
+            operating.Database.Seams.AfterSchemaCheck = null;
             swap = Task.Run(swapping);
             _ = swap.Wait(TimeSpan.FromMilliseconds(400));
         };
 
         var failure = Record.Exception(operation);
-        operating.Database.AfterSchemaCheck = null;
+        operating.Database.Seams.AfterSchemaCheck = null;
         var ran = swap ?? throw new InvalidOperationException("The operation did not check the schema counter: the seam did not run.");
         ran.Wait(TimeSpan.FromSeconds(30)).ShouldBeTrue("the swap ends once the operation let go of the read");
         return failure;

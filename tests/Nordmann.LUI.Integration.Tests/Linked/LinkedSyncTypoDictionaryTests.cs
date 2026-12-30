@@ -185,7 +185,7 @@ public sealed class LinkedSyncTypoDictionaryTests
         Run(database, "INSERT INTO tag(id, name) VALUES (2, 'zimtstern');");
         using var read = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
-        catalog.Database.TypoTextsReading = began =>
+        catalog.Database.Seams.TypoTextsReading = began =>
         {
             if (!began)
             {

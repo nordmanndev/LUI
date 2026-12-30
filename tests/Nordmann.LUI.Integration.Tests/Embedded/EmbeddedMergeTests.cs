@@ -21,8 +21,8 @@ public sealed class EmbeddedMergeTests
         using (var database = new TestDatabase())
         using (var catalog = database.Open())
         {
-            catalog.Database.MergePages = 1;
-            catalog.Database.AfterSyncTransaction = steps.Add;
+            catalog.Database.Seams.MergePages = 1;
+            catalog.Database.Seams.AfterSyncTransaction = steps.Add;
 
             var report = Words(catalog).Sync(source, new LuiSyncOptions { BatchSize = 500 });
 
@@ -38,7 +38,7 @@ public sealed class EmbeddedMergeTests
         using (var database = new TestDatabase())
         using (var catalog = database.Open())
         {
-            catalog.Database.AfterSyncTransaction = fewer.Add;
+            catalog.Database.Seams.AfterSyncTransaction = fewer.Add;
             Words(catalog).Sync(source, new LuiSyncOptions { BatchSize = 500 });
             database.Scalar<long>(Segments).ShouldBe(1);
         }
@@ -53,7 +53,7 @@ public sealed class EmbeddedMergeTests
     {
         using var database = new TestDatabase();
         using var catalog = database.Open();
-        catalog.Database.MergePages = 4;
+        catalog.Database.Seams.MergePages = 4;
         var words = Words(catalog);
         var source = Source(2_000);
         words.Sync(source, new LuiSyncOptions { BatchSize = 100 });
@@ -82,9 +82,9 @@ public sealed class EmbeddedMergeTests
         searchIndex.ShouldBeGreaterThan(200, "the search index is large enough for a merge of many steps");
         var pageSize = database.Scalar<long>("PRAGMA page_size");
 
-        catalog.Database.MergePages = 16;
+        catalog.Database.Seams.MergePages = 16;
         var logs = new List<long>();
-        catalog.Database.AfterSyncTransaction = _ =>
+        catalog.Database.Seams.AfterSyncTransaction = _ =>
         {
             // what the step and whatever came before it wrote to the write-ahead log, in pages; then the log is given back, so that the
             // next number is the next step's alone
@@ -111,11 +111,11 @@ public sealed class EmbeddedMergeTests
 
         // a write that found the lock held for the whole merge would give up after this
         using var catalog = database.Open(new LuiCatalogOptions { Pragmas = new LuiPragmas { BusyTimeout = TimeSpan.FromSeconds(10) } });
-        catalog.Database.MergePages = 16;
+        catalog.Database.Seams.MergePages = 16;
         var words = Words(catalog);
         var steps = 0;
         var written = new List<long>();
-        catalog.Database.AfterSyncTransaction = _ =>
+        catalog.Database.Seams.AfterSyncTransaction = _ =>
         {
             // a segment that another writer commits would start a negative merge over (ADR-0077): an application that writes more
             // often than the merge needs steps would keep the sync from ever ending
@@ -150,9 +150,9 @@ public sealed class EmbeddedMergeTests
         var source = Source(20_000);
         words.Sync(source, new LuiSyncOptions { BatchSize = 5_000 });
         database.Scalar<long>(Segments).ShouldBe(1);
-        catalog.Database.MergePages = 4;
+        catalog.Database.Seams.MergePages = 4;
         var steps = 0;
-        catalog.Database.AfterSyncTransaction = _ =>
+        catalog.Database.Seams.AfterSyncTransaction = _ =>
         {
             // the merge is one of two segments, the merged index and the one of the changed entry; the two segments of the writes on
             // level 0 are as many — with FTS5's own 'usermerge' (4) a step takes the lower level, finds it too small and says nothing
@@ -192,7 +192,7 @@ public sealed class EmbeddedMergeTests
 
         database.Scalar<long>("PRAGMA page_size").ShouldBe(pageSize);
         using var catalog = database.Open();
-        catalog.Database.MergePages = 16;
+        catalog.Database.Seams.MergePages = 16;
         var words = Words(catalog);
         var source = Source(30_000);
 
@@ -212,9 +212,9 @@ public sealed class EmbeddedMergeTests
         // the merge needs: its search index, with a position for every word, is nearly half of the file
         using var database = new TestDatabase();
         using var catalog = database.Open();
-        catalog.Database.MergePages = 4;
+        catalog.Database.Seams.MergePages = 4;
         var steps = 0;
-        catalog.Database.AfterSyncTransaction = phase => steps += string.Equals(phase, Nordmann.LUI.Indexes.EmbeddedMerge.Phase, StringComparison.Ordinal) ? 1 : 0;
+        catalog.Database.Seams.AfterSyncTransaction = phase => steps += string.Equals(phase, Nordmann.LUI.Indexes.EmbeddedMerge.Phase, StringComparison.Ordinal) ? 1 : 0;
         var titles = catalog.Create(new LuiIndexDefinition<long>("words", index => index.MultiWord()));
         var words = Source(4_000);
         List<LuiEntry<long>> source =
@@ -235,12 +235,12 @@ public sealed class EmbeddedMergeTests
     {
         using var database = new TestDatabase();
         using var catalog = database.Open();
-        catalog.Database.MergePages = 1;
+        catalog.Database.Seams.MergePages = 1;
         var words = Words(catalog);
         var source = Source(3_000);
         using var cancellation = new CancellationTokenSource();
         var steps = 0;
-        catalog.Database.AfterSyncTransaction = _ =>
+        catalog.Database.Seams.AfterSyncTransaction = _ =>
         {
             if (++steps == 2)
             {
@@ -263,11 +263,11 @@ public sealed class EmbeddedMergeTests
     {
         using var database = new TestDatabase();
         using var catalog = database.Open();
-        catalog.Database.MergePages = 1;
+        catalog.Database.Seams.MergePages = 1;
         var words = Words(catalog);
         var source = Source(3_000);
         var steps = 0;
-        catalog.Database.AfterSyncTransaction = _ =>
+        catalog.Database.Seams.AfterSyncTransaction = _ =>
         {
             if (++steps == 2)
             {
@@ -305,9 +305,9 @@ public sealed class EmbeddedMergeTests
         var source = Source(20_000);
         words.Sync(source, new LuiSyncOptions { BatchSize = 2_000 });
         var file = database.Scalar<long>("PRAGMA page_count");
-        catalog.Database.MergePages = 16;
+        catalog.Database.Seams.MergePages = 16;
         var steps = 0;
-        catalog.Database.AfterSyncTransaction = _ => Interlocked.Increment(ref steps);
+        catalog.Database.Seams.AfterSyncTransaction = _ => Interlocked.Increment(ref steps);
 
         // the write lock goes to the threads in the order they asked (ADR-0092): with two writers and more, two writes are committed
         // between any two steps of the merge. Each is a small segment, two of them are work for a step with usermerge 2 — a merge
@@ -353,7 +353,7 @@ public sealed class EmbeddedMergeTests
 
         words.Search("torte").Hits.Select(hit => hit.Key).ShouldContain(7L);
         words.Check().IsHealthy.ShouldBeTrue();
-        catalog.Database.AfterSyncTransaction = null;
+        catalog.Database.Seams.AfterSyncTransaction = null;
         words.Optimize();
         database.Scalar<long>(Segments).ShouldBe(1, "with the writers gone the merge leaves one segment");
     }
@@ -371,9 +371,9 @@ public sealed class EmbeddedMergeTests
         }
 
         database.Scalar<long>(Segments).ShouldBeGreaterThan(1, "six batches left more than one segment");
-        catalog.Database.MergePages = 1;
+        catalog.Database.Seams.MergePages = 1;
         var steps = new List<string>();
-        catalog.Database.AfterSyncTransaction = steps.Add;
+        catalog.Database.Seams.AfterSyncTransaction = steps.Add;
 
         words.Optimize();
 
@@ -396,9 +396,9 @@ public sealed class EmbeddedMergeTests
         using var catalog = database.Open(new LuiCatalogOptions { Pragmas = new LuiPragmas { BusyTimeout = TimeSpan.FromMinutes(1) } });
         var words = Words(catalog);
         var source = Source(20_000);
-        catalog.Database.MergePages = 16;
+        catalog.Database.Seams.MergePages = 16;
         var steps = 0;
-        catalog.Database.AfterSyncTransaction = _ =>
+        catalog.Database.Seams.AfterSyncTransaction = _ =>
         {
             if (Interlocked.Increment(ref steps) == 3)
             {
@@ -440,7 +440,7 @@ public sealed class EmbeddedMergeTests
         writing.ShouldAllBe(writer => writer.IsCompletedSuccessfully, "every writer wrote until it was told to stop");
 
         words.Check().IsHealthy.ShouldBeTrue();
-        catalog.Database.AfterSyncTransaction = null;
+        catalog.Database.Seams.AfterSyncTransaction = null;
         words.Optimize();
         database.Scalar<long>(Segments).ShouldBe(1, "with the writers gone the merge leaves one segment");
     }

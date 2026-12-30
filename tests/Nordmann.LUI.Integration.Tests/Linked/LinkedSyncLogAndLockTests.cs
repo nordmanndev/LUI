@@ -30,7 +30,7 @@ public sealed class LinkedSyncLogAndLockTests
         Fill(database, 6_000);
         var tags = catalog.Create(LinkedTags);
         var peak = 0L;
-        catalog.Database.AfterSyncTransaction = _ =>
+        catalog.Database.Seams.AfterSyncTransaction = _ =>
         {
             Run(database, "UPDATE tag SET usage_count = usage_count + 1 WHERE id = 1;");
             var log = new FileInfo(database.FilePath + "-wal");
@@ -55,7 +55,7 @@ public sealed class LinkedSyncLogAndLockTests
         Fill(database, 60_000);
         var tags = catalog.Create(LinkedTags);
         var peak = 0L;
-        catalog.Database.AfterSyncTransaction = _ => peak = Math.Max(peak, LogBytes(database));
+        catalog.Database.Seams.AfterSyncTransaction = _ => peak = Math.Max(peak, LogBytes(database));
 
         // one batch for the whole table: a transaction that is larger than the limit
         tags.Sync(new LuiSyncOptions { BatchSize = 60_000 });
@@ -209,7 +209,7 @@ public sealed class LinkedSyncLogAndLockTests
         // the end of every transaction of the sync, for the message of a failure: it says which transaction was the long one
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var transactions = new System.Collections.Concurrent.ConcurrentQueue<string>();
-        catalog.Database.AfterSyncTransaction = phase => transactions.Enqueue(FormattableString.Invariant($"{phase} ended at {clock.Elapsed.TotalMilliseconds:F0} ms"));
+        catalog.Database.Seams.AfterSyncTransaction = phase => transactions.Enqueue(FormattableString.Invariant($"{phase} ended at {clock.Elapsed.TotalMilliseconds:F0} ms"));
 
         using var holder = database.Connect();
         using (var begin = holder.CreateCommand())

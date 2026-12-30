@@ -232,7 +232,7 @@ internal sealed class LinkedSync
             }
         }
 
-        _database.AfterSyncTransaction?.Invoke(phase);
+        _database.Seams.AfterSyncTransaction?.Invoke(phase);
     }
 
     /// <summary>
@@ -623,7 +623,7 @@ internal sealed class LinkedSync
     /// </summary>
     private void Merge(SqliteConnection writer, LuiSyncOptions options, CancellationToken cancellationToken)
     {
-        var steps = new MergeSteps(_source.FtsTable, _database.MergePages ?? DefaultMergePages);
+        var steps = new MergeSteps(_source.FtsTable, _database.Seams.MergePages ?? DefaultMergePages);
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();

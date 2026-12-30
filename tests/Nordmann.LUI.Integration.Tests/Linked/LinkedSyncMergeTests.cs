@@ -27,8 +27,8 @@ public sealed class LinkedSyncMergeTests
 
         using (var small = database.Open())
         {
-            small.Database.MergePages = 1;
-            small.Database.AfterSyncTransaction = phases.Add;
+            small.Database.Seams.MergePages = 1;
+            small.Database.Seams.AfterSyncTransaction = phases.Add;
             var tags = small.Create(LinkedTags);
 
             tags.Sync(new LuiSyncOptions { BatchSize = 500 });
@@ -47,7 +47,7 @@ public sealed class LinkedSyncMergeTests
         Fill(big, 3_000);
         using (var catalog = big.Open())
         {
-            catalog.Database.AfterSyncTransaction = fewer.Add;
+            catalog.Database.Seams.AfterSyncTransaction = fewer.Add;
             catalog.Create(LinkedTags).Sync(new LuiSyncOptions { BatchSize = 500 });
         }
 
@@ -62,7 +62,7 @@ public sealed class LinkedSyncMergeTests
         Run(database, Table);
         Fill(database, 2_000);
         using var catalog = database.Open();
-        catalog.Database.MergePages = 4;
+        catalog.Database.Seams.MergePages = 4;
         var tags = catalog.Create(LinkedTags);
 
         // a few pages a step, so that the positive steps after the first go on with its merge over many steps; twenty batches, and
@@ -84,7 +84,7 @@ public sealed class LinkedSyncMergeTests
         Run(database, Table);
         Fill(database, 2_000);
         using var catalog = database.Open();
-        catalog.Database.MergePages = 4;
+        catalog.Database.Seams.MergePages = 4;
         var tags = catalog.Create(LinkedTags);
         tags.Sync(new LuiSyncOptions { BatchSize = 100 });
         Entries(database, "SELECT count(DISTINCT segid) FROM lui_tags_fts_idx").ShouldBe(1, "the first sync merged down to one segment");
@@ -106,10 +106,10 @@ public sealed class LinkedSyncMergeTests
         Run(database, Table);
         Fill(database, 20_000);
         using var catalog = database.Open();
-        catalog.Database.MergePages = 16;
+        catalog.Database.Seams.MergePages = 16;
         var tags = catalog.Create(LinkedTags);
         var steps = 0;
-        catalog.Database.AfterSyncTransaction = phase =>
+        catalog.Database.Seams.AfterSyncTransaction = phase =>
         {
             if (!string.Equals(phase, "merge", StringComparison.Ordinal))
             {
@@ -146,7 +146,7 @@ public sealed class LinkedSyncMergeTests
         tags.Sync(new LuiSyncOptions { BatchSize = 2_000 });
         var file = database.Scalar<long>("PRAGMA page_count");
         Run(database, "UPDATE tag SET name = 'torte' WHERE id = 7;");
-        catalog.Database.MergePages = 16;
+        catalog.Database.Seams.MergePages = 16;
 
         // issue #428 without threads and without a clock: two refreshes after every step are the two segments that two threads
         // commit between any two steps. Each is work for the next step with usermerge 2, so no step finds nothing left — the merge
@@ -155,7 +155,7 @@ public sealed class LinkedSyncMergeTests
         // here and does not hang
         var most = (int)(2 * file / 16) + 16;
         var steps = 0;
-        catalog.Database.AfterSyncTransaction = phase =>
+        catalog.Database.Seams.AfterSyncTransaction = phase =>
         {
             if (string.Equals(phase, "merge", StringComparison.Ordinal) && ++steps <= most)
             {
@@ -186,7 +186,7 @@ public sealed class LinkedSyncMergeTests
         var tags = catalog.Create(LinkedTags);
         tags.Sync(new LuiSyncOptions { BatchSize = 2_000 });
         var file = database.Scalar<long>("PRAGMA page_count");
-        catalog.Database.MergePages = 64;
+        catalog.Database.Seams.MergePages = 64;
 
         // a step writes at least its number of leaves of about 4,050 bytes, and the merge writes no more of them than the search
         // index holds: after the steps that the bytes of the whole file take, and sixteen more, the merge is through — the number
@@ -195,7 +195,7 @@ public sealed class LinkedSyncMergeTests
         var most = (int)(2 * file / 64) + 16;
         var steps = 0;
         using var tooMany = new CancellationTokenSource();
-        catalog.Database.AfterSyncTransaction = phase =>
+        catalog.Database.Seams.AfterSyncTransaction = phase =>
         {
             if (string.Equals(phase, "merge", StringComparison.Ordinal) && Interlocked.Increment(ref steps) > most)
             {
@@ -245,10 +245,10 @@ public sealed class LinkedSyncMergeTests
         Run(database, Table);
         Fill(database, 3_400);
         using var catalog = database.Open();
-        catalog.Database.MergePages = 4;
+        catalog.Database.Seams.MergePages = 4;
         var tags = catalog.Create(LinkedTags);
         var steps = 0;
-        catalog.Database.AfterSyncTransaction = phase =>
+        catalog.Database.Seams.AfterSyncTransaction = phase =>
         {
             if (!string.Equals(phase, "merge", StringComparison.Ordinal))
             {
@@ -280,10 +280,10 @@ public sealed class LinkedSyncMergeTests
         Run(database, Table);
         Fill(database, 3_000);
         using var catalog = database.Open();
-        catalog.Database.MergePages = 4;
+        catalog.Database.Seams.MergePages = 4;
         var tags = catalog.Create(LinkedTags);
         var flags = new List<bool>();
-        catalog.Database.AfterSyncTransaction = phase =>
+        catalog.Database.Seams.AfterSyncTransaction = phase =>
         {
             if (string.Equals(phase, "merge", StringComparison.Ordinal))
             {
