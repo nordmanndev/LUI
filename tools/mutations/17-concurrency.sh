@@ -166,9 +166,9 @@ expect_caught "a-class-has-its-own-helper-for-commands" "${ARCHITECTURE_PROJECT}
 # A linked index gets the advice of an embedded one (#350): it has no entries to export.
 expect_caught "a-linked-index-is-told-to-export-its-entries" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedTextKeyTests.Running_out_of_document_ids_says_so_and_names_the_way_out" \
-  "sed -i 's/throw WriteRefusal.Of(exception, _database, \"writing to a linked index\", _name, linked: true);/throw WriteRefusal.Of(exception, _database, \"writing to a linked index\", _name);/' src/Nordmann.LUI/Indexes/LinkedSync.cs"
+  "sed -i 's/throw WriteRefusal.Of(exception, _database, \"writing to a linked index\", _name, linked: true);/throw WriteRefusal.Of(exception, _database, \"writing to a linked index\", _name, linked: false);/' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # An operation asks the one place and then makes its own exception (#350).
 expect_caught "an-operation-asks-the-one-place-and-answers-itself" "${ARCHITECTURE_PROJECT}" \
   "FullyQualifiedName~WriteRefusalTests.The_one_form_throws_what_the_one_place_makes" \
-  "sed -i 's/throw WriteRefusal.Of(exception, database, \"dropping an index\", name);/throw database.ReadOnlyRefusal(\"dropping an index\", name, exception);/' src/Nordmann.LUI/Indexes/IndexStore.cs"
+  "sed -i 's/throw WriteRefusal.Of(exception, database, \"dropping an index\", name, linked: false);/throw database.ReadOnlyRefusal(\"dropping an index\", name, exception);/' src/Nordmann.LUI/Indexes/IndexStore.cs"

@@ -97,7 +97,7 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
         }
         catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw WriteRefusal.Of(exception, _database, "writing an entry", Name);
+            throw WriteRefusal.Of(exception, _database, "writing an entry", Name, linked: false);
         }
 
         // the new word beginnings join the typo dictionary, if it is built (ADR-0012)
@@ -129,7 +129,7 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
         }
         catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw WriteRefusal.Of(exception, _database, "writing entries", Name);
+            throw WriteRefusal.Of(exception, _database, "writing entries", Name, linked: false);
         }
 
         // once, after the writes: the dictionary takes its write lock one time for the whole batch
@@ -203,7 +203,7 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
         }
         catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw WriteRefusal.Of(exception, _database, "syncing an index", Name);
+            throw WriteRefusal.Of(exception, _database, "syncing an index", Name, linked: false);
         }
     }
 
@@ -215,7 +215,7 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
         }
         catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw WriteRefusal.Of(exception, _database, "checking an index", Name);
+            throw WriteRefusal.Of(exception, _database, "checking an index", Name, linked: false);
         }
     }
 
@@ -227,7 +227,7 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
         }
         catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw WriteRefusal.Of(exception, _database, "checking an index", Name);
+            throw WriteRefusal.Of(exception, _database, "checking an index", Name, linked: false);
         }
     }
 
@@ -248,7 +248,7 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
         }
         catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw WriteRefusal.Of(exception, _database, "rebuilding an index", Name);
+            throw WriteRefusal.Of(exception, _database, "rebuilding an index", Name, linked: false);
         }
     }
 
@@ -260,7 +260,7 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
         }
         catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw WriteRefusal.Of(exception, _database, "optimizing an index", Name);
+            throw WriteRefusal.Of(exception, _database, "optimizing an index", Name, linked: false);
         }
     }
 
@@ -287,7 +287,7 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
         }
         catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw WriteRefusal.Of(exception, _database, "changing the weight of an entry", Name);
+            throw WriteRefusal.Of(exception, _database, "changing the weight of an entry", Name, linked: false);
         }
     }
 
@@ -327,7 +327,7 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
         }
         catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw WriteRefusal.Of(exception, _database, "changing the weights of entries", Name);
+            throw WriteRefusal.Of(exception, _database, "changing the weights of entries", Name, linked: false);
         }
     }
 
@@ -374,7 +374,7 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
         }
         catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw WriteRefusal.Of(exception, _database, "changing the priority of an entry", Name);
+            throw WriteRefusal.Of(exception, _database, "changing the priority of an entry", Name, linked: false);
         }
     }
 
@@ -400,7 +400,7 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
         }
         catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw WriteRefusal.Of(exception, _database, "removing an entry", Name);
+            throw WriteRefusal.Of(exception, _database, "removing an entry", Name, linked: false);
         }
     }
 

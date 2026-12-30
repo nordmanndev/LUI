@@ -28,7 +28,7 @@ internal static class WriteRefusal
     /// <param name="linked">Whether the index is a linked one: the way out of used-up document ids differs.</param>
     /// <returns>The exception to throw.</returns>
     internal static InvalidOperationException Of(
-        SqliteException exception, Database database, string operation, string indexName, bool linked = false) =>
+        SqliteException exception, Database database, string operation, string indexName, bool linked) =>
         IsDocIdExhausted(exception)
             ? DocIdsExhausted(indexName, linked, exception)
             : database.ReadOnlyRefusal(operation, indexName, exception);

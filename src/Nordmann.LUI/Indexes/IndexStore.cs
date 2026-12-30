@@ -403,7 +403,7 @@ internal static class IndexStore
         }
         catch (SqliteException exception) when (WriteRefusal.Is(exception))
         {
-            throw WriteRefusal.Of(exception, database, "dropping an index", name);
+            throw WriteRefusal.Of(exception, database, "dropping an index", name, linked: false);
         }
     }
 
