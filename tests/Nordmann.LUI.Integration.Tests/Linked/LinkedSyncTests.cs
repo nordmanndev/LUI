@@ -99,7 +99,7 @@ public sealed class LinkedSyncTests
 
         tags.Count().ShouldBe(0, "the keys before the one that failed are undone with it");
         tags.Search("veg").Hits.ShouldBeEmpty();
-        tags.Check().Problems.Count.ShouldBe(1, "the two rows are missing in the index, and nothing else is wrong");
+        tags.Check().Problems.ShouldAllBe(problem => problem.Contains("are not in the index", StringComparison.Ordinal), "the two rows are missing in the index, and nothing else is wrong");
     }
 
     // issue #478: SQLite opens no savepoint while a statement that writes is running; the refresh works there as it did

@@ -221,8 +221,9 @@ internal sealed class LinkedIndex : IMaintainedIndex
     {
         ArgumentNullException.ThrowIfNull(keys);
 
-        // a key that comes twice is refreshed once and counted once (review of pull request 16, N2)
-        var distinct = keys.Distinct();
+        // a key that comes twice is refreshed once and counted once (review of pull request 16, N2); the keys are read before
+        // the write begins: a sequence of the application that writes while it is read stays outside the savepoint (#478)
+        var distinct = keys.Distinct().ToList();
 
         using var scope = _database.Begin();
         var learned = new List<(string Text, int Weight)>();
@@ -628,7 +629,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
     /// refusing it would break an application that works.
     /// </para>
     /// <para>
-    /// The three statements of the savepoint are run on SQLite directly, not as commands: the provider answers a "busy" by
+    /// The statements of the savepoint are run on SQLite directly, not as commands: the provider answers a "busy" by
     /// trying again until the timeout of the command, 30 seconds, and this "busy" does not pass — the statement that is
     /// running is the one of the caller.
     /// </para>
