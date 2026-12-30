@@ -27,7 +27,11 @@ public abstract class LuiIndex<TKey>
     {
         _database = database;
         _inner = inner;
+        Calls = new HandleCalls(database, inner.Name);
     }
+
+    /// <summary>What every operation of the handle runs through: an index that was dropped is a <see cref="LuiIndexNotFoundException"/>.</summary>
+    internal HandleCalls Calls { get; }
 
     /// <summary>The name of the index.</summary>
     public string Name => _inner.Name;
@@ -47,17 +51,8 @@ public abstract class LuiIndex<TKey>
     /// <summary>The number of the entries.</summary>
     /// <returns>The count.</returns>
     /// <exception cref="LuiIndexNotFoundException">The index was dropped.</exception>
-    public long Count()
-    {
-        try
-        {
-            return _inner.Count();
-        }
-        catch (Exception exception) when (IsDropped(exception))
-        {
-            throw Dropped();
-        }
-    }
+    public long Count() =>
+        Calls.Run(this, static call => call._inner.Count());
 
     /// <summary>A query that is configured step by step and then executed.</summary>
     /// <param name="text">What the user typed.</param>
@@ -72,64 +67,33 @@ public abstract class LuiIndex<TKey>
     /// <exception cref="LuiIndexNotFoundException">The index was dropped.</exception>
     public LuiResult<TKey> Search(string text, LuiQueryOptions? options = null, CancellationToken cancellationToken = default)
     {
-        try
+        return Calls.Run((Self: this, text, options, cancellationToken), static call =>
         {
-            var hits = new HitCollector<LuiHit<TKey>>(LuiHit<TKey>.Make, Name);
-            var result = _inner.Search(text, options, hits, cancellationToken);
+            var hits = new HitCollector<LuiHit<TKey>>(LuiHit<TKey>.Make, call.Self.Name);
+            var result = call.Self._inner.Search(call.text, call.options, hits, call.cancellationToken);
             return LuiResult<TKey>.From(result, hits.Hits);
-        }
-        catch (Exception exception) when (IsDropped(exception))
-        {
-            throw Dropped();
-        }
+        });
     }
 
     /// <summary>Builds the typo dictionary before a query needs it.</summary>
     /// <param name="cancellationToken">Checked while the dictionary is built.</param>
     /// <exception cref="LuiIndexNotFoundException">The index was dropped.</exception>
-    public void WarmUpTypoDictionary(CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            _inner.WarmUpTypoDictionary(cancellationToken);
-        }
-        catch (Exception exception) when (IsDropped(exception))
-        {
-            throw Dropped();
-        }
-    }
+    public void WarmUpTypoDictionary(CancellationToken cancellationToken = default) =>
+        Calls.Run((Self: this, cancellationToken), static call => call.Self._inner.WarmUpTypoDictionary(call.cancellationToken));
 
     /// <summary>Builds the typo dictionary again, from scratch.</summary>
     /// <param name="cancellationToken">Checked while the dictionary is built.</param>
     /// <exception cref="LuiIndexNotFoundException">The index was dropped.</exception>
-    public void RebuildTypoDictionary(CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            _inner.RebuildTypoDictionary(cancellationToken);
-        }
-        catch (Exception exception) when (IsDropped(exception))
-        {
-            throw Dropped();
-        }
-    }
+    public void RebuildTypoDictionary(CancellationToken cancellationToken = default) =>
+        Calls.Run((Self: this, cancellationToken), static call => call.Self._inner.RebuildTypoDictionary(call.cancellationToken));
 
     /// <summary>
     /// Merges the search index of this index into one segment: every segment more is one more look-up for every query. An embedded
     /// index is merged in steps, each in a transaction of its own (ADR-0093); a linked one by one <c>optimize</c> of FTS5.
     /// </summary>
     /// <exception cref="LuiIndexNotFoundException">The index was dropped.</exception>
-    public void Optimize()
-    {
-        try
-        {
-            _inner.Optimize();
-        }
-        catch (Exception exception) when (IsDropped(exception))
-        {
-            throw Dropped();
-        }
-    }
+    public void Optimize() =>
+        Calls.Run(this, static call => call._inner.Optimize());
 
     /// <summary>
     /// Compares the index with itself — an embedded one: the schema, the counts, the fold table; a linked one: with its
@@ -137,39 +101,10 @@ public abstract class LuiIndex<TKey>
     /// </summary>
     /// <returns>The report.</returns>
     /// <exception cref="LuiIndexNotFoundException">The index was dropped.</exception>
-    public LuiIntegrityReport Check()
-    {
-        try
-        {
-            return StillThere(_inner.Check());
-        }
-        catch (Exception exception) when (IsDropped(exception))
-        {
-            throw Dropped();
-        }
-    }
+    public LuiIntegrityReport Check() =>
+        Calls.Run(this, static call => call.Calls.StillThere(call._inner.Check()));
 
     /// <summary>The database the handle belongs to.</summary>
     internal Database Database => _database;
-
-    /// <summary>Whether an error means that the index is gone: a table of it is missing (or the transaction of the application says so) and the definition is no longer in <c>lui_meta</c>.</summary>
-    /// <param name="exception">What the operation threw.</param>
-    /// <returns><see langword="true"/> when the index was dropped.</returns>
-    internal bool IsDropped(Exception exception) =>
-        (exception is LuiLinkedTableException
-            || exception is ArgumentException { ParamName: "transaction" } // a write with the transaction of the application: its check names the missing table
-            || exception is SqliteException { SqliteErrorCode: 1 } sqlite && sqlite.Message.Contains("no such table", StringComparison.Ordinal))
-        && !IndexStore.Exists(_database, Name);
-
-    /// <summary>A report that says the index is broken may say it because the index is gone: the check reports a missing table, it does not throw.</summary>
-    /// <param name="report">The report of the check.</param>
-    /// <returns>The report, when the index exists.</returns>
-    /// <exception cref="LuiIndexNotFoundException">The index was dropped.</exception>
-    internal LuiIntegrityReport StillThere(LuiIntegrityReport report) =>
-        report.IsHealthy || IndexStore.Exists(_database, Name) ? report : throw Dropped();
-
-    /// <summary>The exception of an operation on a handle whose index was dropped.</summary>
-    /// <returns>The exception.</returns>
-    internal LuiIndexNotFoundException Dropped() => new(Name);
 }
 #pragma warning restore MA0048

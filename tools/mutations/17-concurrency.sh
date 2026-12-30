@@ -127,3 +127,19 @@ expect_caught "an-unreadable-row-thrown-without-a-look-at-the-file" "${INTEGRATI
 expect_caught "the-first-sync-does-not-look-at-the-flag-under-the-lease" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~TwoCatalogsInitializeTests.A_sync_that_the_other_catalog_completed_after_the_state_was_read_is_not_run_again" \
   "sed -i 's|if (onlyWhenNeeded \&\& !(IndexStore.ReadNeedsInitialSync(|if (false \&\& !(IndexStore.ReadNeedsInitialSync(|' src/Nordmann.LUI/Indexes/LinkedSync.cs"
+
+# The one place of the typed handles does not know a dropped index any more (#350): an operation on a handle whose index
+# another catalog dropped shows the application the bare error instead of a LuiIndexNotFoundException.
+expect_caught "a-handle-does-not-know-that-its-index-was-dropped" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~TwoCatalogsTests.A_write_with_a_transaction_of_the_application_on_an_index_that_another_catalog_dropped_throws_index_not_found" \
+  "sed -i 's/        \&\& !Exists();/        \&\& Exists();/' src/Nordmann.LUI/HandleCalls.cs"
+
+# A typed handle catches for itself again (#350): the next operation is written with a catch of its own, or without one.
+expect_caught "a-handle-catches-for-itself" "${ARCHITECTURE_PROJECT}" \
+  "FullyQualifiedName~HandleCallTests.A_typed_handle_catches_nothing_itself" \
+  "sed -i 's|    public long Count() =>|    public long Count() { try { return _inner.Count(); } catch (InvalidOperationException) { return 0; } }\n    private long CountThroughTheOnePlace() =>|' src/Nordmann.LUI/LuiIndexOfKey.cs"
+
+# A typed handle reaches its index beside the one place (#350): the operation knows no dropped index.
+expect_caught "a-handle-reaches-its-index-beside-the-one-place" "${ARCHITECTURE_PROJECT}" \
+  "FullyQualifiedName~HandleCallTests.A_typed_handle_reaches_its_index_only_through_the_one_place" \
+  "sed -i 's|        Calls.Run(this, static call => call._inner.Count());|        _inner.Count();|' src/Nordmann.LUI/LuiIndexOfKey.cs"

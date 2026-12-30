@@ -35,17 +35,8 @@ public sealed class LuiLinkedIndex<TKey, TPayload> : LuiIndex<TKey, TPayload>
     /// <exception cref="LuiIndexNotFoundException">The index was dropped.</exception>
     /// <exception cref="LuiLinkedTableException">The table of the application is not what the link says.</exception>
     /// <exception cref="LuiSyncInProgressException">Another sync of this index is running, or this one lost its lease.</exception>
-    public LuiLinkedSyncReport Sync(LuiSyncOptions? options = null, CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            return _index.Sync(options, cancellationToken);
-        }
-        catch (Exception exception) when (IsDropped(exception))
-        {
-            throw Dropped();
-        }
-    }
+    public LuiLinkedSyncReport Sync(LuiSyncOptions? options = null, CancellationToken cancellationToken = default) =>
+        Calls.Run((Self: this, options, cancellationToken), static call => call.Self._index.Sync(call.options, call.cancellationToken));
 
     /// <summary>Takes one row of the table into the index.</summary>
     /// <param name="key">The key of the row.</param>
@@ -67,46 +58,21 @@ public sealed class LuiLinkedIndex<TKey, TPayload> : LuiIndex<TKey, TPayload>
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(keys);
-        try
-        {
-            return _index.RefreshMany(keys.Select(key => KeyConversion.ToLinkedKey(key)), transaction, cancellationToken);
-        }
-        catch (Exception exception) when (IsDropped(exception))
-        {
-            throw Dropped();
-        }
+        return Calls.Run((Self: this, keys, transaction, cancellationToken), static call => call.Self._index.RefreshMany(call.keys.Select(key => KeyConversion.ToLinkedKey(key)), call.transaction, call.cancellationToken));
     }
 
     /// <summary>Applies the changes a trigger collected — the outbox.</summary>
     /// <param name="cancellationToken">Checked between the batches.</param>
     /// <returns>How many rows were brought in.</returns>
     /// <exception cref="LuiIndexNotFoundException">The index was dropped.</exception>
-    public int ApplyPending(CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            return _index.ApplyPending(cancellationToken);
-        }
-        catch (Exception exception) when (IsDropped(exception))
-        {
-            throw Dropped();
-        }
-    }
+    public int ApplyPending(CancellationToken cancellationToken = default) =>
+        Calls.Run((Self: this, cancellationToken), static call => call.Self._index.ApplyPending(call.cancellationToken));
 
     /// <summary>How many changes are waiting in the outbox.</summary>
     /// <returns>The number.</returns>
     /// <exception cref="LuiIndexNotFoundException">The index was dropped.</exception>
-    public long Pending()
-    {
-        try
-        {
-            return _index.Pending();
-        }
-        catch (Exception exception) when (IsDropped(exception))
-        {
-            throw Dropped();
-        }
-    }
+    public long Pending() =>
+        Calls.Run(this, static call => call._index.Pending());
 
     /// <summary>
     /// The SQL of the triggers, for the application that wants to install them itself. It is <b>pure</b>: the script is built
@@ -125,31 +91,13 @@ public sealed class LuiLinkedIndex<TKey, TPayload> : LuiIndex<TKey, TPayload>
     /// <exception cref="LuiIndexNotFoundException">The index was dropped.</exception>
     /// <exception cref="LuiDefinitionMismatchException">The index was created again with another definition.</exception>
     /// <exception cref="LuiReadOnlyException">The catalog is read-only and the triggers would have to be written (<c>None</c> or <c>Stale</c>).</exception>
-    public void CreateTriggers()
-    {
-        try
-        {
-            _index.CreateTriggers();
-        }
-        catch (Exception exception) when (IsDropped(exception))
-        {
-            throw Dropped();
-        }
-    }
+    public void CreateTriggers() =>
+        Calls.Run(this, static call => call._index.CreateTriggers());
 
     /// <summary>Drops the triggers again.</summary>
     /// <exception cref="LuiIndexNotFoundException">The index was dropped.</exception>
-    public void DropTriggers()
-    {
-        try
-        {
-            _index.DropTriggers();
-        }
-        catch (Exception exception) when (IsDropped(exception))
-        {
-            throw Dropped();
-        }
-    }
+    public void DropTriggers() =>
+        Calls.Run(this, static call => call._index.DropTriggers());
 
     /// <summary>
     /// Whether the first complete <see cref="Sync"/> is still to be done: <see langword="true"/> from the creation of the index until
@@ -166,14 +114,7 @@ public sealed class LuiLinkedIndex<TKey, TPayload> : LuiIndex<TKey, TPayload>
     {
         get
         {
-            try
-            {
-                return _index.NeedsInitialSync();
-            }
-            catch (Exception exception) when (IsDropped(exception))
-            {
-                throw Dropped();
-            }
+            return Calls.Run(this, static call => call._index.NeedsInitialSync());
         }
     }
 
@@ -182,15 +123,11 @@ public sealed class LuiLinkedIndex<TKey, TPayload> : LuiIndex<TKey, TPayload>
     /// <exception cref="LuiIndexNotFoundException">The index was dropped.</exception>
     public LuiTriggerState Triggers()
     {
-        try
+        return Calls.Run(this, static call =>
         {
-            var state = _index.Triggers();
-            return state == LuiTriggerState.None && !IndexStore.Exists(Database, Name) ? throw Dropped() : state;
-        }
-        catch (Exception exception) when (IsDropped(exception))
-        {
-            throw Dropped();
-        }
+            var state = call._index.Triggers();
+            return state == LuiTriggerState.None && !call.Calls.Exists() ? throw call.Calls.Dropped() : state;
+        });
     }
 }
 #pragma warning restore MA0048

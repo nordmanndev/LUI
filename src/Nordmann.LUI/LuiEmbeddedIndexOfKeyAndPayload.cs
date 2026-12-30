@@ -59,14 +59,7 @@ public sealed class LuiEmbeddedIndex<TKey, TPayload> : LuiIndex<TKey, TPayload>
     public void Upsert(LuiEntry<TKey, TPayload> entry, SqliteTransaction? transaction = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        try
-        {
-            _index.Upsert(entry.ToEntry(), transaction);
-        }
-        catch (Exception exception) when (IsDropped(exception))
-        {
-            throw Dropped();
-        }
+        Calls.Run((Self: this, entry, transaction), static call => call.Self._index.Upsert(call.entry.ToEntry(), call.transaction));
     }
 
     /// <summary>Writes many entries in one transaction.</summary>
@@ -82,14 +75,7 @@ public sealed class LuiEmbeddedIndex<TKey, TPayload> : LuiIndex<TKey, TPayload>
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(entries);
-        try
-        {
-            return _index.UpsertMany(Convert(entries), transaction, cancellationToken);
-        }
-        catch (Exception exception) when (IsDropped(exception))
-        {
-            throw Dropped();
-        }
+        return Calls.Run((Self: this, entries, transaction, cancellationToken), static call => call.Self._index.UpsertMany(Convert(call.entries), call.transaction, call.cancellationToken));
     }
 
     /// <summary>
@@ -108,14 +94,7 @@ public sealed class LuiEmbeddedIndex<TKey, TPayload> : LuiIndex<TKey, TPayload>
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(entries);
-        try
-        {
-            return _index.Sync(Convert(entries), options, cancellationToken);
-        }
-        catch (Exception exception) when (IsDropped(exception))
-        {
-            throw Dropped();
-        }
+        return Calls.Run((Self: this, entries, options, cancellationToken), static call => call.Self._index.Sync(Convert(call.entries), call.options, call.cancellationToken));
     }
 
     /// <summary>
@@ -145,17 +124,8 @@ public sealed class LuiEmbeddedIndex<TKey, TPayload> : LuiIndex<TKey, TPayload>
     /// <returns><see langword="true"/> when there was such an entry.</returns>
     /// <exception cref="LuiIndexNotFoundException">The index was dropped.</exception>
     /// <exception cref="LuiReadOnlyException">The file may not be written.</exception>
-    public bool Remove(TKey key, SqliteTransaction? transaction = null)
-    {
-        try
-        {
-            return _index.Remove(KeyConversion.ToText(key, Name), transaction);
-        }
-        catch (Exception exception) when (IsDropped(exception))
-        {
-            throw Dropped();
-        }
-    }
+    public bool Remove(TKey key, SqliteTransaction? transaction = null) =>
+        Calls.Run((Self: this, key, transaction), static call => call.Self._index.Remove(KeyConversion.ToText(call.key, call.Self.Name), call.transaction));
 
     /// <summary>Changes the weight of an entry.</summary>
     /// <param name="key">The key of the entry.</param>
@@ -164,17 +134,8 @@ public sealed class LuiEmbeddedIndex<TKey, TPayload> : LuiIndex<TKey, TPayload>
     /// <returns><see langword="false"/> when there is no such entry.</returns>
     /// <exception cref="LuiIndexNotFoundException">The index was dropped.</exception>
     /// <exception cref="LuiReadOnlyException">The file may not be written.</exception>
-    public bool UpdateWeight(TKey key, int weight, SqliteTransaction? transaction = null)
-    {
-        try
-        {
-            return _index.UpdateWeight(KeyConversion.ToText(key, Name), weight, transaction);
-        }
-        catch (Exception exception) when (IsDropped(exception))
-        {
-            throw Dropped();
-        }
-    }
+    public bool UpdateWeight(TKey key, int weight, SqliteTransaction? transaction = null) =>
+        Calls.Run((Self: this, key, weight, transaction), static call => call.Self._index.UpdateWeight(KeyConversion.ToText(call.key, call.Self.Name), call.weight, call.transaction));
 
     /// <summary>
     /// Changes the weights of many entries in one transaction. A weight change writes the entry into the search index again,
@@ -204,15 +165,11 @@ public sealed class LuiEmbeddedIndex<TKey, TPayload> : LuiIndex<TKey, TPayload>
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(weights);
-        try
+        return Calls.Run((Self: this, weights, transaction, cancellationToken), static call =>
         {
-            return _index.UpdateWeightMany(
-                weights.Select(pair => KeyValuePair.Create(KeyConversion.ToText(pair.Key, Name), pair.Value)), transaction, cancellationToken);
-        }
-        catch (Exception exception) when (IsDropped(exception))
-        {
-            throw Dropped();
-        }
+            return call.Self._index.UpdateWeightMany(
+                call.weights.Select(pair => KeyValuePair.Create(KeyConversion.ToText(pair.Key, call.Self.Name), pair.Value)), call.transaction, call.cancellationToken);
+        });
     }
 
     /// <summary>Changes the priority of an entry.</summary>
@@ -222,17 +179,8 @@ public sealed class LuiEmbeddedIndex<TKey, TPayload> : LuiIndex<TKey, TPayload>
     /// <returns><see langword="false"/> when there is no such entry.</returns>
     /// <exception cref="LuiIndexNotFoundException">The index was dropped.</exception>
     /// <exception cref="LuiReadOnlyException">The file may not be written.</exception>
-    public bool UpdatePriority(TKey key, LuiPriority priority, SqliteTransaction? transaction = null)
-    {
-        try
-        {
-            return _index.UpdatePriority(KeyConversion.ToText(key, Name), priority, transaction);
-        }
-        catch (Exception exception) when (IsDropped(exception))
-        {
-            throw Dropped();
-        }
-    }
+    public bool UpdatePriority(TKey key, LuiPriority priority, SqliteTransaction? transaction = null) =>
+        Calls.Run((Self: this, key, priority, transaction), static call => call.Self._index.UpdatePriority(KeyConversion.ToText(call.key, call.Self.Name), call.priority, call.transaction));
 
     /// <summary>Compares the index with a set of entries: what is missing, what is extra, what differs.</summary>
     /// <param name="entries">The entries the index should hold.</param>
@@ -242,14 +190,7 @@ public sealed class LuiEmbeddedIndex<TKey, TPayload> : LuiIndex<TKey, TPayload>
     public LuiIntegrityReport Check(IEnumerable<LuiEntry<TKey, TPayload>> entries, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(entries);
-        try
-        {
-            return StillThere(_index.Check(Convert(entries), cancellationToken));
-        }
-        catch (Exception exception) when (IsDropped(exception))
-        {
-            throw Dropped();
-        }
+        return Calls.Run((Self: this, entries, cancellationToken), static call => call.Self.Calls.StillThere(call.Self._index.Check(Convert(call.entries), call.cancellationToken)));
     }
 
     /// <summary>
@@ -266,45 +207,32 @@ public sealed class LuiEmbeddedIndex<TKey, TPayload> : LuiIndex<TKey, TPayload>
     /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
     public LuiPayloadCheck<TKey> CheckPayloads(CancellationToken cancellationToken = default)
     {
-        try
+        return Calls.Run((Self: this, cancellationToken), static call =>
         {
             // the index hands over what the file holds; the handle reads it in its types
-            var payloads = _index.Payloads;
+            var payloads = call.Self._index.Payloads;
             var unreadable = new List<LuiUnreadablePayload<TKey>>();
-            _index.ReadPayloads(
+            call.Self._index.ReadPayloads(
                 (key, bytes) =>
                 {
                     // the key of every row is converted before its payload is read, as the query does: a damaged key is a LuiKeyException
-                    var typedKey = KeyConversion.FromText<TKey>(key, Name);
+                    var typedKey = KeyConversion.FromText<TKey>(key, call.Self.Name);
                     // asked, not thrown: on an index whose payload type changed that would be one exception for every entry (issue #440)
                     if (payloads.Failure<TPayload>(bytes, key) is { } failure)
                     {
                         unreadable.Add(new LuiUnreadablePayload<TKey> { Key = typedKey, Message = failure.Message });
                     }
                 },
-                cancellationToken);
+                call.cancellationToken);
             return new LuiPayloadCheck<TKey> { Unreadable = unreadable };
-        }
-        catch (Exception exception) when (IsDropped(exception))
-        {
-            throw Dropped();
-        }
+        });
     }
 
     /// <summary>Rebuilds the search index from the content table.</summary>
     /// <exception cref="LuiIndexNotFoundException">The index was dropped.</exception>
     /// <exception cref="LuiReadOnlyException">The file may not be written.</exception>
-    public void Rebuild()
-    {
-        try
-        {
-            _index.Rebuild();
-        }
-        catch (Exception exception) when (IsDropped(exception))
-        {
-            throw Dropped();
-        }
-    }
+    public void Rebuild() =>
+        Calls.Run(this, static call => call._index.Rebuild());
 
     private static IEnumerable<RawEntry> Convert(IEnumerable<LuiEntry<TKey, TPayload>> entries) =>
         entries.Select(entry => (entry ?? throw new ArgumentNullException(nameof(entries))).ToEntry());
