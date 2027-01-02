@@ -341,12 +341,12 @@ public sealed class SyncCheckRebuildTests
         using var connection = database.Connect();
         using (var create = connection.CreateCommand())
         {
-            create.CommandText = Nordmann.LUI.Schema.EmbeddedSource.CreateStartSql("lui_sync_0");
+            create.CommandText = Nordmann.LUI.Schema.EmbeddedStatements.CreateStart("lui_sync_0");
             create.ExecuteNonQuery();
         }
 
-        Plan(Nordmann.LUI.Schema.EmbeddedSource.NotFoundSql("lui_sync_0")).ShouldBe(["SCAN lui_sync_0"]);
-        Plan(Nordmann.LUI.Schema.EmbeddedSource.TakeNotFoundSql("lui_sync_0"))
+        Plan(Nordmann.LUI.Schema.EmbeddedStatements.NotFound("lui_sync_0")).ShouldBe(["SCAN lui_sync_0"]);
+        Plan(Nordmann.LUI.Schema.EmbeddedStatements.TakeNotFound("lui_sync_0"))
             .ShouldBe(["SEARCH lui_sync_0 USING PRIMARY KEY (key=?)", "LIST SUBQUERY 1", "SCAN lui_sync_0"]);
 
         List<string> Plan(string sql)

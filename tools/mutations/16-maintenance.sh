@@ -18,7 +18,7 @@ expect_caught "check-payloads-skips-the-key-of-a-readable-entry" "${INTEGRATION_
 # another definition is read as if it were the old one.
 expect_caught "check-payloads-skips-the-guard" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~CheckPayloadsTests" \
-  "perl -0pi -e 's|(using var snapshot = connection.BeginTransaction\(deferred: true\);\n)        guard\?\.Check\(connection, snapshot\);\n(\n        using var command = Command\(connection, snapshot, source.PayloadsSql\))|\$1\$2|' src/Nordmann.LUI/Indexes/EmbeddedCheck.cs"
+  "perl -0pi -e 's|(using var snapshot = connection.BeginTransaction\(deferred: true\);\n)        guard\?\.Check\(connection, snapshot\);\n(\n        using var command = Command\(connection, snapshot, source.Statements.Payloads\))|\$1\$2|' src/Nordmann.LUI/Indexes/EmbeddedCheck.cs"
 
 # CheckPayloads stops at the first entry it cannot read (ADR-0074): the list is not every entry.
 expect_caught "check-payloads-stops-at-the-first-unreadable-entry" "${INTEGRATION_PROJECT}" \
@@ -36,11 +36,11 @@ expect_caught "check-payloads-throws-for-every-unreadable-entry" "${INTEGRATION_
 # batch of the removal takes every key that is left out of the table, and the next batch finds none.
 expect_caught "the-removal-of-an-embedded-sync-begins-after-the-empty-key" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~SyncCheckRebuildTests.The_keys_the_source_did_not_have_are_removed_a_batch_at_a_time_in_the_order_of_the_keys" \
-  "sed -i \"s/=> \\\$\\\"SELECT key FROM {start} ORDER BY key LIMIT \\\$n;\\\";/=> \\\$\\\"SELECT key FROM {start} WHERE key > '' ORDER BY key LIMIT \\\$n;\\\";/\" src/Nordmann.LUI/Schema/EmbeddedSource.cs"
+  "sed -i \"s/=> \\\$\\\"SELECT key FROM {start} ORDER BY key LIMIT \\\$n;\\\";/=> \\\$\\\"SELECT key FROM {start} WHERE key > '' ORDER BY key LIMIT \\\$n;\\\";/\" src/Nordmann.LUI/Schema/EmbeddedStatements.cs"
 
 expect_caught "a-batch-of-the-removal-forgets-every-key-that-is-left" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~SyncCheckRebuildTests.The_keys_the_source_did_not_have_are_removed_a_batch_at_a_time_in_the_order_of_the_keys" \
-  "sed -i 's/WHERE key IN (SELECT key FROM {start} ORDER BY key LIMIT \$n);\";/WHERE key IN (SELECT key FROM {start});\";/' src/Nordmann.LUI/Schema/EmbeddedSource.cs"
+  "sed -i 's/WHERE key IN (SELECT key FROM {start} ORDER BY key LIMIT \$n);\";/WHERE key IN (SELECT key FROM {start});\";/' src/Nordmann.LUI/Schema/EmbeddedStatements.cs"
 
 # A call by name that takes a stale snapshot for the truth (issue #273, ADR-0076): the index that another process created again with another definition is
 # a mismatch for a caller that declared no definition — a false exception, thrown from a snapshot that the file has left.

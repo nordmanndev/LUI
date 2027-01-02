@@ -4,7 +4,7 @@ namespace Nordmann.LUI.Indexes;
 
 /// <summary>
 /// Where the typo dictionary of an index reads its words from: the statement its content source gives
-/// (<c>ContentSource.TextsSql</c>, <c>(text, weight)</c>).
+/// (<see cref="Schema.SourceStatements.Texts"/>, <c>(text, weight)</c>).
 /// </summary>
 internal static class TypoSource
 {

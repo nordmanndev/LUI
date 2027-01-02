@@ -52,7 +52,7 @@ internal static class IndexCheck
     {
         try
         {
-            using var command = Sql.Command(connection, transaction, source.IntegrityCheckSql);
+            using var command = Sql.Command(connection, transaction, source.Statements.IntegrityCheck);
             command.ExecuteNonQuery();
         }
         catch (SqliteException exception) when (exception.SqliteErrorCode == SqliteCorrupt)

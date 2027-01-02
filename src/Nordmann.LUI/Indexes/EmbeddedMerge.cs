@@ -34,7 +34,7 @@ internal sealed class EmbeddedMerge(Database database, EmbeddedSource source, IC
     /// <param name="writer">The connection of the run; no transaction is open on it.</param>
     internal void Run(SqliteConnection writer)
     {
-        var steps = new MergeSteps(source.FtsTable, database.Seams.MergePages ?? DefaultPages);
+        var steps = new MergeSteps(source.Statements, database.Seams.MergePages ?? DefaultPages);
         while (true)
         {
             bool done;

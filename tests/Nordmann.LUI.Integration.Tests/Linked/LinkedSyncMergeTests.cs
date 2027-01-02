@@ -298,11 +298,11 @@ public sealed class LinkedSyncMergeTests
         flags[^1].ShouldBeFalse("the last step — the one that found nothing left — cleared it in its own transaction");
         using var connection = database.Connect();
         using var merge = connection.CreateCommand();
-        merge.CommandText = LinkedSource.MergeSql("lui_tags_fts");
+        merge.CommandText = SourceStatements.MergeOf("lui_tags_fts");
         merge.Parameters.AddWithValue("$pages", 4_096);
-        var before = Scalar(connection, LinkedSource.TotalChangesSql);
+        var before = Scalar(connection, SourceStatements.TotalChanges);
         merge.ExecuteNonQuery();
-        (Scalar(connection, LinkedSource.TotalChangesSql) - before).ShouldBe(1, "one more step finds nothing left");
+        (Scalar(connection, SourceStatements.TotalChanges) - before).ShouldBe(1, "one more step finds nothing left");
     }
 
     [Fact]

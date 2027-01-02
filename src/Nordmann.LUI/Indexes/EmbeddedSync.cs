@@ -25,9 +25,6 @@ internal sealed class EmbeddedSync(
     TypoDictionary typos,
     IConnectionGuard? guard = null)
 {
-    /// <summary>FTS5's default for <c>automerge</c>: the merge a sync turns off is turned on again with it.</summary>
-    private const int DefaultAutomerge = 4;
-
     private static long _startTables;
 
     private readonly EmbeddedMerge _merge = new(database, source, guard);
@@ -43,7 +40,7 @@ internal sealed class EmbeddedSync(
 
         // a table of its own per run: two syncs on one connection do not share one
         var start = $"lui_sync_{Interlocked.Increment(ref _startTables)}";
-        Write(writer, EmbeddedSource.CreateStartSql(start), source.SnapshotSql(start));
+        Write(writer, EmbeddedStatements.CreateStart(start), source.Statements.Snapshot(start));
         try
         {
             var report = new LuiSyncReport();
@@ -87,7 +84,7 @@ internal sealed class EmbeddedSync(
             using var transaction = writer.BeginTransaction(deferred: false);
             guard?.Check(writer, transaction);
             using var statements = new Statements(writer, transaction, source, start);
-            Execute(writer, transaction, source.AutomergeSql(0));
+            Execute(writer, transaction, source.Statements.AutomergeOff);
 
             foreach (var (key, entry, payload) in batch)
             {
@@ -112,7 +109,7 @@ internal sealed class EmbeddedSync(
                 }
             }
 
-            Execute(writer, transaction, source.AutomergeSql(DefaultAutomerge));
+            Execute(writer, transaction, source.Statements.AutomergeOn);
             transaction.Commit();
         }
 
@@ -162,7 +159,7 @@ internal sealed class EmbeddedSync(
                 using var transaction = writer.BeginTransaction(deferred: false);
                 guard?.Check(writer, transaction);
                 var keys = new List<string>(batchSize);
-                using (var notFound = Command(writer, transaction, EmbeddedSource.NotFoundSql(start)))
+                using (var notFound = Command(writer, transaction, EmbeddedStatements.NotFound(start)))
                 {
                     notFound.Parameters.AddWithValue("$n", batchSize);
                     using var reader = notFound.ExecuteReader();
@@ -173,7 +170,7 @@ internal sealed class EmbeddedSync(
                 }
 
                 var removed = 0;
-                using var remove = Command(writer, transaction, source.RemoveNotFoundSql);
+                using var remove = Command(writer, transaction, source.Statements.RemoveNotFound);
                 var parameter = remove.Parameters.Add("$key", SqliteType.Text);
                 foreach (var key in keys)
                 {
@@ -181,7 +178,7 @@ internal sealed class EmbeddedSync(
                     removed += remove.ExecuteNonQuery();
                 }
 
-                using (var take = Command(writer, transaction, EmbeddedSource.TakeNotFoundSql(start)))
+                using (var take = Command(writer, transaction, EmbeddedStatements.TakeNotFound(start)))
                 {
                     take.Parameters.AddWithValue("$n", batchSize);
                     take.ExecuteNonQuery();
@@ -208,7 +205,7 @@ internal sealed class EmbeddedSync(
         {
             using (database.EnterWriter())
             {
-                using var drop = Command(writer, transaction: null, EmbeddedSource.DropTempSql(start));
+                using var drop = Command(writer, transaction: null, EmbeddedStatements.DropTemp(start));
                 drop.ExecuteNonQuery();
             }
         }
@@ -249,9 +246,9 @@ internal sealed class EmbeddedSync(
 
         internal Statements(SqliteConnection connection, SqliteTransaction transaction, EmbeddedSource source, string start)
         {
-            _compare = Command(connection, transaction, source.CompareSql);
-            _upsert = Command(connection, transaction, source.Upsert);
-            _found = Command(connection, transaction, EmbeddedSource.FoundInSourceSql(start));
+            _compare = Command(connection, transaction, source.Statements.Compare);
+            _upsert = Command(connection, transaction, source.Statements.Upsert);
+            _found = Command(connection, transaction, EmbeddedStatements.FoundInSource(start));
             foreach (var command in new[] { _compare, _upsert })
             {
                 command.Parameters.Add("$key", SqliteType.Text);

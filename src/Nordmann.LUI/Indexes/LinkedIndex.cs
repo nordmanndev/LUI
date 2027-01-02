@@ -56,7 +56,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
         _source = source;
         Name = source.IndexName;
         Kind = source.Rules.Kind;
-        _typos = typoDictionaries.For(Name, source.Normalization, () => TypoSource.Read(database, source.TextsSql), typoDistance, source.Definition.ToJson(), source.Definition.Reach);
+        _typos = typoDictionaries.For(Name, source.Normalization, () => TypoSource.Read(database, source.Statements.Texts), typoDistance, source.Definition.ToJson(), source.Definition.Reach);
         _runner = new QueryRunner(database, source, payload, similarity, _typos, typoDistance, guard);
         _payloadColumns = payload.Columns;
     }
@@ -79,7 +79,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
         // the check and the count in one snapshot (ADR-0075)
         using var snapshot = _guard is null ? null : connection.BeginTransaction(deferred: true);
         _guard?.Check(connection, snapshot);
-        return Scalar(connection, snapshot, _source.CountSql);
+        return Scalar(connection, snapshot, _source.Statements.Count);
     }
 
     /// <summary>
@@ -143,7 +143,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
 
     private LuiTriggerState TriggerState(SqliteConnection connection, SqliteTransaction? transaction)
     {
-        using var command = Command(connection, transaction, _source.StoredTriggersSql);
+        using var command = Command(connection, transaction, _source.Statements.StoredTriggers);
 
         var stored = new Dictionary<string, string>(StringComparer.Ordinal);
         using (var reader = command.ExecuteReader())
@@ -159,7 +159,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
             return LuiTriggerState.None;
         }
 
-        var expected = _source.TriggerStatements();
+        var expected = _source.Statements.Triggers;
         return expected.Count == stored.Count
             && expected.All(trigger => stored.TryGetValue(trigger.Name, out var sql) && SqlText.Same(sql, trigger.Sql))
             ? LuiTriggerState.Current
@@ -283,7 +283,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
         using var snapshot = _guard is null ? null : connection.BeginTransaction(deferred: true);
         _guard?.Check(connection, snapshot);
         long pending = 0;
-        Guarded(() => pending = Scalar(connection, snapshot, _source.PendingCountSql));
+        Guarded(() => pending = Scalar(connection, snapshot, _source.Statements.PendingCount));
         return pending;
     }
 
@@ -295,7 +295,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
         CancellationToken cancellationToken)
     {
         var keys = new List<LinkedKey>(PendingBatch);
-        using (var next = Command(connection, transaction, _source.PendingBatchSql))
+        using (var next = Command(connection, transaction, _source.Statements.PendingBatch))
         {
             next.Parameters.AddWithValue("$n", PendingBatch);
             using var reader = next.ExecuteReader();
@@ -305,7 +305,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
             }
         }
 
-        if (_source.ForgetPendingBatchSql is { } forgetTheBatch)
+        if (_source.Statements.ForgetPendingBatch is { } forgetTheBatch)
         {
             // text keys: the batch leaves the outbox as it is stored — a key the reader changed could not be forgotten by its value
             using var forget = Command(connection, transaction, forgetTheBatch);
@@ -441,7 +441,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
     public void Optimize()
     {
         using var scope = _database.Begin();
-        Write(null, (connection, transaction) => Execute(connection, transaction, _source.OptimizeSql));
+        Write(null, (connection, transaction) => Execute(connection, transaction, _source.Statements.Optimize));
     }
 
     public LuiIntegrityReport Check()
@@ -508,12 +508,12 @@ internal sealed class LinkedIndex : IMaintainedIndex
     /// <summary>The entries against the rows of the table — missing, extra, with another weight, priority or beginning — and against the search index.</summary>
     private LuiIntegrityReport CompareWithTable(SqliteConnection connection, SqliteTransaction transaction, List<string> problems)
     {
-        var (missing, missingKeys) = Finding(connection, transaction, _source.MissingSql(count: true), _source.MissingSql(count: false));
-        var (extra, extraKeys) = Finding(connection, transaction, _source.ExtraSql(count: true), _source.ExtraSql(count: false));
-        var (different, differentKeys) = Finding(connection, transaction, _source.DifferentSql(count: true), _source.DifferentSql(count: false));
-        var (unsearchable, unsearchableKeys) = Finding(connection, transaction, _source.UnsearchableSql(count: true), _source.UnsearchableSql(count: false));
+        var (missing, missingKeys) = Finding(connection, transaction, _source.Statements.MissingCount, _source.Statements.MissingKeys);
+        var (extra, extraKeys) = Finding(connection, transaction, _source.Statements.ExtraCount, _source.Statements.ExtraKeys);
+        var (different, differentKeys) = Finding(connection, transaction, _source.Statements.DifferentCount, _source.Statements.DifferentKeys);
+        var (unsearchable, unsearchableKeys) = Finding(connection, transaction, _source.Statements.UnsearchableCount, _source.Statements.UnsearchableKeys);
 
-        var repair = Scalar(connection, transaction, _source.PendingCountSql) is var pending and > 0
+        var repair = Scalar(connection, transaction, _source.Statements.PendingCount) is var pending and > 0
             ? $"ApplyPending() brings the {pending:N0} rows the triggers noted in step, Sync() all of them"
             : "Refresh(id) or Sync() brings them in step";
 
@@ -560,7 +560,7 @@ internal sealed class LinkedIndex : IMaintainedIndex
         return (count, keys);
     }
 
-    public string TriggerScript() => _source.TriggerScript();
+    public string TriggerScript() => _source.Statements.TriggerScript();
 
     public void CreateTriggers()
     {
@@ -578,17 +578,17 @@ internal sealed class LinkedIndex : IMaintainedIndex
 
             if (state == LuiTriggerState.Stale)
             {
-                Execute(connection, transaction, LinkedSource.DropTriggersSql(Name));
+                Execute(connection, transaction, LinkedStatements.DropTriggers(Name));
             }
 
-            Execute(connection, transaction, _source.TriggerScript());
+            Execute(connection, transaction, _source.Statements.TriggerScript());
         });
     }
 
     public void DropTriggers()
     {
         using var scope = _database.Begin();
-        Write(null, (connection, transaction) => Execute(connection, transaction, LinkedSource.DropTriggersSql(Name)));
+        Write(null, (connection, transaction) => Execute(connection, transaction, LinkedStatements.DropTriggers(Name)));
     }
 
     /// <summary>
@@ -737,9 +737,9 @@ internal sealed class LinkedIndex : IMaintainedIndex
         internal Refresher(SqliteConnection connection, SqliteTransaction transaction, LinkedSource source, Encoding encoding)
         {
             _encoding = encoding;
-            _read = Command(connection, transaction, source.ReadRowSql);
-            _refresh = Command(connection, transaction, source.RefreshSql("$id"));
-            _forget = Command(connection, transaction, source.ForgetPendingSql);
+            _read = Command(connection, transaction, source.Statements.ReadRow);
+            _refresh = Command(connection, transaction, source.Statements.Refresh);
+            _forget = Command(connection, transaction, source.Statements.ForgetPending);
             _readKey = _read.Parameters.Add("$id", source.KeyParameterType);
             _refreshKey = _refresh.Parameters.Add("$id", source.KeyParameterType);
             _refreshHash = _refresh.Parameters.Add("$hash", SqliteType.Integer);

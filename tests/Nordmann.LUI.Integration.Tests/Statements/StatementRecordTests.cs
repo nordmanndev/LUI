@@ -83,7 +83,7 @@ public sealed class StatementRecordTests
     /// <summary>
     /// The records are complete beyond the content sources: a statement the library holds as a constant or as a static property
     /// (the lease of a sync, the read of the stored definition) is run by an operation of one of the four records, or it is named
-    /// in <see cref="NotInARecord"/> with the reason. (The properties of a content source are held per record, see
+    /// in <see cref="NotInARecord"/> with the reason. (The properties of the directory of a source are held per record, see
     /// <c>EveryStatementOfTheSourceRan</c>; a statement that is built inside a method is in the record through the operation that runs it.)
     /// </summary>
     [Fact]
@@ -94,18 +94,18 @@ public sealed class StatementRecordTests
         var statements = new SortedDictionary<string, string>(StringComparer.Ordinal);
         foreach (var type in typeof(LuiCatalog).Assembly.GetTypes())
         {
-            foreach (var field in type.GetFields(Static).Where(field => field.FieldType == typeof(string) && Named(field.Name) && !type.ContainsGenericParameters))
+            foreach (var field in type.GetFields(Static).Where(field => field.FieldType == typeof(string) && Named(type, field.Name) && !type.ContainsGenericParameters))
             {
                 statements[$"{type.Name}.{field.Name}"] = (string)field.GetValue(null)!;
             }
 
-            foreach (var property in type.GetProperties(Static).Where(property => property.PropertyType == typeof(string) && Named(property.Name) && !type.ContainsGenericParameters))
+            foreach (var property in type.GetProperties(Static).Where(property => property.PropertyType == typeof(string) && Named(type, property.Name) && !type.ContainsGenericParameters))
             {
                 statements[$"{type.Name}.{property.Name}"] = (string)property.GetValue(null)!;
             }
         }
 
-        statements.Count.ShouldBeGreaterThan(5, "the statements the library holds are its static members that end in 'Sql'");
+        statements.Count.ShouldBeGreaterThan(5, "the statements the library holds are its static members that end in 'Sql', and those of a directory of statements");
         var missing = statements
             .Where(statement => !NotInARecord.ContainsKey(statement.Key) && !Array.Exists(records, record => record.NotRun(statement.Value).Count == 0))
             .Select(statement => statement.Key)
@@ -115,7 +115,9 @@ public sealed class StatementRecordTests
         var stale = NotInARecord.Keys.Where(name => !statements.ContainsKey(name) || Array.Exists(records, record => record.NotRun(statements[name]).Count == 0)).ToArray();
         stale.ShouldBeEmpty("these statements are excused, and are gone or in a record by now: take them out of NotInARecord");
 
-        static bool Named(string name) => name.EndsWith("Sql", StringComparison.Ordinal);
+        // every text a directory of statements (issue #348) holds is a statement: there the name needs no ending
+        static bool Named(Type type, string name) =>
+            name.EndsWith("Sql", StringComparison.Ordinal) || typeof(SourceStatements).IsAssignableFrom(type);
     }
 
     private static Recorded Embedded(bool multiWord, string heading, string about)
@@ -318,25 +320,27 @@ public sealed class StatementRecordTests
     }
 
     /// <summary>
-    /// The record is complete: every statement the content source of the index offers as a property was run by an operation. A statement
-    /// that is added to a source for an operation this test does not run fails here, and not as a gap nobody sees. (A statement that
-    /// takes arguments is a method, and is in the record through the operation that runs it.)
+    /// The record is complete: every statement the directory of the source holds as a property (<see cref="ContentSource.Statements"/>,
+    /// issue #348) was run by an operation. A statement that is added to a directory for an operation this test does not run fails
+    /// here, and not as a gap nobody sees. (A statement that takes arguments is a method, and is in the record through the operation
+    /// that runs it; a statement the other kind of key has and this one has not is <see langword="null"/>.)
     /// </summary>
     private static void EveryStatementOfTheSourceRan(ContentSource source, StatementRecord record)
     {
-        var statements = source.GetType()
+        var directory = source.Statements;
+        var statements = directory.GetType()
             .GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-            .Where(property => property.PropertyType == typeof(string) && property.Name.EndsWith("Sql", StringComparison.Ordinal))
+            .Where(property => property.PropertyType == typeof(string))
             .OrderBy(property => property.Name, StringComparer.Ordinal)
             .ToArray();
-        statements.Length.ShouldBeGreaterThan(5, "the statements of a source are its properties that end in 'Sql'");
+        statements.Length.ShouldBeGreaterThan(5, "the statements of a source are the properties of its directory");
 
         var missing = new List<string>();
         foreach (var property in statements)
         {
-            if (property.GetValue(source) is string sql && record.NotRun(sql) is { Count: > 0 } notRun)
+            if (property.GetValue(directory) is string sql && record.NotRun(sql) is { Count: > 0 } notRun)
             {
-                missing.Add($"{source.GetType().Name}.{property.Name}: {string.Join(" ", notRun)}");
+                missing.Add($"{directory.GetType().Name}.{property.Name}: {string.Join(" ", notRun)}");
             }
         }
 

@@ -24,7 +24,7 @@ namespace Nordmann.LUI.Indexes;
 /// beside the merged index stays, a few small segments.
 /// </para>
 /// </summary>
-internal sealed class MergeSteps(string ftsTable, int pages)
+internal sealed class MergeSteps(SourceStatements statements, int pages)
 {
     /// <summary>The steps a merge may take beyond those of the bytes of the file: room for what writers commit beside it.</summary>
     private const int StepsBeside = 16;
@@ -46,11 +46,11 @@ internal sealed class MergeSteps(string ftsTable, int pages)
         {
             // the positive steps merge a level from two segments on: a segment that another writer commits beside the merge neither
             // ends it early nor is taken for the merge that is in progress (ADR-0077)
-            Execute(connection, transaction, LinkedSource.UserMergeSql(ftsTable));
+            Execute(connection, transaction, statements.UserMerge);
             _most = Most(connection, transaction, pages);
         }
 
-        var sql = _first ? LinkedSource.MergeSql(ftsTable) : LinkedSource.LevelMergeSql(ftsTable);
+        var sql = _first ? statements.Merge : statements.LevelMerge;
         _first = false;
         return NothingLeft(connection, transaction, sql, pages) || ++_steps >= _most;
     }
@@ -83,5 +83,5 @@ internal sealed class MergeSteps(string ftsTable, int pages)
     }
 
     private static long Total(SqliteConnection connection, SqliteTransaction transaction) =>
-        Scalar(connection, transaction, LinkedSource.TotalChangesSql);
+        Scalar(connection, transaction, SourceStatements.TotalChanges);
 }

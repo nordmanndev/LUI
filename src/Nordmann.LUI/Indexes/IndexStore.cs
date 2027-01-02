@@ -232,7 +232,7 @@ internal static class IndexStore
             Verify(verify, connection, transaction, name);
             if (stored is null)
             {
-                foreach (var statement in source.CreateStatements())
+                foreach (var statement in source.Statements.Create)
                 {
                     Execute(connection, transaction, statement);
                 }
@@ -690,7 +690,7 @@ internal static class IndexStore
 
     private static bool HasTriggers(SqliteConnection connection, SqliteTransaction transaction, string indexName)
     {
-        using var command = Command(connection, transaction, LinkedSource.TriggerCountSql(indexName));
+        using var command = Command(connection, transaction, LinkedStatements.TriggerCount(indexName));
         return (long)command.ExecuteScalar()! > 0;
     }
 }
