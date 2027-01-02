@@ -77,7 +77,10 @@ internal sealed class LinkedParts
     /// <summary>The table of the entries: what the index knows about a row.</summary>
     internal string Entries { get; }
 
-    /// <summary>The outbox: the keys the triggers noted.</summary>
+    /// <summary>
+    /// The outbox of the triggers: the keys of the rows that changed since the index was last brought in step — plain SQL, no
+    /// check, so that any SQLite can write it (review of pull request 16, M1).
+    /// </summary>
     internal string Pending { get; }
 
     /// <summary>The temporary table of the rows of a batch that a sync writes.</summary>
@@ -89,7 +92,12 @@ internal sealed class LinkedParts
     /// <summary>The key column of the application's table, quoted, without the table.</summary>
     internal string KeyColumn { get; }
 
-    /// <summary>The key of a row <c>h</c> of the application's table; a text key is compared byte by byte.</summary>
+    /// <summary>
+    /// The key of a row <c>h</c> of the application's table. A text key is compared <b>binary</b> whatever collation the column
+    /// declares: a table may give the column one collation and its primary key another (<c>id TEXT COLLATE NOCASE, PRIMARY KEY (id
+    /// COLLATE BINARY)</c>), and a comparison without this would take the column's. The index of the primary key is binary
+    /// (<c>LinkedTable.Verify</c>), so every seek still uses it.
+    /// </summary>
     internal string Key { get; }
 
     /// <summary>The text of a row <c>h</c>.</summary>
@@ -116,7 +124,12 @@ internal sealed class LinkedParts
     /// <summary>A whole-number key of a row <c>h</c> can be a document id of the index.</summary>
     internal string KeyInRange { get; }
 
-    /// <summary>A row <c>h</c> gets an entry: it has a text and a key the index can hold.</summary>
+    /// <summary>
+    /// A row <c>h</c> gets an entry: it has a text and a key the index can hold — a whole number in range, or a text that is not
+    /// empty. A row that has not is left out, never refused: a refusal in a trigger would roll back the application's own write,
+    /// and in a sync the whole index (review of pull request 16, M2). <see cref="LinkedStatements.BatchRows"/> and
+    /// <see cref="LinkedStatements.RowsWithoutAKey"/> count what was left out.
+    /// </summary>
     internal string Indexable { get; }
 
     /// <summary>The rows <c>h</c> behind <c>$from</c>, in the order of the key — where a batch of a sync begins.</summary>
@@ -132,11 +145,21 @@ internal sealed class LinkedParts
     internal string RankChanged { get; }
 
     /// <summary>
-    /// The entry <c>s</c> holds prefix keys of an older format of the folding, which the row <c>h</c> does not give any more.
+    /// Whether the entry <c>s</c> has the prefix keys of LUI 0.7.0 or an earlier version, which stored U+FFFE and U+FFFF where this one
+    /// stores U+FFFD (ADR-0091); the fingerprint of the text does not tell. Two questions. The first reads the two stored letters alone,
+    /// and is false for every other entry: whether the folding changes them — not whether they hold the character, because in a
+    /// UTF-16 file SQLite 3.53 makes U+FFFD of <c>char(65534)</c>. The second compares with the key the row gives now: a text that is no
+    /// valid UTF-8 can give a noncharacter again, and such an entry is in step.
     /// </summary>
     internal string HasOldPrefixKeys { get; }
 
-    /// <summary>The generation a write beside a sync marks its entries with: the negative of the one the catalog holds.</summary>
+    /// <summary>
+    /// The generation a single row is written with: <b>minus</b> the one the last sync took (<c>lui_meta.sync_generation</c>, ADR-0077). The
+    /// minus says "written by a refresh beside the sync of that generation". The removal at the end of the sync leaves such an entry — a
+    /// refresh in a range that is done must survive it — but the sync does not count it as <i>reached</i>: a batch that finds its row gone,
+    /// or without a text, removes it, and no outbox key is forgotten for it (<see cref="LinkedStatements.BatchDropUnreachedFts"/>). A sync
+    /// that comes later takes the next generation, and an entry of this kind is an old one then.
+    /// </summary>
     internal string CurrentGeneration { get; }
 
     /// <summary>The columns of the application's table whose change the update trigger notes, quoted.</summary>

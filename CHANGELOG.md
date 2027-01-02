@@ -27,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     kinds differ, both forms stand side by side — in `LinkedStatements`, and for the parts in `LinkedParts`.
   - A write allocates a little less (an upsert 4,064 bytes instead of 4,600, a change of the weight 3,192 instead of
     3,344, measured on a small index); a query allocates what it did.
+  - The price is paid where a source is built: all its statements at once, about 57 µs and 120 KB for a linked index
+    and 19 µs and 39 KB for an embedded one, where it was 8 µs and 2 µs for a source that built a statement when it
+    was asked for one. A handle builds its source once. A call by name on the catalog (`ApplyPending()`, a warm-up)
+    builds one per index and call, as before.
   - What is not a statement of a source stays where it was: the statements over `lui_meta`, the lease of a sync, the
     pragmas and the probe of the folding.
 

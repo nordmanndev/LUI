@@ -40,9 +40,6 @@ internal abstract class ContentSource
     /// <summary>The table that holds the texts and the generated search columns.</summary>
     internal abstract string ContentTable { get; }
 
-    /// <summary>The FTS5 table over <see cref="IndexKindRules.IndexedColumn"/>.</summary>
-    internal abstract string FtsTable { get; }
-
     /// <summary>The directory of the statements of the source: each one complete, under its name, built once (issue #348).</summary>
     internal abstract SourceStatements Statements { get; }
 

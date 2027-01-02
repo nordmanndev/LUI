@@ -66,14 +66,22 @@ internal static class SqlNormalizer
 
     private static string Apply(string expression, IEnumerable<(string From, string To)> replacements)
     {
-        var result = expression;
+        // replace(replace(… expression …, 'a', 'b'), 'c', 'd'): the closing parts are put together once and the opening ones
+        // counted — a nested string per replacement copied the whole expression for every one of them
+        var tail = new System.Text.StringBuilder();
+        var count = 0;
 
         foreach (var (from, to) in replacements)
         {
-            result = $"replace({result}, '{Escape(from)}', '{Escape(to)}')";
+            tail.Append(", '").Append(Escape(from)).Append("', '").Append(Escape(to)).Append("')");
+            count++;
         }
 
-        return result;
+        return new System.Text.StringBuilder(count * 8 + expression.Length + tail.Length)
+            .Insert(0, "replace(", count)
+            .Append(expression)
+            .Append(tail)
+            .ToString();
     }
 
     private static string Escape(string value) => value.Replace("'", "''", StringComparison.Ordinal);

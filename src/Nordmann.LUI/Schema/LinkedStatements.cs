@@ -6,8 +6,8 @@ namespace Nordmann.LUI.Schema;
 /// where it is used.
 /// <para>
 /// One directory serves both kinds of key (ADR-0080). A statement that is alike for both stands once, over the parts of
-/// <see cref="LinkedParts"/>. A statement that differs stands with both forms side by side — the whole-number form
-/// second — so the difference between the two kinds is read here and in <see cref="LinkedParts"/>, and nowhere else.
+/// <see cref="LinkedParts"/>. A statement that differs stands with both forms side by side, with the reason for the
+/// difference — so the difference between the two kinds is read here and in <see cref="LinkedParts"/>, and nowhere else.
 /// </para>
 /// </summary>
 /// <param name="p">The parts the statements are made of.</param>
@@ -56,7 +56,7 @@ internal sealed class LinkedStatements(LinkedParts p) : SourceStatements(p.Fts)
 
     // ---- the read path ------------------------------------------------------------------------------------------------
 
-    /// <summary>The candidates of an input of three or more characters (ADR-0008): <c>(rowid, text)</c> in the order of the rowid.</summary>
+    /// <inheritdoc/>
     internal override string Candidate { get; } =
         $"SELECT f.rowid, {p.Text} FROM {p.Fts} f "
     + (p.TextKeys
@@ -64,10 +64,10 @@ internal sealed class LinkedStatements(LinkedParts p) : SourceStatements(p.Fts)
         : $"JOIN {p.Content} h ON {p.Key} = (f.rowid & {RowId.MaxDocId}) ")
     + $"WHERE {p.Fts} MATCH $expr ORDER BY f.rowid LIMIT $n;";
 
-    /// <summary>The number of entries.</summary>
+    /// <inheritdoc/>
     internal override string Count { get; } = $"SELECT count(*) FROM {p.Entries};";
 
-    /// <summary>What the typo dictionary is built from: <c>(text, weight)</c> of every entry (ADR-0012).</summary>
+    /// <inheritdoc/>
     internal override string Texts { get; } =
         $"SELECT {p.Text}, {p.Weight} FROM {p.Entries} s JOIN {p.Content} h ON {p.Key} = s.{p.EntryKey};";
 
@@ -103,7 +103,10 @@ internal sealed class LinkedStatements(LinkedParts p) : SourceStatements(p.Fts)
 
     /// <summary>
     /// Takes the keys that <see cref="PendingBatch"/> just read out of the outbox in one statement, or <see langword="null"/> when the
-    /// keys are forgotten one by one (whole numbers: every key that is read can be bound again).
+    /// keys are forgotten one by one (whole numbers: every key that is read can be bound again). With text keys the batch
+    /// leaves the outbox <b>as it is stored</b>, not key by key: a text whose bytes are no valid UTF-8 comes back from the reader
+    /// changed, a statement that binds it again finds nothing, and its note would stay in the outbox for ever (review of pull
+    /// request 309).
     /// </summary>
     internal string? ForgetPendingBatch { get; } =
         p.TextKeys ? $"DELETE FROM {p.Pending} WHERE key IN (SELECT key FROM {p.Pending} ORDER BY key LIMIT $n);" : null;
@@ -117,6 +120,10 @@ internal sealed class LinkedStatements(LinkedParts p) : SourceStatements(p.Fts)
     /// <summary>
     /// The rows that have a text and no key the index can hold, where the batches of a sync do not read them — counted once per sync into
     /// <c>KeyOutOfRange</c>. <see langword="null"/> when the batches count every such row themselves (whole-number keys).
+    /// With text keys these are the rows whose key is <c>NULL</c>, the empty text, or a blob. The empty text and the blobs are seeks
+    /// in the index of the primary key; the <c>NULL</c> is one too with a rowid, and without one SQLite knows that the key cannot be
+    /// <c>NULL</c> and skips that part. Below 2 ms at a million rows, with and without a rowid (#267). The ranges of the batches begin
+    /// after the empty text and take texts only, so no row is counted twice.
     /// </summary>
     internal string? RowsWithoutAKey { get; } =
         p.TextKeys
@@ -137,6 +144,8 @@ internal sealed class LinkedStatements(LinkedParts p) : SourceStatements(p.Fts)
     /// <summary>
     /// What the rows of the batch <c>($from, $to]</c> are: <c>(rows read, rows without a text, rows with a text and a key out of range)</c>.
     /// The rows that are left out are counted where they are read — the batches add up to what the table has, without a second pass over it.
+    /// With text keys the third number is 0: a batch reads rows that have a key only, and the rows without one are counted by
+    /// <see cref="RowsWithoutAKey"/>.
     /// </summary>
     internal string BatchRows { get; } =
         $"SELECT count(*), coalesce(sum(CASE WHEN NOT ({p.HasText}) THEN 1 ELSE 0 END), 0), "
@@ -186,6 +195,13 @@ internal sealed class LinkedStatements(LinkedParts p) : SourceStatements(p.Fts)
     /// The statements with which a batch of <paramref name="size"/> rows drops what a refresh wrote beside the sync: the search entries
     /// first, then the entries. With whole-number keys the index on the generation ends with the key, and the two statements read the
     /// range of the batch only: they run in every batch.
+    /// <para>
+    /// With text keys the index on the generation holds LUI's number of an entry and not its key. The statements that go through it
+    /// read every entry written beside the sync, in every batch: little beside a few refreshes, and seconds of every sync beside
+    /// very many (issue #430). The statements that go through the index on the key read every entry of the range of the batch, which
+    /// is as much whether one was refreshed or not. A batch runs the pair that reads fewer entries — and neither when no entry was
+    /// written beside the sync (<paramref name="writtenBeside"/>, <see cref="WrittenBesideTheSync"/>), which is most syncs.
+    /// </para>
     /// </summary>
     internal string[] BatchDropUnreached(long writtenBeside, int size) =>
         !p.TextKeys ? [BatchDropUnreachedFts, BatchDropUnreachedEntries]
@@ -196,7 +212,7 @@ internal sealed class LinkedStatements(LinkedParts p) : SourceStatements(p.Fts)
     /// <summary>
     /// A statement of a batch after the drops of the unreached entries (issue #298, ADR-0081): the rows of <c>($from, $to]</c> that the batch
     /// writes — an indexable row without an entry, or whose packed rowid or text fingerprint is another one than its entry holds — go into
-    /// a temporary table of the connection, <c>(doc_id, text_hash)</c>. Every other indexable row of the batch is in the index as it is
+    /// a temporary table of the connection, <c>(doc_id, text_hash)</c> — with text keys <c>(key, text_hash)</c>. Every other indexable row of the batch is in the index as it is
     /// now, and <see cref="BatchKeep"/> only marks its entry. The table is emptied first: it lives on with the connection.
     /// An entry that LUI 0.7.0 wrote with a noncharacter in its prefix keys counts as changed (<see cref="LinkedParts.HasOldPrefixKeys"/>).
     /// </summary>
@@ -257,6 +273,12 @@ internal sealed class LinkedStatements(LinkedParts p) : SourceStatements(p.Fts)
     /// <summary>
     /// Last statement of a batch: the keys of the outbox that the batch brought in step leave it — their rows are current now. A key whose
     /// row is gone, or not indexable, stays for <c>ApplyPending</c>.
+    /// <para>
+    /// With text keys the statement starts from the outbox and looks each of its keys up in the table of the entries by the key,
+    /// which is unique there; the generation is checked on that one row (the <c>+</c> keeps SQLite from the index on the generation).
+    /// The index on the generation holds LUI's number of an entry and not its key: a statement that went through it read every entry
+    /// that the sync had reached so far, in every batch (issue #321).
+    /// </para>
     /// </summary>
     internal string BatchForgetPending { get; } =
         p.TextKeys
@@ -318,6 +340,11 @@ internal sealed class LinkedStatements(LinkedParts p) : SourceStatements(p.Fts)
     /// Brings the entry of the key <c>$id</c> in step with its row: removes it, and indexes the
     /// row again if it is there and has a text — with the fingerprint <c>$hash</c> of its text, which the caller computed from the bytes
     /// <see cref="ReadRow"/> read in the same transaction (<see cref="TextHash.Compute"/>).
+    /// <para>
+    /// With text keys the search entry goes; the entry itself goes only when its row is gone or not indexable any more — otherwise it
+    /// is updated in place and <b>keeps its document id</b> (a remove and an insert would take the next free one with every refresh,
+    /// and the ids of an index are 2³²).
+    /// </para>
     /// </summary>
     internal string Refresh { get; } =
         p.TextKeys
@@ -415,7 +442,8 @@ internal sealed class LinkedStatements(LinkedParts p) : SourceStatements(p.Fts)
         $"DELETE FROM {p.Fts} WHERE rowid = (SELECT fts_rowid FROM {p.Entries} WHERE doc_id = $id); "
         + $"DELETE FROM {p.Entries} WHERE doc_id = $id;";
 
-    // what a trigger does with the key of a row; a text key that cannot be one is not noted
+    // what a trigger does with the key of a row. A trigger notes a key — and only a key: a row without one is not a row of the
+    // index, and nothing would take its note out again
     private static string NoteOf(LinkedParts p, string id) =>
         p.TextKeys
             ? $"INSERT OR IGNORE INTO {p.Pending}(key) SELECT {id} WHERE typeof({id}) = 'text' AND {id} COLLATE BINARY <> '';"

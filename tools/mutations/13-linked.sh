@@ -71,7 +71,7 @@ expect_caught "create-triggers-on-current-drops-and-recreates" "${INTEGRATION_PR
 # (ADR-0015).
 expect_caught "create-installs-the-triggers-of-a-linked-index" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedTriggerTests.Create_of_a_linked_index_installs_no_triggers" \
-  "perl -0pi -e 's|(                WriteDefinition\\(connection, transaction, name, definition, createdAt\\);\\n)|\$1                if (source is LinkedSource linked)\\n                {\\n                    Execute(connection, transaction, linked.TriggerScript());\\n                }\\n|' src/Nordmann.LUI/Indexes/IndexStore.cs"
+  "perl -0pi -e 's|(                WriteDefinition\\(connection, transaction, name, definition, createdAt\\);\\n)|\$1                if (source is LinkedSource linked)\\n                {\\n                    Execute(connection, transaction, linked.Statements.TriggerScript());\\n                }\\n|' src/Nordmann.LUI/Indexes/IndexStore.cs"
 
 # The sync does not look at its lease (issue #271, ADR-0077): a sync that was stopped for longer than the lease and whose lease another sync took over would
 # write its next batch beside the new owner — two syncs of one index, and the removal of the first would delete what the second wrote.
@@ -318,34 +318,36 @@ expect_caught "the-merge-keeps-a-usermerge-of-four" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedSyncMergeTests.A_merge_that_a_refresh_leaves_fewer_segments_beside_than_it_merges_is_gone_on_with_to_its_end" \
   "sed -i '/^            Execute(connection, transaction, statements.UserMerge);\$/d' src/Nordmann.LUI/Indexes/MergeSteps.cs"
 
+# The two kinds of key share these statements (issue #348), so a control mutates the one line for both. Each of the pairs below
+# runs the row of its kind of key alone: the test of the other kind cannot stand in for it.
 # A sync takes a row whose text changed for an unchanged one (issue #298, ADR-0081): the prefix keys and the weight stay, only the fingerprint of the
 # text tells the change — without it the search entry of the old text stays, whole-number keys and text keys alike.
 expect_caught "a-sync-takes-a-changed-text-for-an-unchanged-one" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedUnchangedRowsTests.A_text_that_changed_behind_its_first_two_letters_is_written_again" \
+  "FullyQualifiedName~LinkedUnchangedRowsTests.A_text_that_changed_behind_its_first_two_letters_is_written_again&DisplayName~textKeys: False" \
   "sed -i 's| OR s.text_hash IS NOT {p.TextHash});\";|);\";|' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 expect_caught "a-sync-of-text-keys-takes-a-changed-text-for-an-unchanged-one" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedUnchangedRowsTests.A_text_that_changed_behind_its_first_two_letters_is_written_again" \
+  "FullyQualifiedName~LinkedUnchangedRowsTests.A_text_that_changed_behind_its_first_two_letters_is_written_again&DisplayName~textKeys: True" \
   "sed -i 's| OR s.text_hash IS NOT {p.TextHash});\";|);\";|' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 # A sync takes a row whose weight alone changed for an unchanged one (issue #298, ADR-0081): the packed rowid of its search entry keeps the old weight,
 # and the ranking with it.
 expect_caught "a-sync-takes-a-new-weight-for-an-unchanged-row" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedUnchangedRowsTests.A_row_whose_weight_alone_changed_is_written_again" \
+  "FullyQualifiedName~LinkedUnchangedRowsTests.A_row_whose_weight_alone_changed_is_written_again&DisplayName~textKeys: False" \
   "sed -i 's| OR {p.RankChanged} OR | OR |' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 expect_caught "a-sync-of-text-keys-takes-a-new-weight-for-an-unchanged-row" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedUnchangedRowsTests.A_row_whose_weight_alone_changed_is_written_again" \
+  "FullyQualifiedName~LinkedUnchangedRowsTests.A_row_whose_weight_alone_changed_is_written_again&DisplayName~textKeys: True" \
   "sed -i 's| OR {p.RankChanged} OR | OR |' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 # A sync writes every row again (issue #298, ADR-0081): the second sync of an unchanged table of a million rows took 31 s instead of 5.5 s — a delete and
 # an insert in the search index for every row.
 expect_caught "a-sync-writes-every-row-again" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedUnchangedRowsTests.A_sync_of_a_table_that_did_not_change_leaves_the_search_index_as_it_was" \
+  "FullyQualifiedName~LinkedUnchangedRowsTests.A_sync_of_a_table_that_did_not_change_leaves_the_search_index_as_it_was&DisplayName~textKeys: False" \
   "sed -i 's|AND (s.{p.EntryKey} IS NULL OR |AND (1 OR |' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 expect_caught "a-sync-of-text-keys-writes-every-row-again" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedUnchangedRowsTests.A_sync_of_a_table_that_did_not_change_leaves_the_search_index_as_it_was" \
+  "FullyQualifiedName~LinkedUnchangedRowsTests.A_sync_of_a_table_that_did_not_change_leaves_the_search_index_as_it_was&DisplayName~textKeys: True" \
   "sed -i 's|AND (s.{p.EntryKey} IS NULL OR |AND (1 OR |' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 # A batch does not mark the entries of its unchanged rows (issue #298, ADR-0081): they keep an old generation, and the removal at the end of the sync
@@ -363,11 +365,11 @@ expect_caught "a-refresh-takes-the-fingerprint-of-the-text-as-dotnet-reads-it" "
 # The statements of the changed rows start from the whole table (issue #298, ADR-0081): without the fixed order of CROSS JOIN, SQLite walked every
 # entry of the index and looked each one up among the changed rows — 2.4 s per sync of a million rows for each of two statements, with no row changed.
 expect_caught "the-statements-of-the-changed-rows-start-from-the-whole-table" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedUnchangedRowsTests.The_statements_of_the_changed_rows_start_from_the_changed_rows_and_not_from_the_whole_table" \
+  "FullyQualifiedName~LinkedUnchangedRowsTests.The_statements_of_the_changed_rows_start_from_the_changed_rows_and_not_from_the_whole_table&DisplayName~textKeys: False" \
   "sed -i 's|c CROSS JOIN|c JOIN|g' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 expect_caught "the-statements-of-the-changed-keys-start-from-the-whole-table" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedUnchangedRowsTests.The_statements_of_the_changed_rows_start_from_the_changed_rows_and_not_from_the_whole_table" \
+  "FullyQualifiedName~LinkedUnchangedRowsTests.The_statements_of_the_changed_rows_start_from_the_changed_rows_and_not_from_the_whole_table&DisplayName~textKeys: True" \
   "sed -i 's|c CROSS JOIN|c JOIN|g' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 # The unique index on fts_rowid comes back in a linked index with whole-number keys (issue #331, ADR-0082).

@@ -148,7 +148,6 @@ internal sealed class EmbeddedStatements(string indexName, IndexDefinition defin
     /// <summary>Crosses the key <c>$key</c> off the table of a sync: the source has it.</summary>
     internal static string FoundInSource(string start) => $"DELETE FROM {start} WHERE key = $key;";
 
-
     internal static string DropTemp(string table) => $"DROP TABLE IF EXISTS temp.{table};";
 
     /// <summary>

@@ -15,10 +15,10 @@ expect_caught "the-probe-forgets-the-replacement-character" "${INTEGRATION_PROJE
   "FullyQualifiedName~NoncharacterTests.The_probe_asks_for_the_replacement_character" \
   "sed -i '/probes.Add(0xFFFD);/d' src/Nordmann.LUI/Normalization/FoldProbe.cs"
 expect_caught "a-sync-keeps-a-noncharacter-in-the-prefix-keys" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedUnchangedRowsTests.An_entry_of_0_7_0_that_begins_with_a_noncharacter_is_written_again_once" \
+  "FullyQualifiedName~LinkedUnchangedRowsTests.An_entry_of_0_7_0_that_begins_with_a_noncharacter_is_written_again_once&DisplayName~textKeys: False" \
   "sed -i 's| OR {p.HasOldPrefixKeys}||' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 expect_caught "a-sync-of-text-keys-keeps-a-noncharacter-in-the-prefix-keys" "${INTEGRATION_PROJECT}" \
-  "FullyQualifiedName~LinkedUnchangedRowsTests.An_entry_of_0_7_0_that_begins_with_a_noncharacter_is_written_again_once" \
+  "FullyQualifiedName~LinkedUnchangedRowsTests.An_entry_of_0_7_0_that_begins_with_a_noncharacter_is_written_again_once&DisplayName~textKeys: True" \
   "sed -i 's| OR {p.HasOldPrefixKeys}||' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 expect_caught "a-sync-asks-for-the-character-and-not-whether-the-folding-changes-the-key" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedUnchangedRowsTests.A_sync_of_texts_that_begin_with_the_replacement_character_or_a_noncharacter_writes_them_once" \

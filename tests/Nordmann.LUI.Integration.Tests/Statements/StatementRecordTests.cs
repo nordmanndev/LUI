@@ -83,7 +83,7 @@ public sealed class StatementRecordTests
     /// <summary>
     /// The records are complete beyond the content sources: a statement the library holds as a constant or as a static property
     /// (the lease of a sync, the read of the stored definition) is run by an operation of one of the four records, or it is named
-    /// in <see cref="NotInARecord"/> with the reason. (The properties of a content source are held per record, see
+    /// in <see cref="NotInARecord"/> with the reason. (The properties of the directory of a source are held per record, see
     /// <c>EveryStatementOfTheSourceRan</c>; a statement that is built inside a method is in the record through the operation that runs it.)
     /// </summary>
     [Fact]
@@ -115,7 +115,7 @@ public sealed class StatementRecordTests
         var stale = NotInARecord.Keys.Where(name => !statements.ContainsKey(name) || Array.Exists(records, record => record.NotRun(statements[name]).Count == 0)).ToArray();
         stale.ShouldBeEmpty("these statements are excused, and are gone or in a record by now: take them out of NotInARecord");
 
-        // a directory of statements (issue #348) holds nothing but statements: there the name needs no ending
+        // every text a directory of statements (issue #348) holds is a statement: there the name needs no ending
         static bool Named(Type type, string name) =>
             name.EndsWith("Sql", StringComparison.Ordinal) || typeof(SourceStatements).IsAssignableFrom(type);
     }

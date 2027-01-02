@@ -14,13 +14,10 @@ internal sealed class EmbeddedSource : ContentSource
         : base(indexName, definition)
     {
         ContentTable = EmbeddedStatements.ContentTable(indexName);
-        FtsTable = EmbeddedStatements.FtsTable(indexName);
         Statements = new EmbeddedStatements(indexName, definition, Rules);
     }
 
     internal override string ContentTable { get; }
-
-    internal override string FtsTable { get; }
 
     /// <inheritdoc/>
     internal override EmbeddedStatements Statements { get; }

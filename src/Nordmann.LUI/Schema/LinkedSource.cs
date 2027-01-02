@@ -46,9 +46,7 @@ internal class LinkedSource : ContentSource
 
         var parts = new LinkedParts(indexName, definition, Link, Rules, MaxKey, TextKeys);
         ContentTable = parts.Content;
-        FtsTable = parts.Fts;
         EntryTable = parts.Entries;
-        PendingTable = parts.Pending;
         Statements = new LinkedStatements(parts);
     }
 
@@ -107,8 +105,6 @@ internal class LinkedSource : ContentSource
     /// <summary>The quoted table of the application.</summary>
     internal sealed override string ContentTable { get; }
 
-    internal sealed override string FtsTable { get; }
-
     /// <summary>
     /// The table of LUI: <c>(doc_id, fts_rowid, prefix_1, prefix_2, sync_generation, text_hash)</c>, no text. <c>sync_generation</c> is the generation of the sync that wrote
     /// or kept the row (ADR-0077): a sync takes the next number, every batch writes it, and what still carries an older one when the batches
@@ -116,10 +112,4 @@ internal class LinkedSource : ContentSource
     /// written from (<see cref="TextHash"/>, ADR-0081): a batch writes the search entry of a row again only when it or the packed rowid changed.
     /// </summary>
     internal string EntryTable { get; }
-
-    /// <summary>
-    /// The outbox of the triggers: the keys of the rows that changed since the index was last brought in step —
-    /// <c>(doc_id)</c>, plain SQL, no check, so that any SQLite can write it (review of pull request 16, M1).
-    /// </summary>
-    internal string PendingTable { get; }
 }
