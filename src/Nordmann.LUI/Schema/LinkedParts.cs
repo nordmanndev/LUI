@@ -132,7 +132,10 @@ internal sealed class LinkedParts
     /// </summary>
     internal string Indexable { get; }
 
-    /// <summary>The rows <c>h</c> behind <c>$from</c>, in the order of the key — where a batch of a sync begins.</summary>
+    /// <summary>
+    /// The rows <c>h</c> behind <c>$from</c>, in the order of the key — where a batch of a sync begins. With text keys the texts
+    /// only: the blobs after them are no keys.
+    /// </summary>
     internal string RowsFrom { get; }
 
     /// <summary>The column of the table of the entries that holds the rank.</summary>

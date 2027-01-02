@@ -68,7 +68,7 @@ internal static class SqlNormalizer
     {
         // replace(replace(… expression …, 'a', 'b'), 'c', 'd'): the closing parts are put together once and the opening ones
         // counted — a nested string per replacement copied the whole expression for every one of them
-        var tail = new System.Text.StringBuilder();
+        var tail = new StringBuilder();
         var count = 0;
 
         foreach (var (from, to) in replacements)
@@ -77,7 +77,7 @@ internal static class SqlNormalizer
             count++;
         }
 
-        return new System.Text.StringBuilder(count * 8 + expression.Length + tail.Length)
+        return new StringBuilder(count * 8 + expression.Length + tail.Length)
             .Insert(0, "replace(", count)
             .Append(expression)
             .Append(tail)

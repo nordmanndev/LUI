@@ -6,8 +6,7 @@ namespace Nordmann.LUI.Schema;
 /// where it is used.
 /// <para>
 /// One directory serves both kinds of key (ADR-0080). A statement that is alike for both stands once, over the parts of
-/// <see cref="LinkedParts"/>. A statement that differs stands with both forms side by side, with the reason for the
-/// difference — so the difference between the two kinds is read here and in <see cref="LinkedParts"/>, and nowhere else.
+/// <see cref="LinkedParts"/>. A statement that differs stands with both forms side by side — so the difference between the two kinds is read here and in <see cref="LinkedParts"/>, and nowhere else.
 /// </para>
 /// </summary>
 /// <param name="p">The parts the statements are made of.</param>
@@ -234,7 +233,7 @@ internal sealed class LinkedStatements(LinkedParts p) : SourceStatements(p.Fts)
 
     /// <summary>
     /// The entries of the changed rows, added or replaced by key, with the generation <c>$gen</c> of the sync and the fingerprint of their
-    /// text.
+    /// text. With text keys an entry that exists keeps its document id, and its packed rowid follows its new rank.
     /// </summary>
     internal string BatchEntries { get; } =
         $"INSERT INTO {p.Entries}({p.EntryKey}, {p.RankColumn}, prefix_1, prefix_2, sync_generation, text_hash) "
@@ -442,8 +441,8 @@ internal sealed class LinkedStatements(LinkedParts p) : SourceStatements(p.Fts)
         $"DELETE FROM {p.Fts} WHERE rowid = (SELECT fts_rowid FROM {p.Entries} WHERE doc_id = $id); "
         + $"DELETE FROM {p.Entries} WHERE doc_id = $id;";
 
-    // what a trigger does with the key of a row. A trigger notes a key — and only a key: a row without one is not a row of the
-    // index, and nothing would take its note out again
+    // what a trigger does with the key of a row: it notes the key in the outbox — nothing else, no FTS, no normalisation. With
+    // text keys it notes a key and only a key: a row without one is not a row of the index, and nothing would take its note out again
     private static string NoteOf(LinkedParts p, string id) =>
         p.TextKeys
             ? $"INSERT OR IGNORE INTO {p.Pending}(key) SELECT {id} WHERE typeof({id}) = 'text' AND {id} COLLATE BINARY <> '';"

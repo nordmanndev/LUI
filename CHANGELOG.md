@@ -27,12 +27,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     kinds differ, both forms stand side by side — in `LinkedStatements`, and for the parts in `LinkedParts`.
   - A write allocates a little less (an upsert 4,064 bytes instead of 4,600, a change of the weight 3,192 instead of
     3,344, measured on a small index); a query allocates what it did.
-  - The price is paid where a source is built: all its statements at once, about 57 µs and 120 KB for a linked index
-    and 19 µs and 39 KB for an embedded one, where it was 8 µs and 2 µs for a source that built a statement when it
-    was asked for one. A handle builds its source once. A call by name on the catalog (`ApplyPending()`, a warm-up)
-    builds one per index and call, as before.
-  - What is not a statement of a source stays where it was: the statements over `lui_meta`, the lease of a sync, the
-    pragmas and the probe of the folding.
+  - The price is paid where a source is built: all its statements at once, about 25 µs and 120 to 130 KB for a linked
+    index and 10 µs and 39 KB for an embedded one (multi-word, with transliteration; best of 15 rounds of 5,000). A
+    source that built a statement when it was asked for one took 2 to 6 µs and 9 KB, and 0.3 µs and 1 KB. A handle
+    builds its source once. A call by name on the catalog (`ApplyPending()`, a warm-up) builds one per index and
+    call, as before. No query and no write builds one.
+  - What is not a statement of a source stays where it was — among it the statements over `lui_meta`, the lease of a
+    sync, the pragmas, the checks of the application's table and the probe of the folding.
 
 - **`LuiCatalog` is divided into three parts** (#351), inside the library — its public surface is the same, member by
   member, and no behaviour changes. Behind it stand `CatalogFile` (the path, the file and its opening),

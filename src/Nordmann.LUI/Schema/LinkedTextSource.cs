@@ -10,8 +10,8 @@ namespace Nordmann.LUI.Schema;
 /// that changes does not use up a new one. The packed rowid is generated from the rank (priority and weight) and the document id.
 /// <para>
 /// The rows of the application's table are read <b>by its primary key</b>, never by its rowid: the hidden rowid of a table with a text key
-/// is not stable (<c>VACUUM</c> may renumber it), and a <c>WITHOUT ROWID</c> table has none. Every statement is the statement of
-/// <see cref="LinkedSource"/> with the join on the key instead of the document id — the rules (normalisation, prefix keys, rank,
+/// is not stable (<c>VACUUM</c> may renumber it), and a <c>WITHOUT ROWID</c> table has none. Every statement
+/// (<see cref="LinkedStatements"/>) is the statement of whole-number keys with the join on the key instead of the document id — the rules (normalisation, prefix keys, rank,
 /// generations) are the same, and the ranking of a query is the same.
 /// </para>
 /// <para>
