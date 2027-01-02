@@ -108,7 +108,7 @@ expect_caught "the-loser-of-the-take-of-the-lease-fails" "${INTEGRATION_PROJECT}
   "FullyQualifiedName~InitializeTests.A_lease_that_is_taken_between_the_read_and_the_take_is_running_elsewhere_and_no_failure" \
   "sed -i 's|catch (LuiSyncInProgressException exception) when (exception.Owner is not null)|catch (LuiSyncInProgressException exception) when (exception.Owner is null)|' src/Nordmann.LUI/CatalogInitialization.cs"
 
-# A connection string is taken as a path again (issue #233): the catalogue would create a file that is literally called
+# A connection string is taken as a path again (issue #233): the catalog would create a file that is literally called
 # "Data Source=app.db". The test opens six forms of a connection string in the three ways and wants the refusal.
 expect_caught "a-connection-string-is-taken-as-a-path" "${INTEGRATION_PROJECT}" \
   "A_connection_string_is_no_file_path" \

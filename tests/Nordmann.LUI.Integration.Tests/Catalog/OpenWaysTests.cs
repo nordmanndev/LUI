@@ -5,17 +5,17 @@ using Shouldly;
 namespace Nordmann.LUI.Integration.Tests.Catalog;
 
 /// <summary>
-/// The three ways to open a catalogue (ADR-0068): <c>Open</c> checks and writes nothing, <c>OpenOrCreate</c> sets the
+/// The three ways to open a catalog (ADR-0068): <c>Open</c> checks and writes nothing, <c>OpenOrCreate</c> sets the
 /// file up, <c>OpenReadOnly</c> only reads — and a write that SQLite refuses is a <see cref="LuiReadOnlyException"/>
 /// that names the reason.
 /// </summary>
 public sealed class OpenWaysTests
 {
     [Fact]
-    public void Open_on_a_catalogue_in_the_rollback_journal_writes_nothing_and_keeps_the_mode()
+    public void Open_on_a_catalog_in_the_rollback_journal_writes_nothing_and_keeps_the_mode()
     {
         using var database = new TestDatabase();
-        MakeCatalogue(database, inDeleteMode: true);
+        MakeCatalog(database, inDeleteMode: true);
         var before = Hash(database);
 
         using (var catalog = LuiCatalog.Open(database.FilePath))
@@ -38,7 +38,7 @@ public sealed class OpenWaysTests
 
         exception.Message.ShouldContain("lui_meta", customMessage: "the message names the table that is missing");
         exception.Path.ShouldBe(Path.GetFullPath(database.FilePath));
-        Hash(database).ShouldBe(before, "a file that is no catalogue is not made one by Open");
+        Hash(database).ShouldBe(before, "a file that is no catalog is not made one by Open");
     }
 
     [Fact]
@@ -86,10 +86,10 @@ public sealed class OpenWaysTests
     }
 
     [Fact]
-    public void OpenOrCreate_on_a_catalogue_changes_nothing()
+    public void OpenOrCreate_on_a_catalog_changes_nothing()
     {
         using var database = new TestDatabase();
-        MakeCatalogue(database, inDeleteMode: true);
+        MakeCatalog(database, inDeleteMode: true);
         var before = Hash(database);
 
         using (LuiCatalog.OpenOrCreate(database.FilePath))
@@ -100,10 +100,10 @@ public sealed class OpenWaysTests
     }
 
     [Fact]
-    public void A_write_in_a_catalogue_opened_with_OpenReadOnly_names_the_way_it_was_opened()
+    public void A_write_in_a_catalog_opened_with_OpenReadOnly_names_the_way_it_was_opened()
     {
         using var database = new TestDatabase();
-        MakeCatalogue(database, inDeleteMode: false);
+        MakeCatalog(database, inDeleteMode: false);
 
         using var reader = LuiCatalog.OpenReadOnly(database.FilePath);
         var index = reader.Index(new LuiIndexDefinition<long>("tags", index => index.SingleWord()));
@@ -120,7 +120,7 @@ public sealed class OpenWaysTests
     }
 
     [Fact]
-    public void A_write_that_SQLite_refuses_on_an_ordinary_catalogue_names_the_file_not_OpenReadOnly()
+    public void A_write_that_SQLite_refuses_on_an_ordinary_catalog_names_the_file_not_OpenReadOnly()
     {
         using var database = new TestDatabase();
         using var catalog = database.Open();
@@ -137,15 +137,15 @@ public sealed class OpenWaysTests
         var exception = Should.Throw<LuiReadOnlyException>(() => index.Upsert(1, "vegan"));
 
         exception.Message.ShouldContain(Path.GetFileName(database.FilePath), customMessage: "the message names the file");
-        exception.Message.ShouldNotContain("OpenReadOnly", customMessage: "this catalogue was not opened read-only");
+        exception.Message.ShouldNotContain("OpenReadOnly", customMessage: "this catalog was not opened read-only");
         exception.InnerException.ShouldBeOfType<SqliteException>().SqliteErrorCode.ShouldBe(8);
     }
 
     [Fact]
-    public void A_transaction_of_the_application_does_not_get_round_the_read_only_catalogue()
+    public void A_transaction_of_the_application_does_not_get_round_the_read_only_catalog()
     {
         using var database = new TestDatabase();
-        MakeCatalogue(database, inDeleteMode: false);
+        MakeCatalog(database, inDeleteMode: false);
 
         using var reader = LuiCatalog.OpenReadOnly(database.FilePath);
         var index = reader.Index(new LuiIndexDefinition<long>("tags", i => i.SingleWord()));
@@ -174,10 +174,10 @@ public sealed class OpenWaysTests
     }
 
     [Fact]
-    public void Open_and_OpenReadOnly_on_a_catalogue_in_write_ahead_logging_leave_the_main_file_alone()
+    public void Open_and_OpenReadOnly_on_a_catalog_in_write_ahead_logging_leave_the_main_file_alone()
     {
         using var database = new TestDatabase();
-        MakeCatalogue(database, inDeleteMode: false);
+        MakeCatalog(database, inDeleteMode: false);
         var before = Hash(database);
 
         using (LuiCatalog.Open(database.FilePath))
@@ -194,10 +194,10 @@ public sealed class OpenWaysTests
     }
 
     [Fact]
-    public void Every_write_of_a_catalogue_opened_with_OpenReadOnly_is_refused_by_SQLite_and_translated()
+    public void Every_write_of_a_catalog_opened_with_OpenReadOnly_is_refused_by_SQLite_and_translated()
     {
         using var database = new TestDatabase();
-        MakeCatalogue(database, inDeleteMode: false);
+        MakeCatalog(database, inDeleteMode: false);
         using (var connection = database.Connect())
         using (var command = connection.CreateCommand())
         {
@@ -247,7 +247,7 @@ public sealed class OpenWaysTests
     public void A_transaction_of_the_application_is_refused_by_every_write_that_takes_one()
     {
         using var database = new TestDatabase();
-        MakeCatalogue(database, inDeleteMode: false);
+        MakeCatalog(database, inDeleteMode: false);
 
         using var reader = LuiCatalog.OpenReadOnly(database.FilePath);
         var index = reader.Index(new LuiIndexDefinition<long>("tags", i => i.SingleWord()));
@@ -264,9 +264,9 @@ public sealed class OpenWaysTests
     }
 
     [Fact]
-    public void A_catalogue_in_write_ahead_logging_in_a_directory_that_may_not_be_written_is_refused_when_it_is_opened()
+    public void A_catalog_in_write_ahead_logging_in_a_directory_that_may_not_be_written_is_refused_when_it_is_opened()
     {
-        using var directory = ReadOnlyDirectory(withCatalogue: true);
+        using var directory = ReadOnlyDirectory(withCatalog: true);
 
         var readOnly = Should.Throw<LuiReadOnlyException>(() => LuiCatalog.OpenReadOnly(directory.FilePath));
         var open = Should.Throw<LuiReadOnlyException>(() => LuiCatalog.Open(directory.FilePath));
@@ -280,7 +280,7 @@ public sealed class OpenWaysTests
     [Fact]
     public void OpenOrCreate_in_a_directory_that_may_not_be_written_says_so()
     {
-        using var directory = ReadOnlyDirectory(withCatalogue: false);
+        using var directory = ReadOnlyDirectory(withCatalog: false);
 
         var exception = Should.Throw<LuiReadOnlyException>(() => LuiCatalog.OpenOrCreate(directory.FilePath));
 
@@ -291,7 +291,7 @@ public sealed class OpenWaysTests
     [Fact]
     public void A_directory_that_may_not_be_searched_is_a_problem_of_rights_not_a_missing_file()
     {
-        using var directory = ReadOnlyDirectory(withCatalogue: true, mode: UnixFileMode.None);
+        using var directory = ReadOnlyDirectory(withCatalog: true, mode: UnixFileMode.None);
 
         var exception = Should.Throw<SqliteException>(() => LuiCatalog.Open(directory.FilePath));
 
@@ -299,27 +299,27 @@ public sealed class OpenWaysTests
     }
 
     /// <summary>
-    /// A directory whose rights are taken away, with the file of a catalogue in it — what a replica or a read-only medium
+    /// A directory whose rights are taken away, with the file of a catalog in it — what a replica or a read-only medium
     /// looks like to a process. Rights bind only a process that is not <c>root</c>, and only where there are Unix modes.
     /// </summary>
-    private static RightsDirectory ReadOnlyDirectory(bool withCatalogue, UnixFileMode mode = UnixFileMode.UserRead | UnixFileMode.UserExecute)
+    private static RightsDirectory ReadOnlyDirectory(bool withCatalog, UnixFileMode mode = UnixFileMode.UserRead | UnixFileMode.UserExecute)
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no Unix modes: the rights of a directory work otherwise there.");
         Assert.SkipWhen(Environment.IsPrivilegedProcess, "A privileged process is not bound by the rights of a directory.");
 
-        return new RightsDirectory(withCatalogue, mode);
+        return new RightsDirectory(withCatalog, mode);
     }
 
     private sealed class RightsDirectory : IDisposable
     {
         private readonly string _directory = Path.Combine(Path.GetTempPath(), $"lui-rights-{Guid.NewGuid():N}");
 
-        public RightsDirectory(bool withCatalogue, UnixFileMode mode)
+        public RightsDirectory(bool withCatalog, UnixFileMode mode)
         {
             Directory.CreateDirectory(_directory);
             FilePath = Path.Combine(_directory, "app.db");
 
-            if (withCatalogue)
+            if (withCatalog)
             {
                 using (var catalog = LuiCatalog.OpenOrCreate(FilePath))
                 {
@@ -349,8 +349,8 @@ public sealed class OpenWaysTests
         }
     }
 
-    /// <summary>A catalogue with one index and one entry, written and closed.</summary>
-    private static void MakeCatalogue(TestDatabase database, bool inDeleteMode)
+    /// <summary>A catalog with one index and one entry, written and closed.</summary>
+    private static void MakeCatalog(TestDatabase database, bool inDeleteMode)
     {
         using (var catalog = LuiCatalog.OpenOrCreate(database.FilePath))
         {
@@ -418,7 +418,7 @@ public sealed class OpenWaysTests
     }
 
     [Fact]
-    public void OpenReadOnly_refuses_an_empty_file_as_no_catalogue_and_leaves_it_empty()
+    public void OpenReadOnly_refuses_an_empty_file_as_no_catalog_and_leaves_it_empty()
     {
         using var database = new TestDatabase();
         File.WriteAllBytes(database.FilePath, []);

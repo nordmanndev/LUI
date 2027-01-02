@@ -20,7 +20,7 @@ internal static class IndexStore
     /// <summary>
     /// Sets the file up — <c>OpenOrCreate</c> only (ADR-0068): the write-ahead logging, when LUI created the file itself
     /// (ADR-0066 — the journal mode), and <c>lui_meta</c>, when the file has none — the database of an application, or a new file. A file
-    /// that is a catalogue already is not written at all.
+    /// that is a catalog already is not written at all.
     /// </summary>
     /// <param name="database">The database.</param>
     internal static void SetUp(Database database)
@@ -39,8 +39,8 @@ internal static class IndexStore
     }
 
     /// <summary>
-    /// Checks that the file is a catalogue — <c>Open</c> and <c>OpenReadOnly</c> (ADR-0068). It reads and writes nothing
-    /// else: a file without <c>lui_meta</c> is no catalogue, and it is not made one.
+    /// Checks that the file is a catalog — <c>Open</c> and <c>OpenReadOnly</c> (ADR-0068). It reads and writes nothing
+    /// else: a file without <c>lui_meta</c> is no catalog, and it is not made one.
     /// </summary>
     /// <param name="database">The database.</param>
     /// <exception cref="LuiCatalogNotFoundException">The file has no <c>lui_meta</c>.</exception>

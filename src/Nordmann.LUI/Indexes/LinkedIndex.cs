@@ -172,9 +172,14 @@ internal sealed class LinkedIndex : IMaintainedIndex
         HitSink hits,
         CancellationToken cancellationToken)
     {
-        RawResult result = default;
-        Guarded(() => result = _runner.Execute(text, options ?? DefaultOptions, hits, cancellationToken));
-        return result;
+        try
+        {
+            return _runner.Execute(text, options ?? DefaultOptions, hits, cancellationToken);
+        }
+        catch (SqliteException exception) when (TableChanged(exception))
+        {
+            throw TableNoLongerFits(exception);
+        }
     }
 
     public void WarmUpTypoDictionary(CancellationToken cancellationToken = default)
@@ -227,7 +232,14 @@ internal sealed class LinkedIndex : IMaintainedIndex
 
         using var scope = _database.Begin();
         var learned = new List<(string Text, int Weight)>();
-        Guarded(() => Write(transaction, (connection, inTransaction) => RefreshAll(connection, inTransaction, distinct, learned, cancellationToken)));
+        try
+        {
+            Write(transaction, (connection, inTransaction) => RefreshAll(connection, inTransaction, distinct, learned, cancellationToken));
+        }
+        catch (SqliteException exception) when (TableChanged(exception))
+        {
+            throw TableNoLongerFits(exception);
+        }
 
         // the new word beginnings join the typo dictionary, if it is built (ADR-0012)
         _typos.AddRange(learned);
@@ -261,8 +273,17 @@ internal sealed class LinkedIndex : IMaintainedIndex
         var learned = new List<(string Text, int Weight)>();
         while (true)
         {
+            // the count of the batch leaves the write through a captured variable: Write has callers that give nothing back, and
+            // a second Write that returns a value would be a generic method or a copy (ADR-0035)
             var batch = 0;
-            Guarded(() => Write(null, (connection, transaction) => batch = ApplyBatch(connection, transaction, learned, cancellationToken)));
+            try
+            {
+                Write(null, (connection, transaction) => batch = ApplyBatch(connection, transaction, learned, cancellationToken));
+            }
+            catch (SqliteException exception) when (TableChanged(exception))
+            {
+                throw TableNoLongerFits(exception);
+            }
 
             // a batch is committed: its words join the typo dictionary, if it is built
             _typos.AddRange(learned);
@@ -282,9 +303,14 @@ internal sealed class LinkedIndex : IMaintainedIndex
         using var connection = _database.OpenReadConnection();
         using var snapshot = _guard is null ? null : connection.BeginTransaction(deferred: true);
         _guard?.Check(connection, snapshot);
-        long pending = 0;
-        Guarded(() => pending = Scalar(connection, snapshot, _source.Statements.PendingCount));
-        return pending;
+        try
+        {
+            return Scalar(connection, snapshot, _source.Statements.PendingCount);
+        }
+        catch (SqliteException exception) when (TableChanged(exception))
+        {
+            throw TableNoLongerFits(exception);
+        }
     }
 
     /// <summary>Brings up to <see cref="PendingBatch"/> keys of the outbox in step, the smallest first, and takes them out.</summary>
@@ -359,10 +385,10 @@ internal sealed class LinkedIndex : IMaintainedIndex
     private LuiLinkedSyncReport? SyncCore(LuiSyncOptions? options, bool onlyWhenNeeded, CancellationToken cancellationToken)
     {
         using var scope = _database.Begin();
-        LuiLinkedSyncReport? result = null;
+        LuiLinkedSyncReport? result;
         try
         {
-            Guarded(() => result = new LinkedSync(_database, _source, _guard).Run(options ?? new LuiSyncOptions(), onlyWhenNeeded, cancellationToken));
+            result = RunSync(options ?? new LuiSyncOptions(), onlyWhenNeeded, cancellationToken);
         }
         catch
         {
@@ -698,26 +724,35 @@ internal sealed class LinkedIndex : IMaintainedIndex
         }
     }
 
-    /// <summary>
-    /// A table that changed under the index — a column renamed, the table dropped — answers with a statement that names
-    /// what is missing, not with a bare SQLite error (review of pull request 16, S4).
-    /// </summary>
-    private void Guarded(Action run)
+    private LuiLinkedSyncReport? RunSync(LuiSyncOptions options, bool onlyWhenNeeded, CancellationToken cancellationToken)
     {
         try
         {
-            run();
+            return new LinkedSync(_database, _source, _guard).Run(options, onlyWhenNeeded, cancellationToken);
         }
-        catch (SqliteException exception) when (exception.SqliteErrorCode == SqliteError
-            && (exception.Message.Contains("no such column", StringComparison.Ordinal)
-                || exception.Message.Contains("no such table", StringComparison.Ordinal)))
+        catch (SqliteException exception) when (TableChanged(exception))
         {
-            throw new LuiLinkedTableException(
-                $"The table '{_source.Link.Table}' does not fit the index '{Name}' any more ({exception.Message}). Create the index "
-                + "again to see what is missing; a changed table is a new definition: drop the index and create it anew.",
-                exception);
+            throw TableNoLongerFits(exception);
         }
     }
+
+    /// <summary>
+    /// Whether an error of SQLite says that the table changed under the index — a column renamed, the table dropped. Every
+    /// operation that reads the table of the application asks it in one form of <c>catch</c>, and answers with
+    /// <see cref="TableNoLongerFits"/>: a statement that names what is missing, not a bare SQLite error (review of pull
+    /// request 16, S4).
+    /// </summary>
+    private static bool TableChanged(SqliteException exception) =>
+        exception.SqliteErrorCode == SqliteError
+        && (exception.Message.Contains("no such column", StringComparison.Ordinal)
+            || exception.Message.Contains("no such table", StringComparison.Ordinal));
+
+    /// <summary>The exception for a table that changed under the index (<see cref="TableChanged"/>).</summary>
+    private LuiLinkedTableException TableNoLongerFits(SqliteException exception) =>
+        new(
+            $"The table '{_source.Link.Table}' does not fit the index '{Name}' any more ({exception.Message}). Create the index "
+            + "again to see what is missing; a changed table is a new definition: drop the index and create it anew.",
+            exception);
 
     /// <summary>
     /// The statements of a refresh, prepared once for a batch: read the row (for the typo dictionary), bring its entry in

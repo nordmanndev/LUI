@@ -14,14 +14,19 @@ public sealed class WriteRefusalTests
 {
     private const string TheOneForm = "catch (SqliteException exception) when (WriteRefusal.Is(exception))";
 
-    /// <summary>The handlers that are not a refusal of a write: best-effort statements, the answer of the guard, a file that is no catalog.</summary>
+    /// <summary>
+    /// The handlers that are not a refusal of a write: best-effort statements, the answer of the guard, a file that is no catalog —
+    /// and in <c>LinkedIndex</c> the five operations that read the table of the application, each with the one form that asks
+    /// whether that table changed under the index (issue #355: the result of the operation is its return value, so the
+    /// <c>catch</c> stands where the operation is, not around a delegate).
+    /// </summary>
     private static readonly Dictionary<string, int> Others = new(StringComparer.Ordinal)
     {
         ["Indexes/EmbeddedIndex.cs"] = 1,
         ["Indexes/EmbeddedSync.cs"] = 1,
         ["Indexes/IndexCheck.cs"] = 1,
         ["Indexes/IndexStore.cs"] = 2,
-        ["Indexes/LinkedIndex.cs"] = 4,
+        ["Indexes/LinkedIndex.cs"] = 8,
         ["Indexes/LinkedSync.cs"] = 4,
         ["CatalogFile.cs"] = 2,
         ["Normalization/FoldProbe.cs"] = 1,

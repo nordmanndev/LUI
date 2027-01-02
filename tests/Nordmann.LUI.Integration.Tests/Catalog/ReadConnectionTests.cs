@@ -4,7 +4,7 @@ using Shouldly;
 namespace Nordmann.LUI.Integration.Tests.Catalog;
 
 /// <summary>
-/// The connection of the read path (ADR-0067): it is read-only — whichever way the catalogue was opened — it carries the
+/// The connection of the read path (ADR-0067): it is read-only — whichever way the catalog was opened — it carries the
 /// three pragmas of a connection and no journal mode, and it goes back to the pool of the provider with no transaction
 /// open. SQLite says that it cannot write, not a convention.
 /// </summary>
@@ -21,10 +21,10 @@ public sealed class ReadConnectionTests
     [InlineData(Way.Open)]
     [InlineData(Way.OpenOrCreate)]
     [InlineData(Way.OpenReadOnly)]
-    public void The_connection_of_the_read_path_is_read_only_whichever_way_the_catalogue_was_opened(Way way)
+    public void The_connection_of_the_read_path_is_read_only_whichever_way_the_catalog_was_opened(Way way)
     {
         using var database = new TestDatabase();
-        MakeCatalogue(database);
+        MakeCatalog(database);
         using var catalog = OpenWith(database, way);
 
         using var connection = catalog.Database.OpenReadConnection();
@@ -38,7 +38,7 @@ public sealed class ReadConnectionTests
     public void A_query_that_wanted_to_write_fails_with_SQLITE_READONLY()
     {
         using var database = new TestDatabase();
-        MakeCatalogue(database);
+        MakeCatalog(database);
         using var catalog = LuiCatalog.Open(database.FilePath);
 
         using var connection = catalog.Database.OpenReadConnection();
@@ -51,7 +51,7 @@ public sealed class ReadConnectionTests
     public void The_pragmas_of_the_read_connection_run_without_an_error_and_read_back_and_carry_no_journal_mode()
     {
         using var database = new TestDatabase();
-        MakeCatalogue(database);
+        MakeCatalog(database);
         var options = new LuiCatalogOptions
         {
             Pragmas = new LuiPragmas
@@ -75,7 +75,7 @@ public sealed class ReadConnectionTests
     public void A_query_ends_its_transaction_before_the_connection_goes_back_to_the_pool()
     {
         using var database = new TestDatabase();
-        MakeCatalogue(database);
+        MakeCatalog(database);
         using var catalog = LuiCatalog.Open(database.FilePath);
         var tags = catalog.Index(new LuiIndexDefinition<long>("tags", index => index.SingleWord()));
 
@@ -88,7 +88,7 @@ public sealed class ReadConnectionTests
     }
 
     // a guard, not a proof of the change: SQLite falls back to read-only on a file without rights in the mode ReadWrite as
-    // well — what this keeps is that the read path answers from such a file whichever way the catalogue was opened
+    // well — what this keeps is that the read path answers from such a file whichever way the catalog was opened
     [Fact]
     public void A_file_that_may_not_be_written_answers_a_query()
     {
@@ -96,7 +96,7 @@ public sealed class ReadConnectionTests
         Assert.SkipWhen(Environment.IsPrivilegedProcess, "A privileged process is not bound by the rights of a file.");
 
         using var database = new TestDatabase();
-        MakeCatalogue(database, journalMode: "DELETE");
+        MakeCatalog(database, journalMode: "DELETE");
 
         if (!OperatingSystem.IsWindows())
         {
@@ -121,11 +121,11 @@ public sealed class ReadConnectionTests
     }
 
     [Fact]
-    public void A_catalogue_that_wrote_and_was_read_leaves_its_file_whole_when_it_is_disposed()
+    public void A_catalog_that_wrote_and_was_read_leaves_its_file_whole_when_it_is_disposed()
     {
         // the connections that may write have to close LAST: only a connection that may write checkpoints the write-ahead log
         // into the file and removes the -wal and -shm. If the read connections close after it, the data stays in the -wal
-        // and the file alone is an empty database — a copy of it is no catalogue.
+        // and the file alone is an empty database — a copy of it is no catalog.
         using var database = new TestDatabase();
         var copy = database.FilePath + ".copy";
 
@@ -159,9 +159,9 @@ public sealed class ReadConnectionTests
     }
 
     [Fact]
-    public void The_catalogue_holds_no_connection_and_the_read_path_no_pool_and_no_dictionary_of_statements()
+    public void The_catalog_holds_no_connection_and_the_read_path_no_pool_and_no_dictionary_of_statements()
     {
-        // ADR-0067 and ADR-0070: the pool of the provider is the pool. The catalogue holds no connection at all — not of the
+        // ADR-0067 and ADR-0070: the pool of the provider is the pool. The catalog holds no connection at all — not of the
         // read path, not of the writer — and no cache of statements.
         const System.Reflection.BindingFlags all =
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static
@@ -181,7 +181,7 @@ public sealed class ReadConnectionTests
         static bool HoldsAConnection(Type type) =>
             typeof(SqliteConnection).IsAssignableFrom(type) || (type.IsGenericType && type.GetGenericArguments().Any(HoldsAConnection));
         database.GetFields(all).Where(field => HoldsAConnection(field.FieldType)).Select(field => field.Name)
-            .ShouldBeEmpty("the catalogue holds no connection: every operation takes one from the pool of the provider and gives it back");
+            .ShouldBeEmpty("the catalog holds no connection: every operation takes one from the pool of the provider and gives it back");
         database.GetFields(all).Where(field => typeof(System.Collections.IDictionary).IsAssignableFrom(field.FieldType)).ShouldBeEmpty();
     }
 
@@ -192,7 +192,7 @@ public sealed class ReadConnectionTests
         _ => LuiCatalog.OpenReadOnly(database.FilePath),
     };
 
-    private static void MakeCatalogue(TestDatabase database, string journalMode = "WAL")
+    private static void MakeCatalog(TestDatabase database, string journalMode = "WAL")
     {
         using (var catalog = LuiCatalog.OpenOrCreate(database.FilePath))
         {

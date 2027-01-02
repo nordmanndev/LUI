@@ -3,7 +3,7 @@ namespace Nordmann.LUI;
 /// <summary>
 /// SQLite refused a write because the file may not be written (ADR-0068). <b>SQLite decides, LUI translates</b>: the
 /// exception is derived from SQLite's refusal — it is the <see cref="Exception.InnerException"/> — and never thrown
-/// ahead of it. The message names the reason: the catalogue was opened with <see cref="LuiCatalog.OpenReadOnly(string, LuiCatalogOptions?)"/>
+/// ahead of it. The message names the reason: the catalog was opened with <see cref="LuiCatalog.OpenReadOnly(string, LuiCatalogOptions?)"/>
 /// (with the operation and the index, and the way to write), or the file or its directory may not be written (rights, a
 /// read-only medium, a <c>-wal</c> or <c>-shm</c> that cannot be created).
 /// <para>

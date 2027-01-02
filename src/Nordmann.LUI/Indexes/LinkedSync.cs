@@ -141,70 +141,78 @@ internal sealed class LinkedSync
     {
         // a sync of this catalog that ended and could not give its lease back (the write lock was busy, ADR-0092): its run is over, so
         // its lease is given back here, in the transaction that takes the new one — the index is not closed until the lease expires
-        string[] abandoned = [];
-        InTransaction(writer, "lease", ownsTheLease: false, (connection, transaction) =>
+        string[] abandoned;
+        using (var step = Begin(writer, "lease", ownsTheLease: false))
         {
-            // read under the write lock: a sync that ends on another thread has given up on its lease before this one got the lock, or not yet
-            abandoned = _database.AbandonedLeases(_name);
-            foreach (var owner in abandoned)
-            {
-                using var release = Command(connection, transaction, SyncLease.ReleaseSql);
-                release.Parameters.AddWithValue("$name", _name);
-                release.Parameters.AddWithValue("$owner", owner);
-                release.ExecuteNonQuery();
-            }
-
-            // the first sync of Initialize(): nothing is due any more — another sync completed it since the state was read — and nothing is taken
-            if (onlyWhenNeeded && !(IndexStore.ReadNeedsInitialSync(connection, transaction, _name) ?? throw new LuiIndexNotFoundException(_name)))
-            {
-                _notNeeded = true;
-                return;
-            }
-
-            var now = Now();
-            using (var take = Command(connection, transaction, SyncLease.TakeSql))
-            {
-                take.Parameters.AddWithValue("$name", _name);
-                take.Parameters.AddWithValue("$owner", _owner);
-                take.Parameters.AddWithValue("$now", now);
-                take.Parameters.AddWithValue("$expires", now + (long)LeaseDuration.TotalMilliseconds);
-
-                // the check and the take are one statement, in the transaction that holds the write lock: no one slips in between
-                if (take.ExecuteNonQuery() == 0)
-                {
-                    throw Refused(connection, transaction, lost: false);
-                }
-            }
-
-            _taken = true;
-            using var generation = Command(connection, transaction, SyncLease.GenerationSql);
-            generation.Parameters.AddWithValue("$name", _name);
-            _generation = (long)generation.ExecuteScalar()!;
-        });
+            abandoned = TakeIn(writer, step.Transaction, onlyWhenNeeded);
+            step.Commit();
+        }
 
         // committed: they are given back
         _database.ForgetLeases(_name, abandoned);
     }
 
+    /// <summary>The statements of <see cref="Take"/>, in its transaction.</summary>
+    /// <returns>The leases of syncs of this catalog that ended and could not give them back: released here, with the commit.</returns>
+    private string[] TakeIn(SqliteConnection connection, SqliteTransaction transaction, bool onlyWhenNeeded)
+    {
+        // read under the write lock: a sync that ends on another thread has given up on its lease before this one got the lock, or not yet
+        var abandoned = _database.AbandonedLeases(_name);
+        foreach (var owner in abandoned)
+        {
+            using var release = Command(connection, transaction, SyncLease.ReleaseSql);
+            release.Parameters.AddWithValue("$name", _name);
+            release.Parameters.AddWithValue("$owner", owner);
+            release.ExecuteNonQuery();
+        }
+
+        // the first sync of Initialize(): nothing is due any more — another sync completed it since the state was read — and nothing is taken
+        if (onlyWhenNeeded && !(IndexStore.ReadNeedsInitialSync(connection, transaction, _name) ?? throw new LuiIndexNotFoundException(_name)))
+        {
+            _notNeeded = true;
+            return abandoned;
+        }
+
+        var now = Now();
+        using (var take = Command(connection, transaction, SyncLease.TakeSql))
+        {
+            take.Parameters.AddWithValue("$name", _name);
+            take.Parameters.AddWithValue("$owner", _owner);
+            take.Parameters.AddWithValue("$now", now);
+            take.Parameters.AddWithValue("$expires", now + (long)LeaseDuration.TotalMilliseconds);
+
+            // the check and the take are one statement, in the transaction that holds the write lock: no one slips in between
+            if (take.ExecuteNonQuery() == 0)
+            {
+                throw Refused(connection, transaction, lost: false);
+            }
+        }
+
+        _taken = true;
+        using var generation = Command(connection, transaction, SyncLease.GenerationSql);
+        generation.Parameters.AddWithValue("$name", _name);
+        _generation = (long)generation.ExecuteScalar()!;
+        return abandoned;
+    }
+
     /// <summary>
-    /// Runs <paramref name="work"/> in a write transaction on the connection of the run, under the write lock of LUI's own writes, and
-    /// tells the seam of the tests once it has committed. <b>The check and the work are one step</b> (ADR-0075): the guard is asked in the
+    /// Begins a step of the sync: a write transaction on the connection of the run, under the write lock of LUI's own writes. The caller
+    /// does its work in <see cref="Step.Transaction"/>, calls <see cref="Step.Commit"/> and disposes the step; a step that is disposed
+    /// without a commit is rolled back. <b>The check and the work are one step</b> (ADR-0075): the guard is asked in the
     /// transaction, and so is the lease — a run that is not the owner of the lease any more stops here, before its first statement, and
     /// the lease is renewed again before the commit, so that a long batch does not leave the lease at the time the batch began.
     /// </summary>
-    private void InTransaction(
-        SqliteConnection writer,
-        string phase,
-        bool ownsTheLease,
-        Action<SqliteConnection, SqliteTransaction> work)
+    private Step Begin(SqliteConnection writer, string phase, bool ownsTheLease)
     {
-        using (_database.EnterWriter())
+        var gate = _database.EnterWriter();
+        SqliteTransaction? transaction = null;
+        try
         {
             // the checkpoint takes the writer lock of SQLite while it backfills: its time is time that the sync keeps another writer out
             var checkpoint = Stopwatch.StartNew();
             ResetTheLog(writer);
             var checkpointed = checkpoint.Elapsed;
-            using var transaction = writer.BeginTransaction(deferred: false);
+            transaction = writer.BeginTransaction(deferred: false);
 
             // the begin may have waited for a lock that the application held — that is not time that the sync held it: the lock of the sync is from here
             var held = Stopwatch.StartNew();
@@ -215,21 +223,93 @@ internal sealed class LinkedSync
                 Renew(writer, transaction, throwWhenLost: true);
             }
 
-            work(writer, transaction);
-            if (ownsTheLease)
-            {
-                Renew(writer, transaction, throwWhenLost: false);
-            }
+            return new Step(this, gate, writer, transaction, phase, ownsTheLease, checkpointed, held);
+        }
+        catch
+        {
+            // the step was never handed out: what it took goes back in the order a step gives it back
+            transaction?.Dispose();
+            gate.Dispose();
+            throw;
+        }
+    }
 
-            transaction.Commit();
-            var lockTime = checkpointed + held.Elapsed;
-            if (lockTime > _longestLock)
-            {
-                _longestLock = lockTime;
-            }
+    /// <summary>
+    /// One transaction of the sync, begun (<see cref="Begin"/>) and not yet ended (issue #355): the result of the work leaves it as a
+    /// value of the caller, not through a variable that a delegate captured. It lives on the stack of the step.
+    /// </summary>
+    private ref struct Step
+    {
+        private readonly LinkedSync _sync;
+        private readonly Database.WriterScope _gate;
+        private readonly SqliteConnection _writer;
+        private readonly string _phase;
+        private readonly bool _ownsTheLease;
+        private readonly TimeSpan _checkpointed;
+        private readonly Stopwatch _held;
+        private bool _committed;
+
+        internal Step(
+            LinkedSync sync,
+            Database.WriterScope gate,
+            SqliteConnection writer,
+            SqliteTransaction transaction,
+            string phase,
+            bool ownsTheLease,
+            TimeSpan checkpointed,
+            Stopwatch held)
+        {
+            _sync = sync;
+            _gate = gate;
+            _writer = writer;
+            Transaction = transaction;
+            _phase = phase;
+            _ownsTheLease = ownsTheLease;
+            _checkpointed = checkpointed;
+            _held = held;
         }
 
-        _database.Seams.AfterSyncTransaction?.Invoke(phase);
+        /// <summary>The transaction of the step.</summary>
+        internal SqliteTransaction Transaction { get; }
+
+        /// <summary>Renews the lease a last time and commits; the time the step held the write lock counts from its checkpoint.</summary>
+        internal void Commit()
+        {
+            if (_ownsTheLease)
+            {
+                _sync.Renew(_writer, Transaction, throwWhenLost: false);
+            }
+
+            Transaction.Commit();
+            var lockTime = _checkpointed + _held.Elapsed;
+            if (lockTime > _sync._longestLock)
+            {
+                _sync._longestLock = lockTime;
+            }
+
+            _committed = true;
+        }
+
+        /// <summary>
+        /// Ends the transaction — a step without a commit is rolled back —, gives the write lock back, and tells the seam of the tests
+        /// once the step has committed.
+        /// </summary>
+        public void Dispose()
+        {
+            try
+            {
+                Transaction.Dispose();
+            }
+            finally
+            {
+                _gate.Dispose();
+            }
+
+            if (_committed)
+            {
+                _sync._database.Seams.AfterSyncTransaction?.Invoke(_phase);
+            }
+        }
     }
 
     /// <summary>
@@ -423,8 +503,12 @@ internal sealed class LinkedSync
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            BatchResult batch = null!;
-            InTransaction(writer, "batch", ownsTheLease: true, (connection, transaction) => batch = WriteBatch(connection, transaction, last, options.BatchSize, cancellationToken));
+            BatchResult batch;
+            using (var step = Begin(writer, "batch", ownsTheLease: true))
+            {
+                batch = WriteBatch(writer, step.Transaction, last, options.BatchSize, cancellationToken);
+                step.Commit();
+            }
 
             // a batch that read no row can still drop the entry a refresh wrote for a row that is gone
             _written += batch.Written;
@@ -556,8 +640,12 @@ internal sealed class LinkedSync
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var removed = 0;
-            InTransaction(writer, "removal", ownsTheLease: true, (connection, transaction) => removed = RemoveBatch(connection, transaction, options.BatchSize, cancellationToken));
+            int removed;
+            using (var step = Begin(writer, "removal", ownsTheLease: true))
+            {
+                removed = RemoveBatch(writer, step.Transaction, options.BatchSize, cancellationToken);
+                step.Commit();
+            }
             _removed += removed;
             if (removed > 0)
             {
@@ -624,17 +712,19 @@ internal sealed class LinkedSync
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var done = false;
-            InTransaction(writer, "merge", ownsTheLease: true, (connection, transaction) =>
+            bool done;
+            using (var step = Begin(writer, "merge", ownsTheLease: true))
             {
                 // through: a step found nothing left, or the merge took the steps that the bytes of the file allow (MergeSteps) — the
                 // rule that ends it beside threads that refresh without a pause (issue #428)
-                if (steps.Step(connection, transaction))
+                done = steps.Step(writer, step.Transaction);
+                if (done)
                 {
-                    Complete(connection, transaction);
-                    done = true;
+                    Complete(writer, step.Transaction);
                 }
-            });
+
+                step.Commit();
+            }
 
             if (done)
             {

@@ -48,7 +48,7 @@ expect_caught "the-typed-path-forgets-the-distance-of-the-linked-index" "${INTEG
 # index reporting that it is synced — an index that is half filled, which the application believes it need not fill.
 expect_caught "a-cancelled-sync-clears-the-initial-sync-flag" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedSyncCancelTests.A_cancelled_sync_keeps_its_batches_leaves_NeedsInitialSync_true_and_releases_the_lease" \
-  "sed -i 's|            _taken = true;|            _taken = true;\n            IndexStore.MarkSynced(connection, transaction, _name);|' src/Nordmann.LUI/Indexes/LinkedSync.cs"
+  "sed -i 's|^        _taken = true;|        _taken = true;\n        IndexStore.MarkSynced(connection, transaction, _name);|' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # A complete sync does not clear the flag (issue #272, ADR-0077): the application would sync at every start.
 expect_caught "a-complete-sync-leaves-the-initial-sync-flag" "${INTEGRATION_PROJECT}" \
@@ -182,7 +182,7 @@ expect_caught "the-generation-column-has-no-index" "${INTEGRATION_PROJECT}" \
 # The linked sync clears the table before it fills it (issue #271, ADR-0077): a search during the sync would see an empty index.
 expect_caught "the-linked-sync-clears-the-index-first" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedSyncBatchTests.A_search_during_the_sync_never_sees_an_empty_index" \
-  "perl -0pi -e 's|            _taken = true;\\n|            _taken = true;\\n            Execute(connection, transaction, \\x22DELETE FROM lui_\\x22 + _name + \\x22; INSERT INTO lui_\\x22 + _name + \\x22_fts(lui_\\x22 + _name + \\x22_fts) VALUES (\\x27delete-all\\x27);\\x22);\\n|' src/Nordmann.LUI/Indexes/LinkedSync.cs"
+  "perl -0pi -e 's|\\n        _taken = true;\\n|\\n        _taken = true;\\n        Execute(connection, transaction, \\x22DELETE FROM lui_\\x22 + _name + \\x22; INSERT INTO lui_\\x22 + _name + \\x22_fts(lui_\\x22 + _name + \\x22_fts) VALUES (\\x27delete-all\\x27);\\x22);\\n|' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # A batch does not remove the entry that a refresh wrote for a row that is gone before its batch (issue #271, review of pull request 291, B1): the row stays in the
 # index, and the removal at the end leaves it too.

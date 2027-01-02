@@ -1,7 +1,7 @@
 namespace Nordmann.LUI;
 
 /// <summary>
-/// How the connections of a catalogue write (ADR-0066). There are two: <see cref="Normal"/> and <see cref="Full"/>.
+/// How the connections of a catalog write (ADR-0066). There are two: <see cref="Normal"/> and <see cref="Full"/>.
 /// <c>Off</c> would put the file at risk on a power loss, and <c>Extra</c> would cost without a gain in the
 /// write-ahead log — a setting that makes no sense does not exist.
 /// </summary>

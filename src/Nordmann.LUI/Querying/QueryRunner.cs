@@ -83,25 +83,25 @@ internal sealed class QueryRunner
         try
         {
             var read = Stopwatch.GetTimestamp();
-
-            (candidates, count, truncated, var queries, var correction) =
-                Correct(connection, snapshot, query, options, candidates, count, truncated, cancellationToken);
-            var corrections = correction.Ran ? Stopwatch.GetTimestamp() : read;
+            var corrected = Correct(connection, snapshot, query, options, candidates, count, truncated, cancellationToken);
+            candidates = corrected.Candidates; // the buffer that goes back in the end
+            var corrections = corrected.Correction.Ran ? Stopwatch.GetTimestamp() : read;
 
             // A one- or two-character input carries no similarity worth ranking by: the
             // candidates all begin with it, and "the most popular first" is the answer (ADR-0028).
             ranked = Ranker.Rank(
-                candidates, count, queries, order, options.PriorityMode, similarity, _source.Normalization, options.MaxResults, cancellationToken);
+                candidates, corrected.Count, corrected.Queries, order, options.PriorityMode, similarity, _source.Normalization, options.MaxResults, cancellationToken);
             var rankedAt = Stopwatch.GetTimestamp();
 
             _hits.Read(
-                connection, snapshot, ranked, queries, similarity, order,
+                connection, snapshot, ranked, corrected.Queries, similarity, order,
                 textFromHits: !_candidates.CarriesText(query, wordStarts),
                 wordStartFromHits: !wordStarts && !_candidates.Verifies,
                 query.Compact, hits);
             var done = Stopwatch.GetTimestamp();
 
-            return Result(input, count, truncated, correction, Timings(options, started, read, corrections, rankedAt, done), Explain(options, correction));
+            var correction = corrected.Correction;
+            return Result(input, corrected.Count, corrected.Truncated, correction, Timings(options, started, read, corrections, rankedAt, done), Explain(options, correction));
         }
         finally
         {
@@ -180,6 +180,17 @@ internal sealed class QueryRunner
         internal bool Ran => Outcome is LuiCorrectionOutcome.Corrected or LuiCorrectionOutcome.NothingNear;
     }
 
+    /// <summary>
+    /// What <see cref="Correct"/> gives back (issue #355): the candidates the ranking goes on with, and what the correction did.
+    /// </summary>
+    /// <param name="Candidates">The buffer of the candidates: the one that was read, or the union with those of the corrections.</param>
+    /// <param name="Count">How many candidates the buffer holds.</param>
+    /// <param name="Truncated">Whether the candidates were cut at their limit.</param>
+    /// <param name="Queries">The inputs that were searched, the input of the caller first.</param>
+    /// <param name="Correction">Whether the correction ran, and what it found.</param>
+    private readonly record struct Corrected(
+        Scored[] Candidates, int Count, bool Truncated, IReadOnlyList<string> Queries, Correction Correction);
+
     /// <summary>The explanation of a query, when it asked for one (ADR-0085); <see langword="null"/> otherwise — nothing is made.</summary>
     private static LuiExplanation? Explain(LuiQueryOptions options, in Correction correction) =>
         options.Explain
@@ -200,7 +211,7 @@ internal sealed class QueryRunner
     /// While another build of the dictionary runs, or when the build fails, the query does not wait for it and does not
     /// fail: it answers with what the input found, and says so (ADR-0021).
     /// </summary>
-    private (Scored[] Candidates, int Count, bool Truncated, IReadOnlyList<string> Queries, Correction Correction) Correct(
+    private Corrected Correct(
         SqliteConnection connection,
         SqliteTransaction snapshot,
         PreparedQuery query,
@@ -218,18 +229,22 @@ internal sealed class QueryRunner
             : (LuiCorrectionOutcome?)null;
         if (reason is { } notRun)
         {
-            return (candidates, count, truncated, [query.Search], new Correction(notRun));
+            return new Corrected(candidates, count, truncated, [query.Search], new Correction(notRun));
         }
 
         var explained = options.Explain ? new List<LuiCorrectionVariant>(TypoDictionary.MaxVariants) : null;
-        var (united, total, cut, queries, corrected, distance) =
-            _correction.Apply(connection, snapshot, query, options, candidates, count, truncated, explained, cancellationToken);
+        var united = _correction.Apply(connection, snapshot, query, options, candidates, count, truncated, explained, cancellationToken);
         // a dictionary discarded between the question and the lookup (the index was created anew) gave no correction: it was not
         // ready, and the query says so rather than that nothing was near (review of #387)
-        var outcome = corrected is not null ? LuiCorrectionOutcome.Corrected
-            : queries.Count == 1 && !_correction.IsReady() ? LuiCorrectionOutcome.DictionaryNotReady
+        var outcome = united.CorrectedTo is not null ? LuiCorrectionOutcome.Corrected
+            : united.Queries.Count == 1 && !_correction.IsReady() ? LuiCorrectionOutcome.DictionaryNotReady
             : LuiCorrectionOutcome.NothingNear;
-        return (united, total, cut, queries, new Correction(outcome, corrected, distance, explained));
+        return new Corrected(
+            united.Candidates,
+            united.Count,
+            united.Truncated,
+            united.Queries,
+            new Correction(outcome, united.CorrectedTo, united.Distance, explained));
     }
 
     private static LuiTimings? Timings(

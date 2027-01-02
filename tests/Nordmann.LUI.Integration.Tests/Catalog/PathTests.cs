@@ -4,13 +4,13 @@ using Shouldly;
 namespace Nordmann.LUI.Integration.Tests.Catalog;
 
 /// <summary>
-/// The catalogue takes a path, not a connection string (ADR-0066): the application names a file, and LUI builds every
+/// The catalog takes a path, not a connection string (ADR-0066): the application names a file, and LUI builds every
 /// connection itself — pooling on, a private cache. The keywords of the provider are LUI's, not the application's.
 /// </summary>
 public sealed class PathTests
 {
     [Fact]
-    public void A_bare_path_opens_the_catalogue()
+    public void A_bare_path_opens_the_catalog()
     {
         using var database = new TestDatabase();
         using (var created = LuiCatalog.OpenOrCreate(database.FilePath))
@@ -24,7 +24,7 @@ public sealed class PathTests
     }
 
     [Fact]
-    public void The_catalogue_keeps_the_path_of_the_file()
+    public void The_catalog_keeps_the_path_of_the_file()
     {
         using var database = new TestDatabase();
 
@@ -45,7 +45,7 @@ public sealed class PathTests
     }
 
     /// <summary>
-    /// A connection string is no path (issue #233): until 0.2.0 the catalogue took one, and a caller that changes the
+    /// A connection string is no path (issue #233): until 0.2.0 the catalog took one, and a caller that changes the
     /// method but keeps the string would get a file that is literally called <c>Data Source=app.db</c> — without an
     /// error. Every way to open refuses it, and nothing is created.
     /// </summary>
