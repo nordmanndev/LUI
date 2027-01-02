@@ -571,7 +571,7 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
     /// as long as that connection is in the caller's hands. The statement objects are made again for every write
     /// (issue #237 measured about a kilobyte for the command, the parameters and the checkout) and compiled again: the provider keeps
     /// no compiled statement once the connection goes back to the pool (issue #248, the note on ADR-0070). The lock of the writes is
-    /// the lock of the catalogue: two indexes of one catalogue write one after the other.
+    /// the lock of the catalog: two indexes of one catalog write one after the other.
     /// </summary>
     private WriteStatements OwnStatements(SqliteConnection connection) => new(connection, _source, _database.HeldWriterGate);
 

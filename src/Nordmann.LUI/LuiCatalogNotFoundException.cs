@@ -1,10 +1,10 @@
 namespace Nordmann.LUI;
 
 /// <summary>
-/// There is no catalogue at the path (ADR-0068): the file is missing, or it is no catalogue — it is no SQLite database, or it has no
+/// There is no catalog at the path (ADR-0068): the file is missing, or it is no catalog — it is no SQLite database, or it has no
 /// <c>lui_meta</c>. <see cref="LuiCatalog.Open(string, LuiCatalogOptions?)"/> and
-/// <see cref="LuiCatalog.OpenReadOnly(string, LuiCatalogOptions?)"/> open a catalogue that is there: they never create a file and never
-/// turn a file into a catalogue. <see cref="LuiCatalog.OpenOrCreate(string, LuiCatalogOptions?)"/> does. The message says which of
+/// <see cref="LuiCatalog.OpenReadOnly(string, LuiCatalogOptions?)"/> open a catalog that is there: they never create a file and never
+/// turn a file into a catalog. <see cref="LuiCatalog.OpenOrCreate(string, LuiCatalogOptions?)"/> does. The message says which of
 /// the cases it is.
 /// </summary>
 public sealed class LuiCatalogNotFoundException : LuiException
@@ -30,6 +30,6 @@ public sealed class LuiCatalogNotFoundException : LuiException
         Path = path;
     }
 
-    /// <summary>The full path of the file that is not a catalogue.</summary>
+    /// <summary>The full path of the file that is not a catalog.</summary>
     public string Path { get; }
 }

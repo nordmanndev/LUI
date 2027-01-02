@@ -34,14 +34,13 @@ internal sealed class TypoCorrection(TypoDictionary typos, CandidateReader candi
     internal bool IsReady() => typos.IsBuilt;
 
     /// <summary>
-    /// The candidates of the input and of its corrections, united; the inputs that were searched (the
-    /// input first); and the correction that was searched, if one still has a candidate after the cap. With
-    /// <paramref name="explained"/> every correction that was searched is added to it, and the distance of that correction is
-    /// returned (ADR-0085); without it the distance is 0 and nothing more is made.
+    /// The candidates of the input and of its corrections, united (<see cref="CorrectedCandidates"/>). With
+    /// <paramref name="explained"/> every correction that was searched is added to it, and the distance of the correction
+    /// that was taken is returned (ADR-0085); without it the distance is 0 and nothing more is made.
     /// It does not build the dictionary: the caller asks <see cref="IsReady"/> first — a dictionary that is not built gives no
     /// correction (review of pull request 34, M8).
     /// </summary>
-    internal (Scored[] Candidates, int Count, bool Truncated, IReadOnlyList<string> Queries, string? Corrected, int Distance) Apply(
+    internal CorrectedCandidates Apply(
         SqliteConnection connection,
         SqliteTransaction snapshot,
         PreparedQuery query,
@@ -80,7 +79,7 @@ internal sealed class TypoCorrection(TypoDictionary typos, CandidateReader candi
 
         if (parts.Count == 1)
         {
-            return (found, count, truncated, queries, null, 0);
+            return new CorrectedCandidates(found, count, truncated, queries, CorrectedTo: null, Distance: 0);
         }
 
         var united = Union(parts, options.Candidates, out var total, out var capped);
@@ -105,7 +104,8 @@ internal sealed class TypoCorrection(TypoDictionary typos, CandidateReader candi
             }
         }
 
-        return (united, total, truncated | capped, queries, best > 0 ? queries[best] : null, best > 0 && explained is not null ? explained[best - 1].Distance : 0);
+        var distance = best > 0 && explained is not null ? explained[best - 1].Distance : 0;
+        return new CorrectedCandidates(united, total, truncated | capped, queries, CorrectedTo: best > 0 ? queries[best] : null, distance);
     }
 
     /// <summary>

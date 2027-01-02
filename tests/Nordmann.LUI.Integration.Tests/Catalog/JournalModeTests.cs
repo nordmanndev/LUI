@@ -6,7 +6,7 @@ using Shouldly;
 namespace Nordmann.LUI.Integration.Tests.Catalog;
 
 /// <summary>
-/// The journal mode of the file of a catalogue (issue #183, ADR-0066, ADR-0068): LUI sets a file it creates up in
+/// The journal mode of the file of a catalog (issue #183, ADR-0066, ADR-0068): LUI sets a file it creates up in
 /// write-ahead logging, and a file that is there keeps the mode it has — in either order the application and LUI set
 /// the file up in. The first test is the ground the others stand on: the one file holds an <c>Embedded</c> and a
 /// <c>Linked</c> index and the table of the application side by side.
@@ -14,7 +14,7 @@ namespace Nordmann.LUI.Integration.Tests.Catalog;
 public sealed class JournalModeTests
 {
     [Fact]
-    public void An_embedded_and_a_linked_index_answer_in_one_catalogue_and_the_file_holds_both_and_the_table_of_the_application()
+    public void An_embedded_and_a_linked_index_answer_in_one_catalog_and_the_file_holds_both_and_the_table_of_the_application()
     {
         using var database = new TestDatabase();
         Application(database);
@@ -33,7 +33,7 @@ public sealed class JournalModeTests
         database.ClearPool();
 
         var tables = TablesOf(database);
-        tables.Contains("lui_meta", StringComparer.Ordinal).ShouldBeTrue("the meta table of the catalogue");
+        tables.Contains("lui_meta", StringComparer.Ordinal).ShouldBeTrue("the meta table of the catalog");
         tables.ShouldContain(name => name.StartsWith("lui_labels_content", StringComparison.Ordinal), "the tables of the embedded index");
         tables.ShouldContain(name => name.StartsWith("lui_tags", StringComparison.Ordinal), "the tables of the linked index");
         tables.Contains("tag", StringComparer.Ordinal).ShouldBeTrue("the table of the application, beside the tables of LUI");
@@ -41,7 +41,7 @@ public sealed class JournalModeTests
 
         Directory.GetFiles(Path.GetDirectoryName(database.FilePath)!, Path.GetFileName(database.FilePath) + "*")
             .Where(path => !path.EndsWith("-wal", StringComparison.Ordinal) && !path.EndsWith("-shm", StringComparison.Ordinal))
-            .ShouldHaveSingleItem("a catalogue is one file");
+            .ShouldHaveSingleItem("a catalog is one file");
     }
 
     [Fact]

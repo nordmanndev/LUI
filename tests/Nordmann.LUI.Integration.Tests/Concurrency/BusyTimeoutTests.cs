@@ -16,7 +16,7 @@ public sealed class BusyTimeoutTests(ITestOutputHelper output)
     // The bounds (issue #78). The lower bound is the claim — the write waited the busy timeout — and a loaded machine
     // only waits longer. The upper bound proves the order of magnitude: seconds, not the 30 s of the provider (#70). It
     // leaves five seconds above the timeout for a loaded runner; it is not a measurement of milliseconds.
-    // ADR-0066: the busy timeout of a connection is at least one second — below it, the catalogue is refused.
+    // ADR-0066: the busy timeout of a connection is at least one second — below it, the catalog is refused.
     [Theory]
     [InlineData(1_000, 1_000, 6_000)]
     [InlineData(2_000, 2_000, 7_000)]

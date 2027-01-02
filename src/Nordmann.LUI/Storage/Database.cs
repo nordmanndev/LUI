@@ -14,7 +14,7 @@ namespace Nordmann.LUI.Storage;
 /// pooling on and a private cache — the application cannot set any of it.
 /// </para>
 /// <para>
-/// It does not guard the file (ADR-0068): a catalogue opened with <c>OpenReadOnly</c> has read-only connections, SQLite
+/// It does not guard the file (ADR-0068): a catalog opened with <c>OpenReadOnly</c> has read-only connections, SQLite
 /// refuses every write on them, and <see cref="ReadOnlyRefusal"/> turns the refusal into a <see cref="LuiReadOnlyException"/>
 /// that says why.
 /// </para>
@@ -26,10 +26,10 @@ internal sealed class Database : IDisposable
     /// physical connection — the pool of the provider hands it out again as it was — so a write that takes a connection out of
     /// the pool does not apply them again: that was a command and two statements, a kilobyte on every write. The table
     /// is the memory of the physical connections and it is <b>static</b>, because the pool belongs to the connection string and
-    /// not to the catalogue: another catalogue of the same file with other pragmas gets the same physical connection, and the
+    /// not to the catalog: another catalog of the same file with other pragmas gets the same physical connection, and the
     /// statement it finds there is not its own. The handle is held weakly; a connection that is closed takes its entry with it.
     /// An application that builds the same connection string itself shares the pool and could change a pragma of a physical
-    /// connection behind LUI's back — that is not a case the catalogue guards.
+    /// connection behind LUI's back — that is not a case the catalog guards.
     /// </summary>
     private static readonly ConditionalWeakTable<object, string> Configured = new();
 
@@ -80,7 +80,7 @@ internal sealed class Database : IDisposable
 
     /// <summary>
     /// The connection string of the read path (ADR-0067): the same file, <c>Mode=ReadOnly</c>, pooling on, a private
-    /// cache — whichever way the catalogue was opened. It is a pool of its own only because the provider keeps one pool per
+    /// cache — whichever way the catalog was opened. It is a pool of its own only because the provider keeps one pool per
     /// connection string.
     /// </summary>
     internal string ReadConnectionString { get; }
@@ -115,7 +115,7 @@ internal sealed class Database : IDisposable
     internal static bool IsReadOnlyRefusal(SqliteException exception) => exception.SqliteErrorCode == SqliteReadOnly;
 
     /// <summary>
-    /// The exception for a write that SQLite refused (ADR-0068): it names the reason — the catalogue was opened with
+    /// The exception for a write that SQLite refused (ADR-0068): it names the reason — the catalog was opened with
     /// <c>OpenReadOnly</c>, or the file or its directory may not be written — the operation and the index. The error of SQLite
     /// is its inner exception.
     /// </summary>
@@ -127,14 +127,14 @@ internal sealed class Database : IDisposable
         new(operation, Mode == SqliteOpenMode.ReadOnly ? OpenedReadOnly(operation, indexName) : FileRefused(operation, indexName), refusal);
 
     /// <summary>
-    /// Refuses the transaction of the application on a catalogue that was opened with <c>OpenReadOnly</c> (ADR-0068). SQLite
+    /// Refuses the transaction of the application on a catalog that was opened with <c>OpenReadOnly</c> (ADR-0068). SQLite
     /// cannot guard it: the transaction is on the connection of the application, which may write. Everything else is
     /// SQLite's to refuse.
     /// </summary>
     /// <param name="operation">What is refused, in words: "writing an entry".</param>
     /// <param name="indexName">The index the write was meant for.</param>
     /// <param name="transaction">The transaction of the application, if there is one.</param>
-    /// <exception cref="LuiReadOnlyException">The catalogue was opened with <c>OpenReadOnly</c>.</exception>
+    /// <exception cref="LuiReadOnlyException">The catalog was opened with <c>OpenReadOnly</c>.</exception>
     internal void RefuseTheTransactionOfTheApplication(string operation, string indexName, SqliteTransaction? transaction)
     {
         if (transaction is not null && Mode == SqliteOpenMode.ReadOnly)
@@ -208,7 +208,7 @@ internal sealed class Database : IDisposable
     /// <summary>Throws when the catalog is disposed.</summary>
     internal void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, _owner);
 
-    /// <summary>Opens a connection with the pragmas of the catalog applied, in the mode of the catalogue.</summary>
+    /// <summary>Opens a connection with the pragmas of the catalog applied, in the mode of the catalog.</summary>
     internal SqliteConnection OpenConnection() => Open(ConnectionString);
 
     /// <summary>

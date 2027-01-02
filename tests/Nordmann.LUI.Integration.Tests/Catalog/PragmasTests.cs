@@ -5,7 +5,7 @@ using Shouldly;
 namespace Nordmann.LUI.Integration.Tests.Catalog;
 
 /// <summary>
-/// The settings of the connections of a catalogue (ADR-0066): a typed record, checked when the catalogue is opened, and
+/// The settings of the connections of a catalog (ADR-0066): a typed record, checked when the catalog is opened, and
 /// applied to every connection LUI opens — the writer and the connection of the read path.
 /// <para>
 /// The three pragmas of a connection are the ones that belong to it: <c>busy_timeout</c>, <c>synchronous</c> and

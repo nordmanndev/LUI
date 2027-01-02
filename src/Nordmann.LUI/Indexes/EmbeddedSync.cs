@@ -35,7 +35,7 @@ internal sealed class EmbeddedSync(
         ArgumentNullException.ThrowIfNull(options);
 
         // The run holds one connection from the pool for its whole length (ADR-0070): the table of the run is temporary, and a
-        // temporary table lives and dies with its connection. It is the connection of the operation, not of the catalogue.
+        // temporary table lives and dies with its connection. It is the connection of the operation, not of the catalog.
         using var writer = database.OpenConnection();
 
         // a table of its own per run: two syncs on one connection do not share one

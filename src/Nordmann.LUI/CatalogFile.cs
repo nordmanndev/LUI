@@ -86,7 +86,7 @@ internal static class CatalogFile
     }
 
     /// <summary>
-    /// Whether SQLite's error says that there is no catalogue at the path (ADR-0068): the file is not there
+    /// Whether SQLite's error says that there is no catalog at the path (ADR-0068): the file is not there
     /// (<c>SQLITE_CANTOPEN</c>, and the file system confirms that there is no file — a directory that may not be searched
     /// is a problem of rights, not a missing file), or it is no database (<c>SQLITE_NOTADB</c>). Every other error stays what
     /// it is.
@@ -164,7 +164,7 @@ internal static class CatalogFile
     /// The keyword that makes the text a connection string of the provider and not a path (issue #233, ADR-0078), or
     /// <see langword="null"/>: one of its parts, split at the semicolon, names the file with a keyword of the provider —
     /// <c>Data Source</c>, <c>DataSource</c> or <c>Filename</c>, the three names the provider knows for the file. Until
-    /// 0.2.0 the catalogue took such a string; taken as a path it would create a file that is literally called
+    /// 0.2.0 the catalog took such a string; taken as a path it would create a file that is literally called
     /// <c>Data Source=app.db</c>. An equals sign alone is no connection string: a file may have one in its name. The
     /// keyword is returned in the provider's spelling, never in the caller's: nothing of the input goes into a message.
     /// </summary>

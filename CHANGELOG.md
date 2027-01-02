@@ -35,6 +35,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - What is not a statement of a source stays where it was — among it the statements over `lui_meta`, the lease of a
     sync, the pragmas, the checks of the application's table and the probe of the folding.
 
+- **The data of a query and of a sync is passed on as a value with a name** (#355), inside the library — no behaviour
+  changes, and no public member.
+  - The result of a typo correction was a tuple of five and of six values; it is `Corrected` and
+    `CorrectedCandidates` now, two `struct`s whose members are named. A query allocates no more for it.
+  - A linked index asked "did the table change under the index" in one helper that took the operation as a delegate,
+    so the result left the operation through a captured variable. `Search`, `Pending` and `Sync` return their result
+    now, each with the same `catch`; a search and `Pending` allocate one delegate less for it — 160 and 112 bytes on
+    a small index (47,592 to 47,432 bytes for a corrected search, 2,992 to 2,880 for `Pending`). The time is the same
+    within what the measurement shows.
+  - A transaction of the linked sync is a `Step` that the caller begins, works in, commits and disposes; the order is
+    what it was — the write lock, the checkpoint, the transaction, the guard, the lease, the work, the lease, the
+    commit. A batch, a removal and a merge step return what they did.
+  - One case keeps its captured variable: `ApplyPending()` counts a batch through the one helper that runs a write in
+    the transaction of the application or in its own. A second helper that returns a value would be a copy of it.
+- **One spelling: "catalog"** (#355) — in the comments, the names of the tests, `README.md` and `docs/api.md`. The
+  decision records, their file names and the released sections of this file keep "catalogue": they are history.
 - **`LuiCatalog` is divided into three parts** (#351), inside the library — its public surface is the same, member by
   member, and no behaviour changes. Behind it stand `CatalogFile` (the path, the file and its opening),
   `IndexDirectory` (creating, opening and dropping an index, and the handles) and `CatalogMaintenance` (the calls by

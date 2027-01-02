@@ -11,9 +11,9 @@ namespace Nordmann.LUI.Architecture.Tests.Code;
 public sealed class PublicApiHandleTests
 {
     [Fact]
-    public void The_catalogue_has_no_second_read_only_notion_and_no_connection_string()
+    public void The_catalog_has_no_second_read_only_notion_and_no_connection_string()
     {
-        // ADR-0068: the way a catalogue was opened is its only read-only notion; SQLite refuses a write and LUI translates
+        // ADR-0068: the way a catalog was opened is its only read-only notion; SQLite refuses a write and LUI translates
         // the refusal. A bool and a guard beside it would be a second answer to the same question.
         const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
         var database = LibraryAssembly.GetType("Nordmann.LUI.Storage.Database").ShouldNotBeNull();

@@ -3,7 +3,7 @@ using Shouldly;
 namespace Nordmann.LUI.Integration.Tests.Allocation;
 
 /// <summary>
-/// What one write costs in memory (issue #237). Since 0.3.0 the catalogue holds no connection (ADR-0070): every write takes
+/// What one write costs in memory (issue #237). Since 0.3.0 the catalog holds no connection (ADR-0070): every write takes
 /// one from the pool of the provider. A connection of the pool has its settings already — the three pragmas stay with the
 /// physical connection — and applying them again on every write costs a command and two statements, about a kilobyte each
 /// time: 422 B per <c>UpdateWeight</c> in 0.2.0 became 2,430 B. Without them it is about 1,500 B (<c>Upsert</c>: 2,700 B). The
@@ -54,7 +54,7 @@ public sealed class WriteAllocationTests
     }
 
     [Fact]
-    public void A_connection_that_comes_out_of_the_pool_has_the_pragmas_of_its_catalogue()
+    public void A_connection_that_comes_out_of_the_pool_has_the_pragmas_of_its_catalog()
     {
         // the pragmas are applied to a physical connection once — the one that comes later out of the pool has them
         var options = new LuiCatalogOptions
@@ -77,9 +77,9 @@ public sealed class WriteAllocationTests
     }
 
     [Fact]
-    public void Two_catalogues_of_one_file_with_other_pragmas_each_find_their_own_on_the_connections_of_the_pool()
+    public void Two_catalogs_of_one_file_with_other_pragmas_each_find_their_own_on_the_connections_of_the_pool()
     {
-        // the pool belongs to the connection string, so both catalogues check out the same physical connections — and each of
+        // the pool belongs to the connection string, so both catalogs check out the same physical connections — and each of
         // them has to find its own pragmas on them, in the write pool and in the read pool
         var sixteen = new LuiCatalogOptions { Pragmas = new LuiPragmas { BusyTimeout = TimeSpan.FromSeconds(7), Synchronous = LuiSynchronous.Full, CacheSizeMegabytes = 16 } };
         var defaults = new LuiCatalogOptions { Pragmas = new LuiPragmas { BusyTimeout = TimeSpan.FromSeconds(3), Synchronous = LuiSynchronous.Normal, CacheSizeMegabytes = 4 } };
