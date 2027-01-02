@@ -31,16 +31,16 @@ internal sealed class EmbeddedCheck(Database database, EmbeddedSource source, Fu
         var found = $"lui_check_{Interlocked.Increment(ref _foundTables)}";
 
         // the temporary database is written without a lock on the file
-        Execute(connection, null, EmbeddedSource.CreateFoundSql(found));
+        Execute(connection, null, EmbeddedStatements.CreateFound(found));
         try
         {
             using var transaction = connection.BeginTransaction(deferred: true);
             guard?.Check(connection, transaction);
             NoteAll(connection, transaction, found, entries, cancellationToken);
 
-            var (missing, missingKeys) = Finding(connection, transaction, EmbeddedSource.FoundKeysSql(found, EmbeddedSource.FoundMissing));
-            var (different, differentKeys) = Finding(connection, transaction, EmbeddedSource.FoundKeysSql(found, EmbeddedSource.FoundDifferent));
-            var (extra, extraKeys) = Finding(connection, transaction, source.NotInSourceSql(found, count: true), source.NotInSourceSql(found, count: false));
+            var (missing, missingKeys) = Finding(connection, transaction, EmbeddedStatements.FoundKeys(found, EmbeddedStatements.FoundMissing));
+            var (different, differentKeys) = Finding(connection, transaction, EmbeddedStatements.FoundKeys(found, EmbeddedStatements.FoundDifferent));
+            var (extra, extraKeys) = Finding(connection, transaction, source.Statements.NotInSource(found, count: true), source.Statements.NotInSource(found, count: false));
 
             List<string> problems = [];
             if (missing > 0)
@@ -64,7 +64,7 @@ internal sealed class EmbeddedCheck(Database database, EmbeddedSource source, Fu
         }
         finally
         {
-            Execute(connection, null, EmbeddedSource.DropTempSql(found));
+            Execute(connection, null, EmbeddedStatements.DropTemp(found));
         }
     }
 
@@ -76,8 +76,8 @@ internal sealed class EmbeddedCheck(Database database, EmbeddedSource source, Fu
         IEnumerable<RawEntry> entries,
         CancellationToken cancellationToken)
     {
-        using var compare = Command(connection, transaction, source.CompareSql);
-        using var note = Command(connection, transaction, EmbeddedSource.FoundSql(found));
+        using var compare = Command(connection, transaction, source.Statements.Compare);
+        using var note = Command(connection, transaction, EmbeddedStatements.Found(found));
         var key = compare.Parameters.Add("$key", SqliteType.Text);
         var text = compare.Parameters.Add("$text", SqliteType.Text);
         var weight = compare.Parameters.Add("$weight", SqliteType.Integer);
@@ -99,9 +99,9 @@ internal sealed class EmbeddedCheck(Database database, EmbeddedSource source, Fu
 
             using (var reader = compare.ExecuteReader())
             {
-                noteState.Value = !reader.Read() ? EmbeddedSource.FoundMissing
-                    : reader.GetInt64(1) == 1 ? EmbeddedSource.FoundSame
-                    : EmbeddedSource.FoundDifferent;
+                noteState.Value = !reader.Read() ? EmbeddedStatements.FoundMissing
+                    : reader.GetInt64(1) == 1 ? EmbeddedStatements.FoundSame
+                    : EmbeddedStatements.FoundDifferent;
             }
 
             noteKey.Value = keyText;
@@ -147,7 +147,7 @@ internal sealed class EmbeddedCheck(Database database, EmbeddedSource source, Fu
         using var snapshot = connection.BeginTransaction(deferred: true);
         guard?.Check(connection, snapshot);
 
-        using var command = Command(connection, snapshot, source.PayloadsSql);
+        using var command = Command(connection, snapshot, source.Statements.Payloads);
         using var reader = command.ExecuteReader();
         while (reader.Read())
         {
@@ -190,14 +190,14 @@ internal sealed class EmbeddedCheck(Database database, EmbeddedSource source, Fu
             using var writer = database.OpenConnection();
             using var transaction = writer.BeginTransaction(deferred: false);
             guard?.Check(writer, transaction);
-            Execute(writer, transaction, source.DropTriggersSql);
-            foreach (var (_, sql) in source.TriggerStatements())
+            Execute(writer, transaction, source.Statements.DropTriggers);
+            foreach (var (_, sql) in source.Statements.Triggers)
             {
                 Execute(writer, transaction, sql + ";");
             }
 
-            Execute(writer, transaction, source.RebuildSql);
-            Execute(writer, transaction, source.OptimizeSql);
+            Execute(writer, transaction, source.Statements.Rebuild);
+            Execute(writer, transaction, source.Statements.Optimize);
             transaction.Commit();
         }
     }
@@ -217,7 +217,7 @@ internal sealed class EmbeddedCheck(Database database, EmbeddedSource source, Fu
     private void Triggers(SqliteConnection connection, SqliteTransaction transaction, List<string> problems)
     {
         var stored = new Dictionary<string, string>(StringComparer.Ordinal);
-        using (var command = Command(connection, transaction, source.StoredTriggersSql))
+        using (var command = Command(connection, transaction, source.Statements.StoredTriggers))
         using (var reader = command.ExecuteReader())
         {
             while (reader.Read())
@@ -226,7 +226,7 @@ internal sealed class EmbeddedCheck(Database database, EmbeddedSource source, Fu
             }
         }
 
-        var expected = source.TriggerStatements();
+        var expected = source.Statements.Triggers;
         var missing = expected.Where(trigger => !stored.ContainsKey(trigger.Name)).Select(trigger => trigger.Name).ToList();
         var changed = expected
             .Where(trigger => stored.TryGetValue(trigger.Name, out var sql) && !SqlText.Same(sql, trigger.Sql))

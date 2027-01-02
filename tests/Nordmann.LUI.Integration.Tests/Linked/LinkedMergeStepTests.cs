@@ -94,7 +94,7 @@ public sealed class LinkedMergeStepTests
         Load(connection, firstRowid: 1, batches: 4, rowsPerBatch: 400);
         MergeUntilNothingIsLeft(connection, pages: 64);
         Load(connection, firstRowid: 10_000, batches: 1, rowsPerBatch: 400);
-        Exec(connection, LinkedSource.UserMergeSql("f"));
+        Exec(connection, SourceStatements.UserMergeOf("f"));
         MergeUntilNothingIsLeft(connection, pages: 64).ShouldBe(1, "one segment on each of two levels: positive steps, even with usermerge 2, find nothing");
         Scalar(connection, "SELECT count(DISTINCT segid) FROM f_idx;").ShouldBe(2, "and leave both (issue #298)");
 
@@ -118,13 +118,13 @@ public sealed class LinkedMergeStepTests
         var before = TotalChanges(connection);
         using (var merge = connection.CreateCommand())
         {
-            merge.CommandText = LinkedSource.MergeSql("f");
+            merge.CommandText = SourceStatements.MergeOf("f");
             merge.Parameters.AddWithValue("$pages", 4_096);
             merge.ExecuteNonQuery();
         }
 
         (TotalChanges(connection) - before).ShouldBeGreaterThan(1, "a first step on ten segments has work");
-        LinkedSource.TotalChangesSql.ShouldBe("SELECT total_changes();");
+        SourceStatements.TotalChanges.ShouldBe("SELECT total_changes();");
     }
 
     /// <summary>Merges in steps of <paramref name="pages"/> until a step reports nothing left; the number of steps, the last one included.</summary>
@@ -150,7 +150,7 @@ public sealed class LinkedMergeStepTests
         var before = TotalChanges(connection);
         using (var merge = connection.CreateCommand())
         {
-            merge.CommandText = negative ? LinkedSource.MergeSql("f") : LinkedSource.LevelMergeSql("f");
+            merge.CommandText = negative ? SourceStatements.MergeOf("f") : SourceStatements.LevelMergeOf("f");
             merge.Parameters.AddWithValue("$pages", pages);
             merge.ExecuteNonQuery();
         }
@@ -173,7 +173,7 @@ public sealed class LinkedMergeStepTests
     private static long TotalChanges(SqliteConnection connection)
     {
         using var command = connection.CreateCommand();
-        command.CommandText = LinkedSource.TotalChangesSql;
+        command.CommandText = SourceStatements.TotalChanges;
         return (long)command.ExecuteScalar()!;
     }
 

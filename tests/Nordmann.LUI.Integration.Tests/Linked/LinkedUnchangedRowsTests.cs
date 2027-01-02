@@ -266,14 +266,14 @@ public sealed class LinkedUnchangedRowsTests
         TextHash.Register(connection);
         using (var changed = connection.CreateCommand())
         {
-            changed.CommandText = source.BatchChangedSql;
+            changed.CommandText = source.Statements.BatchChanged;
             changed.Parameters.AddWithValue("$from", textKeys ? string.Empty : -1L);
             changed.Parameters.AddWithValue("$to", textKeys ? "z" : 100L);
             changed.Parameters.AddWithValue("$gen", 1L);
             changed.ExecuteNonQuery();
         }
 
-        foreach (var sql in new[] { source.BatchDropReplacedSql, source.BatchEntriesSql, source.BatchSearchSql })
+        foreach (var sql in new[] { source.Statements.BatchDropReplaced, source.Statements.BatchEntries, source.Statements.BatchSearch })
         {
             using var explain = connection.CreateCommand();
             explain.CommandText = "EXPLAIN QUERY PLAN " + sql;
@@ -309,7 +309,7 @@ public sealed class LinkedUnchangedRowsTests
                 new LinkDefinition("item", "id", "name", "weight", Priority: null)));
         using var connection = database.Connect();
         using var explain = connection.CreateCommand();
-        explain.CommandText = "EXPLAIN QUERY PLAN " + source.BatchForgetPendingSql;
+        explain.CommandText = "EXPLAIN QUERY PLAN " + source.Statements.BatchForgetPending;
         explain.Parameters.AddWithValue("$from", textKeys ? string.Empty : -1L);
         explain.Parameters.AddWithValue("$to", textKeys ? "z" : 100L);
         explain.Parameters.AddWithValue("$gen", 1L);
@@ -353,7 +353,7 @@ public sealed class LinkedUnchangedRowsTests
             new IndexDefinition(LuiIndexKind.SingleWord, LinkedSource.SourceName, textKeys ? "string" : "long", GermanTransliteration: true, TokenizerFold.Version,
                 new LinkDefinition("item", "id", "name", "weight", Priority: null)));
         using var connection = database.Connect();
-        foreach (var sql in source.BatchDropUnreached(writtenBeside: 10, size: 10))
+        foreach (var sql in source.Statements.BatchDropUnreached(writtenBeside: 10, size: 10))
         {
             using var explain = connection.CreateCommand();
             explain.CommandText = "EXPLAIN QUERY PLAN " + sql;

@@ -16,6 +16,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Every SQL statement of an index stands in one directory** (#348), inside the library — no statement changes, and
+  no behaviour: the record of the statements and their plans (`StatementRecordTests`) is the same, file by file.
+  - An embedded index has `EmbeddedStatements`, a linked index `LinkedStatements`; what every source has is
+    `SourceStatements`. Each statement stands there complete, under its name, and is built once when the source is
+    built. The code that runs one takes it by its name (`source.Statements.BatchKeep`); before, a statement was put
+    together from parts each time it was asked for, in the class of the source.
+  - The two kinds of key of a linked index share one directory. `LinkedTextSource` overrode 36 members of
+    `LinkedSource`, two families kept alike by hand; it overrides six now, none of them a statement. Where the two
+    kinds differ, both forms stand side by side — in `LinkedStatements`, and for the parts in `LinkedParts`.
+  - A write allocates a little less (an upsert 4,064 bytes instead of 4,600, a change of the weight 3,192 instead of
+    3,344, measured on a small index); a query allocates what it did.
+  - What is not a statement of a source stays where it was: the statements over `lui_meta`, the lease of a sync, the
+    pragmas and the probe of the folding.
+
 - **`LuiCatalog` is divided into three parts** (#351), inside the library — its public surface is the same, member by
   member, and no behaviour changes. Behind it stand `CatalogFile` (the path, the file and its opening),
   `IndexDirectory` (creating, opening and dropping an index, and the handles) and `CatalogMaintenance` (the calls by

@@ -10,8 +10,8 @@ internal static class ContentSources
     /// </summary>
     internal static IReadOnlyList<string> DropStatements(string indexName, string? source) => source switch
     {
-        null or EmbeddedSource.SourceName => EmbeddedSource.Drop(indexName),
-        LinkedSource.SourceName => LinkedSource.Drop(indexName),
+        null or EmbeddedSource.SourceName => EmbeddedStatements.Drop(indexName),
+        LinkedSource.SourceName => LinkedStatements.Drop(indexName),
         var other => throw new InvalidOperationException(
             $"The index '{indexName}' has the content source '{other}', which this version of LUI does not know; it does not "
             + "remove what it does not know."),

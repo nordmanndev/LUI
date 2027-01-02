@@ -28,7 +28,7 @@ internal sealed class WriteStatements(SqliteConnection connection, EmbeddedSourc
     {
         lock (gate)
         {
-            _upsert ??= new Prepared(connection, sql.Upsert, ("$key", SqliteType.Text), ("$text", SqliteType.Text), ("$weight", SqliteType.Integer), ("$priority", SqliteType.Integer), ("$payload", SqliteType.Blob));
+            _upsert ??= new Prepared(connection, sql.Statements.Upsert, ("$key", SqliteType.Text), ("$text", SqliteType.Text), ("$weight", SqliteType.Integer), ("$priority", SqliteType.Integer), ("$payload", SqliteType.Blob));
             _upsert.Set(0, key);
             _upsert.Set(1, text);
             _upsert.Set(2, weight);
@@ -42,7 +42,7 @@ internal sealed class WriteStatements(SqliteConnection connection, EmbeddedSourc
     {
         lock (gate)
         {
-            _updateWeight ??= new Prepared(connection, sql.UpdateWeight, ("$key", SqliteType.Text), ("$weight", SqliteType.Integer));
+            _updateWeight ??= new Prepared(connection, sql.Statements.UpdateWeight, ("$key", SqliteType.Text), ("$weight", SqliteType.Integer));
             _updateWeight.Set(0, key);
             _updateWeight.Set(1, weight);
             return _updateWeight.Run(transaction) > 0;
@@ -53,7 +53,7 @@ internal sealed class WriteStatements(SqliteConnection connection, EmbeddedSourc
     {
         lock (gate)
         {
-            _updatePriority ??= new Prepared(connection, sql.UpdatePriority, ("$key", SqliteType.Text), ("$priority", SqliteType.Integer));
+            _updatePriority ??= new Prepared(connection, sql.Statements.UpdatePriority, ("$key", SqliteType.Text), ("$priority", SqliteType.Integer));
             _updatePriority.Set(0, key);
             _updatePriority.Set(1, priority);
             return _updatePriority.Run(transaction) > 0;
@@ -64,7 +64,7 @@ internal sealed class WriteStatements(SqliteConnection connection, EmbeddedSourc
     {
         lock (gate)
         {
-            _remove ??= new Prepared(connection, sql.Remove, ("$key", SqliteType.Text));
+            _remove ??= new Prepared(connection, sql.Statements.Remove, ("$key", SqliteType.Text));
             _remove.Set(0, key);
             return _remove.Run(transaction) > 0;
         }

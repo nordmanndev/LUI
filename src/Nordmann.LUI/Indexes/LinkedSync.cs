@@ -44,9 +44,6 @@ internal sealed class LinkedSync
     /// <summary>How long a lease is good for without being renewed — a crashed process holds its index for no longer than this.</summary>
     internal static readonly TimeSpan LeaseDuration = TimeSpan.FromSeconds(60);
 
-    /// <summary>FTS5's default for <c>automerge</c>: the merge a batch turns off while it loads is turned on again with it.</summary>
-    private const int DefaultAutomerge = 4;
-
     private static long _runs;
 
     private readonly Database _database;
@@ -458,7 +455,7 @@ internal sealed class LinkedSync
     /// </summary>
     private void CountRowsWithoutAKey(SqliteConnection writer)
     {
-        if (_source.RowsWithoutAKeySql is not { } sql)
+        if (_source.Statements.RowsWithoutAKey is not { } sql)
         {
             return;
         }
@@ -472,7 +469,7 @@ internal sealed class LinkedSync
     {
         // the key that ends the batch, if the table has more rows than the batch — and the one after it, to know that there is a next batch
         LinkedKey? upper = null;
-        using (var end = Command(connection, transaction, _source.ChunkEndSql))
+        using (var end = Command(connection, transaction, _source.Statements.ChunkEnd))
         {
             end.Parameters.AddWithValue("$from", from.Value);
             end.Parameters.AddWithValue("$size", size);
@@ -486,7 +483,7 @@ internal sealed class LinkedSync
 
         var to = upper?.Value ?? _source.EndOfTheKeys;
         long read, withoutText, outOfRange;
-        using (var rows = Command(connection, transaction, _source.BatchRowsSql))
+        using (var rows = Command(connection, transaction, _source.Statements.BatchRows))
         {
             rows.Parameters.AddWithValue("$from", from.Value);
             rows.Parameters.AddWithValue("$to", to);
@@ -497,10 +494,10 @@ internal sealed class LinkedSync
 
         // a batch that read no row still runs: the range can hold the entry that a refresh wrote for a row that is gone now
         // FTS5 does not merge while the batch loads — one merge at the end, in steps — and the setting is back before the commit
-        Execute(connection, transaction, _source.AutomergeSql(0));
+        Execute(connection, transaction, _source.Statements.AutomergeOff);
         long dropped = 0, written = 0;
         var drop = DropUnreached(connection, transaction, size);
-        foreach (var sql in (string[])[.. drop, _source.BatchChangedSql, _source.BatchDropReplacedSql, _source.BatchEntriesSql, _source.BatchKeepSql, _source.BatchSearchSql, _source.BatchForgetPendingSql, _source.BatchClearChangedSql])
+        foreach (var sql in (string[])[.. drop, _source.Statements.BatchChanged, _source.Statements.BatchDropReplaced, _source.Statements.BatchEntries, _source.Statements.BatchKeep, _source.Statements.BatchSearch, _source.Statements.BatchForgetPending, _source.Statements.BatchClearChanged])
         {
             cancellationToken.ThrowIfCancellationRequested();
             using (var statement = Command(connection, transaction, sql))
@@ -518,15 +515,15 @@ internal sealed class LinkedSync
             // what the batch removed and what it writes, for the report (issue #335): the dictionary is rebuilt only when it was more than nothing
             if (drop.Length > 0 && ReferenceEquals(sql, drop[^1]))
             {
-                dropped = Count(connection, transaction, LinkedSource.ChangesSql);
+                dropped = Count(connection, transaction, SourceStatements.Changes);
             }
-            else if (string.Equals(sql, _source.BatchChangedSql, StringComparison.Ordinal))
+            else if (string.Equals(sql, _source.Statements.BatchChanged, StringComparison.Ordinal))
             {
-                written = Count(connection, transaction, _source.BatchChangedCountSql);
+                written = Count(connection, transaction, _source.Statements.BatchChangedCount);
             }
         }
 
-        Execute(connection, transaction, _source.AutomergeSql(DefaultAutomerge));
+        Execute(connection, transaction, _source.Statements.AutomergeOn);
         return new BatchResult(upper, read, withoutText, outOfRange, written, dropped);
     }
 
@@ -536,15 +533,15 @@ internal sealed class LinkedSync
     /// </summary>
     private string[] DropUnreached(SqliteConnection connection, SqliteTransaction transaction, int size)
     {
-        if (_source.WrittenBesideTheSyncSql is not { } sql)
+        if (_source.Statements.WrittenBesideTheSync is not { } sql)
         {
-            return _source.BatchDropUnreached(size, size);
+            return _source.Statements.BatchDropUnreached(size, size);
         }
 
         using var count = Command(connection, transaction, sql);
         count.Parameters.AddWithValue("$gen", _generation);
         count.Parameters.AddWithValue("$size", size);
-        return _source.BatchDropUnreached((long)count.ExecuteScalar()!, size);
+        return _source.Statements.BatchDropUnreached((long)count.ExecuteScalar()!, size);
     }
 
     // ---- the removal ------------------------------------------------------------------------------------------------
@@ -579,9 +576,9 @@ internal sealed class LinkedSync
         // a delete writes into the search index, and with FTS5's own merge on, the commit of the batch can merge the segments of the whole
         // index in this one transaction: it is off while the sync runs — the removal included — and back on before the commit; the merge is
         // the business of the steps at the end
-        Execute(connection, transaction, _source.AutomergeSql(0));
+        Execute(connection, transaction, _source.Statements.AutomergeOff);
         var stale = new List<long>(Math.Min(size, 10_000));
-        using (var select = Command(connection, transaction, _source.StaleEntriesSql))
+        using (var select = Command(connection, transaction, _source.Statements.StaleEntries))
         {
             select.Parameters.AddWithValue("$gen", _generation);
             select.Parameters.AddWithValue("$n", size);
@@ -592,7 +589,7 @@ internal sealed class LinkedSync
             }
         }
 
-        using var remove = Command(connection, transaction, _source.RemoveStaleSql);
+        using var remove = Command(connection, transaction, _source.Statements.RemoveStale);
         var id = remove.Parameters.Add("$id", SqliteType.Integer);
         foreach (var key in stale)
         {
@@ -601,7 +598,7 @@ internal sealed class LinkedSync
             remove.ExecuteNonQuery();
         }
 
-        Execute(connection, transaction, _source.AutomergeSql(DefaultAutomerge));
+        Execute(connection, transaction, _source.Statements.AutomergeOn);
         return stale.Count;
     }
 
@@ -623,7 +620,7 @@ internal sealed class LinkedSync
     /// </summary>
     private void Merge(SqliteConnection writer, LuiSyncOptions options, CancellationToken cancellationToken)
     {
-        var steps = new MergeSteps(_source.FtsTable, _database.Seams.MergePages ?? DefaultMergePages);
+        var steps = new MergeSteps(_source.Statements, _database.Seams.MergePages ?? DefaultMergePages);
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -653,7 +650,7 @@ internal sealed class LinkedSync
     private void Complete(SqliteConnection connection, SqliteTransaction transaction)
     {
         IndexStore.MarkSynced(connection, transaction, _name);
-        using (var count = Command(connection, transaction, _source.CountSql))
+        using (var count = Command(connection, transaction, _source.Statements.Count))
         {
             _indexed = (long)count.ExecuteScalar()!;
         }

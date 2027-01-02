@@ -98,17 +98,17 @@ expect_caught "the-old-generation-is-removed-before-the-batches-are-done" "${INT
 # The removal takes the current generation with the old ones (issue #271, ADR-0077): everything the batches wrote is removed again.
 expect_caught "the-removal-takes-the-current-generation-too" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedSyncBatchTests.After_the_sync_the_index_holds_exactly_the_rows_of_the_table" \
-  "sed -i 's/WHERE sync_generation > -\$gen AND sync_generation < \$gen ORDER BY/WHERE sync_generation > -\$gen AND sync_generation <= \$gen ORDER BY/' src/Nordmann.LUI/Schema/LinkedSource.cs"
+  "sed -i 's/WHERE sync_generation > -\$gen AND sync_generation < \$gen ORDER BY/WHERE sync_generation > -\$gen AND sync_generation <= \$gen ORDER BY/' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 # A batch does not set FTS5's automerge back (issue #271, ADR-0077, ADR-0016): the index would not merge on its own after the sync.
 expect_caught "a-batch-leaves-the-automerge-off" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedSyncMergeTests.The_automatic_merge_of_FTS5_is_back_on_after_every_batch_and_every_step_of_the_removal" \
-  "sed -i '0,/        Execute(connection, transaction, _source.AutomergeSql(DefaultAutomerge));/{//d}' src/Nordmann.LUI/Indexes/LinkedSync.cs"
+  "sed -i '0,/        Execute(connection, transaction, _source.Statements.AutomergeOn);/{//d}' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # A step of the removal does not set automerge back (issue #271, ADR-0077).
 expect_caught "a-removal-step-leaves-the-automerge-off" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedSyncMergeTests.The_automatic_merge_of_FTS5_is_back_on_after_every_batch_and_every_step_of_the_removal" \
-  "perl -0pi -e 's|        Execute\\(connection, transaction, _source.AutomergeSql\\(DefaultAutomerge\\)\\);\\n        return stale.Count;|        return stale.Count;|' src/Nordmann.LUI/Indexes/LinkedSync.cs"
+  "perl -0pi -e 's|        Execute\\(connection, transaction, _source.Statements.AutomergeOn\\);\\n        return stale.Count;|        return stale.Count;|' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # A batch is not guarded (issue #271, ADR-0075, ADR-0077): the index that another process created again between two batches would be written with the old definition's statements.
 expect_caught "a-batch-of-the-sync-is-not-guarded" "${INTEGRATION_PROJECT}" \
@@ -123,7 +123,7 @@ expect_caught "the-merge-stops-after-one-step" "${INTEGRATION_PROJECT}" \
 # A single refresh writes generation 0 (issue #271, ADR-0077): the row that a refresh wrote beside a sync is removed with the old generation at its end.
 expect_caught "a-refresh-writes-the-wrong-generation" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedSyncBatchTests.A_row_that_a_refresh_wrote_beside_the_sync_stays_when_the_old_generation_is_removed" \
-  "sed -i 's|substr({Prefix}, 1, 2), {CurrentGeneration}, \$hash \"|substr({Prefix}, 1, 2), 0, \$hash \"|' src/Nordmann.LUI/Schema/LinkedSource.cs"
+  "sed -i 's|substr({p.Prefix}, 1, 2), {p.CurrentGeneration}, \$hash \"|substr({p.Prefix}, 1, 2), 0, \$hash \"|' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 # The lease reads the system clock and not the one of the catalog (issue #271, ADR-0077): a test — and an application that fakes its time — cannot say when a lease expires.
 expect_caught "the-lease-ignores-the-clock-of-the-catalog" "${INTEGRATION_PROJECT}" \
@@ -133,51 +133,51 @@ expect_caught "the-lease-ignores-the-clock-of-the-catalog" "${INTEGRATION_PROJEC
 # The keys a batch brought in step stay in the outbox (issue #271, ADR-0077): ApplyPending would do the work of the sync again.
 expect_caught "a-batch-leaves-its-keys-in-the-outbox" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedTriggerTests.A_refresh_and_a_sync_take_their_rows_out_of_the_outbox" \
-  "sed -i 's/, _source.BatchForgetPendingSql//' src/Nordmann.LUI/Indexes/LinkedSync.cs"
+  "sed -i 's/, _source.Statements.BatchForgetPending//' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # The statement that takes the keys of a batch out of the outbox goes through the index on the generation again
 # (issue #321): with text keys that index holds no key, so every batch reads every entry the sync reached so far.
 expect_caught "the-outbox-step-of-text-keys-reads-every-entry-of-the-generation" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedUnchangedRowsTests.The_statement_that_takes_the_keys_of_a_batch_out_of_the_outbox_reads_only_the_entries_of_its_range" \
-  "sed -i 's/AND EXISTS (SELECT 1 FROM {EntryTable} s WHERE s.key = {PendingTable}.key AND +s.sync_generation = \$gen);\";/AND key IN (SELECT key FROM {EntryTable} WHERE {EntriesOfTheBatch(\"key\")} AND sync_generation = \$gen);\";/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+  "sed -i 's/AND EXISTS (SELECT 1 FROM {p.Entries} s WHERE s.key = {p.Pending}.key AND +s.sync_generation = \$gen);\"/AND key IN (SELECT key FROM {p.Entries} WHERE {LinkedParts.OfTheBatch(\"key\")} AND sync_generation = \$gen);\"/' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 # The statements with which a batch of text keys drops what very many refreshes wrote beside the sync go through the index on
 # the generation (issue #430): every batch reads every entry written beside the sync.
 expect_caught "the-drop-of-a-batch-of-text-keys-by-the-key-goes-through-the-generation" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedUnchangedRowsTests.The_statements_that_drop_what_a_refresh_wrote_beside_the_sync_read_only_the_entries_of_the_range_of_their_batch" \
-  "sed -i 's/AND +s.sync_generation = -\$gen \"/AND s.sync_generation = -\$gen \"/; s/AND +sync_generation = -\$gen \"/AND sync_generation = -\$gen \"/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+  "sed -i 's/AND +s.sync_generation = -\$gen \"/AND s.sync_generation = -\$gen \"/; s/AND +sync_generation = -\$gen \"/AND sync_generation = -\$gen \"/' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 # A batch of text keys never takes the statements that read its range by the key (issue #430).
 expect_caught "a-batch-of-text-keys-always-drops-by-the-generation" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedTextKeyBesideSyncTests.A_batch_drops_what_a_refresh_wrote_beside_the_sync_with_the_statements_that_read_fewer_entries" \
-  "sed -i 's/        : writtenBeside < size ? \[BatchDropUnreachedFtsSql/        : writtenBeside < long.MaxValue ? [BatchDropUnreachedFtsSql/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+  "sed -i 's/        : writtenBeside < size ? \[BatchDropUnreachedFts,/        : writtenBeside < long.MaxValue ? [BatchDropUnreachedFts,/' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 # A batch of text keys takes the statements that read its range by the key beside a single refresh (issue #430): some ten
 # thousand entries are read for one.
 expect_caught "a-batch-of-text-keys-always-drops-by-the-key" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedTextKeyBesideSyncTests.A_batch_drops_what_a_refresh_wrote_beside_the_sync_with_the_statements_that_read_fewer_entries" \
-  "sed -i 's/        : writtenBeside < size ? \[BatchDropUnreachedFtsSql/        : writtenBeside < 0 ? [BatchDropUnreachedFtsSql/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+  "sed -i 's/        : writtenBeside < size ? \[BatchDropUnreachedFts,/        : writtenBeside < 0 ? [BatchDropUnreachedFts,/' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 # A batch of text keys runs its two statements although no entry was written beside the sync (issue #430).
 expect_caught "a-batch-of-text-keys-drops-although-nothing-was-written-beside-the-sync" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedTextKeyBesideSyncTests.A_batch_drops_what_a_refresh_wrote_beside_the_sync_with_the_statements_that_read_fewer_entries" \
-  "sed -i 's/        writtenBeside == 0 ? \[\]/        writtenBeside < 0 ? []/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+  "sed -i 's/        : writtenBeside == 0 ? \[\]/        : writtenBeside < 0 ? []/' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 # Beside very many refreshes a batch of text keys drops nothing (issue #430): the entry of a row that is gone stays.
 expect_caught "a-batch-of-text-keys-drops-nothing-beside-many-refreshes" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedTextKeyBesideSyncTests.A_batch_drops_what_a_refresh_wrote_beside_the_sync_with_the_statements_that_read_fewer_entries" \
-  "sed -i 's/        : \[BatchDropUnreachedFtsByKeySql, BatchDropUnreachedEntriesByKeySql\];/        : [];/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+  "sed -i 's/        : \[BatchDropUnreachedFtsByKey!, BatchDropUnreachedEntriesByKey!\];/        : [];/' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 # The count of the entries written beside the sync counts every entry (issue #430): a batch takes the statements by the key
 # although nothing was refreshed.
 expect_caught "the-count-of-the-entries-written-beside-the-sync-counts-every-entry" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedTextKeyBesideSyncTests.A_batch_drops_what_a_refresh_wrote_beside_the_sync_with_the_statements_that_read_fewer_entries" \
-  "sed -i 's/(SELECT 1 FROM {EntryTable} WHERE sync_generation = -\$gen LIMIT \$size);/(SELECT 1 FROM {EntryTable} WHERE sync_generation <> -\$gen LIMIT \$size);/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+  "sed -i 's/(SELECT 1 FROM {p.Entries} WHERE sync_generation = -\$gen LIMIT \$size);/(SELECT 1 FROM {p.Entries} WHERE sync_generation <> -\$gen LIMIT \$size);/' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 # The generation column has no index (issue #271, ADR-0077): every step of the removal would read the whole table of the index.
 expect_caught "the-generation-column-has-no-index" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedSyncBatchTests.The_table_of_LUI_has_a_generation_column_that_cannot_be_null_and_an_index_on_it" \
-  "sed -i '/CREATE INDEX {EntryTable}_sync_generation ON {EntryTable}(sync_generation);/d' src/Nordmann.LUI/Schema/LinkedSource.cs"
+  "sed -i '/CREATE INDEX {p.Entries}_sync_generation ON {p.Entries}(sync_generation);/d' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 # The linked sync clears the table before it fills it (issue #271, ADR-0077): a search during the sync would see an empty index.
 expect_caught "the-linked-sync-clears-the-index-first" "${INTEGRATION_PROJECT}" \
@@ -188,12 +188,12 @@ expect_caught "the-linked-sync-clears-the-index-first" "${INTEGRATION_PROJECT}" 
 # index, and the removal at the end leaves it too.
 expect_caught "a-batch-keeps-the-entry-of-a-row-that-is-gone" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedSyncBatchTests.A_row_that_a_refresh_wrote_beside_the_sync_and_that_is_deleted_before_its_batch_is_gone_after_the_sync" \
-  "sed -i 's/(string\\[\\])\\[.. drop, _source.BatchChangedSql,/(string[])[_source.BatchChangedSql,/' src/Nordmann.LUI/Indexes/LinkedSync.cs"
+  "sed -i 's/(string\\[\\])\\[.. drop, _source.Statements.BatchChanged,/(string[])[_source.Statements.BatchChanged,/' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # The removal takes the entries that a refresh wrote beside the sync (issue #271, ADR-0077): a row refreshed in a range that is done would go with the old generation.
 expect_caught "the-removal-takes-the-entries-a-refresh-wrote" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedSyncBatchTests.A_row_that_a_refresh_wrote_beside_the_sync_stays_when_the_old_generation_is_removed" \
-  "sed -i 's/WHERE sync_generation > -\$gen AND sync_generation < \$gen ORDER BY/WHERE sync_generation < \$gen ORDER BY/' src/Nordmann.LUI/Schema/LinkedSource.cs"
+  "sed -i 's/WHERE sync_generation > -\$gen AND sync_generation < \$gen ORDER BY/WHERE sync_generation < \$gen ORDER BY/' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 # The sync does not give the write-ahead log back before a transaction (issue #271, review of pull request 291, B2): with another writer committing between the batches the log
 # is not started over and grows to the size of the whole index.
@@ -238,12 +238,12 @@ expect_caught "longest-lock-counts-the-wait-for-the-lock" "${INTEGRATION_PROJECT
 # A refresh removes the entry and writes it again: the row would take a new document id with every refresh, and the ids of an index are finite.
 expect_caught "a-refresh-of-a-text-key-takes-a-new-document-id" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedTextKeyTests.A_refresh_follows_an_insert_an_update_and_a_delete_and_keeps_the_document_id" \
-  "sed -i 's/WHERE key = {id} AND NOT EXISTS (SELECT 1 FROM {ContentTable} h WHERE {Key} = {id} AND {Indexable}); \"/WHERE key = {id}; \"/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+  "sed -i 's/WHERE key = \$id AND NOT EXISTS (SELECT 1 FROM {p.Content} h WHERE {p.Key} = \$id AND {p.Indexable}); \"/WHERE key = \$id; \"/' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 # A trigger notes a row that has no key: nothing takes the note out of the outbox again.
 expect_caught "a-trigger-notes-a-row-without-a-key" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedTextKeyTests.The_triggers_note_the_text_keys_and_the_outbox_brings_them_in" \
-  "sed -i \"s/SELECT {id} WHERE typeof({id}) = 'text' AND {id} COLLATE BINARY <> '';/SELECT {id};/\" src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+  "sed -i \"s/SELECT {id} WHERE typeof({id}) = 'text' AND {id} COLLATE BINARY <> '';/SELECT {id};/\" src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 # The last batch of a sync ends at a text instead of after every text: the keys behind it would never be indexed.
 expect_caught "the-last-batch-of-text-keys-ends-at-a-text" "${INTEGRATION_PROJECT}" \
@@ -258,40 +258,40 @@ expect_caught "a-text-key-with-another-collation-is-linked" "${INTEGRATION_PROJE
 # The rows whose key is a blob are not counted: the report of a sync would hide rows that were left out.
 expect_caught "a-row-with-a-blob-as-key-is-not-counted" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedTextKeyTests.A_row_without_a_key_is_left_out_and_counted" \
-  "sed -i \"s/{Key} >= x'' AND {HasText});\\\"/{Key} >= x'' AND 0);\\\"/\" src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+  "sed -i \"s/{p.Key} >= x'' AND {p.HasText});\\\"/{p.Key} >= x'' AND 0);\\\"/\" src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 # The text source compares the key with the collation of the column (review of pull request 309): a column that says NOCASE under a binary primary
 # key would lose rows in the batches of a sync and join two rows to one entry.
 expect_caught "a-text-key-is-compared-with-the-collation-of-its-column" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedTextKeyTests.A_key_column_with_another_collation_than_its_primary_key_is_compared_binary" \
-  "sed -i 's/private string Key => \$\"{_key} COLLATE BINARY\";/private string Key => _key;/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+  "sed -i 's/        Key = textKeys ? \$\"{key} COLLATE BINARY\" : key;/        Key = key;/' src/Nordmann.LUI/Schema/LinkedParts.cs"
 
 # ApplyPending forgets the text keys one by one (review of pull request 309, round 2): the note of a key that the reader changed stays, and an outbox
 # with a batch of them is applied for ever.
 expect_caught "a-key-of-no-text-stays-in-the-outbox" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedTextKeyTests.A_key_of_bytes_that_are_no_text_leaves_the_outbox" \
-  "sed -i 's/if (_source.ForgetPendingBatchSql is { } forgetTheBatch)/if (_source.ForgetPendingBatchSql is { Length: 0 } forgetTheBatch)/' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
+  "sed -i 's/if (_source.Statements.ForgetPendingBatch is { } forgetTheBatch)/if (_source.Statements.ForgetPendingBatch is { Length: 0 } forgetTheBatch)/' src/Nordmann.LUI/Indexes/LinkedIndex.cs"
 
 # A trigger compares the key with the collation of its column (review of pull request 309, round 2): a key that RTRIM takes for empty leaves no note.
 expect_caught "a-trigger-compares-the-key-with-the-collation-of-its-column" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedTextKeyTests.The_triggers_note_a_key_that_the_collation_of_its_column_takes_for_empty" \
-  "sed -i \"s/AND {id} COLLATE BINARY <> '';/AND {id} <> '';/\" src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+  "sed -i \"s/AND {id} COLLATE BINARY <> '';/AND {id} <> '';/\" src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 # The batch that leaves the outbox is the whole outbox (review of pull request 309, round 3): the notes behind the first thousand are gone and their rows
 # are never brought in.
 expect_caught "a-batch-of-text-keys-empties-the-whole-outbox" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedTextKeyTests.An_outbox_of_more_keys_than_a_batch_is_applied_whole" \
-  "sed -i 's/WHERE key IN (SELECT key FROM {PendingTable} ORDER BY key LIMIT \$n);/WHERE key IN (SELECT key FROM {PendingTable} WHERE \$n > 0);/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+  "sed -i 's/WHERE key IN (SELECT key FROM {p.Pending} ORDER BY key LIMIT \$n);/WHERE key IN (SELECT key FROM {p.Pending} WHERE \$n > 0);/' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 # A batch of text keys leaves the entries a refresh wrote ahead of it (issue #267, step 3): a row that is gone before its batch stays in the index.
 expect_caught "a-batch-of-text-keys-keeps-what-a-refresh-wrote-ahead-of-it" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedTextKeyBesideSyncTests.A_row_that_a_refresh_wrote_in_a_range_still_to_come_and_that_is_gone_before_its_batch_is_gone_after_the_sync" \
-  "sed -i 's/WHERE {Key} = {EntryTable}.key AND {Indexable});/WHERE {Key} = {EntryTable}.key AND {Indexable}) AND 0;/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+  "sed -i 's/WHERE {p.Key} = {p.Entries}.key AND {p.Indexable});/WHERE {p.Key} = {p.Entries}.key AND {p.Indexable}) AND 0;/; s/WHERE {p.Key} = {p.Entries}.{p.EntryKey} AND {p.Indexable});/WHERE {p.Key} = {p.Entries}.{p.EntryKey} AND {p.Indexable}) AND 0;/' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 # A batch of text keys forgets every note of its range (issue #267, step 3): the note of a row the batch did not write — deleted beside the sync — is lost.
 expect_caught "a-batch-of-text-keys-forgets-every-note-of-its-range" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedTextKeyBesideSyncTests.A_row_that_ApplyPending_wrote_in_a_range_still_to_come_and_that_is_deleted_before_its_batch_keeps_the_note_of_its_delete" \
-  "sed -i 's/AND EXISTS (SELECT 1 FROM {EntryTable} s WHERE s.key = {PendingTable}.key AND +s.sync_generation = \$gen)/AND 1/' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+  "sed -i 's/AND EXISTS (SELECT 1 FROM {p.Entries} s WHERE s.key = {p.Pending}.key AND +s.sync_generation = \$gen)/AND 1/' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 # Create reads the table before the stored definition (review of pull request 309): another key type under the same name is a complaint about the table.
 expect_caught "create-checks-the-table-before-the-stored-definition" "${INTEGRATION_PROJECT}" \
@@ -304,7 +304,7 @@ expect_caught "create-checks-the-table-before-the-stored-definition" "${INTEGRAT
 # test of FTS5 and the test of the two levels at the level of the sync each catch it on its own.
 expect_caught "the-merge-of-a-sync-leaves-several-segments" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedMergeStepTests.One_negative_step_and_positive_steps_after_it_go_on_where_FTS5s_own_measure_stops_down_to_one_segment|FullyQualifiedName~LinkedSyncMergeTests.A_sync_that_writes_one_segment_beside_a_merged_index_merges_the_two_levels_into_one" \
-  "sed -i \"s/VALUES ('merge', -\\\$pages);/VALUES ('merge', \\\$pages);/\" src/Nordmann.LUI/Schema/LinkedSource.cs"
+  "sed -i \"s/VALUES ('merge', -\\\$pages);/VALUES ('merge', \\\$pages);/\" src/Nordmann.LUI/Schema/SourceStatements.cs"
 
 # Every step of the merge is negative (issue #298, reviews of #315): a segment that a refresh commits between two steps starts the merge over, and
 # an application that writes more often than the merge needs steps keeps the sync from ever ending.
@@ -316,43 +316,43 @@ expect_caught "every-step-of-the-merge-is-negative" "${INTEGRATION_PROJECT}" \
 # in progress is taken first, found too small, and a step says nothing is left with the merge unfinished — the sync ends with five segments.
 expect_caught "the-merge-keeps-a-usermerge-of-four" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedSyncMergeTests.A_merge_that_a_refresh_leaves_fewer_segments_beside_than_it_merges_is_gone_on_with_to_its_end" \
-  "sed -i '/^            Execute(connection, transaction, LinkedSource.UserMergeSql(ftsTable));\$/d' src/Nordmann.LUI/Indexes/MergeSteps.cs"
+  "sed -i '/^            Execute(connection, transaction, statements.UserMerge);\$/d' src/Nordmann.LUI/Indexes/MergeSteps.cs"
 
 # A sync takes a row whose text changed for an unchanged one (issue #298, ADR-0081): the prefix keys and the weight stay, only the fingerprint of the
 # text tells the change — without it the search entry of the old text stays, whole-number keys and text keys alike.
 expect_caught "a-sync-takes-a-changed-text-for-an-unchanged-one" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedUnchangedRowsTests.A_text_that_changed_behind_its_first_two_letters_is_written_again" \
-  "sed -i 's| OR s.text_hash IS NOT {TextHash.Of(_text)});\";|);\";|' src/Nordmann.LUI/Schema/LinkedSource.cs"
+  "sed -i 's| OR s.text_hash IS NOT {p.TextHash});\";|);\";|' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 expect_caught "a-sync-of-text-keys-takes-a-changed-text-for-an-unchanged-one" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedUnchangedRowsTests.A_text_that_changed_behind_its_first_two_letters_is_written_again" \
-  "sed -i 's| OR s.text_hash IS NOT {TextHash.Of(_text)});\";|);\";|' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+  "sed -i 's| OR s.text_hash IS NOT {p.TextHash});\";|);\";|' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 # A sync takes a row whose weight alone changed for an unchanged one (issue #298, ADR-0081): the packed rowid of its search entry keeps the old weight,
 # and the ranking with it.
 expect_caught "a-sync-takes-a-new-weight-for-an-unchanged-row" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedUnchangedRowsTests.A_row_whose_weight_alone_changed_is_written_again" \
-  "sed -i 's| OR s.fts_rowid IS NOT {RowIdValue} OR | OR |' src/Nordmann.LUI/Schema/LinkedSource.cs"
+  "sed -i 's| OR {p.RankChanged} OR | OR |' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 expect_caught "a-sync-of-text-keys-takes-a-new-weight-for-an-unchanged-row" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedUnchangedRowsTests.A_row_whose_weight_alone_changed_is_written_again" \
-  "sed -i 's| OR s.sort_rank IS NOT {RankValue} OR | OR |' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+  "sed -i 's| OR {p.RankChanged} OR | OR |' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 # A sync writes every row again (issue #298, ADR-0081): the second sync of an unchanged table of a million rows took 31 s instead of 5.5 s — a delete and
 # an insert in the search index for every row.
 expect_caught "a-sync-writes-every-row-again" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedUnchangedRowsTests.A_sync_of_a_table_that_did_not_change_leaves_the_search_index_as_it_was" \
-  "sed -i 's|AND (s.doc_id IS NULL OR |AND (1 OR |' src/Nordmann.LUI/Schema/LinkedSource.cs"
+  "sed -i 's|AND (s.{p.EntryKey} IS NULL OR |AND (1 OR |' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 expect_caught "a-sync-of-text-keys-writes-every-row-again" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedUnchangedRowsTests.A_sync_of_a_table_that_did_not_change_leaves_the_search_index_as_it_was" \
-  "sed -i 's|AND (s.key IS NULL OR |AND (1 OR |' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+  "sed -i 's|AND (s.{p.EntryKey} IS NULL OR |AND (1 OR |' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 # A batch does not mark the entries of its unchanged rows (issue #298, ADR-0081): they keep an old generation, and the removal at the end of the sync
 # takes them out of the index.
 expect_caught "a-batch-does-not-keep-its-unchanged-rows" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedUnchangedRowsTests.A_sync_of_a_table_that_did_not_change_leaves_the_search_index_as_it_was" \
-  "sed -i 's|_source.BatchKeepSql, ||' src/Nordmann.LUI/Indexes/LinkedSync.cs"
+  "sed -i 's|_source.Statements.BatchKeep, ||' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # A refresh takes the fingerprint of the text as .NET reads it (issue #298, ADR-0081): a text whose bytes are no valid UTF-8 comes back changed, its
 # fingerprint is not the one the sync takes from the bytes, and the next sync writes the row again.
@@ -364,16 +364,16 @@ expect_caught "a-refresh-takes-the-fingerprint-of-the-text-as-dotnet-reads-it" "
 # entry of the index and looked each one up among the changed rows — 2.4 s per sync of a million rows for each of two statements, with no row changed.
 expect_caught "the-statements-of-the-changed-rows-start-from-the-whole-table" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedUnchangedRowsTests.The_statements_of_the_changed_rows_start_from_the_changed_rows_and_not_from_the_whole_table" \
-  "sed -i 's|c CROSS JOIN|c JOIN|g' src/Nordmann.LUI/Schema/LinkedSource.cs"
+  "sed -i 's|c CROSS JOIN|c JOIN|g' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 expect_caught "the-statements-of-the-changed-keys-start-from-the-whole-table" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedUnchangedRowsTests.The_statements_of_the_changed_rows_start_from_the_changed_rows_and_not_from_the_whole_table" \
-  "sed -i 's|c CROSS JOIN|c JOIN|g' src/Nordmann.LUI/Schema/LinkedTextSource.cs"
+  "sed -i 's|c CROSS JOIN|c JOIN|g' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 # The unique index on fts_rowid comes back in a linked index with whole-number keys (issue #331, ADR-0082).
 expect_caught "a-linked-index-keeps-a-unique-constraint-on-the-packed-rowid" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~LinkedDefinitionTests" \
-  "sed -i 's|            fts_rowid       INTEGER NOT NULL,|            fts_rowid       INTEGER NOT NULL UNIQUE,|' src/Nordmann.LUI/Schema/LinkedSource.cs"
+  "sed -i 's|fts_rowid       INTEGER NOT NULL,|fts_rowid       INTEGER NOT NULL UNIQUE,|' src/Nordmann.LUI/Schema/LinkedStatements.cs"
 
 # A sync rebuilds a built typo dictionary after every run again (issue #335, ADR-0083): 5.4 s that change nothing after an unchanged sync.
 expect_caught "a-sync-that-changed-nothing-rebuilds-the-typo-dictionary" "${INTEGRATION_PROJECT}" \
@@ -393,7 +393,7 @@ expect_caught "a-sync-after-one-that-ended-half-way-leaves-the-typo-dictionary-b
 # The batches count no written row: the report says 0 and no changed text reaches the dictionary.
 expect_caught "a-sync-reports-no-written-row" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~Linked.LinkedSync&FullyQualifiedName!~Linked.LinkedSyncTests" \
-  "sed -i 's#written = Count(connection, transaction, _source.BatchChangedCountSql);#written = 0;#' src/Nordmann.LUI/Indexes/LinkedSync.cs"
+  "sed -i 's#written = Count(connection, transaction, _source.Statements.BatchChangedCount);#written = 0;#' src/Nordmann.LUI/Indexes/LinkedSync.cs"
 
 # The entries a batch dropped are not counted: the report says 0 for a refresh beside the sync whose row is gone.
 expect_caught "a-sync-does-not-count-the-entries-a-batch-dropped" "${INTEGRATION_PROJECT}" \

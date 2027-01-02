@@ -81,11 +81,11 @@ public sealed class WeightOnlyCandidateTests
         foreach (var kind in new[] { LuiIndexKind.SingleWord, LuiIndexKind.MultiWord })
         {
             var embedded = new EmbeddedSource("words", new IndexDefinition(kind, EmbeddedSource.SourceName, "long", GermanTransliteration: true, TokenizerFold.Version));
-            var sql = embedded.CandidateRowsSql.ShouldNotBeNull();
+            var sql = embedded.Statements.CandidateRows.ShouldNotBeNull();
             sql.ShouldNotContain("text", Case.Insensitive, "it reads the rowid and nothing else");
             sql.ShouldNotContain(embedded.ContentTable, Case.Insensitive, "and the search index alone: no row of the content table is looked up");
             sql.ShouldContain("ORDER BY rowid LIMIT $n", Case.Sensitive, "in the order of the rank, up to the budget");
-            embedded.CandidateSql.ShouldContain("c.text", Case.Sensitive, "the statement of every other query is unchanged");
+            embedded.Statements.Candidate.ShouldContain("c.text", Case.Sensitive, "the statement of every other query is unchanged");
         }
 
         // a linked index checks every candidate against its text as it is now: it has no statement without it
@@ -94,7 +94,7 @@ public sealed class WeightOnlyCandidateTests
             LinkedSource.For(
                 "items",
                 new IndexDefinition(LuiIndexKind.SingleWord, LinkedSource.SourceName, keyType, GermanTransliteration: true, TokenizerFold.Version,
-                    new LinkDefinition("item", "id", "name", "weight", Priority: null))).CandidateRowsSql.ShouldBeNull();
+                    new LinkDefinition("item", "id", "name", "weight", Priority: null))).Statements.CandidateRows.ShouldBeNull();
         }
     }
 
@@ -107,7 +107,7 @@ public sealed class WeightOnlyCandidateTests
         var source = new EmbeddedSource("cakes", new IndexDefinition(LuiIndexKind.SingleWord, EmbeddedSource.SourceName, "long", GermanTransliteration: true, TokenizerFold.Version));
         using var connection = database.Connect();
         using var explain = connection.CreateCommand();
-        explain.CommandText = "EXPLAIN QUERY PLAN " + source.CandidateRowsSql;
+        explain.CommandText = "EXPLAIN QUERY PLAN " + source.Statements.CandidateRows;
         explain.Parameters.AddWithValue("$expr", "search_text : \"kuc\"");
         explain.Parameters.AddWithValue("$n", 21);
         var plan = new List<string>();

@@ -19,9 +19,9 @@ public sealed class PrefixPathTests
     [Fact]
     public void The_candidate_statement_of_the_prefix_path_of_an_embedded_index_reads_no_text()
     {
-        foreach (var length in new[] { 1, 2 })
+        var statements = Source(LuiIndexKind.SingleWord).Statements;
+        foreach (var sql in new[] { statements.Prefix1, statements.Prefix2 })
         {
-            var sql = Source(LuiIndexKind.SingleWord).PrefixSql(length);
 
             Regex.IsMatch(sql, @"SELECT[^;]*\btext\b[^;]*\bFROM\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1))
                 .ShouldBeFalse($"the prefix path reads the rowid and nothing else: {sql}");
@@ -31,8 +31,8 @@ public sealed class PrefixPathTests
     [Fact]
     public void The_candidate_statement_of_the_search_index_still_reads_the_text()
     {
-        Source(LuiIndexKind.SingleWord).CandidateSql.ShouldContain("c.text", customMessage: "the FTS5 path is unchanged");
-        Source(LuiIndexKind.MultiWord).CandidateSql.ShouldContain("c.text");
+        Source(LuiIndexKind.SingleWord).Statements.Candidate.ShouldContain("c.text", customMessage: "the FTS5 path is unchanged");
+        Source(LuiIndexKind.MultiWord).Statements.Candidate.ShouldContain("c.text");
     }
 
     [Theory]

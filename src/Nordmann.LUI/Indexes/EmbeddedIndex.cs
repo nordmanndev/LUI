@@ -55,7 +55,7 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
         _source = source;
         Name = source.IndexName;
         Kind = source.Rules.Kind;
-        _typos = typoDictionaries.For(Name, source.Normalization, () => TypoSource.Read(database, source.TextsSql), typoDistance, source.Definition.ToJson(), source.Definition.Reach);
+        _typos = typoDictionaries.For(Name, source.Normalization, () => TypoSource.Read(database, source.Statements.Texts), typoDistance, source.Definition.ToJson(), source.Definition.Reach);
         _runner = new QueryRunner(
             database, source, hitPayload ?? new SerializedPayload(Name, payload), similarity, _typos, typoDistance, guard);
         _sync = new EmbeddedSync(database, source, PayloadBytes, _typos, guard);
@@ -424,7 +424,7 @@ internal sealed class EmbeddedIndex : IMaintainedIndex
         // the check and the count in one snapshot: the index that was created again in between is not the one that is counted
         using var snapshot = _guard is null ? null : connection.BeginTransaction(deferred: true);
         _guard?.Check(connection, snapshot);
-        using var command = Sql.Command(connection, snapshot, _source.CountSql);
+        using var command = Sql.Command(connection, snapshot, _source.Statements.Count);
         return (long)command.ExecuteScalar()!;
     }
 

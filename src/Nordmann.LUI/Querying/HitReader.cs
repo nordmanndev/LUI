@@ -170,7 +170,7 @@ internal sealed class HitReader(ContentSource source, PayloadReader payload)
             return sql;
         }
 
-        sql = source.HitsWithTextSql(string.Join(',', Enumerable.Range(0, count).Select(ParameterName)), payload.Columns);
+        sql = source.Statements.HitsWithText(string.Join(',', Enumerable.Range(0, count).Select(ParameterName)), payload.Columns);
         _hitsWithTextSql[count] = sql;
         return sql;
     }
@@ -185,7 +185,7 @@ internal sealed class HitReader(ContentSource source, PayloadReader payload)
             return sql;
         }
 
-        sql = source.HitsSql(string.Join(',', Enumerable.Range(0, count).Select(ParameterName)), payload.Columns);
+        sql = source.Statements.Hits(string.Join(',', Enumerable.Range(0, count).Select(ParameterName)), payload.Columns);
         _hitsSql[count] = sql;
         return sql;
     }

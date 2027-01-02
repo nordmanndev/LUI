@@ -32,10 +32,10 @@ internal sealed class CandidateReader
         _rules = source.Rules;
         _verify = source.TextCanChangeUnderTheIndex;
         _prefixReadsText = source.PrefixReadsText;
-        _prefix1Sql = source.PrefixSql(1);
-        _prefix2Sql = source.PrefixSql(2);
-        _candidatesSql = source.CandidateSql;
-        _candidateRowsSql = source.CandidateRowsSql;
+        _prefix1Sql = source.Statements.Prefix1;
+        _prefix2Sql = source.Statements.Prefix2;
+        _candidatesSql = source.Statements.Candidate;
+        _candidateRowsSql = source.Statements.CandidateRows;
     }
 
     /// <summary>
