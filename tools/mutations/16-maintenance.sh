@@ -126,3 +126,9 @@ expect_caught "a-row-of-an-unknown-source-is-dropped-by-a-guess" "${INTEGRATION_
 expect_caught "the-warm-up-of-all-reads-every-definition-first" "${INTEGRATION_PROJECT}" \
   "FullyQualifiedName~MaintenanceByNameTests.The_warm_up_of_all_builds_the_indexes_before_one_that_cannot_be_read" \
   "sed -i 's|        WarmUpEach(IndexStore.ReadIndexNames(Database), cancellationToken);|        WarmUp(IndexStore.ReadIndexNames(Database), cancellationToken);|' src/Nordmann.LUI/CatalogMaintenance.cs"
+
+# The check of a linked index says nothing about an entry that is not in its search index (issue #480): the count is
+# read and the finding is not written, so the report is healthy while no search finds the entry.
+expect_caught "an-entry-without-a-search-entry-is-no-finding" "${INTEGRATION_PROJECT}" \
+  "FullyQualifiedName~The_check_finds_an_entry_that_is_not_in_the_search_index_and_a_refresh_repairs_it" \
+  "sed -i 's|        if (unsearchable > 0)|        if (unsearchable < 0)|' src/Nordmann.LUI/Indexes/LinkedIndex.cs"

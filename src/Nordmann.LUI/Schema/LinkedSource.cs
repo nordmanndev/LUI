@@ -363,6 +363,18 @@ internal class LinkedSource : ContentSource
         + $"(SELECT 1 FROM {ContentTable} h WHERE {_key} = s.doc_id AND {Indexable}){(count ? ";" : " ORDER BY s.doc_id LIMIT $n;")}";
 
     /// <summary>
+    /// The entries that have no row in the search index (issue #480): the search does not find them, and nothing else
+    /// of the check sees it. The search index keeps a row per document, so this is a look-up by row id for every entry —
+    /// the table of the application is not read, and no text is split into words.
+    /// </summary>
+    internal string UnsearchableSql(bool count) =>
+        $"SELECT {(count ? "count(*)" : $"s.{EntryKeyColumn}")} FROM {EntryTable} s WHERE NOT EXISTS "
+        + $"(SELECT 1 FROM {FtsTable} f WHERE f.rowid = s.fts_rowid){(count ? ";" : $" ORDER BY s.{EntryKeyColumn} LIMIT $n;")}";
+
+    /// <summary>The column of the table of the entries that holds the key of the row.</summary>
+    private protected virtual string EntryKeyColumn => "doc_id";
+
+    /// <summary>
     /// The entries whose row has another weight, priority or beginning now: the stored rowid and prefix keys against the
     /// ones the row gives. A change of the text behind its first two letters is not seen here — a query never shows such
     /// a text (it is checked against the row), and <c>Sync()</c> repairs it.

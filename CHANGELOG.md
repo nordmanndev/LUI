@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`Check()` of a linked index finds an entry that is not in its search index** (#480): the entry is in the table of
+  the entries, `Count()` counts it, and no search finds it. The report says how many there are, names a few keys and
+  the way out: `Refresh(id)` writes such an entry again — `Sync()` does not as long as the row is unchanged. LUI does
+  not leave such an entry behind; the check is for a file that was damaged or written by hand.
+
 ### Changed
 
 - **`LuiCatalog` is divided into three parts** (#351), inside the library — its public surface is the same, member by

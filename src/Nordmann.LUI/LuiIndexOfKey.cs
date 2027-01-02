@@ -97,7 +97,7 @@ public abstract class LuiIndex<TKey>
 
     /// <summary>
     /// Compares the index with itself — an embedded one: the schema, the counts, the fold table; a linked one: with its
-    /// table. The report carries no keys; it does not read payloads and calls no map.
+    /// table, and its entries with its search index. The report carries no keys; it does not read payloads and calls no map.
     /// </summary>
     /// <returns>The report.</returns>
     /// <exception cref="LuiIndexNotFoundException">The index was dropped.</exception>

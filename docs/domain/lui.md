@@ -110,7 +110,7 @@ skips what the first committed (ADR-0016).
 
 **The repair.** `Check(source)` compares the content table with a source,
 `Check()` verifies the definition, the triggers and the FTS5 index (for a
-linked index also the entries against the table's rows), `Rebuild` rebuilds the
+linked index also the entries against the table's rows and against the search index), `Rebuild` rebuilds the
 triggers and the search index from the content table, `Optimize` merges it.
 Each finding of a check names its repair.
 

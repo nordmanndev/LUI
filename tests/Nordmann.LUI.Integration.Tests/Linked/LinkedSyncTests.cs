@@ -102,6 +102,35 @@ public sealed class LinkedSyncTests
         tags.Check().Problems.ShouldAllBe(problem => problem.Contains("are not in the index", StringComparison.Ordinal), "the two rows are missing in the index, and nothing else is wrong");
     }
 
+    // issue #480: an entry the search index does not hold — a file that was damaged or written by hand
+    [Fact]
+    public void The_check_finds_an_entry_that_is_not_in_the_search_index_and_a_refresh_repairs_it()
+    {
+        using var database = new TestDatabase();
+        Run(database, Table);
+        Insert(database, (1, "vegan", 5), (2, "vegetarisch", 9), (3, "veganer", 1));
+        using var catalog = database.Open();
+        var tags = Tags(catalog);
+        tags.Sync();
+        tags.Check().IsHealthy.ShouldBeTrue();
+        Run(database, "DELETE FROM lui_tags_fts WHERE rowid IN (SELECT fts_rowid FROM lui_tags_entries WHERE doc_id IN (2, 3));");
+        tags.Search("veg").Hits.Select(hit => hit.Key).ShouldBe([1], "the scene: the search does not find the two entries any more");
+
+        var report = tags.Check();
+
+        var problem = report.Problems.ShouldHaveSingleItem();
+        problem.ShouldContain("2 entries of the index are not in its search index, so no search finds them ('2', '3')");
+        problem.ShouldContain("Refresh(id) writes an entry again", Case.Sensitive, "the way out is the refresh, not the sync");
+        (report.Missing, report.Extra, report.Different).ShouldBe((0, 0, 0), "the entries are there and fit their rows");
+        tags.Sync().Written.ShouldBe(0, "a sync leaves a row alone that has not changed");
+        tags.Check().IsHealthy.ShouldBeFalse();
+
+        tags.RefreshMany([2, 3]);
+
+        tags.Check().IsHealthy.ShouldBeTrue();
+        tags.Search("veg").Hits.Select(hit => hit.Key).Order().ShouldBe([1, 2, 3]);
+    }
+
     // issue #478: SQLite opens no savepoint while a statement that writes is running; the refresh works there as it did
     [Fact]
     public void A_refresh_inside_a_statement_of_the_application_that_writes_and_returns_rows_works()
